@@ -30,7 +30,7 @@ const gen: Generator = (def, seed) => {
   for (let t = 0; t < 80 && nests.length < 5; t++) { const j = rng.int(0, R - 1), a = near(rng.range(-X, X) * 0.85, j), s = rng.chance(0.6) ? -1 : 1, q = { x: a.x + rng.range(-2, 2), z: a.z + s * (a.w + 7.4) }; if (Math.abs(q.z) > D / 2 - 11 || nests.some((o) => hyp(o.x - q.x, o.z - q.z) < 18) || cuts.some((o) => hyp(o.x - q.x, o.z - q.z) < 7)) continue; let ok = true; for (let i = 0; i < 16; i++) if (g.walk[g.cz(q.z + Math.sin(i * 0.393) * 4.4) * g.cols + g.cx(q.x + Math.cos(i * 0.393) * 4.4)]) ok = false; if (!ok) continue; carve(map, q.x, q.z, 3.3, ns + 3, 0.1); if (slit(a.x, a.z, q.x, q.z, 1)) nests.push(q); }
   finishGrid(map, s0.x, s0.z); shapeTerrain(map, ns); paintTerrain(map, ns, [main], 0.3); map.spine = main;
   // ── 赤色蔓延：由南到北、由浅入深 ──
-  const red = (x: number, z: number): number => smooth(0.36, 0.72, (z0 + 6 - z) / (R * gap) + (fbm2(x * 0.06, z * 0.06, ns + 5, 3) - 0.5) * 1.1); for (let j = 0; j < map.hr; j++) for (let i = 0; i < map.hc; i++) map.paint[(j * map.hc + i) * 4 + 1] = red(i - W / 2, j - D / 2) * 235;
+  const red = (x: number, z: number): number => smooth(0.5, 0.56, (z0 + 6 - z) / (R * gap) + (fbm2(x * 0.06, z * 0.06, ns + 5, 3) - 0.5) * 1.1); for (let j = 0; j < map.hr; j++) for (let i = 0; i < map.hc; i++) map.paint[(j * map.hc + i) * 4 + 1] = red(i - W / 2, j - D / 2) * 235;
   const m = map.markers, dir0 = Math.atan2(main[4]!.x - s0.x, main[4]!.z - s0.z);
   m.push({ id: 'start', kind: 'start', x: s0.x, z: s0.z, dir: dir0 }, { id: 'end', kind: 'end', x: end.x, z: end.z + 1, dir: Math.PI }, { id: 'exit', kind: 'exit', x: end.x + 10, z: end.z - 6, dir: 0 }); if (def.waypoint) { const q = g.nearest(s0.x + 4.6, s0.z - 2, 1.5, 6) ?? s0; m.push({ id: 'waypoint', kind: 'waypoint', x: q.x, z: q.z, dir: 0 }); }
   [0.36, 0.72].forEach((t, k) => { const p = main[Math.floor(main.length * t)]!; m.push({ id: `cp${k}`, kind: 'checkpoint', x: p.x + 2.2, z: p.z, dir: 0 }); });
@@ -41,9 +41,9 @@ const gen: Generator = (def, seed) => {
   clear.forEach((c, k) => { const q = g.nearest(c.x + rng.range(-4, 4), c.z - 5, 1.6, 5); if (q) m.push({ id: `br${k}`, kind: 'branch', x: q.x, z: q.z, dir: 0 }); });
   placeRewards(map, [main], rng, nests); for (const n of nests) if (!m.some((k) => k.kind === 'chest' && hyp(k.x - n.x, k.z - n.z) < 5)) for (let i = 0; i < 3; i++) addProp(map, 'jar', n.x + rng.range(-2, 2), n.z + rng.range(-1.6, 1.6));
   // ── 密竹：廊外成片；镜头一侧(南)只留矮笋竹篱，不挡视线 ──
-  const step = 2.35, big = map.props.filter((k) => /lodge|root/.test(k.def)); for (let z = -D / 2 + 3; z < D / 2 - 2; z += step) for (let x = -W / 2 + 3; x < W / 2 - 2; x += step) {
-    const px = x + rng.range(-0.8, 0.8), pz = z + rng.range(-0.8, 0.8), d = g.dist(px, pz); if (d > -0.75 || d < -9.5 || cuts.some((c) => hyp(c.x - px, c.z - pz) < 2.2) || big.some((k) => hyp(k.x - px, k.z - pz) < 4)) continue;
-    if ([2, 3.6, 5.2].some((k) => g.dist(px, pz - k) > 0.2)) { if (rng.chance(0.34)) addProp(map, rng.pick(['bam_shoots', 'bam_shoots', 'vale_bush', 'vale_grass', 'vale_rock']), px, pz, rng.next() * 6.28, rng.range(0.7, 1.05), false); continue; }
+  const step = 1.85, big = map.props.filter((k) => /lodge|root/.test(k.def)); for (let z = -D / 2 + 3; z < D / 2 - 2; z += step) for (let x = -W / 2 + 3; x < W / 2 - 2; x += step) {
+    const px = x + rng.range(-0.8, 0.8), pz = z + rng.range(-0.8, 0.8), d = g.dist(px, pz); if (d > (rng.chance(0.4) ? 0.5 : -0.3) || d < -9.5 || cuts.some((c) => hyp(c.x - px, c.z - pz) < 2.2) || big.some((k) => hyp(k.x - px, k.z - pz) < 4)) continue;
+    if ([2, 3.6, 5.2].some((k) => g.dist(px, pz - k) > 0.2)) { if (d > -2.4 && rng.chance(0.2)) addProp(map, red(px, pz) > 0.5 ? 'bam_red' : 'bam_pair', px, pz, rng.next() * 6.28, rng.range(0.7, 0.9), false); else if (rng.chance(0.34)) addProp(map, rng.pick(['bam_shoots', 'bam_shoots', 'vale_bush', 'vale_grass', 'vale_rock']), px, pz, rng.next() * 6.28, rng.range(0.7, 1.05), false); continue; }
     if (d < -4.5 && rng.chance(0.4)) continue; addProp(map, red(px, pz) + rng.range(-0.25, 0.25) > 0.5 ? 'bam_red' : d > -2.2 && rng.chance(0.3) ? 'bam_pair' : 'bam_grove', px, pz, rng.next() * 6.28, rng.range(0.85, 1.12), false);
   }
   // 路边疏竹：每七八步一竿探进来；镜头一侧隔几步立段竹篱

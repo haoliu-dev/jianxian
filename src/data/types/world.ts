@@ -1,7 +1,7 @@
 import type { Effect } from './effects';
 import type { PowerDef } from './skills';
 
-export type Weather = 'none' | 'rain' | 'storm' | 'snow' | 'ash' | 'spores' | 'petals';
+export type Weather = 'none' | 'rain' | 'storm' | 'snow' | 'ash' | 'spores' | 'petals' | 'leaves';
 
 /** 区域美术主题。颜色 0xRRGGBB(sRGB)。render/theme 消费。 */
 export interface AreaTheme {

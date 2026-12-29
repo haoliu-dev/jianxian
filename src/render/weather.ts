@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { AreaTheme } from '../data/types';
 import { GLSL_HEIGHT, U } from './globals';
 
-const CFG = { rain: { n: 2200, vel: [2.2, -24, 1.5], sz: [0.009, 0.62], col: 0x9fb8cc, a: 0.34, st: 1 }, storm: { n: 3200, vel: [6, -27, 2.5], sz: [0.01, 0.8], col: 0x9fb8cc, a: 0.38, st: 1 }, snow: { n: 1700, vel: [1.4, -1.9, 0.8], sz: [0.035, 0.035], col: 0xe8f0f8, a: 0.85, st: 0 }, ash: { n: 900, vel: [0.9, -0.7, 0.4], sz: [0.03, 0.03], col: 0xff8a40, a: 0.8, st: 0 }, spores: { n: 700, vel: [0.3, 0.25, 0.2], sz: [0.03, 0.03], col: 0xa8e070, a: 0.7, st: 0 }, petals: { n: 520, vel: [1.6, -1.1, 0.7], sz: [0.06, 0.04], col: 0xb03028, a: 0.9, st: 0 } } as const;
+const CFG = { rain: { n: 2200, vel: [2.2, -24, 1.5], sz: [0.009, 0.62], col: 0x9fb8cc, a: 0.34, st: 1 }, storm: { n: 3200, vel: [6, -27, 2.5], sz: [0.01, 0.8], col: 0x9fb8cc, a: 0.38, st: 1 }, snow: { n: 1700, vel: [1.4, -1.9, 0.8], sz: [0.035, 0.035], col: 0xe8f0f8, a: 0.85, st: 0 }, ash: { n: 900, vel: [0.9, -0.7, 0.4], sz: [0.03, 0.03], col: 0xff8a40, a: 0.8, st: 0 }, spores: { n: 700, vel: [0.3, 0.25, 0.2], sz: [0.03, 0.03], col: 0xa8e070, a: 0.7, st: 0 }, petals: { n: 520, vel: [1.6, -1.1, 0.7], sz: [0.06, 0.04], col: 0xb03028, a: 0.9, st: 0 }, leaves: { n: 520, vel: [1.3, -0.9, 0.6], sz: [0.1, 0.026], col: 0xa8b858, a: 0.95, st: 0 } } as const;
 /** 全 GPU 天气粒子：位置在镜头焦点盒内循环；雨另有地面溅花。 */
 export class Weather {
   readonly group = new THREE.Group(); private meshes: THREE.Mesh[] = [];
