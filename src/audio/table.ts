@@ -111,6 +111,9 @@ export const FX: Rules = [
   // 幕一：一听就知道该做什么
   [/^weasel_thanks/, 'weasel_thanks'], [/^fart_puff/, 'weasel_fart'], [/^spore_pop/, 'spore_pop'], [/^lantern_swell/, 'lantern_fuse'], [/^lantern_fly/, 'lantern_fly'], [/^mob_burst/, 'lantern_burst'], [/^statue_wake/, 'statue_wake'], [/^emerge/, 'mob_burrow'],
   [/^paper_(fold|toss)/, 'maker_fold'], [/^paper_horse/, 'paper_horse'], [/^chain_throw/, 'ge_hook'], [/^cocoon_drop/, 'ge_cocoon'], [/^wing_gust/, 'ge_dive'], [/^shed_husk/, 'ge_shed'], [/^husk_backlash/, 'ge_husk_break'],
+  // 幕二：暂借现有素材，专属声到位后替换
+  [/^bamboo_/, 'mob_slam'], [/^(bow_loose|arrow_drop)/, 'mob_arrow'], [/^arrow_clang/, 'reflect'], [/^arrow_back/, null], [/^toad_tongue/, 'mob_grab'], [/^toad_spit/, 'mob_explode'], [/^crab_spin/, 'mob_charge'], [/^crab_knock/, 'hit_heavy'], [/^koi_splash/, 'mob_spit'], [/^wine_drink/, 'shrine'],
+  [/^neck_sever/, 'guard_break'], [/^neck_sear|^nine_breath/, 'meteor_hit'], [/^head_rise/, 'mob_burrow'], [/^nine_hush/, 'boss_bell'], [/^nine_bite/, 'mob_slam'], [/^(koi_scales|toad_gulp|moth_|bow_draw|heavy_tell)/, null],
   [/^(shout|dust_puff|boss_|trib_|line_burst|arc_burst|spear_line|claw_arc)/, null],
   [/^(dash|dodge|afterimage)$/, null],
   [/^leap/, 'mob_swing_heavy'], [/charge_full/, 'sword_intent'], [/transform_/, 'giant_on'], [/cheat_death/, 'realm_ready'], [/summon_end/, 'doll_poof'],

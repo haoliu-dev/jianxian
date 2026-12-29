@@ -15,7 +15,7 @@ export function offense(a: Actor, skill: string, tags: readonly string[], el: El
 }
 /** 一次直接命中。返回实际伤害，0=未命中。 */
 export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?: number; z?: number; dir?: number; melee?: boolean; mult?: number } = {}): number {
-  const a = ctx.src; if (t.dead || t.good === a.good || t.hidden) return 0;
+  const a = ctx.src; if (t.dead || t.good === a.good || t.hidden || t.flags.swallowed) return 0;
   const el = spec.element, w = spec.weight ?? 'medium', W = WEIGHT[w]; const F = a.kind === 'player' ? FEEL[sim.hero.cls] : FEEL.sword; const byPlayer = a.kind === 'player' || (a.good && a.owner !== 0);
   if ((t.invuln > 0 || t.flags.warded) && !(spec.unavoidable && t.kind === 'player')) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: t.dash ? 'iframe' : 'immune' }); return 0; }
   if (!spec.unavoidable && t.stats.get('dodgeChance') > 0 && sim.rng.chance(Math.min(0.6, t.stats.get('dodgeChance')))) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: 'dodge' }); return 0; }
@@ -33,7 +33,7 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   dmg *= sim.rng.range(0.92, 1.08);
   // 防御
   const dir = opt.dir ?? dirOf(t.x - (opt.x ?? a.x), t.z - (opt.z ?? a.z)); let blocked = false;
-  if (t.def?.shield && !t.flags.noShield && !t.stunned && t.staggerT <= 0 && Math.abs(angDiff(t.facing, dir + Math.PI)) < (t.def.shield.arc * Math.PI) / 360 && w !== 'massive') { dmg *= 1 - (t.flags.phalanx ? 0.92 : t.def.shield.reduce); blocked = true; t.guard += W.stagger * (crit ? 1.4 : 1); if (t.guard >= (t.def.shield.guard ?? 60) * (t.elite ? 2.5 : 1)) { t.guard = 0; sim.bus.emit('shield:break', { target: t.id, x: t.x, z: t.z }); sim.cancelAction(t, true); t.staggerT = Math.max(t.staggerT, 0.7); sim.addStatus(t, t, 'guard_broken'); } }
+  if (t.def?.shield && !t.flags.noShield && !t.stunned && t.staggerT <= 0 && Math.abs(angDiff(t.facing, dir + Math.PI)) < (t.def.shield.arc * Math.PI) / 360 && w !== 'massive') { dmg *= 1 - (t.flags.phalanx ? 0.92 : t.def.shield.reduce); blocked = true; t.guard += W.stagger * (crit ? 1.4 : 1); if (t.guard >= (t.def.shield.guard ?? 60) * (t.elite ? 2.5 : 1)) { t.guard = 0; sim.bus.emit('shield:break', { target: t.id, x: t.x, z: t.z }); sim.cancelAction(t, true); t.staggerT = Math.max(t.staggerT, 0.7); sim.addStatus(t, t, t.def.shield.broken ?? 'guard_broken'); } }
   if (ts.get('blockChance') > 0 && sim.rng.chance(Math.min(0.75, ts.get('blockChance')))) { dmg = Math.max(dmg * 0.2, dmg - ts.get('blockAmount')); blocked = true; }
   dmg = mitigate(a, t, dmg, el, opt.melee ?? false);
   const src = { skill: ctx.skill, crit, element: el, weight: w, dir, x: opt.x ?? t.x, z: opt.z ?? t.z, dot: false, blocked, combo: ctx.gained.n, byPlayer, depth: ctx.depth };

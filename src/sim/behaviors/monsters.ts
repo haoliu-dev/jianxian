@@ -10,16 +10,25 @@ import type { Sim } from '../sim';
 import type { Behavior } from './index';
 
 /** 怪物喊话（头顶气泡）。同一句式全场隔一阵才说一次，免得吵。 */
-const BARK: Record<string, string[]> = {
+export const BARK: Record<string, string[]> = {
   gang_rally: ['弟兄们，肥羊！', '并肩子上！', '大哥看着呢，都卖点力！'],
   gang_rout: ['大哥没了！风紧，扯呼——', '跑啊！账还没分呢！', '我上有老下有小！'],
   chief_whirl: ['都让开！我自己也停不住！', '看斧！——哪个是前头？'],
   weasel_beg: ['您看我，像人，还是像神？', '劳驾，您瞧我像不像个人？'],
   weasel_blessed: ['承您吉言！', '没骂我，就是夸我。'],
+  arrow_back: ['我的箭……怎么认了你？', '还、还给我？！'],
+  toad_gulp: ['咕咚。', '呱——人，不值钱。'],
+  toad_burst: ['呕——都还你！钱也还你！', '不干不净，吃了要命！'],
+  crab_flip: ['扶我起来！这是军令！', '谁！谁动了本将的天！'],
+  koi_beach: ['水！水！', '我保佑你！我保佑你还不行吗！'],
+  bamboo_cut: ['才砍一节？我有一千节！', '疼。……还剩好多。', '别看我矮，根还在！'],
+  liu_cups: ['三杯。一杯都不许剩。', '不喝？那便泼在你身上。'],
+  liu_drunk: ['都……喝了？你、你好酒量……'],
+  lamp_crave: ['亮……好亮……', '就看一眼……就一眼……'],
   weasel_spurn: ['三百年道行！你赔！', '不说就不说，打人做什么！'],
 };
 const said = new WeakMap<Sim, Map<string, number>>();
-function bark(sim: Sim, a: Actor, key: string, gap = 9): void { let m = said.get(sim); if (!m) said.set(sim, (m = new Map())); if ((m.get(key) ?? -99) + gap > sim.time) return; m.set(key, sim.time); sim.bus.emit('bark', { x: a.x, z: a.z, text: sim.rng.pick(BARK[key]!) }); }
+export function bark(sim: Sim, a: Actor, key: string, gap = 9): void { let m = said.get(sim); if (!m) said.set(sim, (m = new Map())); if ((m.get(key) ?? -99) + gap > sim.time) return; m.set(key, sim.time); sim.bus.emit('bark', { x: a.x, z: a.z, text: sim.rng.pick(BARK[key]!) }); }
 /** 从 (x,z) 朝 u 走到不撞墙的最远处，至多 d */
 function reach(sim: Sim, x: number, z: number, u: number, d: number): { x: number; z: number } { let k = 0; while (k < d && sim.map.grid.dist(x + dx(u) * (k + 0.4), z + dz(u) * (k + 0.4)) > 0.35) k += 0.4; return { x: x + dx(u) * k, z: z + dz(u) * k }; }
 const puff = (sim: Sim, id: string, a: Actor, scale = 1): void => sim.bus.emit('fx', { id, x: a.x, z: a.z, y: 0, dir: a.facing, scale, actor: a.id });

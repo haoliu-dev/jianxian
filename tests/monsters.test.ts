@@ -18,6 +18,32 @@ const kill = (sim: Sim, a: Actor, dir = 0): void => sim.kill(a, sim.player, info
 const skill = (a: Actor, id: string) => a.def!.skills.find((s) => s.id === id)!;
 const ACT1 = ['bandit_blade', 'weasel_spirit', 'mushroom_spirit', 'boar_brute', 'paper_doll', 'lantern_spirit', 'terracotta_guard', 'stone_guardian'];
 
+const ACT2 = ['bamboo_fiend', 'snake_archer', 'gold_toad', 'crab_general', 'moth_spirit', 'koi_spirit'];
+
+describe('幕二敌人', () => {
+  const still = (a: Actor): Actor => { a.stats.setBase('moveSpeed', 0); a.ai!.cds.fill(99); return a; };
+  it('竹妖倒下像多米诺，一棵砸一棵', () => { const { sim } = make(); const l = [0, 4, 8].map((d) => still(put(sim, 'bamboo_fiend', 5))).map((a, i) => { a.x = sim.player.x; a.z = sim.player.z + 5 + i * 3; return a; }); run(sim, 0.05); kill(sim, l[0]!, 0); run(sim, 1.6); expect(l.map((a) => a.dead)).toEqual([true, true, true]); expect(sim.player.life).toBe(sim.player.maxLife); });
+  it('青蛇女的箭打得回去', () => { const { sim } = make(); const a = put(sim, 'snake_archer', 9); castMonster(sim, a, skill(a, 'snake_draw_arrow'), sim.player); run(sim, 1.15); const o = sim.actors.find((q) => q.defId === 'snake_arrow')!; expect(o.dead).toBe(false); expect(a.dead).toBe(false); kill(sim, o); run(sim, 0.6); expect(a.life).toBeLessThan(a.maxLife * 0.3); });
+  it('箭没人理会就飞完落地，不伤射手', () => { const { sim } = make(); const a = put(sim, 'snake_archer', 9); castMonster(sim, a, skill(a, 'snake_draw_arrow'), sim.player); run(sim, 1.2); sim.player.teleport(sim.player.x + 6, sim.player.z); a.ai!.cds.fill(99); run(sim, 2.2); expect(sim.actors.some((q) => q.defId === 'snake_arrow' && !q.dead)).toBe(false); expect(a.life).toBe(a.maxLife); });
+  it('被金蟾吞下：别的怪打不着，砍疼它就吐人反胃', () => {
+    const { sim } = make(); const a = put(sim, 'gold_toad', 4), p = sim.player; castMonster(sim, a, skill(a, 'toad_tongue_grab'), p); run(sim, 1.1); expect(p.flags.swallowed).toBe(1); expect(Math.hypot(p.x - a.x, p.z - a.z)).toBeLessThan(0.2); hurt(sim, a, a.maxLife * 0.2); run(sim, 0.2); expect(p.flags.swallowed).toBeFalsy(); expect(a.status('retching')).toBeTruthy();
+    const b = put(sim, 'gold_toad', 4); castMonster(sim, b, skill(b, 'toad_tongue_grab'), p); run(sim, 1.4); kill(sim, b); run(sim, 0.5); expect(p.flags.swallowed).toBeFalsy(); expect(p.rooted).toBe(false);
+  });
+  it('蟹将军破防翻个，再挨一下滑出去撞倒同伙', () => { const { sim } = make(); const a = still(put(sim, 'crab_general', 4)), b = still(put(sim, 'bamboo_fiend', 7)); a.x = b.x = sim.player.x; b.z = a.z + 3; sim.addStatus(a, a, 'flipped'); const z = a.z; run(sim, 0.1); hurt(sim, a, 1); run(sim, 0.8); expect(a.z - z).toBeGreaterThan(1.5); expect(b.life).toBeLessThan(b.maxLife); });
+  it('灯蛾扑火自焚', () => { const { sim } = make(); const a = put(sim, 'moth_spirit', 7); sim.spawnZone({ kind: 'zone', visual: 'moth_flame', shape: { kind: 'circle', r: 1 }, duration: 6, interval: 0, tag: 'flame' }, { src: sim.player, skill: 'x', tags: [], x: a.x + 2, z: a.z, dir: 0, aimX: 0, aimZ: 0, mult: 1, size: 1, depth: 2, gain: 0, gained: { n: 0 } }); run(sim, 3); expect(a.status('burn') || a.dead).toBeTruthy(); });
+  it('锦鲤潜水看不见，跃空挨打就在岸上扑腾且不再砸人', () => { const { sim } = make(); const a = put(sim, 'koi_spirit', 4); run(sim, 0.4); expect(a.hidden).toBe(true); a.ai!.cds.fill(99); castMonster(sim, a, skill(a, 'koi_leap'), sim.player); run(sim, 0.8); expect(a.hidden).toBe(false); expect(a.y).toBeGreaterThan(0.3); hurt(sim, a, 1); expect(a.status('flopping')).toBeTruthy(); expect(sim.telegraphs.filter((g) => g.src === a && !g.dead).length).toBe(0); run(sim, 1); expect(a.y).toBeLessThan(0.05); });
+  it('竹王四节，砍一节矮一截', () => { const { sim } = make(); const a = put(sim, 'mb_bamboo', 6); run(sim, 0.5); const s = a.scale; a.life = a.maxLife * 0.7; run(sim, 0.3); expect(a.scale).toBeCloseTo(s * 0.8); expect(a.status('dizzy')).toBeTruthy(); a.life = a.maxLife * 0.2; run(sim, 0.3); expect(a.scale).toBeCloseTo(s * 0.38); });
+  it('灯婆扑自己的灯', () => { const { sim } = make(); const a = put(sim, 'mb_moth', 7); let n = 0; for (let i = 0; i < 20 && !n; i++) { run(sim, 1); if (a.status('dizzy')) n++; } expect(n).toBe(1); expect(a.life).toBeLessThan(a.maxLife); });
+  it('罚酒三杯，喝尽则柳氏失神', () => { const { sim } = make(); const a = put(sim, 'mb_liu', 9); castMonster(sim, a, skill(a, 'liu_cups'), sim.player); run(sim, 1.1); const l = sim.zones.filter((z) => z.def.visual === 'wine_cup'); expect(l.length).toBe(3); for (const z of l) { sim.player.teleport(z.x, z.z); run(sim, 0.15); } expect(sim.player.status('wine_courage')!.stacks).toBe(3); expect(a.status('dizzy')).toBeTruthy(); });
+  it('九婴：断首再生，火灼则永断，三首尽封母身敞开，转阶段醒更多', () => {
+    const { sim } = make(); const a = put(sim, 'boss_nine_infant', 9, { tier: 'boss' }); run(sim, 6); const heads = () => sim.actors.filter((o) => o.owner === a.id && !o.dead && o.defId.startsWith('nine_head')), stumps = () => sim.actors.filter((o) => o.owner === a.id && !o.dead && o.defId === 'nine_stump'); a.ai!.cds.fill(999); expect(heads().length).toBe(3); expect(a.status('nine_guard')).toBeTruthy();
+    kill(sim, heads()[0]!); run(sim, 0.2); expect([heads().length, stumps().length]).toEqual([2, 1]); run(sim, 8); expect([heads().length, stumps().length]).toEqual([3, 0]);
+    kill(sim, heads()[0]!); run(sim, 0.2); sim.addStatus(sim.player, stumps()[0]!, 'burn', 2); run(sim, 9); expect([heads().length, stumps().length]).toEqual([2, 0]);
+    for (const h of heads()) kill(sim, h); run(sim, 0.2); for (const h of stumps()) kill(sim, h); run(sim, 0.3); expect(a.status('nine_open')).toBeTruthy(); expect(a.status('nine_guard')).toBeFalsy();
+    a.life = a.maxLife * 0.6; run(sim, 5); expect(heads().length).toBe(2); expect(a.status('nine_guard')).toBeTruthy(); a.life = a.maxLife * 0.3; run(sim, 5); expect(heads().length).toBe(6); kill(sim, a); run(sim, 3); expect(heads().length).toBe(0);
+  });
+});
+
 describe('幕一敌人', () => {
   it('怪包/小头目/秘境引用齐全，小头目有台词', () => {
     for (const p of DB.packs.values()) for (const m of p.members) expect(DB.monsters.has(m.monster), `${p.id} ${m.monster}`).toBe(true);
@@ -25,7 +51,7 @@ describe('幕一敌人', () => {
     for (const t of DB.riftThemes.values()) { for (const i of t.packs) expect(DB.packs.has(i), i).toBe(true); for (const g of t.guardians) expect(DB.bosses.has(g), g).toBe(true); }
   });
   it('每一招都能放出来且有前摇', () => {
-    const defs = [...ACT1.map((i) => DB.monsters.get(i)!), ...[...DB.monsters.values()].filter((m) => m.base || m.id.startsWith('ge_husk')), ...DB.bosses.values()];
+    const defs = [...[...ACT1, ...ACT2, 'nine_head_water', 'nine_head_fire', 'nine_head_poison'].map((i) => DB.monsters.get(i)!), ...[...DB.monsters.values()].filter((m) => m.base || m.id.startsWith('ge_husk')), ...DB.bosses.values()];
     for (const d of defs) { const { sim } = make(); const a = put(sim, d.id); for (const s of d.skills) { expect(s.action.timeline[0]!.at, `${d.id}.${s.id}`).toBeGreaterThanOrEqual(0.2); for (const c of s.chain ?? []) expect(d.skills.some((q) => q.id === c.to), c.to).toBe(true); a.life = a.maxLife; a.dead = false; castMonster(sim, a, s, sim.player); run(sim, 0.5 + s.action.duration); } }
   });
   it('山贼：推出头目，头目一死全伙溃逃，过后再回来', () => {

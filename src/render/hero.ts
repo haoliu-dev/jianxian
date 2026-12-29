@@ -55,7 +55,7 @@ export class HeroView {
     // 剑身拖尾
     if (this.weapon) { this.weapon.updateWorldMatrix(true, false); this.base.copy(this.wBase).applyMatrix4(this.weapon.matrixWorld); this.tip.copy(this.wTip).applyMatrix4(this.weapon.matrixWorld); const at = r?.def.timeline[0]?.at ?? 0; fx.ribbon.on = !!r && r.def.anim !== 'channel' && r.t > at - 0.12 && r.t < at + 0.16; fx.ribbon.color = r?.skill?.color ?? 0x9fdcff; } else fx.ribbon.on = false; fx.ribbon.update(this.base, this.tip, dt);
     if (a.dash && a.dash.visual !== 'leap' && (this.dodgeSmoke -= dt) < 0) { this.dodgeSmoke = 0.018; fx.emit({ tex: 'ink', n: 1, x, y: y + 0.9, z, spread: 0.35, size: [0.35, 0.7], life: [0.2, 0.42], color: 0x0b1117, add: 0, alpha: 0.75, grow: 0.5 }); fx.emit({ tex: 'glow', n: 1, x, y: y + 0.9, z, spread: 0.3, size: [0.3, 0.5], life: [0.12, 0.25], color: 0x4f9fd8, alpha: 0.4 }); }
-    if (!a.dead) fx.footRing(x, z, 0.62, 0x86c4e8, 0.3); fx.shadow(x, z, 0.62, 0.5 / (1 + ay * 0.5)); this.root.visible = !a.hidden;
+    if (!a.dead) fx.footRing(x, z, 0.62, 0x86c4e8, 0.3); fx.shadow(x, z, 0.62, 0.5 / (1 + ay * 0.5)); this.root.visible = !a.hidden && !a.flags.swallowed;
   }
 }
 const mk = (): Layer => ({ actions: new Map(), cur: null, loop: false, speed: 1 });

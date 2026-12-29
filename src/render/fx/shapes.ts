@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** 特效用的实体小件：受光感直接烘进顶点色，由 InstancePool 实例化，每种一次 draw call。 */
-export type FxShape = 'paper' | 'spike' | 'seal' | 'coin' | 'arm';
+export type FxShape = 'paper' | 'spike' | 'seal' | 'coin' | 'arm' | 'bamboo' | 'neck' | 'cup';
 type V = [number, number, number];
 class B {
   p: number[] = []; c: number[] = [];
@@ -29,4 +29,12 @@ function seal(): B { const b = new B(); b.frustum(0, 0.16, 1, 1, 0xc99a48); b.fr
 function coin(): B { const b = new B(), n = 10; for (const s of [1, -1]) for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, c = ((i + 1) / n) * 6.283, q = (t: number, r: number): V => [Math.sin(t) * r, 0.01 * s, Math.cos(t) * r]; b.quad(q(a, 0.06), q(c, 0.06), q(c, 0.18), q(a, 0.18), i % 2 ? 0xf0e0b0 : 0xd8c080); } return b; }
 /** 法相手臂：拳朝 +Z，根在原点 */
 function arm(): B { const b = new B(); const seg = (z0: number, z1: number, r0: number, r1: number, c: number) => { const n = 6; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, d = ((i + 1) / n) * 6.283, k = 0.5 + 0.6 * Math.max(0, Math.cos((a + d) / 2)); b.quad([Math.sin(a) * r0, Math.cos(a) * r0, z0], [Math.sin(d) * r0, Math.cos(d) * r0, z0], [Math.sin(d) * r1, Math.cos(d) * r1, z1], [Math.sin(a) * r1, Math.cos(a) * r1, z1], c, k); } }; seg(0, 0.42, 0.07, 0.1, 0xffc860); seg(0.42, 0.5, 0.12, 0.12, 0xffe8b0); seg(0.5, 0.78, 0.09, 0.075, 0xffc860); seg(0.78, 0.86, 0.075, 0.14, 0xffd888); seg(0.86, 1.04, 0.14, 0.12, 0xffe0a0); seg(1.04, 1.06, 0.12, 0.01, 0xffe0a0); return b; }
-export const SHAPES: Record<FxShape, () => THREE.BufferGeometry> = { paper: () => paper().done(), spike: () => spike().done(), seal: () => seal().done(), coin: () => coin().done(), arm: () => arm().done() };
+/** 圆筒：z0→z1，半径 r0→r1，光从上来 */
+function tube(b: B, n: number, z0: number, z1: number, r0: number, r1: number, c: number): void { for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, d = ((i + 1) / n) * 6.283, k = 0.5 + 0.6 * Math.max(0, Math.cos((a + d) / 2)); b.quad([Math.sin(a) * r0, Math.cos(a) * r0, z0], [Math.sin(d) * r0, Math.cos(d) * r0, z0], [Math.sin(d) * r1, Math.cos(d) * r1, z1], [Math.sin(a) * r1, Math.cos(a) * r1, z1], c, k); } }
+/** 一竿竹：长 1，根在原点，梢朝 +Z，带节与梢头几片叶 */
+function bamboo(): B { const b = new B(), n = 9; for (let i = 0; i < n; i++) { const z = i / n, r = 0.024 * (1 - z * 0.62); tube(b, 6, z, z + 1 / n - 0.008, r, r * 0.95, i % 2 ? 0x6f9c3c : 0x86b04a); tube(b, 6, z + 1 / n - 0.008, z + 1 / n, r * 1.28, r * 1.28, 0xd8dc98); } for (let i = 0; i < 16; i++) { const z = 0.42 + (i / 16) * 0.58, u = i * 2.4, L = 0.1 + (i % 3) * 0.03, x = Math.sin(u), y = Math.cos(u); b.tri([x * 0.01 - y * 0.012, y * 0.01 + x * 0.012, z], [x * 0.01 + y * 0.012, y * 0.01 - x * 0.012, z + 0.02], [x * L, y * L, z + 0.07], i % 2 ? 0x5a8a30 : 0x9cc458, 0.95); } return b; }
+/** 蛇颈一节：白底靠实例色上色，腹面有横鳞 */
+function neck(): B { const b = new B(); for (let i = 0; i < 4; i++) { const z = i / 4; tube(b, 8, z, z + 0.2, 0.3, 0.33, 0xffffff); tube(b, 8, z + 0.2, z + 0.25, 0.33, 0.3, 0xb8b0b0); } return b; }
+/** 白玉酒盏：高足敞口，里头一汪琥珀酒 */
+function cup(): B { const b = new B(), n = 12, P: [number, number][] = [[0, 0.2], [0.04, 0.17], [0.09, 0.055], [0.2, 0.05], [0.26, 0.14], [0.4, 0.29], [0.52, 0.34]], q = (r: number, y: number, i: number): V => [Math.sin((i / n) * 6.283) * r, y, Math.cos((i / n) * 6.283) * r]; for (let i = 0; i < n; i++) { const k = 0.62 + 0.42 * Math.max(0, Math.sin(((i + 0.5) / n) * 6.283 + 0.8)); for (let j = 1; j < P.length; j++) { const [y0, r0] = P[j - 1]!, [y1, r1] = P[j]!; b.quad(q(r0, y0, i), q(r0, y0, i + 1), q(r1, y1, i + 1), q(r1, y1, i), j === P.length - 1 ? 0xe0b050 : 0xeef4e8, k); } b.tri([0, 0.45, 0], q(0.31, 0.45, i), q(0.31, 0.45, i + 1), i % 2 ? 0xffa830 : 0xf08a18, 1.2); } return b; }
+export const SHAPES: Record<FxShape, () => THREE.BufferGeometry> = { paper: () => paper().done(), spike: () => spike().done(), seal: () => seal().done(), coin: () => coin().done(), arm: () => arm().done(), bamboo: () => bamboo().done(), neck: () => neck().done(), cup: () => cup().done() };

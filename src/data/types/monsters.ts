@@ -70,7 +70,7 @@ export interface MonsterDef {
   /** 潜伏：玩家进入半径才现身。 */
   ambush?: { radius: number; anim: 'spawn'; time: number; /** 潜伏时看得见：一尊石像，走近或挨打才醒 */ statue?: boolean };
   /** 正面减伤（盾）。 */
-  shield?: { arc: number; reduce: number; /** 架势：格挡累计的打断值超过则破防 */ guard?: number };
+  shield?: { arc: number; reduce: number; /** 架势：格挡累计的打断值超过则破防 */ guard?: number; /** 破防后挂的状态，缺省 guard_broken（盾碎，不再挡） */ broken?: string };
   /** 飞行高度(米)。 */
   fly?: number;
   tint?: number; glow?: number;     // 占位体/染色

@@ -21,7 +21,7 @@ export function tickAI(sim: Sim, a: Actor, dt: number): void {
   const speed = a.stats.get('moveSpeed') * (1 - a.slow) * (a.rooted ? 0 : 1);
   if (a.feared) { const s = sim.player; const u = dirOf(a.x - s.x, a.z - s.z) + Math.sin(sim.time * 3 + a.id) * 0.5; a.facing = turnTo(a.facing, u, 9 * dt); a.wantX = dx(u) * speed * 0.8; a.wantZ = dz(u) * speed * 0.8; return; }
   const tn = a.kind === 'monster' ? a.statuses.find((s) => s.def.cc === 'taunt') : undefined; const tt = tn && sim.byId.get(tn.src); if (tt && !tt.dead && tt.good !== a.good) ai.target = tt.id; else if (ai.target && a.kind === 'monster' && ai.t > (ai.mem.look ?? 0)) { ai.mem.look = ai.t + 0.8; const n = pickTarget(sim, a); if (n && n.flags.taunt) ai.target = n.id; }
-  let t = sim.byId.get(ai.target); if (!t || t.dead || t.hidden) { const n = pickTarget(sim, a); ai.target = n?.id ?? 0; t = n; }
+  let t = sim.byId.get(ai.target); if (!t || t.dead || t.hidden || t.flags.swallowed) { const n = pickTarget(sim, a); ai.target = n?.id ?? 0; t = n; }
   const dist = t ? hyp(t.x - a.x, t.z - a.z) : 1e9;
   // 召唤物：不离主人太远，无敌时跟随；掉队过远直接归位
   if (a.kind === 'minion' && a.owner && !a.action && !a.dash && speed > 0) { const o = sim.byId.get(a.owner); if (o && !o.dead) { const od = hyp(o.x - a.x, o.z - a.z); if (od > 20) { const g = sim.map.grid.nearest(o.x + dx(a.id) * 2, o.z + dz(a.id) * 2, a.radius, 6); if (g) { a.teleport(g.x, g.z); ai.path = null; } return; } if (od > (t ? 14 : 3.2)) { let u = dirOf(o.x - a.x, o.z - a.z); if (!sim.map.grid.clear(a.x, a.z, o.x, o.z, a.radius * 0.9) && sim.flow.sample(a.x, a.z, F)) u = dirOf(F.x, F.z); u = steer(sim, a, u); a.facing = turnTo(a.facing, u, 9 * dt); const k = od > 6 ? 1.15 : 0.8; a.wantX = dx(u) * speed * k; a.wantZ = dz(u) * speed * k; return; } } }
@@ -31,7 +31,7 @@ export function tickAI(sim: Sim, a: Actor, dt: number): void {
     if (d.ai.wander === false) return; if ((ai.wander -= dt) < 0) { ai.wander = sim.rng.range(2, 6); const g = sim.map.grid.nearest(ai.homeX + sim.rng.range(-3, 3), ai.homeZ + sim.rng.range(-3, 3), a.radius, 3); if (g) { ai.goalX = g.x; ai.goalZ = g.z; } }
     const L = hyp(ai.goalX - a.x, ai.goalZ - a.z); if (L > 0.4) { const u = dirOf(ai.goalX - a.x, ai.goalZ - a.z); a.facing = turnTo(a.facing, u, 4 * dt); a.wantX = dx(u) * speed * 0.22; a.wantZ = dz(u) * speed * 0.22; } return;
   }
-  if (!t) { if (a.kind !== 'minion') ai.mode = 'idle'; return; }
+  if (!t) { if (a.kind !== 'minion' && !sim.player.flags.swallowed) ai.mode = 'idle'; return; }
   if (ai.mode === 'alert') { a.facing = turnTo(a.facing, dirOf(t.x - a.x, t.z - a.z), 8 * dt); if (ai.t > (ai.mem.react ?? 0.3)) { ai.mode = 'chase'; ai.t = 0; } return; }
   if (a.kind === 'monster' && dist > (d.ai.leash ?? 42) && !a.boss) { ai.mode = 'idle'; ai.homeX = a.x; ai.homeZ = a.z; return; }
   if (a.dash) return; if (a.action) { const m = a.action.def.moveSpeed; if (m && t) { const u = dirOf(t.x - a.x, t.z - a.z); a.wantX = dx(u) * speed * m; a.wantZ = dz(u) * speed * m; } return; }
@@ -47,7 +47,7 @@ export function reveal(sim: Sim, a: Actor, time: number): void { a.hidden = fals
 function follow(sim: Sim, a: Actor, ai: AIState, t: Actor, dt: number): boolean { if ((ai.pathT -= dt) <= 0 || !ai.path?.length) { ai.pathT = 0.6; ai.path = sim.map.grid.findPath(a.x, a.z, t.x, t.z, a.radius, 4000); } const p = ai.path?.[0]; if (!p) return false; const L = hyp(p.x - a.x, p.z - a.z); if (L < 0.5) { ai.path!.shift(); } F.x = (p.x - a.x) / (L || 1); F.z = (p.z - a.z) / (L || 1); return true; }
 /** 前方被同伴堵住时向侧面绕，形成包围而不是排队。 */
 function steer(sim: Sim, a: Actor, u: number): number { const fx = a.x + dx(u) * (a.radius + 0.7), fz = a.z + dz(u) * (a.radius + 0.7); for (const o of sim.alliesIn(a, fx, fz, 0.6)) if (o !== a && !o.dead && hyp(o.vx, o.vz) < 1.2) return u + a.ai!.side * 0.95; return u; }
-function pickTarget(sim: Sim, a: Actor): Actor | undefined { if (a.good) return sim.nearestEnemy(a, sim.player.x, sim.player.z, 14); let best: Actor | undefined, bs = 1e9; for (const t of sim.goods) { if (t.dead || t.hidden) continue; const L = hyp(t.x - a.x, t.z - a.z) * (t.kind === 'player' ? 0.8 : 1) - (t.flags.taunt ?? 0) * 10; if (L < bs) { bs = L; best = t; } } return best; }
+function pickTarget(sim: Sim, a: Actor): Actor | undefined { if (a.good) return sim.nearestEnemy(a, sim.player.x, sim.player.z, 14); let best: Actor | undefined, bs = 1e9; for (const t of sim.goods) { if (t.dead || t.hidden || t.flags.swallowed) continue; const L = hyp(t.x - a.x, t.z - a.z) * (t.kind === 'player' ? 0.8 : 1) - (t.flags.taunt ?? 0) * 10; if (L < bs) { bs = L; best = t; } } return best; }
 
 function choose(sim: Sim, a: Actor, ai: AIState, t: Actor, dist: number): boolean {
   const d = a.def!; const edge = dist - t.radius; let sum = 0; const ok: number[] = [];

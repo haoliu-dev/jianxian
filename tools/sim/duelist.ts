@@ -6,12 +6,15 @@ import { Bot } from '../../src/sim/bot';
 import { inShape } from '../../src/sim/effects';
 import { refreshHero } from '../../src/sim/hero';
 import type { Intent } from '../../src/sim/player';
+import type { Actor } from '../../src/sim/actor';
 import type { Sim } from '../../src/sim/sim';
 import { level } from './gear_curve';
 
 /** 会看圈的机器人：0.3 秒反应、按失误率漏看，走位优先、来不及才闪避。代表认真打的普通玩家。 */
 export class Duelist extends Bot {
   private seen = new Map<number, boolean>(); constructor(private miss = 0.12) { super(); this.dodge = false; this.autoEquip = false; }
+  /** 单挑场：拉开距离也别把对手跟丢 */
+  protected override foe(sim: Sim): Actor | undefined { return sim.nearestEnemy(sim.player, sim.player.x, sim.player.z, 20); }
   override next(sim: Sim): Intent {
     const it = super.next(sim), p = sim.player, g = sim.map.grid; if (p.dead) return it; const bad = sim.telegraphs.filter((t) => { if (t.src.good || t.dead) return false; let ok = this.seen.get(t.id); if (ok === undefined) this.seen.set(t.id, (ok = Math.random() > this.miss)); return ok && (t.t > 0.3 || t.time - t.t < 0.3 && t.t > 0.2); });
     const rad = p.radius + 0.25, inn = (x: number, z: number, now: number): number => { let n = 0; for (const t of bad) if (t.time - t.t < 0.95 && inShape(t.shape, t.x + dx(t.dir) * t.forward, t.z + dz(t.dir) * t.forward, t.dir, x, z, rad)) n += t.time - t.t < now + 0.25 ? 3 : 1; for (const z2 of sim.zones) if (!z2.ctx.src.good && z2.def.damage && inShape(z2.def.shape, z2.x, z2.z, z2.dir, x, z, rad + 0.2)) n += 1; for (const q of sim.projectiles) if (!q.ctx.src.good && !q.def.lob && !q.def.sky) { const u = (x - q.x) * dx(q.dir) + (z - q.z) * dz(q.dir), s = Math.abs((x - q.x) * dz(q.dir) - (z - q.z) * dx(q.dir)); if (u > 0 && u < 4 && s < rad + q.radius) n += 1; } return n; };

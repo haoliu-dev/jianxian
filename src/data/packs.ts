@@ -17,6 +17,21 @@ const T: Record<string, Row[]> = {
     ['phalanx', 'terracotta_guard:5-6 mushroom_spirit:2', 1.2, { formation: 'front_back' }], ['lamps', 'terracotta_guard:4-5 lantern_spirit:3', 1.2, { formation: 'front_back' }], ['statue', 'stone_guardian:1 paper_doll:7-9', 1], ['statues', 'stone_guardian:2', 0.8], ['statue_guard', 'stone_guardian:1 terracotta_guard:3', 0.7, { formation: 'front_back' }],
     ['robbers', 'bandit_blade:7-9 lantern_spirit:2', 0.8], ['ambush', 'paper_doll:12-16', 0.7, { formation: 'ring', ambush: 5 }], ['weasels', 'weasel_spirit:5-6 mushroom_spirit:2', 0.7],
   ],
+  // 竹妖成林：打倒一棵砸倒一片。青蛇女隔着竹丛放箭；蟹将军翻了个，正好滚进竹林
+  xuezhu_sea: [
+    ['grove', 'bamboo_fiend:9-12', 1.4], ['grove_ambush', 'bamboo_fiend:9-12', 0.9, { formation: 'ring', ambush: 5 }], ['archers', 'bamboo_fiend:6-8 snake_archer:2', 1.2, { formation: 'front_back' }], ['robbers', 'bandit_blade:7-9 snake_archer:1-2', 0.7, { formation: 'front_back' }],
+    ['toad', 'gold_toad:1 bamboo_fiend:5-7', 0.8, { formation: 'front_back' }], ['weasels', 'weasel_spirit:4-5 bamboo_fiend:4-5', 0.7], ['moths', 'moth_spirit:9-12 mushroom_spirit:2', 0.7], ['boar', 'boar_brute:1 bamboo_fiend:6-8', 0.6],
+  ],
+  // 水城：影子在水里，蟹在桥头，蟾在宝库
+  chenshui_city: [
+    ['koi', 'koi_spirit:4-5', 1.2, { formation: 'ring' }], ['guards', 'crab_general:3 snake_archer:2', 1.2, { formation: 'front_back' }], ['parade', 'crab_general:2-3 paper_doll:8-10', 1, { formation: 'front_back' }], ['court', 'snake_archer:3 koi_spirit:2-3', 1, { formation: 'front_back' }],
+    ['treasury', 'gold_toad:2 crab_general:1', 0.8], ['toad_koi', 'gold_toad:1 koi_spirit:3', 0.7], ['moths', 'moth_spirit:10-13 lantern_spirit:2', 1], ['ambush', 'koi_spirit:3 paper_doll:7-9', 0.7, { formation: 'ring', ambush: 4.5 }],
+  ],
+  // 蛊母巢：蛾如云，灯笼是引子；巨蟾守道
+  gumu_nest: [
+    ['cloud', 'moth_spirit:14-18', 1.4, { formation: 'ring' }], ['lamps', 'moth_spirit:10-13 lantern_spirit:3', 1.3], ['toads', 'gold_toad:2 moth_spirit:6-8', 1, { formation: 'front_back' }], ['wardens', 'crab_general:3 moth_spirit:7-9', 0.9, { formation: 'front_back' }],
+    ['archers', 'snake_archer:3 bamboo_fiend:6-8', 0.8, { formation: 'front_back' }], ['roots', 'bamboo_fiend:8-10 snake_archer:1-2', 0.8, { formation: 'ring', ambush: 5 }], ['dolls', 'paper_doll:10-12 moth_spirit:6-8', 0.8],
+  ],
 };
 const parse = (s: string): PackDef['members'] => s.split(' ').map((m) => { const [monster, n] = m.split(':') as [string, string]; const [a, b] = n.split('-').map(Number) as [number, number?]; return { monster, count: [a, b ?? a] }; });
 export const PACKS: PackDef[] = Object.entries(T).flatMap(([area, rows]) => rows.map(([id, m, weight, o]) => ({ id: `${area}_${id}`, area, weight, members: parse(m), elite: true, ...o })));
