@@ -82,3 +82,6 @@
 - 幕一：grass mud gravel leaves slab scorched；镇 cobble；古墓 tomb（石砖）tombdirt（墓土）；荒祠村 ash（灰烬）
 - 幕二：bamboo（竹叶泥）swamp（毒沼）silt（淤泥）drowned（沉城石板）flesh（菌毯）；幕三：snow snowrock ice jade heavenash
 - 生成：`tools/blender/run_env.sh`/`go.sh` 跑 env_town.py、env_dungeon.py、env_burnt.py、ground2.py；布景小样 `go.sh sheet_scene.py <out.jpg> town|gate|tomb|burnt`。
+
+## 怪物 id 更新（2026-12-29）
+以 docs/GDD.md §12 为准。废弃：walking_corpse, hungry_ghost, foxfire_monk, bloat_corpse, soul_caller, yin_spearman, tomb_beast, 及其他未列入 §12 的旧 id；替换落地后删除旧模型与数据。
