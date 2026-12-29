@@ -11,7 +11,7 @@ export function bolt(f: Fx, a: P3, b: P3, jag: number, size: number, life: numbe
   for (let i = 1; i <= k; i++) {
     const u = i / k, w = i === k ? 0 : jag, r = (): number => (Math.random() - 0.5) * 2 * w; const q: P3 = [a[0] + (b[0] - a[0]) * u + r(), a[1] + (b[1] - a[1]) * u + r() * 0.5, a[2] + (b[2] - a[2]) * u + r()];
     // 每段一根拉长的光丝：外晕定色，芯子近白；段间略微交叠，拐角不断开
-    const d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) || 0.01, v = 0.02, seg = (w: number, color: number, bright: number, alpha: number, l: number): void => f.emit({ tex: 'glow', x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, z: (p[2] + q[2]) / 2, vel: [(q[0] - p[0]) / d * v, (q[1] - p[1]) / d * v, (q[2] - p[2]) / d * v], size: [w, w], life: [l * 0.75, l], color, bright, alpha, stretch: (d * 0.72) / v });
+    const d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) || 0.01, v = 0.02, seg = (w: number, color: number, bright: number, alpha: number, l: number): void => f.emit({ tex: 'glow', x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, z: (p[2] + q[2]) / 2, vel: [(q[0] - p[0]) / d * v, (q[1] - p[1]) / d * v, (q[2] - p[2]) / d * v], size: [w, w], life: [l * 0.75, l], color, bright, alpha, stretch: (d * 0.95) / v });
     seg(size * 3.4, halo, 0.9, 0.75, life); seg(size * 1.5, core, 2, 0.9, life); seg(size * 0.8, 0xffffff, 5, 1, life);
     p = q;
   }

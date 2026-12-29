@@ -29,7 +29,7 @@ export function rollQuality(sim: Sim, boost: number): ItemQuality {
 }
 export function dropItem(sim: Sim, lv: number, q: ItemQuality, x: number, z: number, i: number, source?: string, slot?: ItemSlot): void { const it = rollItem(sim, lv, { quality: q, ...(source ? { source } : {}), ...(slot ? { slot } : {}) }); spawnDrop(sim, { kind: 'item', item: it, quality: it.quality, name: it.name }, x, z, i); if (it.legendary) { sim.count('legendary'); sim.hero.seen['leg:' + it.legendary] = true; } if (it.setPiece) sim.hero.seen['set:' + it.setPiece] = true; }
 /** 掉一颗寻常宝石：阶数随等级与秘境层数。 */
-export function dropGem(sim: Sim, lv: number, x: number, z: number, i: number): void { const g = sim.rng.pick([...DB.gems.values()]); const t = Math.min(6, Math.floor((lv - LOOT.gem.from) / 14) + Math.floor((sim.diff.layer - 1) / 6)); spawnDrop(sim, { kind: 'gem', key: `${g.id}:${t}`, amount: 1, name: g.tiers[t]! }, x, z, i); }
+export function dropGem(sim: Sim, lv: number, x: number, z: number, i: number): void { const g = sim.rng.pick([...DB.gems.values()]); const t = Math.max(0, Math.min(6, Math.floor((lv - LOOT.gem.from) / 14) + Math.floor((sim.diff.layer - 1) / 6))); spawnDrop(sim, { kind: 'gem', key: `${g.id}:${t}`, amount: 1, name: g.tiers[t]! }, x, z, i); }
 const lvK = (lv: number): number => 1 + lv / 12;
 /** 喷出 n 团余烬，总量 k×(1+等级/12)。 */
 export function dropEmber(sim: Sim, lv: number, k: number, n: number, x: number, z: number, i: number): void { const each = Math.max(1, Math.round((k * lvK(lv) * sim.diff.gold) / n)); for (let j = 0; j < n; j++) spawnDrop(sim, { kind: 'ember', amount: each, name: '余烬' }, x, z, i + j); }
