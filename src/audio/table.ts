@@ -152,8 +152,8 @@ export const STATUS: Rules = [
 export const VOICES = ['bandit_blade', 'weasel_spirit', 'mushroom_spirit', 'boar_brute', 'paper_doll', 'lantern_spirit', 'terracotta_guard', 'stone_guardian', 'ge_husk', 'heart_demon', 'boss_corpse_immortal'];
 const VOICE_SET: ReadonlySet<string> = new Set(VOICES);
 const VOICE_RULES: Rules = [
-  [/corpse|ge_xuan|^boss_/, 'boss_corpse_immortal'], [/ge_husk|husk|cicada/, 'ge_husk'], [/heart_|faceless|mirror|demon/, 'heart_demon'], [/bandit|papermaker|cultist|soldier/, 'bandit_blade'], [/terracotta|clay|puppet/, 'terracotta_guard'],
-  [/paper|doll|^ta_/, 'paper_doll'], [/lantern|ember|fire|ghost|wraith/, 'lantern_spirit'], [/mushroom|bamboo|tree|flower|vine/, 'mushroom_spirit'], [/stone|golem|colossus|giant|titan/, 'stone_guardian'],
+  [/corpse|ge_xuan|^boss_/, 'boss_corpse_immortal'], [/husk|cicada|moth|insect|spider|scorpion/, 'ge_husk'], [/heart_|faceless|mirror|demon/, 'heart_demon'], [/bandit|papermaker|cultist|soldier/, 'bandit_blade'], [/terracotta|clay|puppet/, 'terracotta_guard'],
+  [/paper|doll|^ta_/, 'paper_doll'], [/lantern|ember|fire|ghost|wraith/, 'lantern_spirit'], [/mushroom|bamboo|tree|flower|vine|lotus|koi|fish|crab|water/, 'mushroom_spirit'], [/stone|golem|colossus|giant|titan/, 'stone_guardian'],
   [/boar|ape|bear|ox|tiger|toad/, 'boar_brute'], [/weasel|fox|rat|bat|bird|crow|snake|swarm/, 'weasel_spirit'], [/./, 'bandit_blade'],
 ];
 /** 同族大个子压低嗓音。 */
