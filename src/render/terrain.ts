@@ -1,16 +1,23 @@
 import * as THREE from 'three';
 import type { AreaMap } from '../world';
+import { assets } from './assets';
 import { GLSL_NOISE, U } from './globals';
 
 /**
  * 地形材质库：每种地材是一段 GLSL，给定可平铺坐标 p(0..1)，返回 vec4(颜色, 高度) 并写 rough。
+ * 可用 tex 指定 manifest.textures 里的底图，glsl 里以 T（rgb+高度）取得。
  * 用 tn(p,频率)/tv(p,频率)/tv3 取可平铺噪声/细胞。新增地材=在 GROUND 加一项。
  */
-export const GROUND: Record<string, { scale: number; glsl: string }> = {
+export const GROUND: Record<string, { scale: number; glsl: string; tex?: string }> = {
   mud: { scale: 4.2, glsl: `float a = tn(p, 4.), b = tn(p + .37, 11.), c = tn(p + .71, 34.); float peb = 1. - smoothstep(.0, .42, tv(p, 15.)); peb *= step(.52, tn(p + .2, 7.)); float h = a * .5 + b * .28 + c * .16 + peb * .34; vec3 col = mix(vec3(.13, .105, .082), vec3(.30, .245, .185), a * .7 + c * .35); col = mix(col, vec3(.34, .32, .29) * (.7 + c * .5), peb * .75); col *= .72 + b * .5; rough = mix(.92, .7, 1. - h); return vec4(col, h);` },
-  cobble: { scale: 3.4, glsl: `vec2 q = p + (vec2(tn(p, 5.), tn(p + .5, 5.)) - .5) * .05; vec3 v = tv3(q, 10.); float gap = smoothstep(.04, .2 + tn(p + .6, 9.) * .16, v.y - v.x); float dome = 1. - smoothstep(0., .75, v.x); float n = tn(p, 40.), m = tn(p + .3, 14.); float h = gap * (.5 + dome * .32 + v.z * .22) + n * .08; vec3 col = mix(vec3(.17, .165, .16), vec3(.36, .335, .30), v.z * v.z) * (.68 + m * .5 + n * .18); col = mix(vec3(.09, .08, .065) * (.7 + n), col, gap); col = mix(col, vec3(.17, .2, .12), smoothstep(.55, .8, tn(p + .8, 6.)) * .55 * (1. - dome * .5)); rough = mix(.95, .68, gap); return vec4(col, h);` },
+  litter: { scale: 4.2, tex: 'ground_leaves', glsl: `float a = tn(p, 4.), b = tn(p + .37, 11.), c = tn(p + .71, 34.); float peb = (1. - smoothstep(0., .38, tv(p + .3, 20.))) * step(.58, tn(p + .2, 7.)); float h = a * .4 + b * .28 + c * .16 + peb * .3; vec3 col = mix(vec3(.115, .10, .085), vec3(.27, .235, .19), a * .7 + c * .35); col = mix(col, vec3(.31, .30, .28) * (.7 + c * .5), peb * .7); col *= .72 + b * .5; float l = smoothstep(.42, .62, tn(p + .11, 4.)); vec3 lf = T.rgb * 1.35; lf = mix(vec3(dot(lf, vec3(.33))), lf, .7); col = mix(col, lf, l); h = mix(h, .2 + T.a * .7, l * .8); rough = mix(.92, .7, 1. - h); return vec4(col, h);` },
+  cobble: { scale: 3.4, glsl: `vec2 q = p + (vec2(tn(p, 5.), tn(p + .5, 5.)) - .5) * .05; vec3 v = tv3(q, 19.); float bury = smoothstep(.34, .56, tn(p + .81, 5.) * .75 + v.z * .25); float gap = smoothstep(.0, .3 + tn(p + .6, 9.) * .2, v.y - v.x) * mix(.25, 1., bury); float dome = 1. - smoothstep(0., .75, v.x); float n = tn(p, 40.), m = tn(p + .3, 14.); float h = .16 + gap * (.3 + dome * .22 + v.z * .22) + n * .1; vec3 col = mix(vec3(.20, .19, .175), vec3(.33, .31, .28), v.z * v.z) * (.68 + m * .5 + n * .18); col = mix(vec3(.17, .155, .13) * (.7 + n * .6), col, gap); col = mix(col, vec3(.17, .2, .12), smoothstep(.55, .8, tn(p + .8, 6.)) * .55 * (1. - dome * .5)); rough = mix(.95, .68, gap); return vec4(col, h);` },
   slab: { scale: 4.0, glsl: `vec2 g = p * vec2(4., 6.); g.x += mod(floor(g.y), 2.) * .5; vec2 id = floor(g), f = fract(g); float e = min(min(f.x, 1. - f.x) * 1.5, min(f.y, 1. - f.y)); float r = hash2(mod(id, vec2(4., 6.))); float gap = smoothstep(.02, .07, e + (tn(p, 22.) - .5) * .05); float n = tn(p, 30.), m = tn(p + .4, 9.); float crack = smoothstep(.86, .95, 1. - abs(tn(p + r, 7.) * 2. - 1.)) * step(.5, r); float h = gap * (.6 + r * .2 + m * .12) - crack * .3 + n * .06; vec3 col = mix(vec3(.27, .265, .26), vec3(.40, .385, .36), r) * (.66 + m * .5 + n * .2) * (1. - crack * .5); col = mix(vec3(.08, .075, .07), col, gap); rough = mix(.95, .6, gap); return vec4(col, h);` },
-  grass: { scale: 3.6, glsl: `float a = tn(p, 6.), b = tn(p + .3, 18.), c = tn(p + .6, 60.); float s = tn(p + .15, 44.); float h = a * .35 + b * .3 + s * .35; vec3 col = mix(vec3(.085, .10, .06), vec3(.24, .26, .13), b * .6 + s * .5); col = mix(col, vec3(.30, .25, .14), smoothstep(.5, .85, a) * .6); col *= .65 + c * .6; rough = .95; return vec4(col, h);` },
+  grass: { scale: 4.0, tex: 'ground_grass', glsl: `float a = tn(p, 5.), c = tn(p + .6, 50.); rough = .95; return vec4(T.rgb * (1.05 + a * .5 + c * .25), T.a);` },
+  gravel: { scale: 4.0, tex: 'ground_gravel', glsl: `rough = .88; return vec4(T.rgb * 1.4, T.a);` },
+  flagstone: { scale: 4.0, tex: 'ground_slab', glsl: `rough = .8; return vec4(T.rgb * 1.3, T.a);` },
+  scorched: { scale: 4.0, tex: 'ground_scorched', glsl: `rough = .9; return vec4(T.rgb * 1.4, T.a);` },
+  leafbed: { scale: 4.0, tex: 'ground_leaves', glsl: `rough = .9; return vec4(T.rgb * 1.4, T.a);` },
   rock: { scale: 6.0, glsl: `float a = tn(p, 3.), b = 1. - abs(tn(p + .2, 7.) * 2. - 1.), c = tn(p + .5, 26.); vec3 v = tv3(p, 4.); float h = a * .4 + b * .35 + c * .12 + (v.y - v.x) * .25; vec3 col = mix(vec3(.15, .155, .165), vec3(.36, .355, .345), a * .5 + b * .5) * (.62 + c * .6); col = mix(col, vec3(.15, .18, .11), smoothstep(.55, .75, tn(p + .9, 5.)) * .6); rough = .82; return vec4(col, h);` },
   snow: { scale: 5.0, glsl: `float a = tn(p, 3.), b = tn(p + .3, 12.), c = tn(p + .7, 60.); float h = a * .6 + b * .3 + c * .06; vec3 col = mix(vec3(.55, .62, .72), vec3(.86, .89, .93), a * .6 + b * .4) * (.92 + c * .12); rough = .75; return vec4(col, h);` },
   ash: { scale: 4.5, glsl: `float a = tn(p, 5.), b = tn(p + .3, 17.), c = tn(p + .6, 50.); float peb = 1. - smoothstep(0., .4, tv(p, 18.)); peb *= step(.6, tn(p + .1, 9.)); float h = a * .45 + b * .3 + peb * .3; vec3 col = mix(vec3(.10, .095, .095), vec3(.27, .255, .245), a * .5 + b * .5) * (.7 + c * .55); col = mix(col, vec3(.07), peb * .7); rough = .96; return vec4(col, h);` },
@@ -32,12 +39,16 @@ function bakeGround(r: THREE.WebGLRenderer, ids: string[]): NonNullable<typeof b
   const mk = () => { const t = new THREE.WebGLArrayRenderTarget(S, S, 4, { depthBuffer: false }); t.texture.generateMipmaps = true; t.texture.minFilter = THREE.LinearMipmapLinearFilter; t.texture.magFilter = THREE.LinearFilter; t.texture.wrapS = t.texture.wrapT = THREE.RepeatWrapping; t.texture.anisotropy = 4; return t; }; const col = mk(), nrm = mk();
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; scene.add(quad); const prev = r.getRenderTarget();
   ids.forEach((id, i) => {
-    const g = GROUND[id]; if (!g) throw new Error(`未知地材 ${id}`); const fn = `${LIB}\nvec4 m(vec2 p, out float rough){ ${g.glsl} }`;
-    const run = (body: string, rt: THREE.WebGLArrayRenderTarget) => { const mat = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `varying vec2 vUv; ${fn}\nvoid main(){ ${body} }`, depthTest: false, depthWrite: false, blending: THREE.NoBlending }); quad.material = mat; r.setRenderTarget(rt, i); r.render(scene, cam); mat.dispose(); };
+    const g = GROUND[id]; if (!g) throw new Error(`未知地材 ${id}`); const fn = `${LIB}\nuniform sampler2D tx; vec4 m(vec2 p, out float rough){ vec4 T = textureGrad(tx, p, vec2(.001, 0.), vec2(0., .001)); ${g.glsl} }`; const tx = g.tex ? texCache.get(g.tex) ?? null : null;
+    const run = (body: string, rt: THREE.WebGLArrayRenderTarget) => { const mat = new THREE.ShaderMaterial({ uniforms: { tx: { value: tx } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `varying vec2 vUv; ${fn}\nvoid main(){ ${body} }`, depthTest: false, depthWrite: false, blending: THREE.NoBlending }); quad.material = mat; r.setRenderTarget(rt, i); r.render(scene, cam); mat.dispose(); };
     run('float ro; vec4 c = m(vUv, ro); gl_FragColor = vec4(c.rgb, clamp(c.a, 0., 1.));', col); run(`float ro, x; float e = 1. / ${S}.; float h = m(vUv, ro).a, hx = m(vUv + vec2(e, 0.), x).a, hy = m(vUv + vec2(0., e), x).a; vec2 n = clamp(vec2(h - hx, h - hy) * 7., -1., 1.); gl_FragColor = vec4(n * .5 + .5, ro, 1.);`, nrm);
   });
   r.setRenderTarget(prev); quad.geometry.dispose(); return (bakeCache = { key, col, nrm });
 }
+
+const texCache = new Map<string, THREE.Texture | null>();
+/** 进区前预载该主题用到的底图。 */
+export async function loadGround(ids: string[]): Promise<void> { await Promise.all(ids.map(async (i) => { const t = GROUND[i]?.tex; if (t && !texCache.has(t)) texCache.set(t, await assets.texture(t)); })); }
 
 export class Terrain {
   readonly group = new THREE.Group(); private heightTex: THREE.DataTexture; private mat: THREE.MeshStandardMaterial; private geos: THREE.BufferGeometry[] = [];
@@ -61,7 +72,7 @@ export class Terrain {
         vec3 gN; float gR; float gPud;
         vec2 ripple(vec2 p){ vec2 o = vec2(0.); for (int i = 0; i < 2; i++) { float s = float(i); vec2 q = p * (1.7 + s * .9) + s * 7.3; vec2 id = floor(q), f = fract(q) - .5; float h = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5); vec2 c = (vec2(h, fract(h * 17.3)) - .5) * .5; float t = fract(uTime * (.9 + h * .5) + h * 9.); vec2 d = f - c; float l = length(d); float w = sin((l - t * .42) * 46.) * smoothstep(.09, 0., abs(l - t * .42)) * (1. - t); o += d / (l + .001) * w; } return o; }`)
         .replace('#include <map_fragment>', /* glsl */ `
-        vec2 wp = vW.xz; float mac = nz(wp * .013), mac2 = nz(wp * .041 + .3); vec4 w = vec4(0., vPaint.x, vPaint.y, vPaint.z); float brk = smoothstep(.36, .62, nz(wp * .055 + .17) * .65 + nz(wp * .19) * .35); w.y *= mix(.5, 1., brk) * step(.02, w.y); w.x = max(0., 1. - w.y - w.z);
+        vec2 wp = vW.xz; float mac = nz(wp * .013), mac2 = nz(wp * .041 + .3); vec4 w = vec4(0., vPaint.x, vPaint.y, vPaint.z); float brk = nz(wp * .037 + .17) * .6 + nz(wp * .16) * .4; w.y = smoothstep(.62, 1.12, w.y + (brk - .5) * 1.3) * smoothstep(.32, .55, brk); w.x = max(0., 1. - w.y - w.z);
         // 陡坡岩石改用侧面投影，避免拉丝
         float steep = smoothstep(.82, .6, normalize(vWN).y); vec2 side = vec2(wp.x * .72 + wp.y * .72, vW.y * 1.1);
         vec2 u0 = wp * gScale.x, u1 = wp * gScale.y, u2 = wp * gScale.z, u3 = mix(wp, side, step(.5, steep)) * gScale.w;
@@ -69,11 +80,11 @@ export class Terrain {
         // 高度混合：高处的材质先露头
         vec4 hh = vec4(c0.a, c1.a + .08, c2.a, c3.a) + w * 1.6; hh *= step(.004, w); float mx = max(max(hh.x, hh.y), max(hh.z, hh.w)) - .22; vec4 b = max(hh - mx, 0.); b /= dot(b, vec4(1.));
         vec3 alb = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w; vec3 n0 = texture(gNrm, vec3(u0, 0.)).xyz * b.x + texture(gNrm, vec3(u1, 1.)).xyz * b.y + texture(gNrm, vec3(u2, 2.)).xyz * b.z + texture(gNrm, vec3(u3, 3.)).xyz * b.w; float gh = c0.a * b.x + c1.a * b.y + c2.a * b.z + c3.a * b.w;
-        alb = pow(alb, vec3(2.2)) * 1.5; alb *= .62 + mac * .55 + mac2 * .3; alb *= mix(.55, 1.12, smoothstep(.1, .75, gh)); gN = vec3((n0.xy - .5) * 2.4, 0.); gR = n0.z;
+        alb = pow(alb, vec3(2.2)) * 1.5; alb *= mix(.5, 1.28, smoothstep(.22, .78, mac * .65 + mac2 * .35)); alb = mix(alb, alb * vec3(.86, .97, 1.08), smoothstep(.4, .7, mac2)); alb *= mix(.68, 1.1, smoothstep(.1, .75, gh)); gN = vec3((n0.xy - .5) * 2.4, 0.); gR = n0.z;
         // 湿润与水洼
-        float damp = uWet * smoothstep(.25, .8, mac2 + .25); gPud = uWet * smoothstep(.5, .72, vPaint.w * .9 + mac2 * .35 - gh * .42) * smoothstep(.93, .985, normalize(vWN).y); alb *= mix(1., .58, damp); gR = mix(gR, gR * .55, damp); alb = mix(alb, alb * .3, gPud); gR = mix(gR, .06, gPud); gN *= 1. - gPud * .95; if (uRain > 0. && gPud > .1) gN.xy += ripple(wp) * .35 * gPud * uRain;
+        float damp = uWet * smoothstep(.25, .8, mac2 + .25); gPud = uWet * smoothstep(.56, .8, vPaint.w * .8 + mac2 * .42 - gh * .5) * smoothstep(.93, .985, normalize(vWN).y); alb *= mix(1., .58, damp); gR = mix(gR, gR * .55, damp); alb = mix(alb, alb * .3, gPud); gR = mix(gR, .06, gPud); gN *= 1. - gPud * .95; if (uRain > 0. && gPud > .1) gN.xy += ripple(wp) * .35 * gPud * uRain;
         diffuseColor.rgb = alb;`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR, .05, 1.);').replace('#include <normal_fragment_maps>', '{ vec3 wn = normalize(vWN); vec3 t = normalize(vec3(wn.y, -wn.x, 0.)); vec3 bt = cross(t, wn); vec3 wN = normalize(wn + t * gN.x + bt * gN.y); normal = normalize((viewMatrix * vec4(wN, 0.)).xyz); }');
+        .replace('#include <emissivemap_fragment>', '{ vec3 vd = normalize(vViewPosition); vec3 rf = (viewMatrix * vec4(0., 1., 0., 0.)).xyz; float fr = pow(1. - clamp(dot(vd, normal), 0., 1.), 2.); totalEmissiveRadiance += vec3(.05, .08, .105) * gPud * (.1 + fr * 1.9) * (.1 + nz(wp * .09 + normal.xy * .6 + rf.xy * .1) * 1.5); }').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR, .05, 1.);').replace('#include <normal_fragment_maps>', '{ vec3 wn = normalize(vWN); vec3 t = normalize(vec3(wn.y, -wn.x, 0.)); vec3 bt = cross(t, wn); vec3 wN = normalize(wn + t * gN.x + bt * gN.y); normal = normalize((viewMatrix * vec4(wN, 0.)).xyz); }');
     }; m.customProgramCacheKey = () => 'terrain'; return m;
   }
   dispose(): void { this.group.removeFromParent(); for (const g of this.geos) g.dispose(); this.mat.dispose(); this.heightTex.dispose(); }

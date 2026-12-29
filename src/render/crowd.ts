@@ -8,7 +8,7 @@ import { GLSL_NOISE, U } from './globals';
  */
 export const ANIM_FPS = 30;
 export interface BakedClip { start: number; frames: number; info: ClipInfo }
-interface Prim { mesh: THREE.InstancedMesh; }
+interface Prim { mesh: THREE.InstancedMesh; line: THREE.InstancedMesh }
 const HEAD = /* glsl */ `
 attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec4 iAnim; attribute vec4 iFx; attribute vec4 iTint; uniform sampler2D uBones; uniform float uBoneW;
 varying vec4 vFx; varying vec4 vTint; varying vec3 vLocal;
@@ -26,7 +26,7 @@ export const FX_FRAG = /* glsl */ `
 
 export class Crowd {
   readonly clips = new Map<string, BakedClip>(); readonly group = new THREE.Group(); private prims: Prim[] = []; private boneTex!: THREE.DataTexture;
-  private iAnim!: THREE.InstancedBufferAttribute; private iFx!: THREE.InstancedBufferAttribute; private iTint!: THREE.InstancedBufferAttribute; private mat!: THREE.InstancedBufferAttribute; count = 0; readonly height: number;
+  private iAnim!: THREE.InstancedBufferAttribute; private iFx!: THREE.InstancedBufferAttribute; private iTint!: THREE.InstancedBufferAttribute; private mat!: THREE.InstancedBufferAttribute; count = 0; private lined = false; readonly height: number;
   constructor(readonly model: Model, private cap = 80) { this.height = model.info.height ?? 1.8; this.bake(); }
   private bake(): void {
     const root = this.model.scene; root.updateMatrixWorld(true); const skinned: THREE.SkinnedMesh[] = [], rigid: THREE.Mesh[] = []; root.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) skinned.push(m); else if ((o as THREE.Mesh).isMesh) rigid.push(o as THREE.Mesh); });
@@ -39,27 +39,29 @@ export class Crowd {
     if (list.length) for (const [n, c] of list) { const b = this.clips.get(n)!; const a = mixer.clipAction(c.clip); a.reset().setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); for (let f = 0; f < b.frames; f++) { a.time = Math.min(c.info.duration, f / ANIM_FPS); mixer.update(0); snap(b.start + f); } a.stop(); } else snap(0);
     this.boneTex = new THREE.DataTexture(data, W, frames, THREE.RGBAFormat, THREE.FloatType); this.boneTex.needsUpdate = true;
     const n = this.cap; const dyn = (s: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); a.setUsage(THREE.DynamicDrawUsage); return a; }; this.iAnim = dyn(4); this.iFx = dyn(4); this.iTint = dyn(4); this.mat = dyn(16);
-    const add = (src: THREE.Mesh, fix: (g: THREE.BufferGeometry) => void) => { const g = src.geometry.clone(); fix(g); g.setAttribute('iAnim', this.iAnim); g.setAttribute('iFx', this.iFx); g.setAttribute('iTint', this.iTint); const mat = this.patch((Array.isArray(src.material) ? src.material[0]! : src.material) as THREE.MeshStandardMaterial); const im = new THREE.InstancedMesh(g, mat, n); im.instanceMatrix = this.mat; im.customDepthMaterial = this.depth(mat); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; this.prims.push({ mesh: im }); this.group.add(im); };
+    const add = (src: THREE.Mesh, fix: (g: THREE.BufferGeometry) => void) => { const g = src.geometry.clone(); fix(g); g.setAttribute('iAnim', this.iAnim); g.setAttribute('iFx', this.iFx); g.setAttribute('iTint', this.iTint); const mat = this.patch((Array.isArray(src.material) ? src.material[0]! : src.material) as THREE.MeshStandardMaterial); const im = new THREE.InstancedMesh(g, mat, n); im.instanceMatrix = this.mat; im.customDepthMaterial = this.depth(mat); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; const ln = new THREE.InstancedMesh(g, this.outline(), n); ln.instanceMatrix = this.mat; ln.frustumCulled = false; ln.count = 0; ln.visible = false; ln.renderOrder = 1; this.prims.push({ mesh: im, line: ln }); this.group.add(im, ln); };
     skinned.forEach((s, i) => add(s, (g) => { const si = g.attributes.skinIndex!, mp = maps[i]!, o = new Uint16Array(si.count * 4); for (let k = 0; k < si.count; k++) for (let c = 0; c < 4; c++) o[k * 4 + c] = mp[si.getComponent(k, c)] ?? 0; g.setAttribute('skinIndex', new THREE.BufferAttribute(o, 4)); }));
     rigid.forEach((r, i) => add(r, (g) => { const c = g.attributes.position!.count, si = new Uint16Array(c * 4), sw = new Float32Array(c * 4); for (let k = 0; k < c; k++) { si[k * 4] = rid[i]!; sw[k * 4] = 1; } g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }));
   }
   private patch(src: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
     const m = src.clone(); m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uBones: { value: this.boneTex }, uNoise: U.uNoise, uRim: U.uRim }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <skinnormal_vertex>', 'mat4 cp = crowdPose(); objectNormal = mat3(cp) * objectNormal;\n#ifdef USE_TANGENT\nobjectTangent = mat3(cp) * objectTangent;\n#endif').replace('#include <skinning_vertex>', 'vLocal = transformed; transformed = (cp * vec4(transformed, 1.)).xyz; vFx = iFx; vTint = iTint;');
+      Object.assign(s.uniforms, { uBones: { value: this.boneTex }, uNoise: U.uNoise, uRim: U.uRim }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <skinnormal_vertex>', 'mat4 cp = crowdPose(); objectNormal = mat3(cp) * objectNormal;\n#ifdef USE_TANGENT\nobjectTangent = mat3(cp) * objectTangent;\n#endif').replace('#include <skinning_vertex>', 'vLocal = transformed; transformed = (cp * vec4(transformed, 1.)).xyz; vFx = iFx; vTint = vec4(iTint.rgb, mod(iTint.a, 2.));');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FX_FRAG_HEAD).replace('#include <map_fragment>', DISSOLVE + '\n#include <map_fragment>').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + FX_FRAG);
     }; m.customProgramCacheKey = () => 'crowd'; return m;
   }
+  /** 描边：背面外扩，只画 iTint.a ≥ 2 的实例。 */
+  private outline(): THREE.ShaderMaterial { return new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uBones: { value: this.boneTex } }, vertexShader: `${HEAD} void main(){ if (iTint.a < 2.) { gl_Position = vec4(2., 2., 2., 1.); return; } mat4 cp = crowdPose(); vec4 p = modelViewMatrix * instanceMatrix * cp * vec4(position, 1.); vec3 n = normalize((modelViewMatrix * instanceMatrix * vec4(mat3(cp) * normal, 0.)).xyz); p.xy += n.xy * .034; p.z -= .05; gl_Position = projectionMatrix * p; }`, fragmentShader: 'void main(){ gl_FragColor = vec4(1.5, .42, .2, 1.); }' }); }
   private depth(src: THREE.MeshStandardMaterial): THREE.MeshDepthMaterial {
     const m = new THREE.MeshDepthMaterial(); m.side = src.side; if (src.alphaTest > 0 && src.map) { m.map = src.map; m.alphaTest = src.alphaTest; }
     m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uBones: { value: this.boneTex }, uNoise: U.uNoise }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <skinning_vertex>', 'vLocal = transformed; transformed = (crowdPose() * vec4(transformed, 1.)).xyz; vFx = iFx; vTint = iTint;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vFx; varying vec4 vTint; varying vec3 vLocal;' + GLSL_NOISE).replace('#include <map_fragment>', DISSOLVE + '\n#include <map_fragment>'); }; m.customProgramCacheKey = () => 'crowdDepth'; return m;
   }
-  begin(): void { this.count = 0; }
+  begin(): void { this.count = 0; this.lined = false; }
   /** 剪辑时间 → 帧号 */
   frame(clip: BakedClip, t: number): number { const f = t * ANIM_FPS; const last = clip.frames - 1; return clip.start + (clip.info.loop ? ((f % last) + last) % last : Math.min(last, Math.max(0, f))); }
-  push(m: THREE.Matrix4, frame: number, old: number, blend: number, flash: number, dissolve: number, rim: number, seed: number, tint: THREE.Color | null, ta: number): void {
-    if (this.count >= this.cap) return; const i = this.count++; m.toArray(this.mat.array, i * 16); const a = this.iAnim.array, f = this.iFx.array, t = this.iTint.array, k = i * 4; a[k] = frame; a[k + 1] = Math.floor(frame) + 1; a[k + 2] = Math.floor(old); a[k + 3] = blend; f[k] = flash; f[k + 1] = dissolve; f[k + 2] = rim; f[k + 3] = seed; t[k] = tint?.r ?? 0; t[k + 1] = tint?.g ?? 0; t[k + 2] = tint?.b ?? 0; t[k + 3] = ta;
+  push(m: THREE.Matrix4, frame: number, old: number, blend: number, flash: number, dissolve: number, rim: number, seed: number, tint: THREE.Color | null, ta: number, outline = false): void {
+    if (this.count >= this.cap) return; const i = this.count++; m.toArray(this.mat.array, i * 16); const a = this.iAnim.array, f = this.iFx.array, t = this.iTint.array, k = i * 4; a[k] = frame; a[k + 1] = Math.floor(frame) + 1; a[k + 2] = Math.floor(old); a[k + 3] = blend; f[k] = flash; f[k + 1] = dissolve; f[k + 2] = rim; f[k + 3] = seed; t[k] = tint?.r ?? 0; t[k + 1] = tint?.g ?? 0; t[k + 2] = tint?.b ?? 0; t[k + 3] = outline ? ta + 2 : ta; if (outline) this.lined = true;
   }
-  end(): void { for (const p of this.prims) { p.mesh.count = this.count; p.mesh.visible = this.count > 0; } for (const a of [this.mat, this.iAnim, this.iFx, this.iTint]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.count * a.itemSize); a.needsUpdate = true; } }
+  end(): void { for (const p of this.prims) { p.mesh.count = this.count; p.mesh.visible = this.count > 0; p.line.count = this.count; p.line.visible = this.lined; } for (const a of [this.mat, this.iAnim, this.iFx, this.iTint]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.count * a.itemSize); a.needsUpdate = true; } }
   get full(): boolean { return this.count >= this.cap; }
-  dispose(): void { this.group.removeFromParent(); this.boneTex.dispose(); for (const p of this.prims) { p.mesh.geometry.dispose(); (p.mesh.material as THREE.Material).dispose(); p.mesh.customDepthMaterial?.dispose(); p.mesh.dispose(); } }
+  dispose(): void { this.group.removeFromParent(); this.boneTex.dispose(); for (const p of this.prims) { p.mesh.geometry.dispose(); (p.mesh.material as THREE.Material).dispose(); p.mesh.customDepthMaterial?.dispose(); p.mesh.dispose(); (p.line.material as THREE.Material).dispose(); p.line.dispose(); } }
 }

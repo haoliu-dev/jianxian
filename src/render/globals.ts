@@ -14,12 +14,18 @@ export const U = {
   uRain: { value: 0 },
   uNoise: { value: null as THREE.Texture | null },
   uRim: { value: new THREE.Color(0x6f93b8) },
+  /** 主角屏幕胶囊：脚底 xy、头顶 xy（像素） */
+  uHS: { value: new THREE.Vector4(-1e4, 0, -1e4, 100) },
   uFlashLight: { value: 0 },
 };
 /** 顶点着色器里按世界 xz 取地形高度，使贴地特效自动贴合起伏。 */
 export const GLSL_HEIGHT = /* glsl */ `
 uniform sampler2D uHeightTex; uniform vec4 uHeightXf;
 float groundY(vec2 p){ return texture2D(uHeightTex, (p + uHeightXf.xy) * uHeightXf.zw).r; }`;
+/** 特效在主角身形处让开，保证主角任何时刻可辨。片元里乘到 rgb 与 a 上。 */
+export const GLSL_CLEAR = /* glsl */ `
+uniform vec4 uHS;
+float heroClear(){ vec2 d = uHS.zw - uHS.xy, q = gl_FragCoord.xy - uHS.xy; float L = max(dot(d, d), 1.); float t = clamp(dot(q, d) / L, .08, .92); return mix(.12, 1., smoothstep(.2, .62, length(q - d * t) / sqrt(L))); }`;
 export const GLSL_NOISE = /* glsl */ `
 uniform sampler2D uNoise;
 float nz(vec2 p){ return texture2D(uNoise, p).r; }

@@ -7,11 +7,13 @@ export interface Model { id: string; info: ModelInfo; scene: THREE.Group; clips:
 
 /** 资产清单 + GLB 缓存。清单里没有的模型返回 null，调用方换占位体。 */
 class Assets {
-  private manifest: { models: Record<string, ModelInfo> } = { models: {} }; private cache = new Map<string, Promise<Model | null>>(); private loader = new GLTFLoader();
+  private manifest: { models: Record<string, ModelInfo>; textures?: Record<string, { col: string }> } = { models: {} }; private cache = new Map<string, Promise<Model | null>>(); private loader = new GLTFLoader();
   readonly base = import.meta.env.BASE_URL + 'assets/'; loaded = 0; total = 0;
   async init(): Promise<void> { try { const r = await fetch(this.base + 'manifest.json', { cache: 'no-cache' }); if (r.ok) this.manifest = { models: {}, ...((await r.json()) as object) }; } catch { /* 无清单时全部用占位体 */ } }
   has(id: string): boolean { return id in this.manifest.models; }
   info(id: string): ModelInfo | undefined { return this.manifest.models[id]; }
+  /** 地表贴图（manifest.textures），原始数值不做色彩转换。 */
+  async texture(id: string): Promise<THREE.Texture | null> { const t = this.manifest.textures?.[id]; if (!t) return null; try { const x = await new THREE.TextureLoader().loadAsync(this.base + t.col); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.premultiplyAlpha = false; return x; } catch (e) { console.warn(`[assets] 贴图 ${id} 加载失败`, e); return null; } }
   model(id: string): Promise<Model | null> {
     let p = this.cache.get(id); if (p) return p; const info = this.manifest.models[id]; if (!info) return Promise.resolve(null); this.total++;
     p = this.loader.loadAsync(this.base + info.file).then((g): Model => { this.loaded++; const clips = new Map<string, { clip: THREE.AnimationClip; info: ClipInfo }>(); for (const c of g.animations) { const ci = info.clips?.find((x) => x.name === c.name); clips.set(c.name, { clip: c, info: ci ?? { name: c.name, duration: c.duration, loop: /idle|run|channel|stun/.test(c.name), events: {} } }); } return { id, info, scene: g.scene, clips }; }).catch((e: unknown) => { console.warn(`[assets] ${id} 加载失败，使用占位体`, e); return null; });

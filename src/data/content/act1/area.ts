@@ -4,9 +4,9 @@ export default defineContent({
   areas: [{
     id: 'qingming_road', name: '青冥山道', subtitle: '夜雨 · 荒田 · 无主之坟', act: 1, kind: 'field', level: [1, 6],
     theme: {
-      ground: ['mud', 'cobble', 'grass', 'rock'], sun: { color: 0x9db8dc, intensity: 1.9, azimuth: -0.75, elevation: 0.85 }, hemi: { sky: 0x4a6078, ground: 0x1e1a14, intensity: 0.85 }, heroLight: { color: 0xffc890, intensity: 14, radius: 11 },
-      fog: { color: 0x16222c, high: 0x2a3c4a, density: 0.02, height: 2.2, start: 12, mist: 0.55 }, grade: { tint: 0xd6e6f0, shadow: 0x0c1a24, saturation: 0.92, contrast: 1.08, exposure: 1.1, vignette: 0.42 },
-      weather: 'rain', weatherIntensity: 0.75, wetness: 0.8, wind: 0.8, grass: { density: 1, color: 0x4a5638, color2: 0x8a7a4a, height: 0.55 }, edge: 'hill', relief: 0.45, backdrop: 'mountains',
+      ground: ['litter', 'cobble', 'grass', 'rock'], sun: { color: 0x9db8dc, intensity: 1.9, azimuth: -0.75, elevation: 0.85 }, hemi: { sky: 0x4a6078, ground: 0x1e1a14, intensity: 0.85 }, heroLight: { color: 0xffc890, intensity: 30, radius: 14 },
+      fog: { color: 0x16222c, high: 0x2a3c4a, density: 0.02, height: 2.2, start: 12, mist: 0.55 }, grade: { tint: 0xd6e6f0, shadow: 0x0c1a24, saturation: 0.92, contrast: 1.08, exposure: 1.22, vignette: 0.42 },
+      weather: 'rain', weatherIntensity: 0.75, wetness: 0.8, wind: 0.8, grass: { density: 1, color: 0x36423a, color2: 0x6c684e, height: 0.62 }, edge: 'hill', relief: 0.45, backdrop: 'mountains',
     },
     layout: { generator: 'mountain_path', size: [190, 230], params: { turns: 6, width: 7, clearings: 6, branches: 4, gate: 'gate', landmark: 'shrine_ruin,well,cart', lantern: 'lantern' } },
     props: [
