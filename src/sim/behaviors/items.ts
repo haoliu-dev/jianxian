@@ -8,9 +8,9 @@ import { skillDef } from '../hero';
 import type { Behavior } from './index';
 
 /** 回放一个技能的出手效果（不占动作、不再触发「击中」类效果）。位移类剥除，跃击直接取落地效果。 */
-export function echoSkill(sim: Sim, c: Ctx, s: SkillDef, stage: number, mult: number, from: { x: number; z: number }, aim: { x: number; z: number }, wait: number): void {
+export function echoSkill(sim: Sim, c: Ctx, s: SkillDef, stage: number, mult: number, from: { x: number; z: number }, aim: { x: number; z: number }, wait: number, lean = false): void {
   const g = s.stages[stage] ?? s.stages[0]!; const dir = hyp(aim.x - from.x, aim.z - from.z) > 0.15 ? dirOf(aim.x - from.x, aim.z - from.z) : c.dir;
-  const run = (l: readonly Effect[], x: number, z: number): void => { const cc: Ctx = { ...c, skill: s.id, tags: s.tags, x, z, dir, aimX: aim.x, aimZ: aim.z, mult, size: 1, depth: 1, gain: 0, gained: { n: 0 } }; const plain: Effect[] = []; for (const e of l) { if (e.kind === 'leap') sim.after(e.time, () => { if (!c.src.dead) run((e.onLand ?? []).map(origin), aim.x, aim.z); }); else if (e.kind !== 'dash' && e.kind !== 'blink' && e.kind !== 'cooldown' && e.kind !== 'resource' && e.kind !== 'call') plain.push(origin(e)); } runEffects(sim, plain, cc); };
+  const run = (l: readonly Effect[], x: number, z: number): void => { const cc: Ctx = { ...c, skill: s.id, tags: s.tags, x, z, dir, aimX: aim.x, aimZ: aim.z, mult, size: 1, depth: 1, gain: 0, gained: { n: 0 } }; const plain: Effect[] = []; for (const e of l) { if (lean && e.delay) continue; if (e.kind === 'leap') sim.after(e.time, () => { if (!c.src.dead) run((e.onLand ?? []).map(origin), aim.x, aim.z); }); else if (e.kind !== 'dash' && e.kind !== 'blink' && e.kind !== 'cooldown' && e.kind !== 'resource' && e.kind !== 'call') plain.push(origin(e)); } runEffects(sim, plain, cc); };
   for (const t of g.timeline) sim.after(wait + t.at, () => { if (!c.src.dead) run(t.do, from.x, from.z); }); if (g.channel) for (let i = 1; i <= 5; i++) sim.after(wait + i * g.channel.interval, () => { if (!c.src.dead) run(g.channel!.do, from.x, from.z); });
 }
 /** 「自身」锚点改为残影所在处。 */
@@ -20,7 +20,7 @@ const thornsOf = (c: Ctx): number => c.src.stats.get('thorns');
 /** 装备专用行为。参数由仙器 roll 填入。 */
 export const behaviors: Record<string, Behavior> = {
   /** 重现刚施放的技能。mult 伤害比例, wait 延迟, n 次数, gap 间隔 */
-  it_echo(sim, c, a) { const r = c.src.action; if (!r?.skill) return; const aim = { x: c.aimX, z: c.aimZ }, from = { x: c.src.x, z: c.src.z }; for (let i = 0; i < Number(a.n ?? 1); i++) echoSkill(sim, c, r.skill, r.stage, Number(a.mult), from, aim, Number(a.wait ?? 0.25) + i * Number(a.gap ?? 0.4)); },
+  it_echo(sim, c, a) { const r = c.src.action; if (!r?.skill) return; const aim = { x: c.aimX, z: c.aimZ }, from = { x: c.src.x, z: c.src.z }; for (let i = 0; i < Number(a.n ?? 1); i++) echoSkill(sim, c, r.skill, r.stage, Number(a.mult), from, aim, Number(a.wait ?? 0.25) + i * Number(a.gap ?? 0.4), !!a.lean); },
   /** 在原点处替主角施放某技能槽当前的技能 */
   it_echo_slot(sim, c, a) { const l = sim.hero.slots[Number(a.slot)]; if (!l) return; const s = skillDef(sim, l.skill), t = sim.nearestEnemy(c.src, c.x, c.z, 12); if (!t) return; echoSkill(sim, c, s, 0, Number(a.mult), { x: c.x, z: c.z }, { x: t.x, z: t.z }, 0.1); },
   /** 挂一个显示用状态，并按 roll 给属性：stat += value × 层数 */

@@ -75,17 +75,17 @@
 
 | 流派 | 群体(6靶) | 相对均值 | 单体 | 群体伤害构成 |
 |---|---|---|---|---|
-| 万剑凌霄 | 3.65M/秒 | 0.77 | 1.46M/秒 | sw_rain 36%、sw_array 22%、set:set_lingxiao:6 19%、sw_wheel 9%、sw_heaven 5% |
-| 断岳一剑 | 6.23M/秒 | 1.31 | 1.38M/秒 | sw_focus 45%、sw_heaven 41%、sw_dash 4%、sw_wave 4%、sw_array 3% |
-| 剑气回响 | 3.23M/秒 | 0.68 | 0.68M/秒 | sw_wave 51%、sw_array 13%、sw_heaven 10%、gear:L:leg_yinguo 7%、sw_wheel 5% |
-| 荧惑焚身 | 4.93M/秒 | 1.04 | 0.64M/秒 | sw_rain 31%、gear:L:leg_yinghuo 26%、sw_dash 9%、codex:leg_yinguo 9%、sw_heaven 8% |
-| 五雷天师 | 7.10M/秒 | 1.49 | 0.84M/秒 | ta_chain 51%、set:set_leibu:6 31%、ta_storm 10%、gear:L:leg_yinlei 4%、ta_seal 4% |
-| 纸人成军 | 5.07M/秒 | 1.06 | 0.74M/秒 | ta_fire 63%、ta_seal 23%、ta_chain 5%、ta_storm 4%、codex:leg_lihuo 2% |
-| 玄冰碎玉 | 4.22M/秒 | 0.89 | 0.72M/秒 | gear:L:leg_yinlei 18%、gear:L:leg_zhenhun 18%、gear:L:leg_xuanbing 15%、ta_frost 15%、ta_seal 10% |
-| 焚天野火 | 3.90M/秒 | 0.82 | 0.59M/秒 | ta_rain 26%、gear:L:leg_lihuo 22%、ta_chain 17%、ta_seal 12%、ta_fire 7% |
-| 不动明王 | 3.40M/秒 | 0.71 | 0.56M/秒 | gear:L:leg_sheli 29%、mo_sweep 23%、set:set_budong:6 21%、set:set_budong:4 13%、gear:L:leg_bumie 5% |
-| 降魔冲阵 | 7.65M/秒 | 1.61 | 1.77M/秒 | mo_quake 90%、mo_charge 5%、gear:L:leg_bumie 3%、mo_fist 1%、mo_avatar 0% |
-| 血煞法相 | 3.02M/秒 | 0.63 | 0.45M/秒 | mo_sweep 91%、codex:leg_yinguo 5%、mo_bleed 2%、mo_avatar 1%、mo_drag 1% |
+| 万剑凌霄 | 4.97M/秒 | 0.90 | 1.48M/秒 | set:set_lingxiao:6 37%、sw_rain 30%、sw_array 17%、sw_wheel 7%、sw_heaven 4% |
+| 断岳一剑 | 6.17M/秒 | 1.12 | 1.38M/秒 | sw_focus 43%、sw_heaven 39%、sw_wave 7%、sw_dash 4%、sw_array 2% |
+| 剑气回响 | 5.37M/秒 | 0.97 | 0.79M/秒 | sw_wave 70%、sw_array 8%、sw_heaven 7%、gear:L:leg_yinguo 5%、sw_wheel 4% |
+| 荧惑焚身 | 5.39M/秒 | 0.98 | 0.65M/秒 | sw_rain 32%、gear:L:leg_yinghuo 26%、codex:leg_yinguo 10%、sw_dash 8%、sw_heaven 8% |
+| 五雷天师 | 7.10M/秒 | 1.29 | 0.84M/秒 | ta_chain 51%、set:set_leibu:6 31%、ta_storm 10%、gear:L:leg_yinlei 4%、ta_seal 4% |
+| 纸人成军 | 5.07M/秒 | 0.92 | 0.74M/秒 | ta_fire 63%、ta_seal 23%、ta_chain 5%、ta_storm 4%、codex:leg_lihuo 2% |
+| 玄冰碎玉 | 4.78M/秒 | 0.87 | 0.72M/秒 | gear:L:leg_xuanbing 25%、gear:L:leg_yinlei 17%、gear:L:leg_zhenhun 14%、ta_frost 13%、ta_seal 10% |
+| 焚天野火 | 4.75M/秒 | 0.86 | 0.76M/秒 | ta_rain 40%、gear:L:leg_lihuo 18%、ta_chain 14%、ta_seal 9%、ta_fire 6% |
+| 不动明王 | 4.75M/秒 | 0.86 | 0.68M/秒 | set:set_budong:6 29%、set:set_budong:4 24%、gear:L:leg_sheli 20%、mo_sweep 16%、gear:L:leg_bumie 4% |
+| 降魔冲阵 | 7.54M/秒 | 1.37 | 1.43M/秒 | mo_quake 90%、mo_charge 5%、gear:L:leg_bumie 2%、mo_fist 2%、mo_avatar 0% |
+| 血煞法相 | 4.85M/秒 | 0.88 | 0.73M/秒 | mo_sweep 60%、gear:L:leg_xuesha 34%、codex:leg_yinguo 3%、mo_bleed 1%、mo_avatar 1% |
 
 ## 5. 强度曲线
 
