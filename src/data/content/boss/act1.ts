@@ -28,7 +28,7 @@ const S: Record<string, MonsterSkillDef> = Object.fromEntries(([
 ] satisfies MonsterSkillDef[]).map((s: MonsterSkillDef) => [s.id, s]));
 const SPEED = (v: number): BossDef['power'] => ({ mods: [{ stat: 'attackSpeed', kind: 'inc', value: v }] });
 const GE: BossDef = {
-  id: 'boss_corpse_immortal', name: '尸解仙·葛玄同', title: '死得很规矩', act: 1, role: 'boss', surface: 'husk', life: 185, damage: 2.5, xp: 60, armor: 0.25, speed: 3.1, radius: 0.85, height: 2.9, mass: 999, poise: 999, tint: 0x8a9a88, glow: 0xe0a848, immune: ['cc'], resist: { holy: -0.15, cold: 0.2 },
+  id: 'boss_corpse_immortal', name: '尸解仙·葛玄同', title: '死得很规矩', act: 1, role: 'boss', surface: 'husk', life: 185, damage: 2.15, xp: 60, armor: 0.25, speed: 3.1, radius: 0.85, height: 2.9, mass: 999, poise: 999, tint: 0x8a9a88, glow: 0xe0a848, immune: ['cc'], resist: { holy: -0.15, cold: 0.2 },
   ai: { brain: 'boss', aggro: 14, leash: 999 }, gap: [0.45, 0.85], rest: { heat: 7, time: 2.8 }, arenaR: 15, enrage: 240, music: 'boss1', intro: { time: 4.2 }, lore: '他把成仙的步骤一步不差地做完了。', drops: { legendary: ['leg_zhenhun', 'leg_huangquan', 'leg_tunyun'], guaranteed: 2 },
   phases: [
     { at: 1, name: '点名' },
@@ -50,7 +50,7 @@ export default defineContent({
   ],
   // 秘境守关 rg_corpse：葛玄同留在烬里的影子。两阶段，招更少更快，30–60 秒见分晓
   bosses: [GE, {
-    ...GE, id: 'rg_corpse', name: '烬中影·葛玄同', title: '还在点名', model: 'boss_corpse_immortal', life: 95, damage: 2.9, xp: 30, tint: 0x8a4a3a, glow: 0xff6a30, gap: [0.3, 0.6], intro: { time: 1.6 }, enrage: 120, drops: { guaranteed: 1 },
+    ...GE, id: 'rg_corpse', name: '烬中影·葛玄同', title: '还在点名', model: 'boss_corpse_immortal', life: 85, damage: 2.3, xp: 30, tint: 0x8a4a3a, glow: 0xff6a30, gap: [0.3, 0.6], intro: { time: 1.6 }, enrage: 120, drops: { guaranteed: 1 },
     phases: [{ at: 1 }, { at: 0.5, transition: { time: 1.4, anim: 'cast_up' }, onEnter: [{ kind: 'status', to: 'self', id: 'cicada_wings' }], power: SPEED(0.15)! }],
     skills: [...pick('ge_staff_swing1', 'ge_staff_swing2', 'ge_staff_smash', 'ge_staff_thrust', 'ge_staff_late', 'ge_bell_toll', 'ge_talisman_volley', 'ge_soul_hook_grab', 'ge_hook_slam', 'ge_wing_dive_charge2', 'ge_wing_dive_charge3'), { ...S.ge_talisman_storm!, phases: [1] }, { ...S.ge_wing_dive_charge!, phases: [1] }],
   }],
