@@ -24,6 +24,8 @@ export interface Ctx {
 }
 
 export interface ActionRun {
+  /** 每次施放唯一，视图据此重启动画 */
+  uid: number;
   def: ActionDef; skill: SkillDef | null; ms: MonsterSkillDef | null; id: string; stage: number;
   t: number; rate: number; idx: number; ctx: Ctx; released: boolean;
   aimX: number; aimZ: number; target: ActorId;

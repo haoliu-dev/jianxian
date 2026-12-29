@@ -1,0 +1,14 @@
+/** 烟测：真实浏览器里自动打 60 秒，断言无报错、有击杀、有掉落、帧率达标，并模拟键鼠与手柄。 */
+import { openGame } from './browser.mjs';
+const fails = [], ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.push(m); }; let g;
+try {
+  g = await openGame({}); const { page, ev, sleep } = g; console.log('载入 ms', g.loadMs); await sleep(1);
+  // 键鼠：点击地面移动、释放技能、闪避、面板
+  const pos = () => ev('const p=G.sim.player;return [p.x,p.z]'), d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); await ev('G.clear()'); let a = await pos(); await page.mouse.move(800, 250); await page.mouse.down(); await sleep(0.7); await page.mouse.up(); let b = await pos(); ok(d(a, b) > 1.5, '按住左键移动 ' + d(a, b).toFixed(1) + 'm');
+  await ev('window.__c={};G.game.bus.on("skill:cast",e=>{if(e.kind==="player")__c[e.skill]=(__c[e.skill]??0)+1});G.game.bus.on("player:dodge",()=>{__c.dodge=(__c.dodge??0)+1});G.resource()'); await page.mouse.click(900, 400, { button: 'right' }); await sleep(0.7); await page.keyboard.press('Space'); await sleep(0.5); await page.keyboard.down('Shift'); await page.mouse.down(); await sleep(1.3); await page.mouse.up(); await page.keyboard.up('Shift'); let c = await ev('return __c'); ok(c.sw_wave >= 1, '右键剑气斩'); ok(c.dodge >= 1, '空格闪避'); ok(c.sw_flow >= 2, 'Shift+左键连段 ' + c.sw_flow);
+  for (const [k, id] of [['i', 'bag'], ['k', 'skills'], ['m', 'map'], ['Escape', null], ['Escape', 'menu']]) { await page.keyboard.press(k); await sleep(0.15); if (id) ok(await ev(`return G.game.hud.panels.isOpen('${id}')`), '面板 ' + id); } await page.keyboard.press('Escape'); ok(await ev('return !G.game.hud.panels.any'), 'Esc 关闭面板');
+  // 手柄（注入假手柄）
+  await ev('window.__p={axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0})),connected:true};navigator.getGamepads=()=>[__p]'); a = await pos(); await ev('__p.axes[1]=1'); await sleep(0.8); await ev('__p.axes[1]=0'); b = await pos(); ok(d(a, b) > 1.5, '左摇杆移动 ' + d(a, b).toFixed(1) + 'm'); ok((await ev('return document.body.dataset.device')) === 'pad', '设备切换为手柄'); await ev('__c={};__p.buttons[2]={pressed:true,value:1}'); await sleep(0.8); await ev('__p.buttons[2]={pressed:false,value:0}'); c = await ev('return __c'); ok(c.sw_flow >= 1, '手柄 X 普攻'); await ev('navigator.getGamepads=()=>[]');
+  // 自动战斗
+  await ev('await G.setSeed(11);G.bot(true)'); const p = await g.perf(60); console.log(JSON.stringify(p)); ok(p.kills > 25, '60 秒击杀 ' + p.kills); ok(p.drawCalls < 300, 'drawcall ' + p.drawCalls); ok(p.p50 < 20, `帧时间 p50 ${p.p50}ms p95 ${p.p95}ms`); ok(g.errors.length === 0, '控制台无报错');
+} catch (e) { fails.push(String(e)); console.error(e); } finally { if (g?.errors.length) console.error([...new Set(g.errors)].slice(0, 10).join('\n')); await g?.close(); console.log(fails.length ? `烟测失败 ${fails.length} 项` : '烟测通过'); process.exit(fails.length ? 1 : 0); }

@@ -5,11 +5,12 @@ import type { Sim } from './sim';
 import { runEffects } from './effects';
 import { fire } from './powers';
 
+let uids = 0;
 export function makeCtx(a: Actor, id: string, tags: Ctx['tags'], dir: number, aimX: number, aimZ: number, target?: Actor): Ctx { return { src: a, skill: id, tags, x: a.x, z: a.z, dir, aimX, aimZ, target, mult: 1, size: 1, depth: 0, gain: 0, gained: { n: 0 } }; }
 export function startAction(sim: Sim, a: Actor, def: ActionDef, o: { id: string; stage?: number; skill?: SkillDef; ms?: MonsterSkillDef; aimX: number; aimZ: number; target?: Actor | undefined }): ActionRun {
   const d = hyp(o.aimX - a.x, o.aimZ - a.z); const dir = d > 0.15 ? dirOf(o.aimX - a.x, o.aimZ - a.z) : a.facing; const rate = def.speed === 'none' ? 1 : Math.max(0.3, a.stats.get('attackSpeed'));
   const ctx = makeCtx(a, o.id, o.skill?.tags ?? [], dir, o.aimX, o.aimZ, o.target); ctx.gain = o.skill?.gain ?? 0;
-  const run: ActionRun = { def, skill: o.skill ?? null, ms: o.ms ?? null, id: o.id, stage: o.stage ?? 0, t: 0, rate, idx: 0, ctx, released: false, aimX: o.aimX, aimZ: o.aimZ, target: o.target?.id ?? 0, held: true, chanT: 0, chanAcc: 0, charging: false, charge: 0, lunged: 0, stopped: false, token: null };
+  const run: ActionRun = { uid: ++uids, def, skill: o.skill ?? null, ms: o.ms ?? null, id: o.id, stage: o.stage ?? 0, t: 0, rate, idx: 0, ctx, released: false, aimX: o.aimX, aimZ: o.aimZ, target: o.target?.id ?? 0, held: true, chanT: 0, chanAcc: 0, charging: false, charge: 0, lunged: 0, stopped: false, token: null };
   a.action = run; if (a.kind === 'player') a.facing = dir;
   sim.bus.emit('skill:cast', { actor: a.id, kind: a.kind, actorDef: a.defId, skill: o.id, stage: run.stage, x: a.x, z: a.z, dir, rate }); return run;
 }

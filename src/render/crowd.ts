@@ -17,6 +17,7 @@ mat4 poseAt(float f){ return boneAt(skinIndex.x, f) * skinWeight.x + boneAt(skin
 mat4 crowdPose(){ float f = floor(iAnim.x), t = iAnim.x - f; mat4 m = poseAt(f); if (t > .02) m = m * (1. - t) + poseAt(iAnim.y) * t; if (iAnim.w > .01) m = m * (1. - iAnim.w) + poseAt(iAnim.z) * iAnim.w; return m; }`;
 /** iFx: x 闪白, y 溶解 0..1, z 轮廓光强, w 随机种子。iTint: rgb 染色, a 强度。 */
 export const FX_FRAG_HEAD = /* glsl */ `varying vec4 vFx; varying vec4 vTint; varying vec3 vLocal; uniform vec3 uRim; ${GLSL_NOISE}`;
+export const GLSL_RIM_UNIFORMS = /* glsl */ `uniform vec4 vFx; uniform vec4 vTint; uniform vec3 uRim;`;
 export const DISSOLVE = /* glsl */ `float dn = nz(vLocal.xy * .55 + vLocal.zy * .4 + vFx.w); if (vFx.y > 0. && dn < vFx.y * 1.05) discard;`;
 export const FX_FRAG = /* glsl */ `
 { float edge = vFx.y > 0. ? 1. - smoothstep(0., .1, dn - vFx.y * 1.05) : 0.; vec3 vd = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normal, vd), 0., 1.), 2.6); float up = clamp(normal.y * .6 + .55, 0., 1.);

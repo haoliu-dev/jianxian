@@ -1,0 +1,36 @@
+import * as THREE from 'three';
+import { damp } from '../core/math';
+import { U } from './globals';
+
+const PITCH = (53 * Math.PI) / 180;
+/** 俯视镜头：跟随惯性 + 瞄准前瞻 + 创伤式震动。 */
+export class CameraRig {
+  readonly cam = new THREE.PerspectiveCamera(32, 16 / 9, 2, 120);
+  dist = 17.6; wantDist = 17.6; shakeScale = 1;
+  readonly focus = new THREE.Vector3(); private look = new THREE.Vector2(); private trauma = 0; private kick = new THREE.Vector2(); private t = 0; private punch = 0;
+  private ray = new THREE.Raycaster(); private ndc = new THREE.Vector2();
+  /** 立即对准（传送/换区） */
+  snap(x: number, y: number, z: number): void { this.focus.set(x, y, z); this.look.set(0, 0); this.apply(); }
+  shake(strength: number, dir?: number): void { const s = strength * this.shakeScale; this.trauma = Math.min(1, this.trauma + s * 0.75); if (dir !== undefined) { this.kick.x += Math.sin(dir) * s * 0.35; this.kick.y += Math.cos(dir) * s * 0.35; } }
+  /** 大招瞬间推近 */
+  zoomPunch(k: number): void { this.punch = Math.max(this.punch, k); }
+  zoom(delta: number): void { this.wantDist = Math.min(21, Math.max(13, this.wantDist + delta)); }
+  update(x: number, y: number, z: number, aimX: number, aimZ: number, dt: number): void {
+    this.t += dt; const lx = THREE.MathUtils.clamp((aimX - x) * 0.1, -1.1, 1.1), lz = THREE.MathUtils.clamp((aimZ - z) * 0.1, -0.9, 0.9);
+    this.look.x = damp(this.look.x, lx, 3.5, dt); this.look.y = damp(this.look.y, lz, 3.5, dt);
+    this.focus.x = damp(this.focus.x, x + this.look.x, 11, dt); this.focus.z = damp(this.focus.z, z + this.look.y, 11, dt); this.focus.y = damp(this.focus.y, y, 6, dt);
+    this.trauma = Math.max(0, this.trauma - dt * 1.9); this.kick.multiplyScalar(Math.exp(-dt * 16)); this.punch = Math.max(0, this.punch - dt * 2.2); this.dist = damp(this.dist, this.wantDist, 8, dt); this.apply();
+  }
+  private apply(): void {
+    const d = this.dist * (1 - this.punch * 0.07), s = this.trauma * this.trauma, n = (k: number) => Math.sin(this.t * 47 + k * 13.1) * 0.6 + Math.sin(this.t * 31.7 + k * 5.7) * 0.4;
+    const ox = n(1) * s * 0.42 + this.kick.x, oz = n(2) * s * 0.34 + this.kick.y, f = this.focus;
+    this.cam.position.set(f.x + ox, f.y + 0.9 + Math.sin(PITCH) * d, f.z + oz + Math.cos(PITCH) * d); this.cam.rotation.set(-PITCH, 0, n(3) * s * 0.012, 'YXZ'); this.cam.updateMatrixWorld(); U.uCam.value.copy(this.cam.position);
+  }
+  resize(aspect: number): void { this.cam.aspect = aspect; this.cam.updateProjectionMatrix(); }
+  /** 屏幕归一坐标(-1..1) → 射线 */
+  screenRay(nx: number, ny: number): THREE.Ray { this.ray.setFromCamera(this.ndc.set(nx, ny), this.cam); return this.ray.ray; }
+  /** 射线与地形求交（逐次逼近高度） */
+  ground(ray: THREE.Ray, height: (x: number, z: number) => number, out: { x: number; z: number }): void { let y = this.focus.y; for (let i = 0; i < 4; i++) { const t = (y - ray.origin.y) / ray.direction.y; out.x = ray.origin.x + ray.direction.x * t; out.z = ray.origin.z + ray.direction.z * t; y = height(out.x, out.z); } }
+  project(x: number, y: number, z: number, w: number, h: number, out: { x: number; y: number }): void { V.set(x, y, z).project(this.cam); out.x = (V.x * 0.5 + 0.5) * w; out.y = (0.5 - V.y * 0.5) * h; }
+}
+const V = new THREE.Vector3();

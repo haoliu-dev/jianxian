@@ -1,0 +1,60 @@
+import * as THREE from 'three';
+import type { Actor, ActionRun } from '../sim/actor';
+import type { Sim } from '../sim/sim';
+import { need, DB } from '../data/registry';
+import { assets, type Model } from './assets';
+import { placeholderModel } from './placeholder';
+import { FX_FRAG, GLSL_RIM_UNIFORMS } from './crowd';
+import { U } from './globals';
+import type { Fx } from './fx/system';
+import { angDiff, wrap } from '../core/math';
+
+/** 动作时间 → 剪辑时间：第一条 timeline 对齐剪辑的 hit 事件，两侧各自线性拉伸。 */
+export function clipTime(r: ActionRun, dur: number, hit: number | undefined): number {
+  const D = r.def.duration, at = r.def.timeline[0]?.at ?? 0; if (hit === undefined || at < 0.04) return Math.min(dur, (r.t / D) * dur);
+  return r.t < at ? (r.t / at) * hit : Math.min(dur, hit + ((r.t - at) / Math.max(0.05, D - at)) * (dur - hit));
+}
+interface Layer { actions: Map<string, THREE.AnimationAction>; cur: THREE.AnimationAction | null; loop: boolean; speed: number }
+
+/** 主角视图：SkinnedMesh + 双层交叉淡化、装备外观、武器拖尾、受击闪白。 */
+export class HeroView {
+  readonly root = new THREE.Group(); private tilt = new THREE.Group(); private model: Model | null = null; private mixer: THREE.AnimationMixer | null = null; private layers: [Layer, Layer] = [mk(), mk()]; private li = 0; private key = ''; private fade = 1; private fadeT = 0.1; private stepIdx = 0; private runT = 0;
+  private fxU = { value: new THREE.Vector4(0, 0, 1, 0) }; private tint = { value: new THREE.Vector4(0, 0, 0, 0) }; private flash = 0; private lastFlash = 0; private weapon: THREE.Object3D | null = null; private weaponId = ''; private tip = new THREE.Vector3(); private base = new THREE.Vector3(); private wTip = new THREE.Vector3(0, 1.02, 0); private wBase = new THREE.Vector3(0, 0.14, 0); private lookKey = ''; private lean = 0; private cls = '';
+  readonly pos = new THREE.Vector3(); facing = 0; private dodgeSmoke = 0; ready: Promise<void> = Promise.resolve(); onStep: (x: number, z: number) => void = () => {};
+  constructor() { this.root.add(this.tilt); }
+  setClass(cls: string): void { if (cls === this.cls) return; this.cls = cls; this.ready = this.load(cls); }
+  private async load(cls: string): Promise<void> {
+    const m = (await assets.model('hero_' + cls)) ?? placeholderModel('hero_' + cls, 0x6f8f9a, 1.82); if (cls !== this.cls) return; this.tilt.clear(); this.model = m; this.layers = [mk(), mk()]; this.weaponId = ''; this.lookKey = ''; this.key = '';
+    m.scene.traverse((o) => { const s = o as THREE.Mesh; if (!s.isMesh) return; s.frustumCulled = false; s.castShadow = s.receiveShadow = true; s.material = Array.isArray(s.material) ? s.material.map((x) => this.patch(x)) : this.patch(s.material); }); this.tilt.add(m.scene); this.mixer = new THREE.AnimationMixer(m.scene);
+  }
+  private patch(src: THREE.Material): THREE.Material { const m = src.clone(); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { vFx: this.fxU, vTint: this.tint, uRim: U.uRim }); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL_RIM_UNIFORMS).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat dn = 1.;' + FX_FRAG); }; m.customProgramCacheKey = () => 'hero'; return m; }
+  private action(l: Layer, name: string): THREE.AnimationAction | null { let a = l.actions.get(name); if (a) return a; const c = this.model!.clips.get(name); if (!c || !this.mixer) return null; a = this.mixer.clipAction(c.clip.clone()); a.setLoop(c.info.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true; l.actions.set(name, a); return a; }
+  private play(name: string, key: string, fade: number): void {
+    if (key === this.key) return; const old = this.layers[this.li]!; const nl = this.layers[1 - this.li]!; const a = this.action(nl, name) ?? this.action(nl, 'attack1') ?? this.action(nl, 'idle'); if (!a) return; nl.cur?.stop(); this.li = 1 - this.li; nl.cur = a; a.reset(); a.play(); a.paused = true; nl.loop = a.loop === THREE.LoopRepeat; nl.speed = 1; this.key = key; this.fade = old.cur ? 0 : 1; this.fadeT = fade;
+  }
+  /** 依据装备外观档切换可见网格与武器。 */
+  private async gear(sim: Sim): Promise<void> {
+    const e = sim.hero.equip, look = (s: 'weapon' | 'chest' | 'bracer' | 'boots' | 'head'): number => { const i = e[s]; return i ? need(DB.itemBases, i.base).look : 1; }; const L = { robe: look('chest'), shoulder: look('chest'), bracer: look('bracer'), boots: look('boots'), crown: look('head') }, w = look('weapon'); const k = JSON.stringify(L) + w; if (k === this.lookKey || !this.model) return; this.lookKey = k;
+    this.model.scene.traverse((o) => { const m = /^(robe|shoulder|bracer|boots|crown)_t([123])/.exec(o.name); if (m) o.visible = L[m[1] as keyof typeof L] === Number(m[2]); });
+    const id = `weapon_${this.cls}_t${w}`; if (id === this.weaponId) return; this.weaponId = id; const wm = await assets.model(id); if (this.weaponId !== id || !this.model) return; const hand = this.model.scene.getObjectByName('hand_r'); if (!hand) return; this.weapon?.removeFromParent();
+    if (wm) { this.weapon = wm.scene; if (wm.info.tip) this.wTip.set(...wm.info.tip); if (wm.info.base) this.wBase.set(...wm.info.base); wm.scene.traverse((o) => { const s = o as THREE.Mesh; if (s.isMesh && !s.userData.fx) { s.userData.fx = true; s.castShadow = true; s.frustumCulled = false; s.material = this.patch(Array.isArray(s.material) ? s.material[0]! : s.material); } }); hand.add(wm.scene); }
+  }
+  update(sim: Sim, al: number, dt: number, fx: Fx): void {
+    const a = sim.player, map = sim.map; this.setClass(a.defId); const x = a.px + (a.x - a.px) * al, z = a.pz + (a.z - a.pz) * al, y = map.height(x, z); this.pos.set(x, y, z); if (!this.model || !this.mixer) return; void this.gear(sim);
+    this.facing = wrap(a.pfacing + angDiff(a.pfacing, a.facing) * al); const speed = Math.hypot(a.vx, a.vz), stop = a.hitstop > 0 ? 0 : 1, r = a.action; const clips = this.model.clips; let t = -1; const cur = (): Layer => this.layers[this.li]!;
+    if (a.dead) { this.play('death', 'death', 0.08); cur().speed = 1; }
+    else if (a.dash?.visual === 'dodge') { this.play('dodge', 'dodge' + Math.round((sim.time - a.dash.t) * 10), 0.04); t = Math.min(1, a.dash.t / a.dash.time) * (clips.get('dodge')?.info.duration ?? 0.4) * 0.9; }
+    else if (r) { const c = clips.get(r.def.anim); this.play(r.def.anim, 'act' + r.uid, r.stage ? 0.06 : 0.07); if (c?.info.loop && r.def.anim !== 'charge') cur().speed = r.def.anim === 'spin' ? 1.4 : 1; else if (r.def.anim === 'charge') { if (r.charging || !r.released) cur().speed = 1; else { this.play('thrust', 'chg' + r.uid, 0.04); t = clipTime(r, clips.get('thrust')?.info.duration ?? 0.5, clips.get('thrust')?.info.events.hit?.[0]); } } else if (c) t = clipTime(r, c.info.duration, c.info.events.hit?.[0]); }
+    else if (a.stunned) { this.play('stun', 'stun', 0.12); cur().speed = 1; } else if (a.staggerT > 0) { this.play('hit', 'hit' + a.flash, 0.05); cur().speed = 1; }
+    else if (speed > 0.6) { this.play('run', 'run', 0.09); const c = clips.get('run')!; cur().speed = speed / (c.info.speed ?? 5.4); this.runT += dt * cur().speed; const ev = c.info.events.step ?? [0.1, 0.4], D = c.info.duration, ph = this.runT % D, i = ph < ev[0]! ? 0 : ph < (ev[1] ?? D) ? 1 : 0; if (i !== this.stepIdx) { this.stepIdx = i; this.onStep(x, z); } }
+    else { const n = sim.combatT > 0 ? 'idle_combat' : 'idle'; this.play(n, n, 0.16); cur().speed = 1; }
+    const L = cur(), O = this.layers[1 - this.li]!; this.fade = Math.min(1, this.fade + dt / this.fadeT); const k = this.fade * this.fade * (3 - 2 * this.fade); if (L.cur) { const D = L.cur.getClip().duration; if (t >= 0) L.cur.time = t; else { const n = L.cur.time + dt * L.speed * stop; L.cur.time = L.loop ? n % D : Math.min(D, n); } L.cur.setEffectiveWeight(k); if (this.key === 'run') this.runT = L.cur.time; } if (O.cur) { if (k >= 1) { O.cur.stop(); O.cur = null; } else { if (O.loop) O.cur.time = (O.cur.time + dt * O.speed) % O.cur.getClip().duration; O.cur.setEffectiveWeight(1 - k); } } this.mixer.update(0);
+    const ay = (a.py + (a.y - a.py) * al) * (a.dash?.visual === 'leap' || r?.def.anim === 'leap' ? 0.76 : 1); this.root.position.set(x, y + ay, z); this.root.rotation.y = this.facing; const turn = angDiff(a.pfacing, a.facing) * 60; this.lean += (THREE.MathUtils.clamp(-turn * 0.03, -0.16, 0.16) * Math.min(1, speed / 5) - this.lean) * Math.min(1, dt * 9); this.tilt.rotation.z = this.lean;
+    if (a.flash !== this.lastFlash) { this.lastFlash = a.flash; this.flash = 0.6; } this.flash = Math.max(0, this.flash - dt * 5); const inv = a.dash?.iframe || (a.invuln > 0.2 && !a.dead) ? 0.5 : 0; this.fxU.value.set(this.flash, 0, 1.25 + inv, 0); this.tint.value.set(0.35, 0.7, 1, inv * 0.7);
+    // 剑身拖尾
+    if (this.weapon) { this.weapon.updateWorldMatrix(true, false); this.base.copy(this.wBase).applyMatrix4(this.weapon.matrixWorld); this.tip.copy(this.wTip).applyMatrix4(this.weapon.matrixWorld); const at = r?.def.timeline[0]?.at ?? 0; fx.ribbon.on = !!r && r.def.anim !== 'channel' && r.t > at - 0.12 && r.t < at + 0.16; fx.ribbon.color = r?.skill?.color ?? 0x9fdcff; } else fx.ribbon.on = false; fx.ribbon.update(this.base, this.tip, dt);
+    if (a.dash && a.dash.visual !== 'leap' && (this.dodgeSmoke -= dt) < 0) { this.dodgeSmoke = 0.018; fx.emit({ tex: 'ink', n: 1, x, y: y + 0.9, z, spread: 0.35, size: [0.35, 0.7], life: [0.2, 0.42], color: 0x0b1117, add: 0, alpha: 0.75, grow: 0.5 }); fx.emit({ tex: 'glow', n: 1, x, y: y + 0.9, z, spread: 0.3, size: [0.3, 0.5], life: [0.12, 0.25], color: 0x4f9fd8, alpha: 0.4 }); }
+    fx.shadow(x, z, 0.62, 0.5 / (1 + ay * 0.5)); this.root.visible = !a.hidden;
+  }
+}
+const mk = (): Layer => ({ actions: new Map(), cur: null, loop: false, speed: 1 });

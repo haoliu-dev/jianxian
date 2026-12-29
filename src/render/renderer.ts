@@ -1,0 +1,57 @@
+import * as THREE from 'three';
+import type { EventBus } from '../core/events';
+import type { Sim } from '../sim/sim';
+import { DB } from '../data/registry';
+import { assets } from './assets';
+import { CameraRig } from './camera';
+import { bindCombat } from './combat';
+import { Fx } from './fx/system';
+import { makeNoiseTexture, QUALITY, U, type Quality } from './globals';
+import { HeroView } from './hero';
+import { Lights } from './lights';
+import { Monsters } from './monsters';
+import { Numbers } from './numbers';
+import { Objects, fire } from './objects';
+import { Post } from './post';
+import { Props } from './props';
+import { Terrain } from './terrain';
+import { Weather } from './weather';
+
+/** 渲染总装：订阅事件 + 每帧读 sim 插值绘制，绝不回写 sim。 */
+export class Renderer {
+  readonly gl: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly rig = new CameraRig(); readonly lights: Lights; readonly fx: Fx; readonly post: Post; readonly hero = new HeroView(); readonly monsters = new Monsters(); readonly objects = new Objects(); readonly numbers = new Numbers(); readonly weather = new Weather();
+  terrain: Terrain | null = null; props: Props | null = null; quality: Quality; private resK = 1; private slow = 0; private fast = 0; dynamicRes = true; private thunderT = 9; private hurt = 0; private low = 0; private dead = 0; private sim!: Sim; drawCalls = 0; triangles = 0; private rainy = false; private w = 0; private h = 0; private dir = new THREE.Vector3();
+  constructor(canvas: HTMLCanvasElement, private bus: EventBus, q: Quality) {
+    this.quality = q; const Q = QUALITY[q]; this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.toneMapping = THREE.NoToneMapping; this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; this.gl.info.autoReset = false; U.uNoise.value = makeNoiseTexture();
+    this.lights = new Lights(this.scene, Q.lights, Q.shadow); this.fx = new Fx(this.lights); this.fx.density = Q.particles; this.post = new Post(this.gl, Q.msaa); this.post.useAO = Q.ao; this.post.useBloom = Q.bloom; this.scene.add(this.hero.root, this.monsters.group, this.objects.group, this.fx.group, this.weather.group); this.environment();
+    bindCombat(bus, this.fx, this.rig, this.numbers, () => this.sim, (k) => { this.hurt = Math.max(this.hurt, k); }); bus.on('object:break', (e) => { const o = this.sim.objects.find((x) => x.id === e.id); if (o?.prop) this.props?.hide(o.prop); }); bus.on('player:lowlife', (e) => { this.low = e.on ? 1 : 0; });
+    this.hero.onStep = (x, z) => { const m = this.sim.map, road = m.paintAt(x, z, 0) > 0.5; bus.emit('step', { actor: this.sim.player.id, kind: 'player', def: this.sim.player.defId, x, z, ground: m.def.theme.ground[road ? 1 : m.paintAt(x, z, 1) > 0.5 ? 2 : 0], wet: m.def.theme.wetness * (0.5 + m.paintAt(x, z, 3)) }); };
+  }
+  /** 极简天光环境：冷天顶 + 暖地平线，给湿地与金属一点反射。 */
+  private environment(): void { const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 d; void main(){ vec3 c = mix(vec3(.05, .05, .055), vec3(.22, .34, .46), smoothstep(-.1, .8, d.y)); c += vec3(1.6, 2., 2.5) * smoothstep(.93, 1., dot(d, normalize(vec3(-.5, .7, -.6)))); c += vec3(.5, .26, .1) * smoothstep(.75, 1., dot(d, normalize(vec3(.7, .05, .5)))); gl_FragColor = vec4(c, 1.); }' }))); const g = new THREE.PMREMGenerator(this.gl); this.scene.environment = g.fromScene(s, 0.02).texture; this.scene.environmentIntensity = 0.5; g.dispose(); }
+  /** 换区：重建地形/场景件/主题，预载怪物，并预热着色器避免首战卡顿。 */
+  async load(sim: Sim, onProgress: (k: number, text: string) => void): Promise<void> {
+    this.sim = sim; const m = sim.map, t = m.def.theme; onProgress(0.1, '铺展山河'); this.terrain?.dispose(); this.props?.dispose(); this.numbers.clear(); this.objects.reset(); this.terrain = new Terrain(this.gl, m); this.scene.add(this.terrain.group); this.props = new Props(m, QUALITY[this.quality].grass); this.scene.add(this.props.group); this.fx.setMap(m); this.lights.setTheme(t); this.post.setTheme(t); this.weather.set(t); U.uWet.value = t.wetness; this.rainy = t.weather === 'rain' || t.weather === 'storm'; U.uRain.value = this.rainy ? t.weatherIntensity : 0; U.uWind.value = t.wind;
+    onProgress(0.3, '点灯'); const ids = new Set<string>(sim.actors.map((a) => a.defId)); ids.delete(sim.player.defId); for (const p of m.def.packs) for (const k of DB.packs.get(p)?.members ?? []) ids.add(k.monster); this.hero.setClass(sim.player.defId); await Promise.all([this.hero.ready, this.monsters.preload(ids)]); this.monsters.retain(ids); await this.monsters.preload(ids); onProgress(0.75, '招魂');
+    const p = sim.player, y = m.height(p.x, p.z); U.uHero.value.set(p.x, y + 1, p.z); this.rig.snap(p.x, y, p.z); this.props.update(p.x, p.z); this.fx.warm(); await new Promise((r) => setTimeout(r, 0)); this.resize(); for (let i = 0; i < 3; i++) { this.frame(sim, 1, 1 / 60, p.x, p.z); await new Promise((r) => setTimeout(r, 0)); } onProgress(1, '');
+  }
+  setQuality(q: Quality): void { this.quality = q; const Q = QUALITY[q]; this.lights.setCount(Q.lights); this.lights.setShadow(Q.shadow); this.fx.density = Q.particles; this.post.setMsaa(Q.msaa); this.post.useAO = Q.ao; this.resK = 1; this.w = 0; if (this.props) { this.props.dispose(); this.props = new Props(this.sim.map, Q.grass); this.scene.add(this.props.group); for (const o of this.sim.objects) if (o.used && o.prop) this.props.hide(o.prop); } }
+  private resize(): void { const c = this.gl.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; const pr = Math.min(devicePixelRatio, 2, QUALITY[this.quality].pixelRatio) * this.resK; const pw = Math.round(w * pr), ph = Math.round(h * pr); if (pw === this.w && ph === this.h) return; this.w = pw; this.h = ph; this.gl.setPixelRatio(1); this.gl.setSize(pw, ph, false); this.post.setSize(pw, ph); this.rig.resize(w / h); }
+  /** 帧时间持续超标就降分辨率，宽裕再升回。 */
+  private adapt(real: number): void { if (!this.dynamicRes || real > 0.2) return; if (real > 1 / 50) { this.slow += real; this.fast = 0; } else { this.fast += real; this.slow = Math.max(0, this.slow - real * 2); } if (this.slow > 0.7 && this.resK > 0.6) { this.resK = Math.max(0.6, this.resK - 0.1); this.slow = 0; } else if (this.fast > 12 && this.resK < 1) { this.resK = Math.min(1, this.resK + 0.1); this.fast = 0; } }
+  /** al: 插值系数；dt: 受慢动作影响的表现时间；real: 真实帧时间 */
+  frame(sim: Sim, al: number, dt: number, aimX: number, aimZ: number, real = dt): void {
+    this.adapt(real); this.resize(); U.uTime.value += dt; const fx = this.fx, p = sim.player; fx.begin(); this.hero.update(sim, al, dt, fx); const h = this.hero.pos; U.uHero.value.set(h.x, h.y + 1, h.z); this.monsters.update(sim, al, dt, fx); this.monsters.attach(fx, p, h.x, h.y, h.z, dt); this.objects.update(sim, dt, fx); fx.frame(sim, al, dt);
+    const t = fx.time; for (const l of this.props?.lights ?? []) { if (Math.abs(l.x - h.x) > 26 || Math.abs(l.z - h.z) > 24) continue; const f = 1 - l.flicker * (0.5 + 0.5 * Math.sin(t * 9 + l.x * 3) * Math.sin(t * 5.3 + l.z)); this.lights.add(l.x, l.y, l.z, l.color, l.intensity * f, l.radius); fire(fx, l.x, l.y, l.z, l.color, dt, 0.9); }
+    this.rig.update(h.x, h.y, h.z, p.dead ? h.x : aimX, p.dead ? h.z : aimZ, real); this.lights.update(h.x, h.y, h.z, dt); this.props?.update(h.x, h.z); fx.end(dt);
+    if (this.rainy && (this.thunderT -= dt) < 0) { this.thunderT = 14 + Math.random() * 22; const k = 0.5 + Math.random() * 0.5; this.lights.flash = k; this.bus.emit('thunder', { x: h.x + (Math.random() - 0.5) * 60, z: h.z - 40, delay: 0.5 + Math.random() * 1.6, intensity: k }); }
+    const M = this.post.mix.uniforms; this.hurt = Math.max(0, this.hurt - real * 1.7); this.dead += ((p.dead ? 0.85 : 0) - this.dead) * Math.min(1, real * 2); M.hurt!.value = this.hurt; M.low!.value = this.low && !p.dead ? 0.45 : 0; M.dead!.value = this.dead;
+    this.gl.info.reset(); this.post.render(this.scene, this.rig.cam); this.numbers.render(this.gl, this.rig.cam, real, this.w / this.h); this.drawCalls = this.gl.info.render.calls; this.triangles = this.gl.info.render.triangles;
+  }
+  /** 屏幕像素 → 地面点与悬停敌人。 */
+  pick(sim: Sim, px: number, py: number, out: { x: number; z: number; hover: number }): void {
+    const c = this.gl.domElement, ray = this.rig.screenRay((px / c.clientWidth) * 2 - 1, 1 - (py / c.clientHeight) * 2); this.rig.ground(ray, (x, z) => sim.map.height(x, z), out); let best = 0, bs = 1; const o = ray.origin, d = ray.direction;
+    for (const a of sim.actors) { if (a.dead || a.good || a.hidden || Math.abs(a.x - out.x) > 5 || Math.abs(a.z - out.z) > 6) continue; const gy = sim.map.height(a.x, a.z) + a.y; for (let i = 0; i < 4; i++) { this.dir.set(a.x - o.x, gy + a.height * (0.12 + i * 0.27) - o.y, a.z - o.z); const t = this.dir.dot(d); const dist = Math.sqrt(Math.max(0, this.dir.lengthSq() - t * t)) / (a.radius + 0.28); if (dist < bs) { bs = dist; best = a.id; } } } out.hover = best;
+  }
+}
+export { assets };

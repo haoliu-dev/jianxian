@@ -1,0 +1,12 @@
+import './ui/style.css';
+import { Game } from './game';
+import type { Quality } from './render/globals';
+
+const q = new URLSearchParams(location.search), boot = document.getElementById('boot')!, bar = boot.querySelector('i')!, msg = boot.querySelector('p')!;
+const progress = (k: number, t: string): void => { bar.style.width = `${k * 100}%`; msg.textContent = t; boot.classList.toggle('off', k >= 1); };
+try {
+  const seed = q.get('seed'), quality = q.get('quality'), fresh = q.has('fresh');
+  const g = new Game({ canvas: document.getElementById('view') as HTMLCanvasElement, ui: document.getElementById('ui')!, progress, fresh, noSave: fresh, ...(seed ? { seed: Number(seed) } : {}), ...(quality ? { quality: quality as Quality } : {}) });
+  if (import.meta.env.DEV || q.has('debug')) { const { debugApi } = await import('./debug'); (window as unknown as { __game: unknown }).__game = debugApi(g); }
+  await g.start(); (window as unknown as { __ready: boolean }).__ready = true;
+} catch (e) { console.error(e); boot.classList.remove('off'); msg.textContent = '天机紊乱：' + (e instanceof Error ? e.message : String(e)); }

@@ -1,0 +1,12 @@
+/** 程序图标：id → 24×24 SVG 路径（描边毛笔感）。缺省给一枚印记。加图标只需往 P 里加一行。 */
+const S = 'M4 20 17 5l3-1-1 3L6 20zM5 15l4 4';
+const P: Record<string, string> = {
+  flow: 'M3 9c5-6 13-6 18-1-6-2-11-1-15 3M5 15c5-4 10-4 14 0-5-1-8 0-11 3', flying: 'M3 21 18 4l3-1-1 3L6 22M3 12l5-4M12 21l5-4', wave: 'M5 3c12 3 16 11 12 18 0-8-4-13-12-18zM3 9c6 2 8 6 7 11', rain: 'M6 2v11l1 3 1-3V2M12 6v11l1 4 1-4V6M18 2v9l1 3 1-3V2M5 13h4M11 17h4M17 11h4', dash: 'M2 17c6 0 9-2 12-7l-3 0 8-6-1 9-2-2c-3 6-8 8-14 6zM3 11h5M2 7h6',
+  wheel: 'M12 3v7M12 21v-7M3 12h7M21 12h-7M6 6l4 4M18 18l-4-4M18 6l-4 4M6 18l4-4M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6', array: 'M12 2 20 7v10l-8 5-8-5V7zM12 6l5 3v6l-5 3-5-3V9zM12 2v4M12 18v4M4 7l3 2M20 7l-3 2M4 17l3-2M20 17l-3-2', focus: 'M2 13 16 11l6 1-6 1zM15 5c2 4 2 10 0 14M10 8c1 3 1 6 0 9', heaven: 'M12 1 14 13l-2 5-2-5zM8 12h8M3 21c5-3 13-3 18 0M6 17l-3-3M18 17l3-3',
+  sword1: S, sword2: 'M3 21 15 5l5-2-2 5L6 21zM4 14l6 6M12 9l3 3', sword3: 'M3 21 16 4l5-1-1 5L6 21zM3 13l8 8M7 10l7 7M14 7l3 3', sheath: 'M5 21 14 3l5 2-9 18zM8 15l5 2M11 9l5 2M4 7l4 2', head: 'M4 17c0-7 3-11 8-11s8 4 8 11H4zM12 6V2M4 17h16M8 12h8', chest: 'M7 3 3 7l3 4v10h12V11l3-4-4-4-5 4zM12 7v14', bracer: 'M6 4h11l-1 16H8zM6 9h11M7 15h9', belt: 'M2 9h20v6H2zM9 7h6v10H9z', boots: 'M8 2h7v11l6 4v4H7zM7 17h8', amulet: 'M5 2c1 8 4 10 7 10s6-2 7-10M12 12l4 5-4 5-4-5z', ring: 'M12 8a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM9 8l1-5h4l1 5',
+  blood: 'M12 2c5 7 7 10 7 13a7 7 0 0 1-14 0c0-3 2-6 7-13zM9 15a3 3 0 0 0 3 3', wind: 'M2 9h12c5 0 5-6 1-6M2 13h17c4 0 4 6 0 6M2 17h9c4 0 3 5 0 5', guard: 'M12 2 20 5v7c0 5-4 8-8 10-4-2-8-5-8-10V5zM12 6v12M8 10h8', spring: 'M12 3c4 5 5 7 5 9a5 5 0 0 1-10 0c0-2 1-4 5-9zM3 20c3-2 5-2 9 0s6 2 9 0', potion: 'M10 2h4v4c4 2 5 5 5 8a7 7 0 0 1-14 0c0-3 1-6 5-8zM6 13h12M9 2h6', dodge: 'M3 18c4 0 7-3 9-8l-3 0 7-6 1 9-3-2c-2 6-6 9-11 7M17 20h4M15 16h5',
+  seal: 'M4 4h16v16H4zM8 8h8M12 8v9M8 12h8M7 17h10',
+};
+const ALIAS: Record<string, string> = { ring1: 'ring', ring2: 'ring', amulet1: 'amulet', amulet2: 'amulet' };
+export function icon(id: string, color = '#d8cfba'): string { const d = P[ALIAS[id] ?? id] ?? P[id.replace(/\d+$/, '')] ?? P.seal!; return `<svg viewBox="0 0 24 24" fill="${color}" fill-opacity=".16" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`; }
+export const hex = (c: number): string => '#' + c.toString(16).padStart(6, '0');
