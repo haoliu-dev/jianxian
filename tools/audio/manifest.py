@@ -1,6 +1,6 @@
 """完整流程（venv 需 numpy scipy matplotlib）：
   python tools/audio/music.py [曲组…]; python tools/audio/sfx.py [包…]   # 渲染到 .tmp/audio/queue
-  python tools/audio/encode.py; python tools/audio/manifest.py            # 编码(沙箱外才有 Apple AAC)、写清单
+  python tools/audio/encode.py; python tools/audio/manifest.py; python tools/audio/loopfix.py   # 编码(沙箱外才有 Apple AAC)、写清单、校循环点
   python tools/audio/qa.py music|sfx; tools/lock.sh node tools/audio/browser_test.mjs   # 质检
 由 .tmp/audio/*.json 生成 public/assets/audio/audio.json，并只替换 assets/manifest.json 的 audio 字段。"""
 import glob, json, os, re

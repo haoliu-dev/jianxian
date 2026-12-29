@@ -178,7 +178,7 @@ export const rise = (chain: number): number => 2 ** (PENTA[Math.min(PENTA.length
 export const LAND = { magic: 'land_magic', rare: 'land_rare', legendary: 'land_legendary', set: 'land_set' } as const;
 
 /** 每个音效的播放策略，按 id 前缀匹配，先中先用。pri 越大越不会被抢占。 */
-export interface Meta { pri: number; /** 同 id 最多并发 */ max: number; /** 同 id 最小间隔秒 */ gap: number; /** 音高随机幅度 */ jit: number; /** 半衰距离(米) */ ref: number; /** 混响送出 */ rev: number; /** 对音乐/环境的压低 dB 与秒数 */ duck?: [number, number]; ui?: boolean }
+export interface Meta { pri: number; /** 同 id 最多并发 */ max: number; /** 同 id 最小间隔秒 */ gap: number; /** 音高随机幅度 */ jit: number; /** 半衰距离(米) */ ref: number; /** 混响送出 */ rev: number; /** 对音乐/环境的压低 dB 与秒数 */ duck?: [number, number]; /** 重击开路：对其余战斗声的瞬时压低 dB */ punch?: number; ui?: boolean }
 export const META: readonly (readonly [RegExp, Meta])[] = [
   [/^land_(legendary|set|ancient)/, { pri: 10, max: 2, gap: 0.25, jit: 0, ref: 40, rev: 0.2, duck: [-11, 2.6] }],
   [/^(boss_(start|phase|end)|realm_|giant_on|miniboss)/, { pri: 10, max: 1, gap: 0.5, jit: 0, ref: 60, rev: 0.15, duck: [-8, 2.2] }],
@@ -194,11 +194,12 @@ export const META: readonly (readonly [RegExp, Meta])[] = [
   [/^(ge_|guard_break|statue_wake|lantern_(fuse|burst)|boar_(snort|charge)|weasel_(beg|spurn)|bandit_rally|chief_whirl|paper_horse)/, { pri: 8, max: 3, gap: 0.09, jit: 0.04, ref: 24, rev: 0.2 }],
   [/^bandit_rout/, { pri: 6, max: 3, gap: 0.14, jit: 0.1, ref: 20, rev: 0.2 }],
   [/^(land_|pick_|equip_|craft_|salvage)/, { pri: 6, max: 4, gap: 0.045, jit: 0.03, ref: 18, rev: 0.12 }],
-  [/^sword_rain_hit|^meteor_hit|^storm_strike/, { pri: 6, max: 5, gap: 0.05, jit: 0.07, ref: 18, rev: 0.25 }],
+  [/^sword_rain_hit|^meteor_hit|^storm_strike/, { pri: 6, max: 3, gap: 0.1, jit: 0.07, ref: 18, rev: 0.2 }],
   [/^sword_(wheel|array)_tick/, { pri: 4, max: 3, gap: 0.08, jit: 0.08, ref: 16, rev: 0.12 }],
   [/^(sword_|fist|palm|fissure|sweep|rush|lion|iron|dragon|giant|rage|fu_|fire_|bolt|thunder_cast|chain_|frost_|blink|seal_|firerain|doll_|storm_)/, { pri: 7, max: 4, gap: 0.03, jit: 0.05, ref: 20, rev: 0.22 }],
   [/^hit_(edge|fist)/, { pri: 7, max: 3, gap: 0.045, jit: 0.04, ref: 18, rev: 0.12 }],
-  [/^(crit|hit_heavy|hit_massive|stagger|block)/, { pri: 7, max: 3, gap: 0.06, jit: 0.06, ref: 18, rev: 0.15 }],
+  [/^hit_(heavy|massive)/, { pri: 8, max: 2, gap: 0.11, jit: 0.05, ref: 20, rev: 0.12, punch: -9 }],
+  [/^(crit|stagger|block)/, { pri: 7, max: 3, gap: 0.07, jit: 0.06, ref: 18, rev: 0.15 }],
   [/^hit_/, { pri: 5, max: 5, gap: 0.022, jit: 0.09, ref: 15, rev: 0.12 }],
   [/^elem_/, { pri: 4, max: 3, gap: 0.05, jit: 0.08, ref: 15, rev: 0.12 }],
   [/_death$/, { pri: 5, max: 4, gap: 0.05, jit: 0.08, ref: 17, rev: 0.22 }],

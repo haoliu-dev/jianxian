@@ -20,6 +20,8 @@ export interface AudioEntry {
 export interface AudioManifest { version: number; packs: Record<string, { file: string; mark: number }>; audio: Record<string, AudioEntry & { pack?: string }> }
 
 const MAX_VOICES = 44;
+/** 各总线满档增益：音效留出余量给重击，音乐/环境/界面补回限幅后级的衰减。 */
+const MAKEUP: Record<Bus, number> = { master: 1.11, sfx: 1.08, music: 1.75, ambience: 1.75, ui: 1.6 };
 const RIGHT_REF = 13;        // 离听者这么多米时声像到最边
 interface Voice { id: string; pri: number; t0: number; end: number; src: AudioBufferSourceNode; g: GainNode }
 interface Pack { buf: AudioBuffer | null; origin: number; loading: Promise<void> | null; failed: boolean }
@@ -31,7 +33,7 @@ export class AudioEngine {
   private out: Record<Bus, GainNode>;
   private vol: Record<Bus, number> = { master: 0.9, music: 0.7, sfx: 0.9, ambience: 0.7, ui: 0.8 };
   readonly musicIn: GainNode; readonly ambIn: GainNode; readonly musicTone: BiquadFilterNode;
-  private revIn: GainNode; private revOut: GainNode; private conv: ConvolverNode; private revKey = '';
+  private revIn: GainNode; private bed: GainNode; private revOut: GainNode; private conv: ConvolverNode; private revKey = '';
   private packs = new Map<string, Pack>();
   private voices: Voice[] = [];
   private lastAt = new Map<string, number>();
@@ -49,20 +51,21 @@ export class AudioEngine {
     const lim = ctx.createDynamicsCompressor();
     lim.threshold.value = -5; lim.ratio.value = 16; lim.knee.value = 4; lim.attack.value = 0.002; lim.release.value = 0.14;
     const master = g(this.vol.master);
-    master.connect(lim).connect(ctx.destination);
+    master.connect(lim).connect(g(0.72)).connect(ctx.destination);                          // 抵消压缩器自带的约 +2.8 dB 补偿，峰值不顶到 0 dB
     this.out = { master, music: g(this.vol.music), sfx: g(this.vol.sfx), ambience: g(this.vol.ambience), ui: g(this.vol.ui) };
     for (const b of ['music', 'sfx', 'ambience', 'ui'] as const) this.out[b].connect(master);
     this.musicIn = g(); this.ambIn = g();
     this.musicTone = ctx.createBiquadFilter(); this.musicTone.type = 'lowpass'; this.musicTone.frequency.value = 20000; this.musicTone.Q.value = 0.4;
     this.musicIn.connect(this.musicTone).connect(this.out.music); this.ambIn.connect(this.out.ambience);
     this.revIn = g(); this.revOut = g(0.5); this.conv = ctx.createConvolver();
-    this.revIn.connect(this.conv).connect(this.revOut).connect(this.out.sfx);
+    this.bed = g(); this.bed.connect(this.out.sfx);
+    this.revIn.connect(this.conv).connect(this.revOut).connect(this.bed);
     for (const p of Object.keys(manifest.packs)) this.packs.set(p, { buf: null, origin: 0, loading: null, failed: false });
   }
 
   setVolume(bus: Bus, v: number): void {
     const x = Math.min(1, Math.max(0, v)); this.vol[bus] = x;
-    this.out[bus].gain.setTargetAtTime(x * x * (bus === 'master' ? 1.11 : 1.3), this.ctx.currentTime, 0.03);   // 感知近似平方律
+    this.out[bus].gain.setTargetAtTime(x * x * MAKEUP[bus], this.ctx.currentTime, 0.03);   // 感知近似平方律
   }
   getVolume(bus: Bus): number { return this.vol[bus]; }
 
@@ -99,6 +102,7 @@ export class AudioEngine {
       gain /= 1 + d2 / (m.ref * m.ref);
       pan = Math.max(-0.85, Math.min(0.85, (dx * this.rx + dz * this.rz) / RIGHT_REF * 0.8));
     }
+    if (!m.ui && m.pri < 8) gain /= 1 + Math.max(0, this.voices.length - 6) * 0.04;   // 越挤越让：普通声随同屏声数递减，重击/预警/大事件不减
     if (gain < 0.02) return false;
     // 同音限流
     if (!c.delay) { const last = this.lastAt.get(c.id); if (last !== undefined && now - last < m.gap) { this.stats.dropped++; return false; } this.lastAt.set(c.id, now); }
@@ -121,10 +125,11 @@ export class AudioEngine {
     if (far > 14) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(1200, 14000 * Math.exp(-(far - 14) / 9)); head = head.connect(f); }
     head = head.connect(g);
     if (pan !== 0) { const p = this.ctx.createStereoPanner(); p.pan.value = pan; head = head.connect(p); }
-    head.connect(this.out[m.ui ? 'ui' : 'sfx']);
+    head.connect(m.ui ? this.out.ui : m.pri < 8 ? this.bed : this.out.sfx);
     if (m.rev > 0) { const s = this.ctx.createGain(); s.gain.value = m.rev * (1 + Math.min(1, far / 18)); head.connect(s); s.connect(this.revIn); }
     src.start(when, Math.max(0, pack.origin + off - 0.0015), dur + 0.01);
     this.voices.push({ id: c.id, pri: m.pri, t0: when, end: when + (dur + 0.01) / rate, src, g });
+    if (m.punch && gain > 0.3) this.clear(when, m.punch);
     if (m.duck && gain > 0.35) this.duck(m.duck[0], m.duck[1] + (c.delay ?? 0));
     this.stats.played++;
     return true;
@@ -146,6 +151,10 @@ export class AudioEngine {
     for (const [n, k] of [[this.musicIn, 1], [this.ambIn, 1.15]] as const) {
       const p = n.gain, v = Math.min(1, g * k); p.cancelScheduledValues(now); p.setTargetAtTime(v, now, 0.025); p.setTargetAtTime(1, now + hold, 0.32);
     }
+  }
+  /** 重击开路：把其余战斗声与混响瞬间压下去再松开，“咚”才透得出来。 */
+  private clear(at: number, dB: number): void {
+    const p = this.bed.gain; p.cancelScheduledValues(at); p.setTargetAtTime(10 ** (dB / 20), at, 0.005); p.setTargetAtTime(1, at + 0.09, 0.07);
   }
   /** 音乐变闷：低血/暂停/慢动作。 */
   tone(freq: number, time = 0.25): void { this.musicTone.frequency.setTargetAtTime(freq, this.ctx.currentTime, time); }
