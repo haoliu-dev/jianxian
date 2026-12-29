@@ -2,6 +2,16 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
 from env_b import *
 import env_b as _EB, time
+_mid = [1000]
+def _reg(name, f):
+    if name in MATS: MATS[f'{name}#{MATS[name].id}'] = MATS[name]     # 旧网格仍引用旧 id
+    f.__name__ = name; MATS[name] = f; _mid[0] += 1; f.id = _mid[0]; return f.id     # 同名重注册也给新 id
+MT.reg = _reg
+def stepped(xs, tops, unit_=.23, seed=1, jag=.06):
+    """把平滑残墙轮廓变成砖石阶梯状：返回加密后的 xs,tops(含重复 x 的竖直断口)"""
+    r = np.random.RandomState(seed); L = xs[-1] - xs[0]; n = max(4, int(L / .38)); e = np.sort(np.concatenate([[0, 1], (np.arange(1, n) + r.uniform(-.3, .3, n - 1)) / n])) * L + xs[0]; X, T_ = [], []
+    for a, b in zip(e[:-1], e[1:]): h = np.interp((a + b) / 2, xs, tops); h = max(.12, np.round(h / unit_) * unit_ + r.uniform(-jag, jag) * .5); X += [a, b]; T_ += [h, h + r.uniform(-jag, jag) * .6]
+    return np.array(X), np.array(T_)
 E_ = {}
 def env(f): E_[f.__name__] = f; return f
 def flat_(ms):
@@ -158,7 +168,7 @@ def rubble(rs, n, lo, hi, s, mat, tris, seed, y=.03, flat=.6, res=.035, dens=.8)
     """碎石堆 SDF：n 块散布在 lo..hi(x,z)"""
     fs = [];
     for i in range(n): r = rs.uniform(*s); fs.append(rockf((rs.uniform(lo[0], hi[0]), y + r * .15, rs.uniform(lo[1], hi[1])), (r, r * flat, r * rs.uniform(.7, 1.1)), seed + i, 9))
-    return sc(lambda P: np.minimum.reduce([q(P) for q in fs]), (lo[0] - .4, -.08, lo[1] - .4), (hi[0] + .4, y + s[1] * 1.1, hi[1] + .4), res, tris, mat, dens)
+    return sc(lambda P: np.minimum.reduce([q(P) for q in fs]), (lo[0] - s[1] - .1, -.08, lo[1] - s[1] - .1), (hi[0] + s[1] + .1, y + s[1] * 1.5, hi[1] + s[1] + .1), res, tris, mat, dens)
 def basket(c, r, h, mat, nu=10, fill=None, dens=1.): m = [lathe([(0, 0), (r * .75, 0), (r, h), (r * .93, h), (r * .72, h * .25 if fill is None else h * .8), (0, h * .25 if fill is None else h * .8)], nu, mat, dens).tf(None, c)]; return m + ([lathe([(r * .95, h * .82), (r * .6, h * 1.05), (0, h * 1.16)], nu, fill, dens).tf(None, c)] if fill else [])
 def out(name, parts, size=512, radius=.5, q=80, aodist=.5, ao=.6, light=None, col=None, use='', tall=False, sway=0., ground=None, **meta):
     """导出；light=[x,y,z,'#rrggbb',强度,半径] 建议点光；col 建议碰撞(半径或 [半宽x,半宽z])"""

@@ -2183,6 +2183,2340 @@
     2.0,
     0.45
    ]
+  },
+  "dun_wall_mural": {
+   "file": "models/env/dun_wall_mural.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.4,
+   "radius": 2.0,
+   "bbox": [
+    [
+     -2.0,
+     -0.08,
+     -0.49
+    ],
+    [
+     2.0,
+     3.4,
+     0.49
+    ]
+   ],
+   "use": "壁画墙 4m，双面同画",
+   "box": [
+    2.0,
+    0.45
+   ]
+  },
+  "dun_wall_broken": {
+   "file": "models/env/dun_wall_broken.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.43,
+   "radius": 2.0,
+   "bbox": [
+    [
+     -2.0,
+     -0.09,
+     -1.08
+    ],
+    [
+     2.0,
+     3.43,
+     1.52
+    ]
+   ],
+   "use": "破墙段 4m，仍阻挡",
+   "box": [
+    2.0,
+    0.6
+   ]
+  },
+  "dun_wall_low": {
+   "file": "models/env/dun_wall_low.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.023,
+   "radius": 2.0,
+   "bbox": [
+    [
+     -2.0,
+     -0.08,
+     -0.49
+    ],
+    [
+     2.0,
+     1.02,
+     0.49
+    ]
+   ],
+   "use": "近侧(屏幕下方)矮墙 4m，不挡视线",
+   "box": [
+    2.0,
+    0.45
+   ]
+  },
+  "dun_pier": {
+   "file": "models/env/dun_pier.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.55,
+   "radius": 0.62,
+   "bbox": [
+    [
+     -0.71,
+     -0.08,
+     -0.71
+    ],
+    [
+     0.71,
+     3.55,
+     0.71
+    ]
+   ],
+   "use": "墙角/丁字/十字接点，放在 4m 网格顶点",
+   "box": [
+    0.62,
+    0.62
+   ]
+  },
+  "dun_pier_low": {
+   "file": "models/env/dun_pier_low.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.66,
+   "radius": 0.62,
+   "bbox": [
+    [
+     -0.62,
+     -0.08,
+     -0.62
+    ],
+    [
+     0.62,
+     1.66,
+     0.62
+    ]
+   ],
+   "use": "近侧矮墙的接点",
+   "box": [
+    0.62,
+    0.62
+   ]
+  },
+  "dun_wall_door": {
+   "file": "models/env/dun_wall_door.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.4,
+   "radius": 2.0,
+   "bbox": [
+    [
+     -2.0,
+     -0.08,
+     -0.61
+    ],
+    [
+     2.0,
+     3.4,
+     0.62
+    ]
+   ],
+   "use": "门洞段 4m，净宽 2.0",
+   "colliders": [
+    [
+     -1.55,
+     0,
+     0.5,
+     0.45
+    ],
+    [
+     1.55,
+     0,
+     0.5,
+     0.45
+    ]
+   ]
+  },
+  "dun_tomb_door": {
+   "file": "models/env/dun_tomb_door.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.87,
+   "radius": 2.0,
+   "bbox": [
+    [
+     -2.0,
+     -0.08,
+     -0.48
+    ],
+    [
+     2.0,
+     3.87,
+     0.58
+    ]
+   ],
+   "use": "墓门(关)，4m 段；任务件 tomb_gate",
+   "box": [
+    2.0,
+    0.5
+   ]
+  },
+  "dun_pillar": {
+   "file": "models/env/dun_pillar.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 4.06,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -0.56,
+     -0.06,
+     -0.56
+    ],
+    [
+     0.56,
+     4.06,
+     0.56
+    ]
+   ],
+   "use": "盘龙石柱 高 4",
+   "box": 0.55,
+   "tall": true
+  },
+  "dun_arch": {
+   "file": "models/env/dun_arch.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 4.1,
+   "radius": 1.9,
+   "bbox": [
+    [
+     -2.16,
+     -0.11,
+     -0.45
+    ],
+    [
+     2.16,
+     4.1,
+     0.45
+    ]
+   ],
+   "use": "过道石拱 跨 4m 高 4.1",
+   "colliders": [
+    [
+     -1.8,
+     0,
+     0.36,
+     0.44
+    ],
+    [
+     1.8,
+     0,
+     0.36,
+     0.44
+    ]
+   ],
+   "tall": true
+  },
+  "dun_figurine": {
+   "file": "models/env/dun_figurine.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.28,
+   "radius": 0.35,
+   "bbox": [
+    [
+     -0.36,
+     -0.04,
+     -0.25
+    ],
+    [
+     0.36,
+     2.28,
+     0.29
+    ]
+   ],
+   "use": "陪葬陶俑(持戈) 高 1.8",
+   "box": 0.35
+  },
+  "dun_figurine_broken": {
+   "file": "models/env/dun_figurine_broken.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.318,
+   "radius": 0.35,
+   "bbox": [
+    [
+     -0.65,
+     -0.04,
+     -0.25
+    ],
+    [
+     0.79,
+     1.32,
+     0.79
+    ]
+   ],
+   "use": "残俑",
+   "box": 0.35
+  },
+  "dun_sarcophagus": {
+   "file": "models/env/dun_sarcophagus.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.205,
+   "radius": 0.95,
+   "bbox": [
+    [
+     -0.75,
+     -0.07,
+     -1.37
+    ],
+    [
+     1.33,
+     1.21,
+     1.56
+    ]
+   ],
+   "use": "开盖石椁，长轴 Z",
+   "light": [
+    [
+     0,
+     1.0,
+     0,
+     "#5fe08a",
+     8,
+     4
+    ]
+   ],
+   "box": [
+    0.8,
+    1.4
+   ]
+  },
+  "dun_coffin_upright": {
+   "file": "models/env/dun_coffin_upright.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.35,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -0.56,
+     -0.06,
+     -0.36
+    ],
+    [
+     0.55,
+     2.35,
+     0.41
+    ]
+   ],
+   "use": "立棺，背靠墙放",
+   "box": [
+    0.52,
+    0.36
+   ]
+  },
+  "dun_chains": {
+   "file": "models/env/dun_chains.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.003,
+   "radius": 0.3,
+   "bbox": [
+    [
+     -2.06,
+     -0.08,
+     -0.26
+    ],
+    [
+     2.06,
+     1.0,
+     0.26
+    ]
+   ],
+   "use": "石桩铁链围栏，桩距 3.6m",
+   "colliders": [
+    [
+     -1.8,
+     0,
+     0.26,
+     0.26
+    ],
+    [
+     1.8,
+     0,
+     0.26,
+     0.26
+    ]
+   ]
+  },
+  "dun_brazier": {
+   "file": "models/env/dun_brazier.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.321,
+   "radius": 0.42,
+   "bbox": [
+    [
+     -0.39,
+     -0.03,
+     -0.31
+    ],
+    [
+     0.39,
+     1.32,
+     0.31
+    ]
+   ],
+   "use": "青铜鼎火盆，火焰特效挂 y=1.1",
+   "light": [
+    [
+     0,
+     1.45,
+     0,
+     "#ff7a2a",
+     30,
+     10
+    ]
+   ],
+   "box": 0.42
+  },
+  "dun_candles": {
+   "file": "models/env/dun_candles.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.352,
+   "radius": 0.4,
+   "bbox": [
+    [
+     -0.42,
+     -0.04,
+     -0.35
+    ],
+    [
+     0.42,
+     0.35,
+     0.37
+    ]
+   ],
+   "use": "长明烛簇与头骨",
+   "light": [
+    [
+     0,
+     0.5,
+     0,
+     "#ffa04a",
+     12,
+     5
+    ]
+   ]
+  },
+  "dun_lever": {
+   "file": "models/env/dun_lever.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.413,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -0.47,
+     -0.09,
+     -0.4
+    ],
+    [
+     0.46,
+     1.41,
+     0.49
+    ]
+   ],
+   "use": "机关轮枢(可交互)，轮面朝 +Z",
+   "light": [
+    [
+     0,
+     0.7,
+     0.5,
+     "#5fe0b0",
+     5,
+     3
+    ]
+   ],
+   "box": 0.5
+  },
+  "dun_steps": {
+   "file": "models/env/dun_steps.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.7,
+   "radius": 2.0,
+   "bbox": [
+    [
+     -2.31,
+     -0.19,
+     -1.4
+    ],
+    [
+     2.31,
+     1.7,
+     1.55
+    ]
+   ],
+   "use": "墓阶 宽 4，自 +Z 向 -Z 升 1.02m，进深 2.5",
+   "rise": 1.02
+  },
+  "dun_trap_spikes": {
+   "file": "models/env/dun_trap_spikes.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.84,
+   "radius": 1.0,
+   "bbox": [
+    [
+     -1.0,
+     -0.06,
+     -1.0
+    ],
+    [
+     1.0,
+     0.84,
+     1.0
+    ]
+   ],
+   "use": "地刺(伸出态)，与 plate 同位切换",
+   "trap": true
+  },
+  "dun_trap_plate": {
+   "file": "models/env/dun_trap_plate.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.057,
+   "radius": 1.0,
+   "bbox": [
+    [
+     -1.0,
+     -0.06,
+     -1.0
+    ],
+    [
+     1.0,
+     0.06,
+     1.0
+    ]
+   ],
+   "use": "地刺板(收起态)，2×2m，贴地 .05",
+   "trap": true
+  },
+  "dun_trap_firehead": {
+   "file": "models/env/dun_trap_firehead.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.574,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -0.46,
+     -0.07,
+     -0.27
+    ],
+    [
+     0.47,
+     1.57,
+     0.56
+    ]
+   ],
+   "use": "喷火兽首，喷口 (0,.94,.6) 朝 +Z",
+   "trap": true,
+   "light": [
+    [
+     0,
+     1.0,
+     0.8,
+     "#ff6a1e",
+     8,
+     4
+    ]
+   ],
+   "box": [
+    0.46,
+    0.3
+   ]
+  },
+  "dun_urns": {
+   "file": "models/env/dun_urns.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.7,
+   "radius": 0.6,
+   "bbox": [
+    [
+     -0.9,
+     -0.01,
+     -0.29
+    ],
+    [
+     0.79,
+     0.7,
+     1.13
+    ]
+   ],
+   "use": "冥器陶瓮(可破坏)",
+   "box": 0.6
+  },
+  "dun_bones": {
+   "file": "models/env/dun_bones.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.318,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -0.55,
+     -0.04,
+     -0.54
+    ],
+    [
+     0.56,
+     0.32,
+     0.47
+    ]
+   ],
+   "use": "骨堆(无碰撞)"
+  },
+  "dun_rubble": {
+   "file": "models/env/dun_rubble.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.461,
+   "radius": 0.9,
+   "bbox": [
+    [
+     -1.01,
+     -0.1,
+     -0.92
+    ],
+    [
+     1.13,
+     0.46,
+     0.9
+    ]
+   ],
+   "use": "坠石堆",
+   "box": 0.8
+  },
+  "dun_boss_seal": {
+   "file": "models/env/dun_boss_seal.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.609,
+   "radius": 0.9,
+   "bbox": [
+    [
+     -3.42,
+     -0.08,
+     -3.42
+    ],
+    [
+     3.42,
+     3.61,
+     3.42
+    ]
+   ],
+   "use": "幕一 Boss 场地中央·九钉镇尸坛 R3.4，坛面可走；棺碰撞半径 1.0",
+   "walk": 0.36,
+   "light": [
+    [
+     0,
+     1.6,
+     1.4,
+     "#ff3a1e",
+     26,
+     9
+    ],
+    [
+     0,
+     1.6,
+     -1.4,
+     "#ff3a1e",
+     14,
+     7
+    ]
+   ],
+   "box": 1.0,
+   "tall": true
+  },
+  "weapon_talisman_t1": {
+   "file": "models/weapon_talisman_t1.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.3,
+   "radius": 0.1,
+   "kind": "weapon",
+   "tier": 1,
+   "base": [
+    0,
+    0.3,
+    0
+   ],
+   "tip": [
+    0,
+    0.84,
+    0
+   ]
+  },
+  "weapon_talisman_t2": {
+   "file": "models/weapon_talisman_t2.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.41,
+   "radius": 0.1,
+   "kind": "weapon",
+   "tier": 2,
+   "base": [
+    0,
+    0.1,
+    0
+   ],
+   "tip": [
+    0,
+    1.04,
+    0
+   ]
+  },
+  "weapon_talisman_t3": {
+   "file": "models/weapon_talisman_t3.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.4,
+   "radius": 0.1,
+   "kind": "weapon",
+   "tier": 3,
+   "base": [
+    0,
+    0.3,
+    0
+   ],
+   "tip": [
+    0,
+    0.925,
+    0
+   ]
+  },
+  "weapon_monk_t1": {
+   "file": "models/weapon_monk_t1.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.87,
+   "radius": 0.1,
+   "kind": "weapon",
+   "weaponKind": "staff",
+   "tier": 1,
+   "base": [
+    0,
+    0.45,
+    0
+   ],
+   "tip": [
+    0,
+    1.04,
+    0
+   ]
+  },
+  "weapon_monk_t2": {
+   "file": "models/weapon_monk_t2.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.43,
+   "radius": 0.1,
+   "kind": "weapon",
+   "weaponKind": "staff",
+   "tier": 2,
+   "base": [
+    0,
+    0.45,
+    0
+   ],
+   "tip": [
+    0,
+    1.53,
+    0
+   ]
+  },
+  "weapon_monk_t3": {
+   "file": "models/weapon_monk_t3.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.47,
+   "radius": 0.1,
+   "kind": "weapon",
+   "weaponKind": "staff",
+   "tier": 3,
+   "base": [
+    0,
+    0.45,
+    0
+   ],
+   "tip": [
+    0,
+    1.354,
+    0
+   ]
+  },
+  "weapon_monk_fist_t1": {
+   "file": "models/weapon_monk_fist_t1.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.13,
+   "radius": 0.1,
+   "kind": "weapon",
+   "weaponKind": "gauntlet",
+   "tier": 1,
+   "socket": "hand_r",
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    0.16
+   ]
+  },
+  "weapon_monk_fist_t1_l": {
+   "file": "models/weapon_monk_fist_t1_l.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.13,
+   "radius": 0.1,
+   "kind": "weapon",
+   "weaponKind": "gauntlet",
+   "tier": 1,
+   "socket": "hand_l",
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    0.16
+   ]
+  },
+  "weapon_monk_fist_t2": {
+   "file": "models/weapon_monk_fist_t2.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.19,
+   "radius": 0.1,
+   "kind": "weapon",
+   "weaponKind": "gauntlet",
+   "tier": 2,
+   "socket": "hand_r",
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    0.16
+   ]
+  },
+  "weapon_monk_fist_t2_l": {
+   "file": "models/weapon_monk_fist_t2_l.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.19,
+   "radius": 0.1,
+   "kind": "weapon",
+   "weaponKind": "gauntlet",
+   "tier": 2,
+   "socket": "hand_l",
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    0.16
+   ]
+  },
+  "weapon_monk_fist_t3": {
+   "file": "models/weapon_monk_fist_t3.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.25,
+   "radius": 0.1,
+   "kind": "weapon",
+   "weaponKind": "gauntlet",
+   "tier": 3,
+   "socket": "hand_r",
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    0.16
+   ]
+  },
+  "weapon_monk_fist_t3_l": {
+   "file": "models/weapon_monk_fist_t3_l.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.25,
+   "radius": 0.1,
+   "kind": "weapon",
+   "weaponKind": "gauntlet",
+   "tier": 3,
+   "socket": "hand_l",
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    0.16
+   ]
+  },
+  "burnt_house_a": {
+   "file": "models/env/burnt_house_a.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.499,
+   "radius": 2.8,
+   "bbox": [
+    [
+     -3.0,
+     -0.1,
+     -2.3
+    ],
+    [
+     3.0,
+     3.5,
+     2.55
+    ]
+   ],
+   "use": "焚毁民居·柱架残立",
+   "light": [
+    [
+     0.9,
+     0.9,
+     0.2,
+     "#ff6a1e",
+     14,
+     6
+    ]
+   ],
+   "box": [
+    3.0,
+    2.2
+   ]
+  },
+  "burnt_house_b": {
+   "file": "models/env/burnt_house_b.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.004,
+   "radius": 2.6,
+   "bbox": [
+    [
+     -3.0,
+     -0.09,
+     -1.95
+    ],
+    [
+     3.0,
+     3.0,
+     2.77
+    ]
+   ],
+   "use": "焚毁民居·塌坐瓦顶",
+   "light": [
+    [
+     0.8,
+     1.6,
+     0.2,
+     "#ff6a1e",
+     12,
+     5
+    ]
+   ],
+   "box": [
+    2.8,
+    2.1
+   ]
+  },
+  "burnt_hall": {
+   "file": "models/env/burnt_hall.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 6.912,
+   "radius": 3.8,
+   "bbox": [
+    [
+     -4.16,
+     -0.08,
+     -3.58
+    ],
+    [
+     4.16,
+     6.91,
+     3.91
+    ]
+   ],
+   "use": "荒祠正堂，台基高 .55，正面 +Z",
+   "light": [
+    [
+     0,
+     1.7,
+     -0.2,
+     "#8fd0a0",
+     8,
+     5
+    ]
+   ],
+   "box": [
+    3.7,
+    2.7
+   ],
+   "tall": true
+  },
+  "burnt_tree_a": {
+   "file": "models/env/burnt_tree_a.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 5.008,
+   "radius": 0.32,
+   "bbox": [
+    [
+     -0.8,
+     -0.15,
+     -0.89
+    ],
+    [
+     1.76,
+     5.01,
+     1.1
+    ]
+   ],
+   "use": "焦树·余火",
+   "light": [
+    [
+     0,
+     1.47,
+     0.3,
+     "#ff6a1e",
+     8,
+     4
+    ]
+   ],
+   "tall": true,
+   "sway": 0.05
+  },
+  "burnt_tree_b": {
+   "file": "models/env/burnt_tree_b.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 4.331,
+   "radius": 0.32,
+   "bbox": [
+    [
+     -1.82,
+     -0.15,
+     -0.89
+    ],
+    [
+     0.98,
+     4.33,
+     1.28
+    ]
+   ],
+   "use": "焦树·断",
+   "tall": true,
+   "sway": 0.05
+  },
+  "burnt_corpse_mat": {
+   "file": "models/env/burnt_corpse_mat.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.355,
+   "radius": 0.4,
+   "bbox": [
+    [
+     -0.44,
+     -0.05,
+     -1.2
+    ],
+    [
+     0.41,
+     0.36,
+     0.93
+    ]
+   ],
+   "use": "草席裹尸(单)，长轴 Z"
+  },
+  "burnt_paper_horse": {
+   "file": "models/env/burnt_paper_horse.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.754,
+   "radius": 0.55,
+   "bbox": [
+    [
+     -0.24,
+     -0.02,
+     -0.91
+    ],
+    [
+     0.24,
+     1.75,
+     1.04
+    ]
+   ],
+   "use": "纸马，头朝 +Z",
+   "box": [
+    0.3,
+    0.7
+   ]
+  },
+  "burnt_paper_frame": {
+   "file": "models/env/burnt_paper_frame.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.675,
+   "radius": 0.35,
+   "bbox": [
+    [
+     -0.51,
+     0.0,
+     -0.35
+    ],
+    [
+     0.58,
+     1.68,
+     0.36
+    ]
+   ],
+   "use": "半糊的纸人竹骨，眼未点"
+  },
+  "burnt_paper_house": {
+   "file": "models/env/burnt_paper_house.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.643,
+   "radius": 0.7,
+   "bbox": [
+    [
+     -0.87,
+     0.0,
+     -0.63
+    ],
+    [
+     0.87,
+     1.64,
+     0.63
+    ]
+   ],
+   "use": "冥宅纸扎，高 1.6",
+   "box": [
+    0.75,
+    0.5
+   ]
+  },
+  "burnt_paper_rack": {
+   "file": "models/env/burnt_paper_rack.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.054,
+   "radius": 0.9,
+   "bbox": [
+    [
+     -1.65,
+     -0.05,
+     -0.33
+    ],
+    [
+     1.65,
+     2.05,
+     0.33
+    ]
+   ],
+   "use": "晾纸人架(纸衣+面具)",
+   "box": [
+    1.5,
+    0.3
+   ],
+   "sway": 0.15
+  },
+  "burnt_stove": {
+   "file": "models/env/burnt_stove.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.65,
+   "radius": 0.85,
+   "bbox": [
+    [
+     -0.88,
+     -0.1,
+     -0.53
+    ],
+    [
+     1.32,
+     1.65,
+     1.01
+    ]
+   ],
+   "use": "残灶药锅",
+   "light": [
+    [
+     0,
+     0.5,
+     0.9,
+     "#ff6a1e",
+     10,
+     5
+    ]
+   ],
+   "box": [
+    0.9,
+    0.55
+   ]
+  },
+  "burnt_bell": {
+   "file": "models/env/burnt_bell.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.76,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -1.36,
+     -0.11,
+     -0.79
+    ],
+    [
+     1.35,
+     2.76,
+     0.79
+    ]
+   ],
+   "use": "村口警钟(任务件 village_bell)",
+   "colliders": [
+    [
+     -0.96,
+     0,
+     0.15,
+     0.4
+    ],
+    [
+     0.96,
+     0,
+     0.15,
+     0.4
+    ]
+   ],
+   "box": [
+    1.1,
+    0.3
+   ],
+   "tall": true
+  },
+  "burnt_debris": {
+   "file": "models/env/burnt_debris.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.76,
+   "radius": 0.8,
+   "bbox": [
+    [
+     -1.02,
+     -0.05,
+     -0.9
+    ],
+    [
+     1.14,
+     0.76,
+     0.9
+    ]
+   ],
+   "use": "焦梁堆，余火",
+   "light": [
+    [
+     0,
+     0.5,
+     0,
+     "#ff6a1e",
+     7,
+     4
+    ]
+   ],
+   "box": 0.7
+  },
+  "burnt_wall": {
+   "file": "models/env/burnt_wall.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.106,
+   "radius": 1.6,
+   "bbox": [
+    [
+     -1.85,
+     -0.08,
+     -0.55
+    ],
+    [
+     1.7,
+     2.11,
+     0.79
+    ]
+   ],
+   "use": "焦黑残墙 3.2m",
+   "box": [
+    1.65,
+    0.25
+   ]
+  },
+  "burnt_pailou": {
+   "file": "models/env/burnt_pailou.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.601,
+   "radius": 0.3,
+   "bbox": [
+    [
+     -2.1,
+     -0.1,
+     -0.25
+    ],
+    [
+     2.1,
+     3.6,
+     0.53
+    ]
+   ],
+   "use": "白幡丧门，净宽 3.2",
+   "colliders": [
+    [
+     -1.75,
+     0,
+     0.15,
+     0.2
+    ],
+    [
+     1.75,
+     0,
+     0.15,
+     0.2
+    ]
+   ],
+   "light": [
+    [
+     -1.2,
+     2.0,
+     0.4,
+     "#cfe6d8",
+     9,
+     5
+    ],
+    [
+     1.2,
+     2.0,
+     0.4,
+     "#cfe6d8",
+     9,
+     5
+    ]
+   ],
+   "tall": true,
+   "sway": 0.1
+  },
+  "hero_monk": {
+   "file": "models/hero_monk.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 4.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "idle_combat",
+     "duration": 1.5,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "run",
+     "duration": 0.64,
+     "loop": true,
+     "events": {
+      "step": [
+       0.02,
+       0.34
+      ]
+     },
+     "speed": 5.4
+    },
+    {
+     "name": "dodge",
+     "duration": 0.46,
+     "loop": false,
+     "events": {
+      "step": [
+       0.12
+      ]
+     }
+    },
+    {
+     "name": "attack1",
+     "duration": 0.4,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.125
+      ],
+      "step": [
+       0.12
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 0.4,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.12
+      ]
+     }
+    },
+    {
+     "name": "attack3",
+     "duration": 0.74,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.305
+      ],
+      "step": [
+       0.3
+      ]
+     }
+    },
+    {
+     "name": "flurry",
+     "duration": 0.48,
+     "loop": true,
+     "events": {
+      "hit": [
+       0.01,
+       0.13,
+       0.25,
+       0.37
+      ]
+     }
+    },
+    {
+     "name": "staff1",
+     "duration": 0.56,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.215
+      ],
+      "step": [
+       0.2
+      ]
+     }
+    },
+    {
+     "name": "staff2",
+     "duration": 0.54,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.19
+      ]
+     }
+    },
+    {
+     "name": "staff3",
+     "duration": 0.84,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.39
+      ],
+      "step": [
+       0.365
+      ]
+     }
+    },
+    {
+     "name": "thrust",
+     "duration": 0.54,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.2
+      ],
+      "step": [
+       0.2
+      ]
+     }
+    },
+    {
+     "name": "cast_point",
+     "duration": 0.52,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.165
+      ],
+      "step": [
+       0.16
+      ]
+     }
+    },
+    {
+     "name": "cast_up",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.33
+      ]
+     }
+    },
+    {
+     "name": "cast_slam",
+     "duration": 0.92,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.355
+      ],
+      "step": [
+       0.355
+      ]
+     }
+    },
+    {
+     "name": "channel",
+     "duration": 1.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "brace",
+     "duration": 1.2,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "brace_hit",
+     "duration": 0.3,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "charge",
+     "duration": 0.8,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "leap",
+     "duration": 1.3,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.785
+      ],
+      "step": [
+       0.785
+      ]
+     }
+    },
+    {
+     "name": "spin",
+     "duration": 0.5,
+     "loop": true,
+     "events": {
+      "hit": [
+       0.25
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.34,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 2.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 1.6,
+     "loop": false,
+     "events": {
+      "step": [
+       0.62,
+       1.02
+      ]
+     }
+    },
+    {
+     "name": "breakthrough",
+     "duration": 3.0,
+     "loop": false,
+     "events": {
+      "burst": [
+       1.42
+      ],
+      "step": [
+       2.6
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 1.93,
+   "radius": 0.46,
+   "attach": {
+    "weapon": "hand_r",
+    "offhand": "hand_l",
+    "sheath": "back"
+   },
+   "tiers": {
+    "common": [
+     "body"
+    ],
+    "parts": [
+     "robe",
+     "shoulder",
+     "bracer",
+     "boots",
+     "crown"
+    ],
+    "pattern": "{part}_t{1..3}"
+   }
+  },
+  "bamboo_a": {
+   "file": "models/env/bamboo_a.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 6.081,
+   "radius": 0.55,
+   "bbox": [
+    [
+     -2.0,
+     -0.13,
+     -2.29
+    ],
+    [
+     2.03,
+     6.08,
+     1.65
+    ]
+   ],
+   "use": "红竹丛·大(5竿)",
+   "box": 0.55,
+   "tall": true,
+   "sway": 0.12
+  },
+  "bamboo_b": {
+   "file": "models/env/bamboo_b.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 5.6,
+   "radius": 0.38,
+   "bbox": [
+    [
+     -1.47,
+     -0.13,
+     -1.38
+    ],
+    [
+     1.93,
+     5.6,
+     1.67
+    ]
+   ],
+   "use": "红竹丛·斜(3竿)",
+   "box": 0.38,
+   "tall": true,
+   "sway": 0.12
+  },
+  "bamboo_c": {
+   "file": "models/env/bamboo_c.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 6.953,
+   "radius": 0.25,
+   "bbox": [
+    [
+     -1.44,
+     -0.12,
+     -1.85
+    ],
+    [
+     1.85,
+     6.95,
+     1.77
+    ]
+   ],
+   "use": "老红竹·独竿粗壮",
+   "box": 0.25,
+   "tall": true,
+   "sway": 0.12
+  },
+  "bamboo_d": {
+   "file": "models/env/bamboo_d.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 5.02,
+   "radius": 0.55,
+   "bbox": [
+    [
+     -2.33,
+     -0.13,
+     -2.12
+    ],
+    [
+     1.2,
+     5.02,
+     1.4
+    ]
+   ],
+   "use": "红竹丛·折断",
+   "box": 0.55,
+   "tall": true,
+   "sway": 0.12
+  },
+  "bamboo_young": {
+   "file": "models/env/bamboo_young.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.217,
+   "radius": 0.0,
+   "bbox": [
+    [
+     -1.1,
+     -0.12,
+     -1.26
+    ],
+    [
+     1.33,
+     2.22,
+     0.97
+    ]
+   ],
+   "use": "矮红竹丛·前景可用",
+   "box": 0,
+   "tall": true,
+   "sway": 0.12
+  },
+  "bamboo_shoots": {
+   "file": "models/env/bamboo_shoots.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.951,
+   "radius": 0.4,
+   "bbox": [
+    [
+     -0.62,
+     -0.08,
+     -0.52
+    ],
+    [
+     0.62,
+     0.95,
+     0.53
+    ]
+   ],
+   "use": "红竹笋"
+  },
+  "bamboo_fallen": {
+   "file": "models/env/bamboo_fallen.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.843,
+   "radius": 1.6,
+   "bbox": [
+    [
+     -2.03,
+     -0.02,
+     -1.67
+    ],
+    [
+     2.43,
+     0.84,
+     1.79
+    ]
+   ],
+   "use": "倒伏竹垛，长轴 X，可作矮挡",
+   "box": [
+    1.9,
+    0.45
+   ]
+  },
+  "bamboo_root": {
+   "file": "models/env/bamboo_root.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.337,
+   "radius": 1.4,
+   "bbox": [
+    [
+     -1.52,
+     -0.12,
+     -0.97
+    ],
+    [
+     1.72,
+     1.34,
+     1.02
+    ]
+   ],
+   "use": "盘结竹根·血脉发光",
+   "light": [
+    [
+     0,
+     0.7,
+     0.6,
+     "#ff2a1a",
+     7,
+     4
+    ]
+   ],
+   "box": [
+    1.4,
+    1.1
+   ]
+  },
+  "bamboo_urn": {
+   "file": "models/env/bamboo_urn.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.977,
+   "radius": 0.4,
+   "bbox": [
+    [
+     -0.39,
+     0.0,
+     -0.39
+    ],
+    [
+     0.38,
+     0.98,
+     0.61
+    ]
+   ],
+   "use": "蛊瓮·封口(可破坏)",
+   "box": 0.38
+  },
+  "bamboo_urn_open": {
+   "file": "models/env/bamboo_urn_open.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.966,
+   "radius": 0.42,
+   "bbox": [
+    [
+     -0.42,
+     0.0,
+     -0.41
+    ],
+    [
+     0.42,
+     0.97,
+     0.43
+    ]
+   ],
+   "use": "蛊瓮·开口毒光",
+   "light": [
+    [
+     0,
+     1.1,
+     0,
+     "#8dff4a",
+     9,
+     4
+    ]
+   ],
+   "box": 0.4
+  },
+  "bamboo_urns": {
+   "file": "models/env/bamboo_urns.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.116,
+   "radius": 0.8,
+   "bbox": [
+    [
+     -0.85,
+     -0.03,
+     -0.64
+    ],
+    [
+     1.28,
+     1.12,
+     1.16
+    ]
+   ],
+   "use": "蛊瓮堆",
+   "light": [
+    [
+     0.12,
+     0.75,
+     0.38,
+     "#8dff4a",
+     6,
+     3
+    ]
+   ],
+   "box": [
+    0.9,
+    0.55
+   ]
+  },
+  "bamboo_cauldron": {
+   "file": "models/env/bamboo_cauldron.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.394,
+   "radius": 1.05,
+   "bbox": [
+    [
+     -1.12,
+     -0.11,
+     -1.06
+    ],
+    [
+     1.11,
+     1.39,
+     1.01
+    ]
+   ],
+   "use": "蛊鼎(幕二精英/事件点)",
+   "light": [
+    [
+     0,
+     1.5,
+     0,
+     "#8dff4a",
+     16,
+     6
+    ]
+   ],
+   "box": 1.05
+  },
+  "bamboo_totem": {
+   "file": "models/env/bamboo_totem.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.73,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -0.56,
+     -0.18,
+     -0.47
+    ],
+    [
+     0.56,
+     3.73,
+     0.5
+    ]
+   ],
+   "use": "蛊寨图腾柱",
+   "light": [
+    [
+     0,
+     2.4,
+     0.7,
+     "#8dff4a",
+     7,
+     4
+    ]
+   ],
+   "box": 0.42,
+   "tall": true
+  },
+  "bamboo_skullpole": {
+   "file": "models/env/bamboo_skullpole.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.099,
+   "radius": 0.22,
+   "bbox": [
+    [
+     -0.45,
+     -0.12,
+     -0.08
+    ],
+    [
+     0.62,
+     3.1,
+     0.18
+    ]
+   ],
+   "use": "骷髅竿·路标",
+   "box": 0.18
+  },
+  "bamboo_bones": {
+   "file": "models/env/bamboo_bones.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.677,
+   "radius": 0.95,
+   "bbox": [
+    [
+     -1.06,
+     -0.07,
+     -0.83
+    ],
+    [
+     1.01,
+     0.68,
+     0.88
+    ]
+   ],
+   "use": "骨堆",
+   "box": 0.85
+  },
+  "bamboo_web": {
+   "file": "models/env/bamboo_web.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 4.182,
+   "radius": 1.4,
+   "bbox": [
+    [
+     -1.42,
+     -0.13,
+     -0.1
+    ],
+    [
+     1.57,
+     4.18,
+     0.4
+    ]
+   ],
+   "use": "竹间蛛网，沿 X 张开",
+   "box": [
+    1.45,
+    0.15
+   ],
+   "tall": true
+  },
+  "bamboo_cocoon": {
+   "file": "models/env/bamboo_cocoon.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.276,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -0.62,
+     -0.1,
+     -0.6
+    ],
+    [
+     1.14,
+     3.28,
+     0.37
+    ]
+   ],
+   "use": "吊茧·内有人形",
+   "box": 0.4,
+   "tall": true,
+   "sway": 0.05
+  },
+  "bamboo_cocoons": {
+   "file": "models/env/bamboo_cocoons.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.22,
+   "radius": 1.0,
+   "bbox": [
+    [
+     -1.14,
+     -0.1,
+     -0.97
+    ],
+    [
+     1.13,
+     1.22,
+     0.95
+    ]
+   ],
+   "use": "地茧堆",
+   "box": [
+    1.0,
+    0.7
+   ]
+  },
+  "bamboo_house": {
+   "file": "models/env/bamboo_house.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 6.589,
+   "radius": 3.1,
+   "bbox": [
+    [
+     -3.71,
+     -0.25,
+     -2.88
+    ],
+    [
+     3.71,
+     6.59,
+     4.64
+    ]
+   ],
+   "use": "吊脚楼·整屋，楼面高 1.75，前梯至 z=4.6",
+   "light": [
+    [
+     -1.8,
+     3.3999999999999995,
+     3.3499999999999996,
+     "#8dff4a",
+     11,
+     5
+    ],
+    [
+     1.8,
+     3.3999999999999995,
+     3.3499999999999996,
+     "#8dff4a",
+     11,
+     5
+    ]
+   ],
+   "box": [
+    2.9,
+    2.6
+   ],
+   "tall": true
+  },
+  "bamboo_hut": {
+   "file": "models/env/bamboo_hut.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.755,
+   "radius": 1.9,
+   "bbox": [
+    [
+     -2.41,
+     -0.21,
+     -1.94
+    ],
+    [
+     2.38,
+     3.75,
+     2.15
+    ]
+   ],
+   "use": "破败吊楼",
+   "light": [
+    [
+     -0.15,
+     2.15,
+     -0.3,
+     "#8dff4a",
+     10,
+     5
+    ]
+   ],
+   "box": [
+    1.9,
+    1.5
+   ],
+   "tall": true
+  },
+  "bamboo_bridge": {
+   "file": "models/env/bamboo_bridge.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.35,
+   "radius": 2.0,
+   "bbox": [
+    [
+     -2.91,
+     -0.9,
+     -1.32
+    ],
+    [
+     2.0,
+     1.35,
+     1.3
+    ]
+   ],
+   "use": "竹栈桥模块 4m，沿 X；y 平移贴水面",
+   "walk": 0.42,
+   "box": [
+    2.0,
+    1.2
+   ]
+  },
+  "bamboo_cage": {
+   "file": "models/env/bamboo_cage.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.764,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -0.49,
+     0.08,
+     -0.51
+    ],
+    [
+     0.49,
+     1.76,
+     0.53
+    ]
+   ],
+   "use": "囚笼·枯骨",
+   "box": 0.48
+  },
+  "bamboo_bloom": {
+   "file": "models/env/bamboo_bloom.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 4.732,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -1.95,
+     -0.13,
+     -1.41
+    ],
+    [
+     1.97,
+     4.73,
+     2.03
+    ]
+   ],
+   "use": "血竹开花(剧情物)",
+   "light": [
+    [
+     0.2,
+     3.2,
+     0.5,
+     "#ffdcb0",
+     12,
+     6
+    ]
+   ],
+   "box": 0.45,
+   "tall": true,
+   "sway": 0.1
+  },
+  "bamboo_fern": {
+   "file": "models/env/bamboo_fern.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.219,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -0.69,
+     0.0,
+     -0.61
+    ],
+    [
+     0.67,
+     0.22,
+     0.6
+    ]
+   ],
+   "use": "毒蕨·散布",
+   "sway": 0.15
+  },
+  "burnt_corpse_row": {
+   "file": "models/env/burnt_corpse_row.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.15,
+   "radius": 0.9,
+   "bbox": [
+    [
+     -1.46,
+     -0.05,
+     -1.12
+    ],
+    [
+     1.4,
+     1.15,
+     1.05
+    ]
+   ],
+   "use": "草席尸三具并排",
+   "box": [
+    1.2,
+    0.8
+   ]
+  },
+  "burnt_paper_bench": {
+   "file": "models/env/burnt_paper_bench.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.124,
+   "radius": 0.9,
+   "bbox": [
+    [
+     -1.05,
+     0.0,
+     -0.34
+    ],
+    [
+     1.05,
+     1.12,
+     1.01
+    ]
+   ],
+   "use": "扎纸案",
+   "light": [
+    [
+     0.28,
+     1.1,
+     -0.1,
+     "#ff9a48",
+     7,
+     4
+    ]
+   ],
+   "box": [
+    1.05,
+    0.4
+   ]
   }
  },
  "audio": {
