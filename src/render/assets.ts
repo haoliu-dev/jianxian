@@ -1,0 +1,21 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+export interface ClipInfo { name: string; duration: number; loop: boolean; events: Record<string, number[]>; speed?: number }
+export interface ModelInfo { file: string; clips?: ClipInfo[]; sockets?: string[]; height?: number; radius?: number; kind?: string; tier?: number; tip?: [number, number, number]; base?: [number, number, number]; attach?: Record<string, string>; tiers?: { common: string[]; parts: string[]; pattern: string } }
+export interface Model { id: string; info: ModelInfo; scene: THREE.Group; clips: Map<string, { clip: THREE.AnimationClip; info: ClipInfo }> }
+
+/** 资产清单 + GLB 缓存。清单里没有的模型返回 null，调用方换占位体。 */
+class Assets {
+  private manifest: { models: Record<string, ModelInfo> } = { models: {} }; private cache = new Map<string, Promise<Model | null>>(); private loader = new GLTFLoader();
+  readonly base = import.meta.env.BASE_URL + 'assets/'; loaded = 0; total = 0;
+  async init(): Promise<void> { try { const r = await fetch(this.base + 'manifest.json', { cache: 'no-cache' }); if (r.ok) this.manifest = { models: {}, ...((await r.json()) as object) }; } catch { /* 无清单时全部用占位体 */ } }
+  has(id: string): boolean { return id in this.manifest.models; }
+  info(id: string): ModelInfo | undefined { return this.manifest.models[id]; }
+  model(id: string): Promise<Model | null> {
+    let p = this.cache.get(id); if (p) return p; const info = this.manifest.models[id]; if (!info) return Promise.resolve(null); this.total++;
+    p = this.loader.loadAsync(this.base + info.file).then((g): Model => { this.loaded++; const clips = new Map<string, { clip: THREE.AnimationClip; info: ClipInfo }>(); for (const c of g.animations) { const ci = info.clips?.find((x) => x.name === c.name); clips.set(c.name, { clip: c, info: ci ?? { name: c.name, duration: c.duration, loop: /idle|run|channel|stun/.test(c.name), events: {} } }); } return { id, info, scene: g.scene, clips }; }).catch((e: unknown) => { console.warn(`[assets] ${id} 加载失败，使用占位体`, e); return null; });
+    this.cache.set(id, p); return p;
+  }
+}
+export const assets = new Assets();

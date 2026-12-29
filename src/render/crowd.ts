@@ -1,0 +1,64 @@
+import * as THREE from 'three';
+import type { Model, ClipInfo } from './assets';
+import { GLSL_NOISE, U } from './globals';
+
+/**
+ * 实例化骨骼动画：把所有剪辑按 30fps 烘成骨骼矩阵浮点纹理，每种怪每个图元 1 个 draw call。
+ * 每实例：帧 A(插值)、帧 B(淡出姿势)、混合、闪白、溶解、染色。
+ */
+export const ANIM_FPS = 30;
+export interface BakedClip { start: number; frames: number; info: ClipInfo }
+interface Prim { mesh: THREE.InstancedMesh; }
+const HEAD = /* glsl */ `
+attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec4 iAnim; attribute vec4 iFx; attribute vec4 iTint; uniform sampler2D uBones; uniform float uBoneW;
+varying vec4 vFx; varying vec4 vTint; varying vec3 vLocal;
+mat4 boneAt(float idx, float frame){ int x = int(idx) * 3; int y = int(frame); vec4 a = texelFetch(uBones, ivec2(x, y), 0), b = texelFetch(uBones, ivec2(x + 1, y), 0), c = texelFetch(uBones, ivec2(x + 2, y), 0); return mat4(a.x, b.x, c.x, 0., a.y, b.y, c.y, 0., a.z, b.z, c.z, 0., a.w, b.w, c.w, 1.); }
+mat4 poseAt(float f){ return boneAt(skinIndex.x, f) * skinWeight.x + boneAt(skinIndex.y, f) * skinWeight.y + boneAt(skinIndex.z, f) * skinWeight.z + boneAt(skinIndex.w, f) * skinWeight.w; }
+mat4 crowdPose(){ float f = floor(iAnim.x), t = iAnim.x - f; mat4 m = poseAt(f); if (t > .02) m = m * (1. - t) + poseAt(iAnim.y) * t; if (iAnim.w > .01) m = m * (1. - iAnim.w) + poseAt(iAnim.z) * iAnim.w; return m; }`;
+/** iFx: x 闪白, y 溶解 0..1, z 轮廓光强, w 随机种子。iTint: rgb 染色, a 强度。 */
+export const FX_FRAG_HEAD = /* glsl */ `varying vec4 vFx; varying vec4 vTint; varying vec3 vLocal; uniform vec3 uRim; ${GLSL_NOISE}`;
+export const DISSOLVE = /* glsl */ `float dn = nz(vLocal.xy * .55 + vLocal.zy * .4 + vFx.w); if (vFx.y > 0. && dn < vFx.y * 1.05) discard;`;
+export const FX_FRAG = /* glsl */ `
+{ float edge = vFx.y > 0. ? 1. - smoothstep(0., .1, dn - vFx.y * 1.05) : 0.; vec3 vd = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normal, vd), 0., 1.), 2.6); float up = clamp(normal.y * .6 + .55, 0., 1.);
+ totalEmissiveRadiance += uRim * fr * up * vFx.z; totalEmissiveRadiance += vTint.rgb * vTint.a * (.12 + fr * 1.5); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (vTint.rgb * 1.6 + .25), min(vTint.a, .75));
+ totalEmissiveRadiance += vec3(1.0, .93, .82) * vFx.x * (.55 + fr * 1.6); totalEmissiveRadiance += vec3(1.6, .5, .12) * edge * 2.2; }`;
+
+export class Crowd {
+  readonly clips = new Map<string, BakedClip>(); readonly group = new THREE.Group(); private prims: Prim[] = []; private boneTex!: THREE.DataTexture;
+  private iAnim!: THREE.InstancedBufferAttribute; private iFx!: THREE.InstancedBufferAttribute; private iTint!: THREE.InstancedBufferAttribute; private mat!: THREE.InstancedBufferAttribute; count = 0; readonly height: number;
+  constructor(readonly model: Model, private cap = 80) { this.height = model.info.height ?? 1.8; this.bake(); }
+  private bake(): void {
+    const root = this.model.scene; root.updateMatrixWorld(true); const skinned: THREE.SkinnedMesh[] = [], rigid: THREE.Mesh[] = []; root.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) skinned.push(m); else if ((o as THREE.Mesh).isMesh) rigid.push(o as THREE.Mesh); });
+    // 骨骼合表（多个 skin 可能各带一份同名骨骼）
+    const bones: THREE.Object3D[] = [], inv: THREE.Matrix4[] = []; const maps = skinned.map((m) => m.skeleton.bones.map((b, i) => { const bi = new THREE.Matrix4().multiplyMatrices(m.skeleton.boneInverses[i]!, m.bindMatrix); let k = bones.findIndex((x, q) => x === b && inv[q]!.equals(bi)); if (k < 0) { k = bones.length; bones.push(b); inv.push(bi); } return k; }));
+    const rid = rigid.map((m) => { bones.push(m); inv.push(new THREE.Matrix4()); return bones.length - 1; });
+    let frames = 0; const list = [...this.model.clips.entries()]; for (const [n, c] of list) { const f = Math.max(2, Math.ceil(c.info.duration * ANIM_FPS) + 1); this.clips.set(n, { start: frames, frames: f, info: c.info }); frames += f; } if (!frames) { this.clips.set('idle', { start: 0, frames: 1, info: { name: 'idle', duration: 1, loop: true, events: {} } }); frames = 1; }
+    const W = bones.length * 3, data = new Float32Array(W * frames * 4), mixer = new THREE.AnimationMixer(root), m = new THREE.Matrix4();
+    const snap = (row: number) => { root.updateMatrixWorld(true); bones.forEach((b, i) => { m.multiplyMatrices(b.matrixWorld, inv[i]!); const e = m.elements, k = (row * W + i * 3) * 4; data.set([e[0]!, e[4]!, e[8]!, e[12]!, e[1]!, e[5]!, e[9]!, e[13]!, e[2]!, e[6]!, e[10]!, e[14]!], k); }); };
+    if (list.length) for (const [n, c] of list) { const b = this.clips.get(n)!; const a = mixer.clipAction(c.clip); a.reset().setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); for (let f = 0; f < b.frames; f++) { a.time = Math.min(c.info.duration, f / ANIM_FPS); mixer.update(0); snap(b.start + f); } a.stop(); } else snap(0);
+    this.boneTex = new THREE.DataTexture(data, W, frames, THREE.RGBAFormat, THREE.FloatType); this.boneTex.needsUpdate = true;
+    const n = this.cap; const dyn = (s: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); a.setUsage(THREE.DynamicDrawUsage); return a; }; this.iAnim = dyn(4); this.iFx = dyn(4); this.iTint = dyn(4); this.mat = dyn(16);
+    const add = (src: THREE.Mesh, fix: (g: THREE.BufferGeometry) => void) => { const g = src.geometry.clone(); fix(g); g.setAttribute('iAnim', this.iAnim); g.setAttribute('iFx', this.iFx); g.setAttribute('iTint', this.iTint); const mat = this.patch((Array.isArray(src.material) ? src.material[0]! : src.material) as THREE.MeshStandardMaterial); const im = new THREE.InstancedMesh(g, mat, n); im.instanceMatrix = this.mat; im.customDepthMaterial = this.depth(mat); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; this.prims.push({ mesh: im }); this.group.add(im); };
+    skinned.forEach((s, i) => add(s, (g) => { const si = g.attributes.skinIndex!, mp = maps[i]!, o = new Uint16Array(si.count * 4); for (let k = 0; k < si.count; k++) for (let c = 0; c < 4; c++) o[k * 4 + c] = mp[si.getComponent(k, c)] ?? 0; g.setAttribute('skinIndex', new THREE.BufferAttribute(o, 4)); }));
+    rigid.forEach((r, i) => add(r, (g) => { const c = g.attributes.position!.count, si = new Uint16Array(c * 4), sw = new Float32Array(c * 4); for (let k = 0; k < c; k++) { si[k * 4] = rid[i]!; sw[k * 4] = 1; } g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }));
+  }
+  private patch(src: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+    const m = src.clone(); m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { uBones: { value: this.boneTex }, uNoise: U.uNoise, uRim: U.uRim }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <skinnormal_vertex>', 'mat4 cp = crowdPose(); objectNormal = mat3(cp) * objectNormal;\n#ifdef USE_TANGENT\nobjectTangent = mat3(cp) * objectTangent;\n#endif').replace('#include <skinning_vertex>', 'vLocal = transformed; transformed = (cp * vec4(transformed, 1.)).xyz; vFx = iFx; vTint = iTint;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FX_FRAG_HEAD).replace('#include <map_fragment>', DISSOLVE + '\n#include <map_fragment>').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + FX_FRAG);
+    }; m.customProgramCacheKey = () => 'crowd'; return m;
+  }
+  private depth(src: THREE.MeshStandardMaterial): THREE.MeshDepthMaterial {
+    const m = new THREE.MeshDepthMaterial(); m.side = src.side; if (src.alphaTest > 0 && src.map) { m.map = src.map; m.alphaTest = src.alphaTest; }
+    m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uBones: { value: this.boneTex }, uNoise: U.uNoise }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <skinning_vertex>', 'vLocal = transformed; transformed = (crowdPose() * vec4(transformed, 1.)).xyz; vFx = iFx; vTint = iTint;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vFx; varying vec4 vTint; varying vec3 vLocal;' + GLSL_NOISE).replace('#include <map_fragment>', DISSOLVE + '\n#include <map_fragment>'); }; m.customProgramCacheKey = () => 'crowdDepth'; return m;
+  }
+  begin(): void { this.count = 0; }
+  /** 剪辑时间 → 帧号 */
+  frame(clip: BakedClip, t: number): number { const f = t * ANIM_FPS; const last = clip.frames - 1; return clip.start + (clip.info.loop ? ((f % last) + last) % last : Math.min(last, Math.max(0, f))); }
+  push(m: THREE.Matrix4, frame: number, old: number, blend: number, flash: number, dissolve: number, rim: number, seed: number, tint: THREE.Color | null, ta: number): void {
+    if (this.count >= this.cap) return; const i = this.count++; m.toArray(this.mat.array, i * 16); const a = this.iAnim.array, f = this.iFx.array, t = this.iTint.array, k = i * 4; a[k] = frame; a[k + 1] = Math.floor(frame) + 1; a[k + 2] = Math.floor(old); a[k + 3] = blend; f[k] = flash; f[k + 1] = dissolve; f[k + 2] = rim; f[k + 3] = seed; t[k] = tint?.r ?? 0; t[k + 1] = tint?.g ?? 0; t[k + 2] = tint?.b ?? 0; t[k + 3] = ta;
+  }
+  end(): void { for (const p of this.prims) { p.mesh.count = this.count; p.mesh.visible = this.count > 0; } for (const a of [this.mat, this.iAnim, this.iFx, this.iTint]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.count * a.itemSize); a.needsUpdate = true; } }
+  get full(): boolean { return this.count >= this.cap; }
+  dispose(): void { this.group.removeFromParent(); this.boneTex.dispose(); for (const p of this.prims) { p.mesh.geometry.dispose(); (p.mesh.material as THREE.Material).dispose(); p.mesh.customDepthMaterial?.dispose(); p.mesh.dispose(); } }
+}

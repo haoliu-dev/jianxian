@@ -1,0 +1,49 @@
+import * as THREE from 'three';
+import { noise2, fbm2 } from '../core/math';
+
+/** 全部自定义着色器共享的 uniform。材质用 Object.assign(shader.uniforms, U) 或直接引用同名项。 */
+export const U = {
+  uTime: { value: 0 },
+  uWind: { value: 0.5 },
+  uHero: { value: new THREE.Vector3() },
+  uCam: { value: new THREE.Vector3() },
+  uHeightTex: { value: null as THREE.Texture | null },
+  /** xy = 世界偏移, zw = 1/尺寸 */
+  uHeightXf: { value: new THREE.Vector4(0, 0, 1, 1) },
+  uWet: { value: 0 },
+  uRain: { value: 0 },
+  uNoise: { value: null as THREE.Texture | null },
+  uRim: { value: new THREE.Color(0x6f93b8) },
+  uFlashLight: { value: 0 },
+};
+/** 顶点着色器里按世界 xz 取地形高度，使贴地特效自动贴合起伏。 */
+export const GLSL_HEIGHT = /* glsl */ `
+uniform sampler2D uHeightTex; uniform vec4 uHeightXf;
+float groundY(vec2 p){ return texture2D(uHeightTex, (p + uHeightXf.xy) * uHeightXf.zw).r; }`;
+export const GLSL_NOISE = /* glsl */ `
+uniform sampler2D uNoise;
+float nz(vec2 p){ return texture2D(uNoise, p).r; }
+float ridge(vec2 p){ return texture2D(uNoise, p).g; }
+float cell(vec2 p){ return texture2D(uNoise, p).b; }`;
+
+/** 256² 可平铺噪声：R fbm, G 脊线(飞白/裂纹), B 细胞, A 白噪。 */
+export function makeNoiseTexture(): THREE.DataTexture {
+  const N = 256, d = new Uint8Array(N * N * 4);
+  // 在 4D 环面近似：用两次错位混合保证平铺
+  const tile = (f: (x: number, y: number) => number, x: number, y: number) => { const u = x / N, v = y / N; return f(x, y) * (1 - u) * (1 - v) + f(x - N, y) * u * (1 - v) + f(x, y - N) * (1 - u) * v + f(x - N, y - N) * u * v; };
+  const pts: [number, number][] = []; for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) pts.push([(i + noise2(i * 7.3, j * 3.1, 5)) / 12, (j + noise2(i * 2.7, j * 9.1, 9)) / 12]);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const k = (y * N + x) * 4; const a = tile((p, q) => fbm2(p * 0.03, q * 0.03, 3, 5), x, y), b = tile((p, q) => 1 - Math.abs(fbm2(p * 0.022, q * 0.022, 11, 5) * 2 - 1), x, y);
+    let m = 9; const u = x / N, v = y / N, ci = Math.floor(u * 12), cj = Math.floor(v * 12); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const gi = (ci + i + 12) % 12, gj = (cj + j + 12) % 12; const p = pts[gj * 12 + gi]!; let ax = Math.abs(p[0] - u), ay = Math.abs(p[1] - v); if (ax > 0.5) ax = 1 - ax; if (ay > 0.5) ay = 1 - ay; m = Math.min(m, Math.hypot(ax, ay) * 12); }
+    const st = (n: number) => Math.max(0, Math.min(255, ((n - 0.5) * 2.1 + 0.5) * 255)); d[k] = st(a); d[k + 1] = Math.max(0, Math.min(255, Math.pow(b, 3) * 255)); d[k + 2] = Math.min(255, m * 255); d[k + 3] = noise2(x * 13.7, y * 17.3, 21) * 255;
+  }
+  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+
+export type Quality = 'low' | 'medium' | 'high';
+export interface QualityConfig { shadow: number; lights: number; pixelRatio: number; msaa: number; ao: boolean; grass: number; particles: number; bloom: boolean }
+export const QUALITY: Record<Quality, QualityConfig> = {
+  low: { shadow: 1024, lights: 4, pixelRatio: 0.75, msaa: 0, ao: false, grass: 0.4, particles: 0.5, bloom: true },
+  medium: { shadow: 1536, lights: 6, pixelRatio: 1, msaa: 0, ao: true, grass: 0.75, particles: 0.8, bloom: true },
+  high: { shadow: 2048, lights: 8, pixelRatio: 1.25, msaa: 4, ao: true, grass: 1, particles: 1, bloom: true },
+};
