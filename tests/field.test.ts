@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../src/core/events';
+import { DB } from '../src/data/registry';
 import { emptyIntent } from '../src/sim/player';
 import { Sim, type WorldObject } from '../src/sim/sim';
 
@@ -35,6 +36,9 @@ describe('评审 A：不空跑', () => {
   it('引魂灯路过即亮，撞上精英先记还魂点', () => {
     const sim = new Sim(new EventBus(), 7); sim.newHero('sword'); sim.enterArea('qingming_road', 7); sim.debug.god = true; const o = sim.objects.find((k) => k.kind === 'checkpoint')!; sim.actors = [sim.player]; sim.player.x = o.x + 3; sim.player.z = o.z; run(sim, 0.4); expect(o.used).toBe(true); expect(sim.checkpoint.x).toBeCloseTo(o.x, 1);
     const p = sim.player, q = sim.map.grid.nearest(p.x + 30, p.z - 30, 1, 30)!; p.x = q.x; p.z = q.z; sim.combatT = 0; run(sim, 0.4); const e = sim.spawnMonster('bandit_blade', p.x + 4, p.z, { tier: 'blue' }); e.ai!.mode = 'chase' as never; run(sim, 0.6); expect(Math.hypot(sim.checkpoint.x - q.x, sim.checkpoint.z - q.z)).toBeLessThan(8);
+  });
+  it('搬财小鬼甩不掉人：站着不动它也只在十几步外张望', () => {
+    const sim = make('qingming_road'), P = sim.player; sim.debug.noSpawn = false; const e = sim.world.ev.put(DB.events.get('ev_thief')!, P.x, P.z); run(sim, 20); expect(e.state).toBe('on'); expect(Math.hypot(e.unit!.x - P.x, e.unit!.z - P.z)).toBeLessThan(18);
   });
   it('守钟：清得快就收得早', () => {
     const sim = new Sim(new EventBus(), 9); sim.newHero('sword'); sim.hero.quests = { m1_1: { step: 9, progress: 0, done: true }, m1_2: { step: 2, progress: 0, done: false } } as never; sim.enterArea('huangci_village', 9); sim.debug.god = true; const r = sim.world.q.runs.get('m1_2')!, o = r.objs[0]!; sim.player.x = o.x + 1.5; sim.player.z = o.z; sim.interact(o.id);
