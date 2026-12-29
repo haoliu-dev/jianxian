@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>音频试听台</title>
+<body style="background:#12181c;color:#c9a35a;font:14px serif;padding:20px"><h3>音频试听台（npx vite → /tools/audio/harness.html）</h3>
+<div>音乐状态：<select id="track"></select> 强度 <input id="int" type="range" min="0" max="1" step="0.05" value="0"> <select id="amb"></select></div><div id="list" style="margin-top:12px;line-height:2.2"></div>
+<script type="module">
+import { EventBus } from '/src/core/events.ts'; import { createAudio } from '/src/audio/index.ts'; import { SUITES, AMBIENCES } from '/src/audio/table.ts';
+const bus = new EventBus(), audio = createAudio(bus, { base: '/assets/' }); window.__a = { bus, audio };
+const man = await (await fetch('/assets/audio/audio.json')).json(); window.__man = man;
+const $ = (i) => document.getElementById(i); for (const s of Object.keys(SUITES)) $('track').add(new Option(s)); for (const s of AMBIENCES) $('amb').add(new Option(s));
+const send = () => bus.emit('music:state', { track: $('track').value, ambience: $('amb').value, mode: +$('int').value > 0 ? 'combat' : 'explore', intensity: +$('int').value });
+for (const i of ['track', 'amb', 'int']) $(i).addEventListener('input', send);
+let pack = ''; for (const [id, a] of Object.entries(man.audio)) { if (!a.clips) continue; if (a.pack !== pack) { pack = a.pack; const h = document.createElement('div'); h.textContent = '— ' + pack; $('list').append(h); } const b = document.createElement('button'); b.textContent = id; b.style.margin = '0 4px'; b.onclick = () => audio.play(id); $('list').append(b); }
+let last = performance.now(); (function f(t) { audio.update((t - last) / 1000 || 0); last = t; requestAnimationFrame(f); })(last);
+window.__ready = true;
+</script>
