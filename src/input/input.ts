@@ -36,13 +36,18 @@ export class Input {
       const v = this.blocked ? KEY_VERB[e.code] : undefined; if (v) { if (v.length > 2 && v !== 'skip') document.body.dataset.keynav = '1'; if (!e.repeat || v === 'up' || v === 'down' || v === 'left' || v === 'right') this.onUi(v); return; } if (!e.repeat) this.press(e.code);
     });
     addEventListener('keyup', (e) => { this.down.delete(e.code); if (e.code.startsWith('Alt')) e.preventDefault(); if (e.code === 'Enter') this.onUi('okUp'); });
-    addEventListener('pointerdown', (e) => { if (this.capture && !this.capture.pad) { e.preventDefault(); e.stopPropagation(); if (e.button !== 0) this.captured('Mouse' + e.button); } }, true);
-    el.addEventListener('pointerdown', (e) => { this.dev('kbm'); this.mouse.x = e.clientX; this.mouse.y = e.clientY; if (e.button === 0) { this.lmb = this.lmbEdge = true; } this.press('Mouse' + e.button); }); addEventListener('pointerup', (e) => { if (e.button === 0) this.lmb = false; this.down.delete('Mouse' + e.button); });
+    // 必须听 mouse* 而非 pointer*：已有键按住时，再按第二个键浏览器只发 mousedown，不再发 pointerdown
+    addEventListener('pointerdown', (e) => { if (this.capture && !this.capture.pad) e.stopPropagation(); }, true);
+    addEventListener('mousedown', (e) => { if (this.capture && !this.capture.pad) { e.preventDefault(); e.stopPropagation(); if (e.button !== 0) this.captured('Mouse' + e.button); } }, true);
+    el.addEventListener('mousedown', (e) => { if (e.button) e.preventDefault(); this.dev('kbm'); this.mouse.x = e.clientX; this.mouse.y = e.clientY; if (e.button === 0) { this.lmb = this.lmbEdge = true; } this.press('Mouse' + e.button); }); addEventListener('mouseup', (e) => { if (e.button) e.preventDefault(); this.let(e.button); }, true);
+    // 在窗外或弹窗上松开的键收不到 mouseup：下一次鼠标动静按 buttons 位对账，只补松开、不补按下
+    const sync = (e: MouseEvent): void => { for (const [b, bit] of [[0, 1], [2, 2], [1, 4], [3, 8], [4, 16]] as const) if (!(e.buttons & bit)) this.let(b); }; addEventListener('mousemove', sync, true); document.addEventListener('mouseenter', sync);
     addEventListener('pointermove', (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) { this.dev('kbm'); delete document.body.dataset.keynav; } this.mouse.x = e.clientX; this.mouse.y = e.clientY; });
     addEventListener('contextmenu', (e) => e.preventDefault()); el.addEventListener('wheel', (e) => { e.preventDefault(); this.onWheel(Math.sign(e.deltaY)); }, { passive: false }); addEventListener('blur', () => this.release()); document.addEventListener('visibilitychange', () => this.release());
     addEventListener('gamepaddisconnected', () => { if (this.device === 'pad' && !this.blocked) this.onAction('menu'); });
     const buzz = (s: number, w: number, ms: number): void => this.rumble(s, w, ms); bus.on('player:hurt', (e) => buzz(Math.min(1, 0.3 + e.pct * 3), 0.4, 140)); bus.on('shake', (e) => { if (e.strength > 0.25) buzz(e.strength * 0.7, e.strength * 0.4, 120); }); bus.on('hit', (e) => { if (e.byPlayer && !e.dot && e.combo === 0 && (e.crit || e.weight === 'heavy' || e.weight === 'massive')) buzz(0.22, 0.35, 70); }); bus.on('drop:land', (e) => { if (e.quality === 'legendary' || e.quality === 'set') buzz(0.5, 0.9, 260); }); bus.on('player:level', () => buzz(0.4, 0.8, 320));
   }
+  private let(b: number): void { if (b === 0) this.lmb = false; this.down.delete('Mouse' + b); }
   private captured(c: string | number | null): void { const q = this.capture; this.capture = null; this.down.clear(); q?.done(c); }
   release(): void { this.down.clear(); this.pressed.clear(); this.lmb = this.lmbEdge = false; this.padHeld.clear(); }
   private dev(d: 'kbm' | 'pad'): void { if (this.device === d) return; this.device = d; document.body.dataset.device = d; this.bus.emit('input:device', { device: d }); }
