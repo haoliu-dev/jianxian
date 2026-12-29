@@ -13,6 +13,11 @@ tools/ blender 脚本、音频合成、测试脚本；assets 产物在 public/as
 sim 与 render 之间只经由实体状态快照与事件总线通信。内容=数据+少量行为函数，新增技能/怪不改引擎核心。
 ## 调试
 window.__game (仅 dev 或 ?debug)：teleport/spawn/give/setLevel/setSeed/godmode/stats(fps,drawcalls)/timeScale/step，供自动化与平衡测试使用。
+## 迭代原则（用户亲定，最高优先）
+- **快速迭代，可玩性第一，宁缺毋滥。** 每次提交前自问：玩家能感到更好玩或更易用吗？答不上来就不加这段逻辑/资产。
+- 先做简单能玩的版本，再按试玩结果加深；不为凑 GDD 数量而做。GDD 中的数量是上限参考，不是指标。
+- 里程碑改为可玩版本：**A = 三派+镇+幕一全流程+幕一 Boss+基础秘境刷宝循环**（所有人先冲这个）→ B = 幕二 → C = 幕三+终局 → 打磨。
+- 提交信息写明"玩家得到什么"。
 ## 协作规约(每个 agent 必读)
 - 机器只有 8GB 内存、磁盘余 25GB。浏览器测试与 Blender 用 `tools/lock.sh <cmd>` 串行执行；用完立即关闭浏览器/dev server；不留后台进程。
 - 分支 develop，直接提交到本地；只 `git add` 自己负责的路径；小步提交；不 push、不改 git 配置。别的 agent 同时在同一工作树写代码：不碰别人的文件，确需改动时做最小修改并在汇报里说明。禁止 git stash / reset --hard / checkout 覆盖他人改动。
