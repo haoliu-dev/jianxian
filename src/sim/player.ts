@@ -66,6 +66,7 @@ export class PlayerControl {
   private smart(sim: Sim, a: Actor, it: Intent, dt: number): void {
     if (it.smartPressed) { this.pending = it.interact; if (it.hover) { this.mode = 'attack'; this.lock = it.hover; } else if (it.stand) { this.mode = 'none'; } else { this.mode = 'move'; this.lock = 0; } this.repath = 0; }
     if (it.smart && !it.stand && !this.pending) {
+      if (this.mode === 'none' && hyp(it.moveX, it.moveZ) <= 0.15) { const id = this.alive(sim, it.hover) ? it.hover : this.lock; this.mode = this.alive(sim, id) ? 'attack' : 'move'; this.lock = this.mode === 'attack' ? id : 0; } // 被闪避/位移/技能打断后，按住即恢复
       if (it.hover && it.hover !== this.lock && (this.mode === 'move' || !this.alive(sim, this.lock))) { this.lock = it.hover; this.mode = 'attack'; }
       if (this.mode === 'attack' && !this.alive(sim, this.lock)) {                 // 目标死了：续上光标附近的，否则过一瞬改为移动
         const n = sim.nearestEnemy(a, it.aimX, it.aimZ, 3.2) ?? sim.nearestEnemy(a, a.x + dx(a.facing) * 1.5, a.z + dz(a.facing) * 1.5, 2.2);

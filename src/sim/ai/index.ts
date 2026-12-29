@@ -21,7 +21,7 @@ export function tickAI(sim: Sim, a: Actor, dt: number): void {
   if (a.feared) { const s = sim.player; const u = dirOf(a.x - s.x, a.z - s.z) + Math.sin(sim.time * 3 + a.id) * 0.5; a.facing = turnTo(a.facing, u, 9 * dt); a.wantX = dx(u) * speed * 0.8; a.wantZ = dz(u) * speed * 0.8; return; }
   let t = sim.byId.get(ai.target); if (!t || t.dead || t.hidden) { const n = pickTarget(sim, a); ai.target = n?.id ?? 0; t = n; }
   const dist = t ? hyp(t.x - a.x, t.z - a.z) : 1e9;
-  if (ai.mode === 'ambush') { if (t && dist < d.ambush!.radius) { a.hidden = false; a.spawnT = d.ambush!.time; ai.mode = 'chase'; sim.wake(a); sim.bus.emit('actor:spawn', { actor: a.id, kind: a.kind, def: a.defId, tier: a.tier, x: a.x, z: a.z }); } return; }
+  if (ai.mode === 'ambush') { if (t && dist < d.ambush!.radius) { a.hidden = false; sim.scaleToHero(a); a.spawnT = d.ambush!.time; ai.mode = 'chase'; sim.wake(a); sim.bus.emit('actor:spawn', { actor: a.id, kind: a.kind, def: a.defId, tier: a.tier, x: a.x, z: a.z }); } return; }
   if (ai.mode === 'idle') {
     if (t && dist < d.ai.aggro && (dist < 4 || sim.map.grid.clear(a.x, a.z, t.x, t.z, 0.1))) { sim.wake(a); return; }
     if (d.ai.wander === false) return; if ((ai.wander -= dt) < 0) { ai.wander = sim.rng.range(2, 6); const g = sim.map.grid.nearest(ai.homeX + sim.rng.range(-3, 3), ai.homeZ + sim.rng.range(-3, 3), a.radius, 3); if (g) { ai.goalX = g.x; ai.goalZ = g.z; } }

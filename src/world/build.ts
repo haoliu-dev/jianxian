@@ -102,7 +102,7 @@ export function scatterProps(map: AreaMap, rules: PropRule[], rng: Rng): void {
       const x = rng.range(-map.width / 2 + 3, map.width / 2 - 3), z = rng.range(-map.depth / 2 + 3, map.depth / 2 - 3); const d = g.dist(x, z);
       const road = map.paintAt(x, z, 0); const w = rule.where;
       const ok = w === 'any' ? d > -9 : w === 'path' ? d > 0.8 && road > 0.4 : w === 'field' ? d > 0.7 && road < 0.35 : w === 'edge' ? d > -1.6 && d < 0.9 : d < -0.8 && d > -14;
-      if (!ok) continue;
+      if (!ok) continue; if (def.tall && w !== 'path' && rng.next() < 0.85 && (g.dist(x, z - 2.5) > 0.3 || g.dist(x, z - 5) > 0.3)) continue; // 高物少放在路南侧，免得挡住战斗
       const cl = rule.cluster ? rng.int(Math.ceil(rule.cluster / 2), rule.cluster) : 1;
       for (let c = 0; c < cl; c++) {
         const a = rng.next() * TAU, q = c ? rng.range(0.4, 0.5 + cl * 0.34) : 0; const px = x + Math.sin(a) * q, pz = z + Math.cos(a) * q; const s = rng.range(s0, s1); const r = def.radius * s;

@@ -13,7 +13,7 @@ export const monsterLife = (lv: number) => 15 * Math.pow(1.118, lv - 1) + (lv - 
 export const monsterDamage = (lv: number) => 6 * Math.pow(1.062, lv - 1) + (lv - 1) * 1.7;
 export const monsterXp = (lv: number) => 9 * Math.pow(1.085, lv - 1) + lv;
 /** 升到下一级所需。前两级极快(首 60 秒升 2 级)。 */
-export const xpNeed = (lv: number) => Math.round((lv === 1 ? 60 : lv === 2 ? 150 : 170 + (lv - 2) * 95) * Math.pow(1.088, lv - 1));
+export const xpNeed = (lv: number) => Math.round((lv === 1 ? 60 : lv === 2 ? 150 : 230 + (lv - 2) * 130) * Math.pow(1.088, lv - 1));
 /** 护甲/抗性减伤。 */
 export const armorDR = (armor: number, attackerLv: number) => armor / (armor + 50 * attackerLv + 60);
 export const goldDrop = (lv: number) => 4 + lv * 2.2;
@@ -21,7 +21,7 @@ export const goldDrop = (lv: number) => 4 + lv * 2.2;
 export const TIER: Record<Tier, { life: number; damage: number; xp: number; scale: number; poise: number; kb: number; drops: number }> = {
   trash:          { life: 1,   damage: 1,    xp: 1,  scale: 1,    poise: 1, kb: 1,    drops: 1 },
   blue:           { life: 9,   damage: 1.25, xp: 5,  scale: 1.12, poise: 3, kb: 0.45, drops: 4 },
-  gold:           { life: 24,  damage: 1.5,  xp: 14, scale: 1.32, poise: 7, kb: 0.2,  drops: 10 },
+  gold:           { life: 18,  damage: 1.5,  xp: 14, scale: 1.32, poise: 7, kb: 0.2,  drops: 10 },
   minion_of_gold: { life: 2.4, damage: 1.1,  xp: 2,  scale: 1.04, poise: 1.5, kb: 0.8, drops: 1.4 },
   miniboss:       { life: 60,  damage: 1.7,  xp: 40, scale: 1.4,  poise: 14, kb: 0.05, drops: 18 },
   boss:           { life: 1,   damage: 1,    xp: 1,  scale: 1,    poise: 40, kb: 0,   drops: 40 },
