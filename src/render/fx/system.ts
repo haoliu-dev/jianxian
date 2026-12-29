@@ -1,0 +1,151 @@
+import * as THREE from 'three';
+import type { AreaMap } from '../../world';
+import type { EventMap } from '../../core/events';
+import type { Projectile, Telegraph, Zone } from '../../sim/projectiles';
+import type { Sim } from '../../sim/sim';
+import type { Actor } from '../../sim/actor';
+import type { Lights } from '../lights';
+import { GLSL_HEIGHT, GLSL_NOISE, U } from '../globals';
+import { DEC, SPR, decalAtlas, spriteAtlas, type Dec, type Spr } from './atlas';
+import { fallbackGeometry } from '../fallback';
+
+export interface EmitOpts {
+  tex: Spr; n?: number; x: number; y: number; z: number; spread?: number;               // 出生点抖动半径
+  dir?: number; cone?: number; pitch?: number;                                        // 水平方向弧度、锥角(6.28=全向)、仰角
+  speed?: [number, number]; up?: [number, number]; gravity?: number; drag?: number;
+  size: [number, number]; grow?: number; life: [number, number]; color: number; color2?: number; alpha?: number;
+  add?: number;                                                                       // 1=发光 0=墨/烟(遮挡)
+  bright?: number; stretch?: number; spin?: number; bounce?: boolean; fadeIn?: number;
+}
+/** CPU 粒子池：一次 draw call，预乘混合同时支持发光与墨色。 */
+class Particles {
+  readonly mesh: THREE.Mesh; private n = 0; private readonly cap: number; private d: Float32Array; private a: THREE.InstancedBufferAttribute[]; private geo = new THREE.InstancedBufferGeometry(); map: AreaMap | null = null; private static F = 24;
+  constructor(cap: number, tex: THREE.Texture) {
+    this.cap = cap; this.d = new Float32Array(cap * Particles.F); this.geo.setIndex([0, 1, 2, 2, 1, 3]); this.geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); this.a = [4, 4, 4, 4].map((s) => { const q = new THREE.InstancedBufferAttribute(new Float32Array((cap + 1200) * s), s); q.setUsage(THREE.DynamicDrawUsage); return q; }); ['iPos', 'iVel', 'iCol', 'iMisc'].forEach((k, i) => this.geo.setAttribute(k, this.a[i]!)); this.geo.instanceCount = 0;
+    const mat = new THREE.ShaderMaterial({ uniforms: { t: { value: tex } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `attribute vec4 iPos; attribute vec4 iVel; attribute vec4 iCol; attribute vec4 iMisc; varying vec2 vU; varying vec4 vC; varying float vA; void main(){ vec4 mv = viewMatrix * vec4(iPos.xyz, 1.); vec2 c = position.xy; float s = sin(iVel.w), k = cos(iVel.w); vec2 r = vec2(c.x * k - c.y * s, c.x * s + c.y * k) * iPos.w; if (iMisc.z > 0.) { vec3 v = (viewMatrix * vec4(iVel.xyz, 0.)).xyz; float L = length(v.xy); vec2 d = L > .001 ? v.xy / L : vec2(0., 1.); vec2 p = vec2(d.y, -d.x); r = p * c.x * iPos.w + d * c.y * (iPos.w + L * iMisc.z); } mv.xy += r; gl_Position = projectionMatrix * mv; float f = iMisc.x; vU = (vec2(mod(f, 4.), floor(f / 4.)) + vec2(c.x, -c.y) * .49 + .5) * .25; vC = iCol; vA = iMisc.y; }`, fragmentShader: `uniform sampler2D t; varying vec2 vU; varying vec4 vC; varying float vA; void main(){ float a = texture2D(t, vU).a * vC.a; if (a < .004) discard; gl_FragColor = vec4(vC.rgb * a, a * (1. - vA)); }` });
+    this.mesh = new THREE.Mesh(this.geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
+  }
+  private c1 = new THREE.Color(); private c2 = new THREE.Color(); private extra = 0;
+  emit(o: EmitOpts, k: number): void {
+    const F = Particles.F, d = this.d; const R = Math.random; this.c1.set(o.color); this.c2.set(o.color2 ?? o.color); const cnt = (o.n ?? 1) * (o.n && o.n > 2 ? k : 1); let n = Math.floor(cnt); if (R() < cnt - n) n++;
+    for (let i = 0; i < n; i++) {
+      if (this.n >= this.cap) return; const p = this.n++ * F; const sp = o.spread ?? 0, a0 = R() * 6.283, r0 = Math.sqrt(R()) * sp; d[p] = o.x + Math.sin(a0) * r0; d[p + 1] = o.y + (R() - 0.5) * sp * 0.6; d[p + 2] = o.z + Math.cos(a0) * r0; const a = (o.dir ?? 0) + (R() - 0.5) * (o.cone ?? 6.283), s = o.speed ? o.speed[0] + R() * (o.speed[1] - o.speed[0]) : 0, pt = o.pitch ?? 0, h = Math.cos(pt); d[p + 3] = Math.sin(a) * s * h; d[p + 4] = Math.sin(pt) * s + (o.up ? o.up[0] + R() * (o.up[1] - o.up[0]) : 0); d[p + 5] = Math.cos(a) * s * h;
+      const life = o.life[0] + R() * (o.life[1] - o.life[0]); d[p + 6] = 0; d[p + 7] = life; d[p + 8] = o.size[0] + R() * (o.size[1] - o.size[0]); d[p + 9] = o.grow ?? 0; const m = R(), b = o.bright ?? 1; d[p + 10] = (this.c1.r + (this.c2.r - this.c1.r) * m) * b; d[p + 11] = (this.c1.g + (this.c2.g - this.c1.g) * m) * b; d[p + 12] = (this.c1.b + (this.c2.b - this.c1.b) * m) * b; d[p + 13] = o.alpha ?? 1; d[p + 14] = o.gravity ?? 0; d[p + 15] = o.drag ?? 0; d[p + 16] = SPR[o.tex]; d[p + 17] = o.add ?? 1; d[p + 18] = o.stretch ?? 0; d[p + 19] = o.stretch ? 0 : R() * 6.283; d[p + 20] = (R() - 0.5) * 2 * (o.spin ?? 0); d[p + 21] = o.bounce ? 1 : 0; d[p + 22] = o.fadeIn ?? 0.05;
+    }
+  }
+  /** 仅本帧显示的精灵（投射物核心、常驻火焰等） */
+  sprite(tex: Spr, x: number, y: number, z: number, size: number, color: number, alpha = 1, bright = 1, add = 1, rot = 0): void { if (this.extra >= 1200) return; const i = this.cap + this.extra++; this.c1.set(color); const [p, v, c, m] = this.a as [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute]; p.setXYZW(i, x, y, z, size); v.setXYZW(i, 0, 0, 0, rot); c.setXYZW(i, this.c1.r * bright, this.c1.g * bright, this.c1.b * bright, alpha); m.setXYZW(i, SPR[tex], add, 0, 0); }
+  update(dt: number): void {
+    const F = Particles.F, d = this.d; for (let i = this.n - 1; i >= 0; i--) { const p = i * F; d[p + 6]! += dt; if (d[p + 6]! >= d[p + 7]!) { this.n--; if (i !== this.n) d.copyWithin(p, this.n * F, this.n * F + F); continue; } const dr = Math.exp(-d[p + 15]! * dt); d[p + 3]! *= dr; d[p + 4] = d[p + 4]! * dr - d[p + 14]! * dt; d[p + 5]! *= dr; d[p]! += d[p + 3]! * dt; d[p + 1]! += d[p + 4]! * dt; d[p + 2]! += d[p + 5]! * dt; d[p + 8]! += d[p + 9]! * dt; d[p + 19]! += d[p + 20]! * dt; if (d[p + 21] && this.map && d[p + 4]! < 0) { const g = this.map.height(d[p]!, d[p + 2]!) + 0.04; if (d[p + 1]! < g) { d[p + 1] = g; d[p + 4]! *= -0.35; d[p + 3]! *= 0.5; d[p + 5]! *= 0.5; d[p + 20]! *= 0.4; } } }
+    const [P, V, C, M] = this.a.map((q) => q.array as Float32Array) as [Float32Array, Float32Array, Float32Array, Float32Array]; let o = 0; for (let i = 0; i < this.n; i++, o++) { const p = i * F, k = o * 4, t = d[p + 6]! / d[p + 7]!; const fi = d[p + 22]!; const al = d[p + 13]! * (t < fi ? t / fi : Math.min(1, (1 - t) * 1.8)); P[k] = d[p]!; P[k + 1] = d[p + 1]!; P[k + 2] = d[p + 2]!; P[k + 3] = Math.max(0, d[p + 8]!); V[k] = d[p + 3]!; V[k + 1] = d[p + 4]!; V[k + 2] = d[p + 5]!; V[k + 3] = d[p + 19]!; C[k] = d[p + 10]!; C[k + 1] = d[p + 11]!; C[k + 2] = d[p + 12]!; C[k + 3] = al; M[k] = d[p + 16]!; M[k + 1] = d[p + 17]!; M[k + 2] = d[p + 18]!; }
+    if (this.extra) { const s = this.cap * 4, e = s + this.extra * 4; for (const A of [P, V, C, M]) A.copyWithin(o * 4, s, e); o += this.extra; this.extra = 0; } this.geo.instanceCount = o; for (const a of this.a) { a.clearUpdateRanges(); a.addUpdateRange(0, o * 4); a.needsUpdate = true; }
+  }
+  clear(): void { this.n = 0; }
+  get count(): number { return this.n; }
+}
+
+/** 贴地贴花：环形缓冲，自动贴合地形高度，淡入淡出在着色器里算。 */
+class Decals {
+  readonly mesh: THREE.Mesh; private geo = new THREE.InstancedBufferGeometry(); private i = 0; private n = 0; private A: THREE.InstancedBufferAttribute; private B: THREE.InstancedBufferAttribute; private C: THREE.InstancedBufferAttribute; private c = new THREE.Color();
+  constructor(readonly cap: number, tex: THREE.Texture, order: number) { const g = new THREE.PlaneGeometry(2, 2, 5, 5); this.geo.index = g.index; this.geo.setAttribute('position', g.attributes.position!); const mk = (s: number) => new THREE.InstancedBufferAttribute(new Float32Array(cap * s), s); this.A = mk(4); this.B = mk(4); this.C = mk(4); this.geo.setAttribute('iA', this.A); this.geo.setAttribute('iB', this.B); this.geo.setAttribute('iC', this.C); this.geo.instanceCount = 0;
+    this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({ uniforms: { t: { value: tex }, uTime: U.uTime, uHeightTex: U.uHeightTex, uHeightXf: U.uHeightXf }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; uniform float uTime; varying vec2 vU; varying vec4 vC; varying float vG; ${GLSL_HEIGHT} void main(){ float s = sin(iA.w), k = cos(iA.w); vec2 c = position.xy; float age = uTime - iB.x; float sz = iA.z * (1. - .35 * exp(-age * 16.)); vec2 p = iA.xy + vec2(c.x * k + c.y * s, -c.x * s + c.y * k) * sz; float a = smoothstep(0., .06, age) * (1. - smoothstep(iB.y * .7, iB.y, age)); vec4 w = vec4(p.x, groundY(p) + .035, p.y, 1.); gl_Position = projectionMatrix * viewMatrix * w; if (a <= 0.) gl_Position = vec4(2.); float f = iB.z; vU = (vec2(mod(f, 4.), floor(f / 4.)) + c * .49 + .5) * .25; vC = vec4(iC.rgb, iC.a * a); vG = iB.w; }`, fragmentShader: `uniform sampler2D t; varying vec2 vU; varying vec4 vC; varying float vG; void main(){ float a = texture2D(t, vU).a * vC.a; if (a < .005) discard; gl_FragColor = vec4(vC.rgb * a, a * (1. - vG)); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = order; }
+  add(d: Dec, x: number, z: number, size: number, rot: number, color: number, alpha: number, life: number, add = 0, bright = 1): void { const i = this.i; this.i = (this.i + 1) % this.cap; this.n = Math.max(this.n, i + 1); this.c.set(color); this.A.setXYZW(i, x, z, size, rot); this.B.setXYZW(i, U.uTime.value, life, DEC[d], add); this.C.setXYZW(i, this.c.r * bright, this.c.g * bright, this.c.b * bright, alpha); this.A.needsUpdate = this.B.needsUpdate = this.C.needsUpdate = true; this.geo.instanceCount = this.n; }
+  /** 立即模式：每帧重写（角色脚下阴影等） */
+  begin(): void { this.i = 0; this.n = 0; } put(d: Dec, x: number, z: number, size: number, rot: number, color: number, alpha: number, add = 0): void { if (this.i >= this.cap) return; this.add(d, x, z, size, rot, color, alpha, 1e6, add); this.B.setX(this.i ? this.i - 1 : this.cap - 1, U.uTime.value - 5); } end(): void { this.geo.instanceCount = this.n; }
+  clear(): void { this.i = this.n = 0; this.geo.instanceCount = 0; }
+}
+
+export interface ShaderFxOpts { x: number; y?: number; z: number; dir?: number; scale?: number; life: number; color: number; color2?: number; bright?: number; params?: [number, number, number, number]; follow?: Actor | undefined; grow?: number; tilt?: number }
+interface Live { mesh: THREE.Mesh; t: number; life: number; o: ShaderFxOpts; kind: ShaderKind }
+export type ShaderKind = 'slash' | 'ring' | 'beam' | 'column' | 'dome' | 'burst';
+const FS_HEAD = `varying vec2 vU; varying vec3 vP; uniform float k; uniform float age; uniform vec3 cA; uniform vec3 cB; uniform vec4 pr; uniform float br; uniform float uTime; ${GLSL_NOISE}`;
+/** 着色器面片：u=沿弧/长度, v=径向/宽度, k=0..1 进度。输出预乘色：rgb 发光 + a 墨色遮挡。 */
+const KINDS: Record<ShaderKind, { geo: () => THREE.BufferGeometry; vs: string; fs: string; order: number }> = {
+  // pr: 弧长rad, 内径比, flip, heavy
+  slash: { order: 22, geo: () => new THREE.PlaneGeometry(1, 1, 40, 4), vs: `vec2 q = position.xy + .5; float a = (q.x - .5) * pr.x * (pr.z > .5 ? -1. : 1.); float r = mix(pr.y, 1., q.y) * (.86 + .14 * smoothstep(0., .25, k)); vU = q; vec3 p = vec3(sin(a) * r, 0., cos(a) * r);`, fs: `float head = smoothstep(0., .34, k) * 1.12; float tail = smoothstep(.12, 1., k) * 1.05; float u = vU.x; float in1 = smoothstep(head, head - .05, u) * smoothstep(tail - .12, tail + .22, u); float fly = nz(vec2(u * .55 + pr.w * .3, vU.y * 1.9 + .13)); float st = nz(vec2(u * .22, vU.y * 5.)); float ends = smoothstep(0., .16, u) * smoothstep(1., .8, u); float body = in1 * ends; float dry = smoothstep(.15 + k * .75, .55 + k * .55, st * .6 + fly * .55); float edge = pow(vU.y, 5.) * smoothstep(1., .965, vU.y); float mid = pow(vU.y, 1.8) * smoothstep(1., .9, vU.y); vec3 col = cB * edge * 3.2 + cA * (mid * 1.15 + edge * 1.4) * dry; float al = mid * dry * .5 + smoothstep(.05, .5, vU.y) * dry * .28 * smoothstep(1., .85, vU.y); float f = body * (1. - smoothstep(.55, 1., k)); gl_FragColor = vec4(col * br * f, al * f);` },
+  // pr.x 厚度 pr.y 墨边
+  ring: { order: 21, geo: () => new THREE.RingGeometry(0.02, 1, 56, 8), vs: `vec3 p = vec3(position.x, 0., position.y); vU = vec2(atan(position.y, position.x) / 6.2832 + .5, length(position.xy));`, fs: `float e = 1. - pow(1. - k, 2.6); float r = vU.y; float w = pr.x * (1. - e * .55); float n = nz(vec2(vU.x * 3., r * .8 - age * .4)); float b = smoothstep(e, e - .015 - n * .03, r) * smoothstep(e - w, e, r + (n - .5) * .1); float f = b * (1. - smoothstep(.35, 1., k)); float inkb = smoothstep(e - w * 2., e - w * .4, r) * smoothstep(e, e - w * .5, r) * (1. - k) * pr.y; vec3 c = mix(cA, cB, pow(b, 3.)); gl_FragColor = vec4(c * f * br * 2., clamp(inkb * n * 1.2, 0., .7));` },
+  // 单位长 +Z, 宽 pr.x
+  beam: { order: 22, geo: () => { const g = new THREE.PlaneGeometry(1, 1, 1, 1); g.rotateX(Math.PI / 2); g.translate(0, 0, 0.5); return g; }, vs: `vec3 p = vec3(position.x * pr.x, 0., position.z); vU = vec2(position.z, position.x + .5);`, fs: `float c = abs(vU.y - .5) * 2.; float n = nz(vec2(vU.x * .7 - age * 2.5, vU.y * 1.7)); float core = exp(-c * c * 60. / max(.05, 1. - k)); float halo = pow(1. - c, 2.) * n; float go = smoothstep(k * 6., k * 6. - .3, vU.x) ; float tail = smoothstep(k * 1.5 - .7, k * 1.5 - .1, vU.x + .15); float f = go * tail * (1. - smoothstep(.45, 1., k)) * smoothstep(0., .06, vU.x) * smoothstep(1., .86, vU.x); gl_FragColor = vec4((cB * core * 3. + cA * halo * 1.6) * f * br, halo * f * .4);` },
+  column: { order: 21, geo: () => { const g = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true); g.translate(0, 0.5, 0); return g; }, vs: `vec3 p = position * vec3(1. + position.y * pr.y, pr.x, 1. + position.y * pr.y); vU = vec2(uv.x, position.y);`, fs: `float n = nz(vec2(vU.x * 2., vU.y * .6 - age * 1.4)), m = nz(vec2(vU.x * 4. + .4, vU.y * 1.2 - age * 2.3)); float up = pow(1. - vU.y, 1.3); float f = smoothstep(.35, .85, n * .6 + m * .5 + up * .3) * up * smoothstep(0., .1, k) * (1. - smoothstep(.45, 1., k)); gl_FragColor = vec4(mix(cA, cB, up * n) * f * br * 1.7, f * .35);` },
+  dome: { order: 21, geo: () => new THREE.SphereGeometry(1, 24, 12, 0, 6.2832, 0, 1.5708), vs: `vec3 p = position; vU = uv; vP = normalize((viewMatrix * vec4(position, 0.)).xyz);`, fs: `float fr = pow(1. - abs(vP.z), 2.2); float n = nz(vU * vec2(3., 1.5) + age * .1); float f = fr * (.5 + n) * smoothstep(0., .1, k) * (1. - smoothstep(.8, 1., k)); gl_FragColor = vec4(mix(cA, cB, n) * f * br, f * .15);` },
+  // 地面放射爆裂(墨花)
+  burst: { order: 21, geo: () => new THREE.PlaneGeometry(2, 2, 14, 14), vs: `vec3 p = vec3(position.x, 0., position.y); vU = position.xy;`, fs: `float r = length(vU), a = atan(vU.y, vU.x) / 6.2832; float e = 1. - pow(1. - k, 3.); float sp = ridge(vec2(a * 2. + pr.y, r * .14 - e * .1)) * .7 + nz(vec2(a * 4., r * .4)) * .5; float reach = e * (.45 + sp * .6); float b = smoothstep(reach, reach - .22, r) * smoothstep(k * .75 - .2, k * .75 + .25, r + .1); float hot = smoothstep(.5, 1., sp) * b; float f = 1. - smoothstep(.35, 1., k); gl_FragColor = vec4((cA * b * .6 + cB * hot * 2.4) * f * br, b * f * pr.x);` },
+};
+class ShaderFx {
+  readonly group = new THREE.Group(); private live: Live[] = []; private free = new Map<ShaderKind, THREE.Mesh[]>(); private geo = new Map<ShaderKind, THREE.BufferGeometry>(); map: AreaMap | null = null; private proto = new Map<ShaderKind, THREE.ShaderMaterial>();
+  private make(kind: ShaderKind): THREE.Mesh { const K = KINDS[kind]; let g = this.geo.get(kind); if (!g) this.geo.set(kind, (g = K.geo())); let p = this.proto.get(kind); if (!p) { const ground = kind === 'ring' || kind === 'burst'; p = new THREE.ShaderMaterial({ uniforms: { k: { value: 0 }, age: { value: 0 }, cA: { value: new THREE.Color() }, cB: { value: new THREE.Color() }, pr: { value: new THREE.Vector4() }, br: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `varying vec2 vU; varying vec3 vP; uniform float k; uniform vec4 pr; ${ground ? GLSL_HEIGHT : ''} void main(){ ${K.vs} vec4 w = modelMatrix * vec4(p, 1.); ${ground ? 'w.y += groundY(w.xz);' : ''} gl_Position = projectionMatrix * viewMatrix * w; }`, fragmentShader: `${FS_HEAD} void main(){ ${K.fs} }` }); this.proto.set(kind, p); } const m = p.clone(); Object.assign(m.uniforms, { uNoise: U.uNoise, uTime: U.uTime, uHeightTex: U.uHeightTex, uHeightXf: U.uHeightXf }); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = K.order; this.group.add(mesh); return mesh; }
+  play(kind: ShaderKind, o: ShaderFxOpts): void { if (this.live.length > 90) return; const mesh = this.free.get(kind)?.pop() ?? this.make(kind); const u = (mesh.material as THREE.ShaderMaterial).uniforms; (u.cA!.value as THREE.Color).set(o.color); (u.cB!.value as THREE.Color).set(o.color2 ?? 0xffffff); (u.pr!.value as THREE.Vector4).set(...(o.params ?? [0, 0, 0, 0])); u.br!.value = o.bright ?? 1; mesh.visible = true; const l: Live = { mesh, t: 0, life: o.life, o, kind }; this.live.push(l); this.pose(l); }
+  private pose(l: Live): void { const o = l.o, x = o.follow ? o.follow.x : o.x, z = o.follow ? o.follow.z : o.z; const ground = l.kind === 'ring' || l.kind === 'burst'; const s = (o.scale ?? 1) * (1 + (o.grow ?? 0) * (l.t / l.life)); l.mesh.position.set(x, (ground ? 0.06 : (this.map?.height(x, z) ?? 0)) + (o.y ?? 0), z); l.mesh.rotation.set(0, o.dir ?? 0, 0); if (o.tilt) l.mesh.rotateZ(o.tilt); l.mesh.scale.setScalar(s); const u = (l.mesh.material as THREE.ShaderMaterial).uniforms; u.k!.value = Math.min(1, l.t / l.life); u.age!.value = l.t; }
+  update(dt: number): void { for (let i = this.live.length - 1; i >= 0; i--) { const l = this.live[i]!; l.t += dt; if (l.t >= l.life) { l.mesh.visible = false; const f = this.free.get(l.kind); if (f) f.push(l.mesh); else this.free.set(l.kind, [l.mesh]); this.live.splice(i, 1); } else this.pose(l); } }
+  warm(): void { for (const k of Object.keys(KINDS) as ShaderKind[]) for (let i = 0; i < 2; i++) this.play(k, { x: U.uHero.value.x, z: U.uHero.value.z, y: -40, life: 0.15, color: 0, params: [1, 0.5, 0, 0] }); }
+  clear(): void { for (const l of this.live) l.t = l.life; this.update(0); }
+}
+
+/** 敌方预警圈：着色器按形状画填充进度。形状: 0圆 1扇 2线 3环 */
+class Telegraphs {
+  readonly group = new THREE.Group(); private pool: THREE.Mesh[] = []; private geo = new THREE.PlaneGeometry(2, 2, 16, 16);
+  update(list: readonly Telegraph[]): void {
+    let i = 0; for (const t of list) { if (t.src.good) continue; let m = this.pool[i]; if (!m) { m = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uNoise: U.uNoise, uHeightTex: U.uHeightTex, uHeightXf: U.uHeightXf, s: { value: new THREE.Vector4() }, k: { value: 0 }, L: { value: 0 }, ext: { value: 1 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `uniform float ext; varying vec2 p; ${GLSL_HEIGHT} void main(){ p = vec2(position.x, position.y) * ext; vec4 w = modelMatrix * vec4(p.x, 0., p.y, 1.); w.y = groundY(w.xz) + .05; gl_Position = projectionMatrix * viewMatrix * w; }`, fragmentShader: `uniform vec4 s; uniform float k; uniform float L; uniform float uTime; varying vec2 p; ${GLSL_NOISE} void main(){ float d, q; float r = length(p); if (s.x < .5) { d = r - s.y; q = r / s.y; } else if (s.x < 1.5) { float a = abs(atan(p.x, p.y)); d = max(r - s.y, (a - s.z) * r); q = r / s.y; } else if (s.x < 2.5) { d = max(abs(p.x) - s.z, max(-p.y, p.y - s.y)); q = p.y / s.y; } else { d = abs(r - s.y) - s.z; q = 1. - abs(r - s.y) / s.z; } if (d > .12) discard; float n = nz(p * .23 + uTime * .03); float ed = smoothstep(.11 + n * .05, 0., abs(d)); float inn = smoothstep(.02, -.05, d); float fill = inn * smoothstep(k + .02, k - .05, q); float pulse = .75 + .25 * sin(uTime * (L > .5 ? 22. : 12.)); vec3 c = mix(vec3(1., .16, .06), vec3(1., .42, .08), L); float al = ed * .85 + fill * (.3 + n * .22) + inn * .1; gl_FragColor = vec4(c * al * pulse * (L > .5 ? 1.9 : 1.25), clamp(inn * .32 + ed * .2, 0., .6)); }` })); m.frustumCulled = false; m.renderOrder = 6; this.pool.push(m); this.group.add(m); }
+      const u = (m.material as THREE.ShaderMaterial).uniforms, v = u.s!.value as THREE.Vector4, s = t.shape; let ext = 1; if (s.kind === 'circle') { v.set(0, s.r, 0, 0); ext = s.r; } else if (s.kind === 'arc') { v.set(1, s.r, (s.angle * Math.PI) / 360, 0); ext = s.r; } else if (s.kind === 'line') { v.set(2, s.len, s.width / 2, 0); ext = s.len; } else { v.set(3, s.r, s.width / 2, 0); ext = s.r + s.width; } u.k!.value = Math.min(1, t.t / t.time); u.L!.value = t.lethal ? 1 : 0; u.ext!.value = ext + 0.2; m.position.set(t.x, 0, t.z); m.rotation.y = t.dir; m.visible = true; i++; }
+    for (; i < this.pool.length; i++) this.pool[i]!.visible = false;
+  }
+}
+
+/** 立即模式实例池：每帧 begin → put... → end。飞剑/掉落物等用。 */
+export class InstancePool {
+  readonly mesh: THREE.InstancedMesh; private n = 0; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private c = new THREE.Color(); private p = new THREE.Vector3(); private s = new THREE.Vector3();
+  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly cap: number, shadow = false) { this.mesh = new THREE.InstancedMesh(geo, mat, cap); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.count = 0; this.mesh.setColorAt(0, this.c.set(0xffffff)); }
+  begin(): void { this.n = 0; }
+  put(x: number, y: number, z: number, rx: number, ry: number, rz: number, scale: number, color: number, bright = 1): void { if (this.n >= this.cap) return; this.m.compose(this.p.set(x, y, z), this.q.setFromEuler(this.e.set(rx, ry, rz, 'YXZ')), this.s.setScalar(scale)); this.mesh.setMatrixAt(this.n, this.m); this.mesh.setColorAt(this.n, this.c.set(color).multiplyScalar(bright)); this.n++; }
+  end(): void { this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true; }
+}
+
+/** 刀光缎带：跟随武器根/尖世界坐标。 */
+export class Ribbon {
+  readonly mesh: THREE.Mesh; private readonly N = 26; private pos: Float32Array; private age: Float32Array; private n = 0; private geo = new THREE.BufferGeometry(); on = false; private mat: THREE.ShaderMaterial;
+  constructor() { const N = this.N; this.pos = new Float32Array(N * 6); this.age = new Float32Array(N * 4); this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.geo.setAttribute('aA', new THREE.BufferAttribute(this.age, 2)); const ix: number[] = []; for (let i = 0; i < N - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); this.geo.setIndex(ix); this.mat = new THREE.ShaderMaterial({ uniforms: { uNoise: U.uNoise, c: { value: new THREE.Color(0x9fdcff) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'attribute vec2 aA; varying vec2 v; void main(){ v = aA; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', fragmentShader: `varying vec2 v; uniform vec3 c; ${GLSL_NOISE} void main(){ float n = nz(vec2(v.x * .5, v.y * 2.)); float f = pow(1. - v.x, 1.5); float e = pow(v.y, 3.); float a = f * (.18 + n * .5) * smoothstep(0., .3, v.y); gl_FragColor = vec4(c * (a * .9 + e * f * 1.5), a * .35); }` }); this.mesh = new THREE.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 21; }
+  set color(c: number) { (this.mat.uniforms.c!.value as THREE.Color).set(c); }
+  update(base: THREE.Vector3, tip: THREE.Vector3, dt: number): void { const N = this.N, P = this.pos, A = this.age; if (this.on) { P.copyWithin(6, 0, (N - 1) * 6); A.copyWithin(4, 0, (N - 1) * 4); base.toArray(P, 0); tip.toArray(P, 3); A[0] = 0; A[1] = 0; A[2] = 0; A[3] = 1; this.n = Math.min(N, this.n + 1); } for (let i = 0; i < this.n; i++) { A[i * 4]! += dt * 6.5; A[i * 4 + 2]! += dt * 6.5; if (A[i * 4]! > 1) { this.n = i; break; } } this.geo.setDrawRange(0, Math.max(0, this.n - 1) * 6); this.mesh.visible = this.n > 1; this.geo.attributes.position!.needsUpdate = true; this.geo.attributes.aA!.needsUpdate = true; }
+}
+
+// ───── 对外接口与注册表 ─────
+export type FxEvent = EventMap['fx'];
+export type Recipe = (fx: Fx, e: FxEvent) => void;
+export interface ProjectileVisual { draw?: (fx: Fx, p: Projectile, x: number, y: number, z: number, dt: number) => void; hit?: (fx: Fx, x: number, y: number, z: number, wall: boolean) => void }
+export interface ZoneVisual { spawn?: (fx: Fx, z: Zone) => void; draw?: (fx: Fx, z: Zone, x: number, y: number, zz: number, dt: number) => void; end?: (fx: Fx, x: number, y: number, z: number) => void }
+/** 附着在角色身上的常驻特效(状态/精英词缀)。h=身高 */
+export type AttachVisual = (fx: Fx, a: Actor, x: number, y: number, z: number, h: number, dt: number) => void;
+export interface FxModule { recipes?: Record<string, Recipe>; projectiles?: Record<string, ProjectileVisual>; zones?: Record<string, ZoneVisual>; attach?: Record<string, AttachVisual> }
+/** src/render/fx/recipes/*.ts 导出 `fx: FxModule` 即自动注册。 */
+const mods = import.meta.glob<{ fx?: FxModule }>('./recipes/*.ts', { eager: true });
+
+export class Fx {
+  readonly group = new THREE.Group(); private particles: Particles; private dec: Decals; private shadows: Decals; private sh = new ShaderFx(); private tele = new Telegraphs(); readonly swords: InstancePool; map: AreaMap | null = null; density = 1; readonly ribbon = new Ribbon();
+  readonly recipes = new Map<string, Recipe>(); readonly projectiles = new Map<string, ProjectileVisual>(); readonly zones = new Map<string, ZoneVisual>(); readonly attach = new Map<string, AttachVisual>(); private missing = new Set<string>(); time = 0;
+  constructor(readonly lights: Lights) {
+    const s = spriteAtlas(), d = decalAtlas(); this.particles = new Particles(4200, s); this.dec = new Decals(420, d, 4); this.shadows = new Decals(160, d, 3); const sm = new THREE.MeshBasicMaterial({ vertexColors: true }); this.swords = new InstancePool(fallbackGeometry('sword'), sm, 260); this.group.add(this.dec.mesh, this.shadows.mesh, this.tele.group, this.sh.group, this.swords.mesh, this.ribbon.mesh, this.particles.mesh);
+    for (const [f, m] of Object.entries(mods)) { if (!m.fx) throw new Error(`特效文件缺少导出 fx: ${f}`); const add = <T>(t: Map<string, T>, r?: Record<string, T>) => { for (const [k, v] of Object.entries(r ?? {})) { if (t.has(k)) throw new Error(`重复特效 id ${k}`); t.set(k, v); } }; add(this.recipes, m.fx.recipes); add(this.projectiles, m.fx.projectiles); add(this.zones, m.fx.zones); add(this.attach, m.fx.attach); }
+  }
+  setMap(m: AreaMap): void { this.map = m; this.particles.map = m; this.sh.map = m; this.particles.clear(); this.dec.clear(); this.sh.clear(); const C: Record<string, [Dec, number, number]> = { leaves: ['leaves', 0x5a4326, 0.8], crack: ['crack', 0x0a0806, 0.75], stain: ['stain', 0x0c0a08, 0.8], scorch: ['scorch', 0x070605, 0.85] }; for (const p of m.decals.slice(0, 200)) { const k = C[p.id] ?? C.stain!; this.dec.add(k[0], p.x, p.z, p.scale, p.rot, k[1], k[2], 1e6); } }
+  groundY(x: number, z: number): number { return this.map?.height(x, z) ?? 0; }
+  emit(o: EmitOpts): void { this.particles.emit(o, this.density); }
+  sprite(tex: Spr, x: number, y: number, z: number, size: number, color: number, alpha = 1, bright = 1, add = 1, rot = 0): void { this.particles.sprite(tex, x, y, z, size, color, alpha, bright, add, rot); }
+  shader(kind: ShaderKind, o: ShaderFxOpts): void { this.sh.play(kind, o); }
+  decal(d: Dec, x: number, z: number, size: number, color: number, alpha = 0.8, life = 14, rot = Math.random() * 6.28, glow = 0, bright = 1): void { this.dec.add(d, x, z, size, rot, color, alpha, life, glow, bright); }
+  shadow(x: number, z: number, r: number, a: number): void { this.shadows.put('shadow', x, z, r, 0, 0x000000, a); }
+  light(x: number, y: number, z: number, color: number, intensity: number, radius: number, life = 0.25): void { this.lights.burst(x, y, z, color, intensity, radius, life); }
+  sword(x: number, y: number, z: number, pitch: number, yaw: number, roll: number, scale: number, color = 0xbfe0ff, bright = 1.6): void { this.swords.put(x, y, z, pitch, yaw, roll, scale, color, bright); }
+  play(e: FxEvent): void { const r = this.recipes.get(e.id); if (r) r(this, e); else this.warn('recipe', e.id); }
+  private warn(k: string, id: string): void { const q = k + ':' + id; if (this.missing.has(q)) return; this.missing.add(q); console.warn(`[fx] 未注册 ${q}`); }
+  begin(): void { this.swords.begin(); this.shadows.begin(); }
+  /** 投射物/区域/预警的逐帧绘制 */
+  frame(sim: Sim, al: number, dt: number): void {
+    this.time += dt; for (const p of sim.projectiles) { const v = this.projectiles.get(p.def.visual); if (!v) { this.warn('projectile', p.def.visual); continue; } const x = p.px + (p.x - p.px) * al, z = p.pz + (p.z - p.pz) * al; v.draw?.(this, p, x, this.groundY(x, z) + p.py + (p.y - p.py) * al, z, dt); }
+    for (const q of sim.zones) { const v = this.zones.get(q.def.visual); if (!v) { this.warn('zone', q.def.visual); continue; } const x = q.px + (q.x - q.px) * al, z = q.pz + (q.z - q.pz) * al; v.draw?.(this, q, x, this.groundY(x, z), z, dt); }
+    this.tele.update(sim.telegraphs);
+  }
+  end(dt: number): void { this.swords.end(); this.shadows.end(); this.sh.update(dt); this.particles.update(dt); }
+  warm(): void { this.sh.warm(); }
+  get particleCount(): number { return this.particles.count; }
+}
