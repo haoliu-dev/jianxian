@@ -34,7 +34,7 @@ const HOLD = 0.2;
 export class PlayerControl {
   private buf: { slot: number; t: number; age: number } | null = null; private dodgeBuf = 0; private potionBuf = 0; private drank = -9;
   /** 左键锁定目标 */
-  lock = 0; private mode: 'none' | 'move' | 'attack' = 'none'; private lost = 0; private blocked = 0; private holdT = 0;
+  lock = 0; private mode: 'none' | 'move' | 'attack' = 'none'; private lost = 0; private blocked = 0; private holdT = 0; private stuckT = 0; private lastX = 0; private lastZ = 0;
   path: { x: number; z: number }[] = []; private repath = 0; private goal: { x: number; z: number } | null = null;
   pending: Intent['interact'] = null;
   /** 可再次施放的技能：截止时间与初次施放处。UI 读它点亮图标。 */
@@ -142,6 +142,8 @@ export class PlayerControl {
   }
   private tryInteract(sim: Sim, a: Actor, _it: Intent): void {
     const p = this.pending; if (!p) return; if (p.kind === 'near') { this.pending = null; const o = sim.nearestInteract(a.x, a.z, 3); if (o) sim.interact(o.id); return; }
-    const o = sim.interactPos(p.id); if (!o) { this.pending = null; return; } if (hyp(o.x - a.x, o.z - a.z) < o.r + 1.1) { this.pending = null; this.path = []; this.mode = 'none'; a.facing = dirOf(o.x - a.x, o.z - a.z); sim.interact(p.id); } else if (!this.path.length) { this.goTo(sim, a, o.x, o.z); const e = this.path.at(-1); if (!e || hyp(e.x - a.x, e.z - a.z) < 0.4) { this.pending = null; this.path = []; if (hyp(o.x - a.x, o.z - a.z) < o.r + 2.6) sim.interact(p.id); } }
+    // 被别的东西挡住、寸步难行时，够得着就算到了
+    this.stuckT = hyp(a.x - this.lastX, a.z - this.lastZ) < 0.01 ? this.stuckT + 1 : 0; this.lastX = a.x; this.lastZ = a.z;
+    const o = sim.interactPos(p.id); if (!o) { this.pending = null; return; } if (hyp(o.x - a.x, o.z - a.z) < o.r + (this.stuckT > 12 ? 2.6 : 1.1)) { this.pending = null; this.path = []; this.mode = 'none'; a.facing = dirOf(o.x - a.x, o.z - a.z); sim.interact(p.id); } else if (!this.path.length) { this.goTo(sim, a, o.x, o.z); const e = this.path.at(-1); if (!e || hyp(e.x - a.x, e.z - a.z) < 0.4) { this.pending = null; this.path = []; if (hyp(o.x - a.x, o.z - a.z) < o.r + 2.6) sim.interact(p.id); } }
   }
 }
