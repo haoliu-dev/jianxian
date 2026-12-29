@@ -76,13 +76,13 @@ def frame(y, z):
 
 DEF = dict(hp=(0, 0, 0), hr=(0, 0, 0), sp=(0, 0, 0), hd=(0, 0, 0), hdw=1., cr=(0, 0), cl=(0, 0),
     R=(-.30, -.36, .16), L=(.30, -.40, .12), Rs=1., Ls=1., B=(0, .5, 1), E=(0, -1, .5), Rw=1., Lt=(0, .3, 1), Lf=(.2, -1, .2), Lw=0., er=(-.55, -.45, -.6), el=(.55, -.45, -.6),
-    gr=1., gl=.45, sf=0., fr=(-.13, 0, .06), fl=(.13, 0, .06), rr=(0, -14, 0), rl=(0, 14, 0), tr=0., tl=0., kr=0., kl=0., slip=1., jaw=0., ry=0., ax=(0, 0, 0))
+    gr=1., gl=.45, sf=0., fr=(-.13, 0, .06), fl=(.13, 0, .06), rr=(0, -14, 0), rl=(0, 14, 0), tr=0., tl=0., kr=0., kl=0., slip=1., jaw=0., ry=0., ax=(0, 0, 0), Rg=(0, 0, 0), Lg=(0, 0, 0), Rgw=0., Lgw=0.)
 LAG = dict(hp=0, hr=0, sp=.018, hd=.05, cr=.02, cl=.02, R=.028, L=.045, B=.04, E=.04, Lt=.06, Lf=.06)
 
 class Clip:
     """keys: [(t, {通道: 值})...] 稀疏；lag: 重叠滞后倍率；vel: t->世界速度(m/s, 供布料风阻)；proc(t,pose) 过程层"""
-    def __init__(s, name, dur, keys, loop=False, ev=None, vel=None, lag=1., proc=None, speed=None, fps=None, base=None, wind=(0, 0, 0)):
-        s.name = name; s.dur = dur; s.loop = loop; s.ev = ev or {}; s.vel = vel or (lambda t: V(0, 0, 0)); s.lag = lag; s.proc = proc; s.speed = speed; s.fps = fps or (30 if loop or dur > 1.6 else 60); s.wind = V(*wind); s.tr = {}
+    def __init__(s, name, dur, keys, loop=False, ev=None, vel=None, lag=1., proc=None, speed=None, fps=None, base=None, wind=(0, 0, 0), step=0.):
+        s.name = name; s.dur = dur; s.loop = loop; s.ev = ev or {}; s.vel = vel or (lambda t: V(0, 0, 0)); s.lag = lag; s.proc = proc; s.speed = speed; s.fps = fps or (30 if loop or dur > 1.6 else 60); s.wind = V(*wind); s.tr = {}; s.step = step
         full = dict(DEF); full.update(base or {}); ks = sorted(keys, key=lambda k: k[0])
         for c, d in full.items():
             pts = [(t, k[c]) for t, k in ks if c in k]
@@ -95,6 +95,7 @@ class Clip:
             s.tr[c] = (x, y)
     def pose(s, t):
         o = {}
+        if s.step: k = np.floor(t / s.step + 1e-6); t = min(s.dur, s.step * (k + ss(0, .45, t / s.step - k)))   # 一顿一顿的傀儡节奏
         for c, (x, y) in s.tr.items():
             q = t - LAG.get(c, 0) * s.lag
             if not s.loop: q = min(max(q, 0), s.dur) if t < s.dur - 1e-6 else s.dur
@@ -118,7 +119,7 @@ class Human:
         for sd, sg in (('r', -1), ('l', 1)):
             up = o['c' + sd]; fk('clav_' + sd, Dc @ rot('y', -sg * up[1]) @ rot('z', sg * up[0]) ); a, m, e = B('uparm_' + sd), B('foarm_' + sd), B('wrist_' + sd); A = X[I('chest')] * 0
             i = I('uparm_' + sd); A = X[sk.par[i]] + D[sk.par[i]] @ (a - B('clav_' + sd)); mid = X[I('chest')] + Dc @ (V(0, a[1], a[2]) - B('chest'))
-            t = o['R' if sd == 'r' else 'L']; cs = float(o['Rs' if sd == 'r' else 'Ls']); Cr = qpow(Dc, cs); tgt = mid + Cr @ t; pole = Cr @ o['e' + sd]
+            t = o['R' if sd == 'r' else 'L']; cs = float(o['Rs' if sd == 'r' else 'Ls']); Cr = qpow(Dc, cs); tgt = mid + Cr @ t; gw = float(o['Rgw' if sd == 'r' else 'Lgw']); tgt = lerp(tgt, o['Rg' if sd == 'r' else 'Lg'], gw); pole = Cr @ o['e' + sd]
             K, Ep, ov = s.ik(a, m, e, (A, tgt, pole), pole); s.warn['reach_' + sd] = max(s.warn.get('reach_' + sd, 0), ov)
             b1 = m - a; b2 = e - m; hb = unit(np.cross(b1, b2)); c1 = K - A; c2 = Ep - K; hp = np.cross(c1, c2); hp = unit(hp) if np.linalg.norm(hp) > 1e-5 else unit(np.cross(c1, pole)) * 1
             D1 = frame(c1, np.cross(hp, c1)) @ frame(b1, np.cross(hb, b1)).T; D2 = frame(c2, np.cross(hp, c2)) @ frame(b2, np.cross(hb, b2)).T
@@ -206,7 +207,7 @@ class Human:
                     Db = Ds[min(f, nf - 2)][b] * (1 - u) + Ds[min(f, nf - 2) + 1][b] * u; A = X[b]; e = Db @ (bb - ba)
                     for fr in (.55, 1.):
                         pm = prev + (p - prev) * fr; tt = np.clip(((pm - A) @ e) / (e @ e), 0, 1); c = A + tt[:, None] * e; dd = pm - c; ln = np.linalg.norm(dd, axis=1); R_ = r + (r2 - r) * tt + rad; q = (ln < R_) & col; p = np.where(q[:, None], p + dd / np.maximum(ln, 1e-6)[:, None] * ((R_ - ln) / fr)[:, None], p)
-                p[:, 1] = np.where(col, np.maximum(p[:, 1], .015), p[:, 1]); Pn[:, k] = p; d = p - prev; dn = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6); cur = np.einsum('cij,cj->ci', Dq, ru[:, k]); Sw = np.array([swing(cur[c], dn[c]) if has[c, k] else np.eye(3) for c in range(nc)]); Dq = np.einsum('cij,cjk->cik', Sw, Dq); Dl.append(Dq); prev = p
+                p[:, 1] = np.maximum(p[:, 1], .015); Pn[:, k] = p; d = p - prev; dn = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6); cur = np.einsum('cij,cj->ci', Dq, ru[:, k]); Sw = np.array([swing(cur[c], dn[c]) if has[c, k] else np.eye(3) for c in range(nc)]); Dq = np.einsum('cij,cjk->cik', Sw, Dq); Dl.append(Dq); prev = p
             for (i, j), r in zip(pairs, pd):
                 d = Pn[j] - Pn[i]; ln = np.maximum(np.linalg.norm(d, axis=1), 1e-6); lim = np.clip(ln, r * .55, r * 1.45); cor = (d * ((ln - lim) / ln * .5)[:, None]) * (has[i] & has[j])[:, None]; Pn[i] += cor; Pn[j] -= cor
             Vn = (Pn - old) / h * .995; return root, np.stack(Dl, 1)
