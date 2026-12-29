@@ -52,7 +52,7 @@ kbd{position:absolute;left:50%;bottom:calc(-7*var(--u));transform:translateX(-50
 .notices{position:absolute;left:50%;top:21%;transform:translateX(-50%);text-align:center;font-size:max(14px,calc(18*var(--u)))}
 .notices div{animation:nt 2.6s forwards;padding:2px 0}.notices .good{color:#a8e8d0}.notices .bad{color:#ff8a70}.notices .epic{color:#ffb060}
 @keyframes nt{0%{opacity:0;transform:translateY(8px)}8%,75%{opacity:1;transform:none}to{opacity:0}}
-.title{position:absolute;left:0;right:0;top:27%;text-align:center;opacity:0}.title.on{animation:ti 4.5s}
+.title{position:absolute;left:0;right:0;top:15%;text-align:center;opacity:0}.title.on{animation:ti 4.5s}
 .title h1{font:400 calc(76*var(--u)) var(--brush);letter-spacing:.2em;color:#f0e2c0;text-shadow:0 0 24px #000,0 3px 4px #000}.title p{letter-spacing:.5em;color:#cbbd9c;font-size:calc(19*var(--u))}
 @keyframes ti{0%{opacity:0;filter:blur(8px)}18%,70%{opacity:1;filter:none}to{opacity:0}}
 .banner{position:absolute;left:0;right:0;top:64%;text-align:center;opacity:0}.banner.on{animation:ti 3.4s}.banner h2{font:400 calc(38*var(--u)) var(--brush);color:#ffe2a0;letter-spacing:.12em}.banner p{color:#a8e8d0;font-size:calc(18*var(--u));margin-top:4px}

@@ -44,7 +44,7 @@ export default defineContent({ skills: [{
 `MonsterDef.ai.brain` 选内置大脑：melee charger ranged shield bomber support brute assassin brood boss minion。前摇（`timeline[0].at`）≥0.4 秒；范围招给 `telegraph` 或用 `{kind:'telegraph', time, do}`，`do` 里 `anchor:'origin'`。`token` 控制同时出手人数。再写一个 `PackDef`，并加进区域的 `packs`。Boss 用 `bosses`，阶段在 `phases`，场地机制写成 behavior 并填到 `arena`。
 
 ## 区域
-`AreaDef.layout.generator` 指向生成器文件名。生成器用 `src/world/build.ts` 的积木：`spline/carve`（挖路）→ `finishGrid` → `shapeTerrain` → `paintTerrain` → `addProp/scatterProps` → `placePacks` → 推 `markers`（start、end、chest、shrine、lore、checkpoint、npc）。地材在 `src/render/terrain.ts` 的 `GROUND`；光、雾、调色、天气全部写在 `theme`。切区域：出口的 `to` 填区域 id。
+`AreaDef.layout.generator` 指向生成器文件名。生成器用 `src/world/build.ts` 的积木：`spline/carve`（挖路）→ `finishGrid` → `shapeTerrain` → `paintTerrain` → `addProp/scatterProps` → `placePacks` → 推 `markers`（start、end、chest、shrine、lore、checkpoint、npc）。地材在 `src/render/terrain.ts` 的 `GROUND`（可用 `tex` 引用 manifest.textures 底图，glsl 里以 `T` 取得）；光、雾、调色、天气全部写在 `theme`。切区域：出口的 `to` 填区域 id。
 
 ## 特效
 一个文件可导出四类：`recipes`（一次性，由 `{kind:'fx', id}` 触发）、`projectiles`（按 `visual` 逐帧画，`hit` 画命中）、`zones`（`spawn/draw/end`）、`attach`（按状态或词缀的 `fx` 挂在角色身上）。
@@ -61,6 +61,8 @@ export const fx: FxModule = { recipes: {
 ```
 - `emit` 粒子；`shader` 面片（slash ring beam column dome burst）；`decal` 贴花；`light` 瞬时光；`sprite`、`sword`、`lights.add` 只画当帧（用于逐帧回调）。
 - `add: 1` 是发光，`add: 0` 是墨与烟（会遮挡）。`bright` 超过 3 会被泛光冲白，大面积效果控制在 1.2 以内。
+- 特效会在主角身形处自动让开（`GLSL_CLEAR`），自写材质若会盖住主角也要乘上 `heroClear()`。着色器里 `pow` 的底数先 clamp：MSAA 外插会出负值→NaN→泛光成白块。贴地平面材质要 `DoubleSide`。
+- 掉落模型在 `src/render/objects.ts` 的 `dropModel`；怪在被惊动时按主角等级定级（`Sim.scaleToHero`），`spawnMonster` 显式传 `level` 则固定。
 - 数据引用了没注册的 id，控制台会警告一次 `[fx] 未注册`，烟测也会因此失败。
 
 ## 声音

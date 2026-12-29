@@ -47,9 +47,9 @@ export function makeNoiseTexture(): THREE.DataTexture {
 }
 
 export type Quality = 'low' | 'medium' | 'high';
-export interface QualityConfig { shadow: number; lights: number; pixelRatio: number; msaa: number; ao: boolean; grass: number; particles: number; bloom: boolean }
+export interface QualityConfig { shadow: number; lights: number; pixelRatio: number; msaa: number; ao: boolean; grass: number; particles: number; bloom: boolean; /** 内部渲染像素上限，4K 屏靠它保帧率（UI 是 DOM，不受影响） */ maxPixels: number }
 export const QUALITY: Record<Quality, QualityConfig> = {
-  low: { shadow: 1024, lights: 4, pixelRatio: 0.75, msaa: 0, ao: false, grass: 0.4, particles: 0.5, bloom: true },
-  medium: { shadow: 1536, lights: 6, pixelRatio: 1, msaa: 0, ao: true, grass: 0.75, particles: 0.8, bloom: true },
-  high: { shadow: 2048, lights: 8, pixelRatio: 1.25, msaa: 4, ao: true, grass: 1, particles: 1, bloom: true },
+  low: { shadow: 1024, lights: 4, pixelRatio: 0.75, msaa: 0, ao: false, grass: 0.4, particles: 0.5, bloom: true, maxPixels: 1.1e6 },
+  medium: { shadow: 1536, lights: 6, pixelRatio: 1, msaa: 0, ao: true, grass: 0.75, particles: 0.8, bloom: true, maxPixels: 1.7e6 },
+  high: { shadow: 2048, lights: 8, pixelRatio: 1.25, msaa: 4, ao: true, grass: 1, particles: 1, bloom: true, maxPixels: 2.4e6 },
 };
