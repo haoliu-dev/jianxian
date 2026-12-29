@@ -27,7 +27,7 @@ export default defineContent({
       2: ['听见水声没有？', '踩稳。', '四十……四十。'],
       3: ['鞋湿了就对了。', '踩稳。', '四十一。'],
       4: ['水回来了。', '四十一，齐了。'] } },
-    { id: 'hanshiqi', name: '韩十七', title: '捕快', model: 'npc_hanshiqi', services: ['bounty'], barksByAct: {
+    { id: 'hanshiqi', name: '韩十七', title: '捕快', model: 'npc_hanshiqi', barksByAct: {
       1: ['按手印。', '公文今日又没人收。', '银杏叶不归我扫。'],
       2: ['领赏要签字。', '十七号，在。', '案子一件一件来。'],
       3: ['站住，我再点一遍。', '按手印。要热的。', '四十四……再点一遍。'],

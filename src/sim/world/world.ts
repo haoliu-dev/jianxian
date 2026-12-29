@@ -7,10 +7,7 @@ import type { Drop } from '../loot';
 import type { Result } from '../crafting';
 import { makeCtx } from '../actions';
 import { strike } from '../combat';
-import { grantXp } from '../hero';
-import { dropGem, dropItem } from '../loot';
-import { goldDrop, xpNeed } from '../../data/curves';
-import { BasicWorld, checkAchievements, type BountyView, type EventView, type QuestView, type RiftView, type Waypoint } from '../world_api';
+import { BasicWorld, checkAchievements, type EventView, type QuestView, type RiftView, type Waypoint } from '../world_api';
 import type { Sim, WorldObject } from '../sim';
 import { Events, type Ev } from './events';
 import { Fog } from './fog';
@@ -19,8 +16,8 @@ import { Rift } from './rift';
 import { addObject, monsterOf, removeObjects, spawnUnit, spawnWave } from './spawn';
 
 /** 主角的世界侧存档。 */
-export interface WorldSave { seeds: Record<string, number>; fog: Record<string, string>; cp: { area: string; x: number; z: number } | null; portal: { area: string; x: number; z: number } | null; bountyRound: number }
-export const newWorldSave = (): WorldSave => ({ seeds: {}, fog: {}, cp: null, portal: null, bountyRound: 0 });
+export interface WorldSave { seeds: Record<string, number>; fog: Record<string, string>; cp: { area: string; x: number; z: number } | null; portal: { area: string; x: number; z: number } | null }
+export const newWorldSave = (): WorldSave => ({ seeds: {}, fog: {}, cp: null, portal: null });
 export interface Trap { x: number; z: number; dir: number; kind: 'spikes' | 'fire'; phase: number; up: number; hit: Set<number> }
 interface Gate { obj: WorldObject; undo: Map<number, number>; quest: string; step: number }
 /** 离开一区后短时保留现场：回城卖货再回来，怪、箱、掉落照旧。 */
@@ -133,14 +130,14 @@ export class World extends BasicWorld {
   }
   maybeBoss(): void { const d = this.sim.map?.def; if (!d?.boss || this.bossId || this.sim.debug.noSpawn) return; if (d.bossGate && !this.q.reached(d.bossGate.quest, d.bossGate.step)) return; this.spawnBoss(); }
   spawnBoss(): void {
-    const s = this.sim, d = s.map.def, k = s.map.marker('boss'); if (!d.boss || !k || this.bossId) return; const real = DB.monsters.has(d.boss); const a = s.spawnMonster(monsterOf(d.boss), k.x, k.z, { tier: real ? 'boss' : 'miniboss', affixes: real ? [] : s.rollAffixes(2, 'gold'), pack: 80000 }); if (!real) { a.name = DB.bestiary.get(d.boss)?.name ?? a.name; a.stats.setBase('maxLife', a.maxLife * 2.5); a.life = a.maxLife; } this.bossId = a.id;
+    const s = this.sim, d = s.map.def, k = s.map.marker('boss'); if (!d.boss || !k || this.bossId) return; const real = DB.monsters.has(d.boss); const a = s.spawnMonster(monsterOf(d.boss), k.x, k.z, { tier: real ? 'boss' : 'miniboss', affixes: real ? [] : s.rollAffixes(2, 'gold'), pack: 80000 }); if (!real) { a.name = DB.bestiary.get(d.boss)?.name ?? a.name; s.toughen(a, 2.5); } this.bossId = a.id;
   }
 
   // ═════ Sim 钩子 ═════
   onKill(a: Actor): void { this.rf.kill(a); this.q.kill(a); this.ev.kill(a); if (a.id === this.bossId && a.id) { this.rewardChest('boss', a.x, a.z); const s = this.sim, k = s.map.marker('boss')!, g = s.map.grid.nearest(k.x + 4, k.z + 2, 1, 6) ?? k; addObject(s, { kind: 'exit', def: 'portal', x: g.x, z: g.z, radius: 1, label: '回 栖霞镇', data: 'town' }); } }
   onHeroDeath(): void { this.chan = null; this.q.heroDied(); this.ev.heroDied(); }
   questDone(q: QuestDef): void {
-    const s = this.sim, cine = q.id === 'm1_3' ? 'interlude_1' : q.id === 'm2_3' ? 'interlude_2' : q.id === 'm3_3' ? 'ending_' + (['fire', 'names', 'crown'].find((k) => s.hero.seen['flag:ending_' + k]) ?? 'fire') : null; if (cine) { s.hero.seen['cine:' + cine] = true; s.bus.emit('cinematic', { id: cine, phase: 'start' }); } if (q.kind === 'bounty') s.count('bounties'); if (s.map.def.kind === 'town') for (const k of s.map.markersOf('npc')) if (k.data && this.present(k.data) && !s.objects.some((o) => o.kind === 'npc' && o.def === k.data)) this.addNpc(k.data, k.x, k.z, k.dir);
+    const s = this.sim, cine = q.id === 'm1_3' ? 'interlude_1' : q.id === 'm2_3' ? 'interlude_2' : q.id === 'm3_3' ? 'ending_' + (['fire', 'names', 'crown'].find((k) => s.hero.seen['flag:ending_' + k]) ?? 'fire') : null; if (cine) { s.hero.seen['cine:' + cine] = true; s.bus.emit('cinematic', { id: cine, phase: 'start' }); } if (s.map.def.kind === 'town') for (const k of s.map.markersOf('npc')) if (k.data && this.present(k.data) && !s.objects.some((o) => o.kind === 'npc' && o.def === k.data)) this.addNpc(k.data, k.x, k.z, k.dir);
   }
   tick(dt: number): void {
     const s = this.sim, P = s.player; if (s.tick % 60 === 0) checkAchievements(s); if ((this.lineT -= dt) <= 0 && this.lines.length) { const l = this.lines.shift()!; const T = l.time ?? 1.5 + l.text.length * 0.1; this.lineT = T; s.bus.emit('voice', { ...l, text: l.text.replace(/^#/, ''), time: T }); }
@@ -155,9 +152,4 @@ export class World extends BasicWorld {
     for (const t of this.traps) { if (Math.abs(t.x - P.x) > 26 || Math.abs(t.z - P.z) > 22) { t.up = 0; continue; } const T = 3.4, k = ((s.time / T + t.phase) % 1) * T, rise = 2.1; const was = t.up; t.up = k < rise - 0.7 ? 0 : k < rise ? 0.3 * ((k - rise + 0.7) / 0.7) : k < T - 0.25 ? 1 : (T - k) / 0.25; if (was < 1 && t.up === 1) { t.hit.clear(); s.bus.emit('sfx', { id: t.kind === 'fire' ? 'trap_fire' : 'trap_spikes', x: t.x, z: t.z }); } if (t.up < 0.95) continue;
       const len = t.kind === 'fire' ? 6 : 1, cx = t.x + (t.kind === 'fire' ? dx(t.dir) * 3.4 : 0), cz = t.z + (t.kind === 'fire' ? dz(t.dir) * 3.4 : 0); for (const a of s.actors) { if (a.dead || a.hidden || a.kind === 'npc' || a.y > 0.4 || t.hit.has(a.id) || Math.abs(a.x - cx) + Math.abs(a.z - cz) > 9) continue; const rx = a.x - cx, rz = a.z - cz, u = rx * dx(t.dir) + rz * dz(t.dir), v = rx * dz(t.dir) - rz * dx(t.dir); if (Math.abs(u) > (t.kind === 'fire' ? len / 2 : 1.05) || Math.abs(v) > (t.kind === 'fire' ? 0.8 : 1.05)) continue; t.hit.add(a.id); const src = this.trapSrc; (src as { good: boolean }).good = !a.good; src.level = s.monsterLevel(); src.stats.setBase('weaponDamage', a.kind === 'player' ? a.maxLife * 0.16 : a.maxLife * 0.35); src.x = t.x; src.z = t.z; strike(s, { ...makeCtx(src, 'trap', [], t.dir, a.x, a.z, a), force: true }, a, { coef: 1, element: t.kind === 'fire' ? 'fire' : 'physical', weight: 'medium' }); } }
   }
-
-  // ═════ 悬赏 ═════
-  override bounties(): BountyView { const q = this.quests().filter((x) => x.def.kind === 'bounty'), done = q.filter((x) => x.done).length; return { quests: q, done, claimable: q.length > 0 && done === q.length }; }
-  override rollBounties(): Result { const r = super.rollBounties(); if (r.ok) for (const q of this.bounties().quests) this.q.wake(q.def.id); return r; }
-  override claimBounties(): Result { const r = super.claimBounties(); if (!r.ok) return r; const s = this.sim, h = s.hero, P = s.player; this.save.bountyRound++; grantXp(s, Math.round(xpNeed(h.level) * 0.35)); h.gold += Math.round(goldDrop(h.level) * 60); for (let i = 0; i < 3; i++) dropItem(s, h.level, i === 0 && (s.rng.chance(0.3) || this.save.bountyRound % 3 === 0) ? 'legendary' : 'rare', P.x, P.z + 1, i); if (h.level >= 15) dropGem(s, h.level, P.x, P.z + 1, 3); s.bus.emit('notice', { text: '五案俱结，签字领赏', tone: 'epic' }); return r; }
 }

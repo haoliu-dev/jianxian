@@ -14,7 +14,6 @@ import { startTrial } from './trial';
 export interface QuestView { def: QuestDef; step: number; text: string; progress: number; goal: number; done: boolean; timeLeft?: number; target?: { x: number; z: number } | null }
 export interface EventView { id: string; name: string; text: string; progress: number; goal: number; timeLeft?: number }
 export interface Waypoint { area: string; name: string; subtitle: string; act: number; unlocked: boolean; current: boolean }
-export interface BountyView { quests: QuestView[]; done: number; claimable: boolean }
 export interface RiftView { unlocked: boolean; best: number; maxLayer: number; running: { layer: number; progress: number; timeLeft?: number; name: string } | null }
 export interface WorldApi {
   act(): number;
@@ -30,7 +29,6 @@ export interface WorldApi {
   waypoints(): Waypoint[]; travel(area: string): Result;
   /** 传送回城 / 从城里回到原处。 */
   recall(): Result;
-  bounties(): BountyView; rollBounties(): Result; claimBounties(): Result;
   rift(): RiftView; startRift(layer: number): Result;
   /** 可挑战的下一境界；locked 为不可开始的原因。 */
   trial(): { realm: RealmDef; locked: string | null } | null; startTrial(): Result;
@@ -42,7 +40,7 @@ export class BasicWorld implements WorldApi {
   constructor(protected sim: Sim) {}
   act(): number { const q = this.sim.hero.quests; return q.m3_3?.done ? 4 : q.m2_3?.done ? 3 : q.m1_3?.done ? 2 : 1; }
   quests(): QuestView[] { const out: QuestView[] = []; for (const [id, s] of Object.entries(this.sim.hero.quests)) { const def = DB.quests.get(id); if (!def) continue; const st = def.steps[Math.min(s.step, def.steps.length - 1)]; out.push({ def, step: s.step, text: st?.text ?? '', progress: s.progress, goal: st?.count ?? 1, done: s.done }); } return out; }
-  tracked(): string | null { const l = this.quests().filter((q) => !q.done && q.def.kind !== 'bounty'); return l.some((q) => q.def.id === this.trackId) ? this.trackId : (l.find((q) => q.def.kind === 'main') ?? l[0])?.def.id ?? null; }
+  tracked(): string | null { const l = this.quests().filter((q) => !q.done); return l.some((q) => q.def.id === this.trackId) ? this.trackId : (l.find((q) => q.def.kind === 'main') ?? l[0])?.def.id ?? null; }
   track(id: string): void { this.trackId = id; }
   event(): EventView | null { return null; }
   /** 对白可用条件（STORY.md §6）。 */
@@ -54,9 +52,6 @@ export class BasicWorld implements WorldApi {
   waypoints(): Waypoint[] { return [...DB.areaTexts.values()].map((t) => { const a = DB.areas.get(t.id); return { area: t.id, name: t.name, subtitle: t.subtitle, act: a?.act ?? actOf(t.id), unlocked: !!a && (a.kind === 'town' || !!this.sim.hero.seen['area:' + t.id]), current: this.sim.map?.def.id === t.id }; }); }
   travel(area: string): Result { if (!this.waypoints().find((w) => w.area === area)?.unlocked) return no('此处尚未踏足'); if (this.sim.combatT > 0) return no('敌人在侧，不能传送'); if (!this.sim.onExit) return no('渡口无人'); this.sim.onExit(area); return { ok: true }; }
   recall(): Result { const t = [...DB.areas.values()].find((a) => a.kind === 'town'); if (!t) return no('回镇的路还没有通'); return this.travel(t.id); }
-  bounties(): BountyView { const q = this.quests().filter((x) => x.def.kind === 'bounty'), done = q.filter((x) => x.done).length; return { quests: q, done, claimable: q.length > 0 && done === q.length }; }
-  rollBounties(): Result { const h = this.sim.hero; if (this.bounties().quests.length) return no('手上的案子还没有办完'); const pool = [...DB.quests.values()].filter((q) => q.kind === 'bounty' && q.act <= Math.min(3, this.act())); for (let i = 0; i < 5 && pool.length; i++) { const q = pool.splice(this.sim.rng.int(0, pool.length - 1), 1)[0]!; h.quests[q.id] = { step: 0, progress: 0, done: false }; } return { ok: true }; }
-  claimBounties(): Result { const h = this.sim.hero, b = this.bounties(); if (!b.claimable) return no('案子还没有办完'); for (const q of b.quests) delete h.quests[q.def.id]; return { ok: true }; }
   rift(): RiftView { const best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: this.act() >= 4, best, maxLayer: Math.max(1, best + 1), running: null }; }
   startRift(_layer: number): Result { return no('烬渊还没有打开'); }
   trial(): { realm: RealmDef; locked: string | null } | null { const r = [...DB.realms.values()].sort((a, b) => a.id - b.id).find((x) => x.id > this.sim.hero.realm); return r ? { realm: r, locked: this.sim.hero.level < r.level ? `需要 ${r.level} 级` : null } : null; }

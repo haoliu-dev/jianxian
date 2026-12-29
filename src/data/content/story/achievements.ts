@@ -18,7 +18,6 @@ export default defineContent({
     a('lamp', '业余点灯', '替无目点亮三盏灯', 'quest:s_lamp', 1), a('nail', '三分二厘', '找回断钉', 'quest:s_nail', 1), a('coat', '一滴一滴', '给小满做成油纸衣', 'quest:s_coat', 1), a('pier', '四十一', '把船牌挂回码头', 'quest:s_wei', 1), a('sixteen', '销号', '找回陆十六的腰牌', 'quest:s_sixteen', 1), a('extra', '四十三口', '销掉多出来的那一口', 'quest:s_extra', 1),
     a('asheng', '青瓦', '把阿生活着送回镇上', 'flag:asheng_saved', 1, 10, true), a('password', '头一个', '答对北门口令', 'flag:guard_password', 1),
     a('event1', '爱管闲事', '完成 10 次随机事件', 'events', 10), a('event2', '闲事管尽', '完成 60 次随机事件', 'events', 60, 20), a('thief', '物归原主', '追上 10 只搬财小鬼', 'event:ev_thief', 10, 15),
-    a('bounty1', '临时工', '完成 5 张悬赏', 'bounties', 5), a('bounty2', '第十八号', '完成 100 张悬赏', 'bounties', 100, 20),
     a('rift1', '往下走', '走通一次烬渊秘境', 'rifts', 1), a('rift20', '不见底', '烬渊通过第 20 层', 'rift_best', 20, 20), a('rift50', '没人上来说', '烬渊通过第 50 层', 'rift_best', 50, 40),
     a('socket', '镶金嵌玉', '镶嵌 20 次宝石', 'sockets', 20), a('extract', '入录', '向万宝录提取 10 种仙器能力', 'extracts', 10, 20),
   ],

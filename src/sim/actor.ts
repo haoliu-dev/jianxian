@@ -64,7 +64,7 @@ export class Actor {
   hitstop = 0; staggerT = 0; staggerAcc = 0; staggerHeavy = false; invuln = 0; hurtT = 9; slow = 0; vulnerable = 0;
   stunned = false; rooted = false; silenced = false; feared = false; frozen = false;
   dead = false; deadT = 0; corpse = false; deathStyle: 'normal' | 'launch' | 'shatter' | 'burst' | 'ash' = 'normal'; deathDir = 0;
-  tier: Tier = 'trash'; level = 1; /** 出生时指定了等级，不随主角缩放 */ fixedLevel = false; affixes: string[] = []; pack = 0;
+  tier: Tier = 'trash'; level = 1; /** 出生时指定了等级，不随主角缩放 */ fixedLevel = false; /** 个体气血倍率，随等级重算时保留 */ lifeK = 1; affixes: string[] = []; pack = 0;
   owner: ActorId = 0; expire = Infinity; surface: Surface = 'flesh'; form = '';
   ai: AIState | null = null;
   boss: { def: BossDef; phase: number; trans: number; started: boolean } | null = null;

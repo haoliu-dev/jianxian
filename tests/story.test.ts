@@ -58,7 +58,7 @@ describe('剧情：引用', () => {
 describe('剧情：分量与文字', () => {
   it('数量达标', () => {
     for (const n of TOWNSFOLK) { for (const act of [1, 2, 3]) expect(D.filter((d) => d.npc === n && d.when?.act === act && d.kind !== 'scripted' && !d.when.cls && !d.when.flag && !d.onEnd).length, `${n} 幕${act}`).toBeGreaterThanOrEqual(3); for (const c of CLASS_IDS) expect(D.some((d) => d.npc === n && d.when?.cls === c), n + c).toBe(true); }
-    expect(L.length).toBeGreaterThanOrEqual(24); expect(E.length).toBeGreaterThanOrEqual(4); expect(Q.filter((q) => q.kind === 'bounty').length).toBeGreaterThanOrEqual(20); expect(DB.achievements.size).toBeGreaterThanOrEqual(40); expect(DB.tips.size).toBeGreaterThanOrEqual(30); expect(C.filter((c) => c.kind === 'ending')).toHaveLength(3);
+    expect(L.length).toBeGreaterThanOrEqual(24); expect(E.length).toBeGreaterThanOrEqual(4); expect(DB.achievements.size).toBeGreaterThanOrEqual(40); expect(DB.tips.size).toBeGreaterThanOrEqual(30); expect(C.filter((c) => c.kind === 'ending')).toHaveLength(3);
   });
   const texts: [string, string, number][] = [
     ...D.flatMap((d) => [...d.lines.map((l, i): [string, string, number] => [`${d.id}.${i}`, l.text, 60]), ...(d.choices ?? []).map((c, i): [string, string, number] => [`${d.id}?${i}`, c.text, 20])]),

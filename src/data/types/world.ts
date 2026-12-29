@@ -94,7 +94,7 @@ export interface AreaDef {
 
 export interface NpcDef {
   id: string; name: string; title: string; model: string;
-  services?: ('smith' | 'waypoint' | 'rift' | 'story' | 'bounty')[];
+  services?: ('smith' | 'waypoint' | 'rift' | 'story')[];
   /** 闲话（近身气泡）。 */
   barks?: string[];
   /** 按当前幕覆盖 barks（4 = 主线完结后）。 */
@@ -130,7 +130,7 @@ export interface QuestStep {
   fail?: { text: string; spawn?: SpawnSpec };
 }
 export interface QuestDef {
-  id: string; name: string; kind: 'main' | 'side' | 'bounty'; act: 1 | 2 | 3;
+  id: string; name: string; kind: 'main' | 'side'; act: 1 | 2 | 3;
   desc: string;
   steps: QuestStep[];
   requires?: string[];

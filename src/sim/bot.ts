@@ -48,6 +48,7 @@ export class StoryBot extends Bot {
     const w = sim.world, p = sim.player, it = emptyIntent(); this.n++; while (w.asking) { const d = DB.dialogues.get(w.asking)!; w.asking = w.finishDialogue(d, d.choices ? 0 : -1); }
     if (p.dead || sim.cine) return it; if (this.foe(sim)) { this.path = []; return super.next(sim); }
     const id = w.tracked(); let t = this.wantRift ? this.rift(sim) : id ? w.q.target(id) : null;
+    const ev = w.ev.current(); if (ev?.def.script === 'ev_defend') t = { x: ev.x + 1.6, z: ev.z + 1.2, what: 'stay', id: 0 };
     const extra = sim.objects.find((o) => !o.used && (o.kind === 'chest' || o.kind === 'shrine' || o.kind === 'checkpoint' || o.kind === 'lore' && !sim.hero.seen['lore:' + o.data] || o.data === 'e:go') && hyp(o.x - p.x, o.z - p.z) < 16 && (this.skip.get(o.id) ?? 0) < 600 && sim.flow.distance(o.x, o.z) < 24); if (extra && t?.what !== 'stay') { this.skip.set(extra.id, (this.skip.get(extra.id) ?? 0) + 1); t = { x: extra.x, z: extra.z, what: 'use', id: extra.id }; }
     if (!t) { this.idle++; return super.next(sim); } this.idle = 0; const d = hyp(t.x - p.x, t.z - p.z); it.aimX = t.x; it.aimZ = t.z;
     if (t.what === 'talk' && d < 2.4) { const o = sim.objects.find((k) => k.id === t!.id); const g = o && w.dialogueFor(o.def); if (g) w.asking = g.id; return it; } if ((t.what === 'use' || t.what === 'exit') && d < 3) { if (this.n % 15 === 0) it.interact = { kind: 'object', id: t.id }; return it; } if (t.what === 'stay' && d < 2.5) return it;

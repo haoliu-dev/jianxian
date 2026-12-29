@@ -76,7 +76,7 @@ export class Quests {
     const s = this.sim, st = r.step; const c = s.map.grid.nearest(p.x, p.z, 1.2, 12) ?? p; const a = s.spawnMonster(monsterOf(st.target), c.x, c.z, { tier, affixes: tier === 'gold' ? s.rollAffixes(3, 'gold') : [], pack: 90000 + r.si }); if (st.name) a.name = st.name; r.units.add(a.id); r.unit = a; r.home = c;
     const mate = s.map.def.packs.length ? spawnWave(s, 'any:5', c.x, c.z, { r0: 1.5, r1: 4, idle: true, pack: 90000 + r.si }) : []; void mate;
   }
-  private runner(r: Run): void { const s = this.sim, st = r.step; const a = s.spawnMonster(monsterOf(st.target), r.home.x, r.home.z, { pack: 0 }); a.name = st.name ?? a.name; a.stats.setBase('maxLife', a.maxLife * 14); a.life = a.maxLife; a.stats.setBase('moveSpeed', 6.1); a.ai = null; a.noLoot = false; a.scale *= 1.1; r.units.add(a.id); r.unit = a; r.on = false; r.t = 0; r.nav.path = null; }
+  private runner(r: Run): void { const s = this.sim, st = r.step; const a = s.spawnMonster(monsterOf(st.target), r.home.x, r.home.z, { pack: 0 }); a.name = st.name ?? a.name; s.toughen(a, 14); a.stats.setBase('moveSpeed', 6.1); a.ai = null; a.noLoot = false; a.scale *= 1.1; r.units.add(a.id); r.unit = a; r.on = false; r.t = 0; r.nav.path = null; }
   private escortee(r: Run): void {
     const s = this.sim, st = r.step, lamp = !DB.npcs.has(st.target); const end = this.spotsFor(st.at, 1, r.quest.id + 'dst')[0]!; r.spots = [end];
     // 从同一 NPC 现处出发；否则从主路上离终点约 60 米处
