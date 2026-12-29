@@ -1,49 +1,73 @@
 import type { EventBus } from '../core/events';
 import { emptyIntent, type Intent } from '../sim/player';
 
-export type Action = 'primary' | 'core' | 'skill1' | 'skill2' | 'skill3' | 'skill4' | 'dodge' | 'stand' | 'potion' | 'interact' | 'labels' | 'bag' | 'char' | 'skills' | 'map' | 'quests' | 'portal' | 'minimap' | 'menu' | 'up' | 'down' | 'left' | 'right';
+export type Action = 'primary' | 'core' | 'skill1' | 'skill2' | 'skill3' | 'skill4' | 'dodge' | 'stand' | 'potion' | 'interact' | 'wear' | 'bag' | 'char' | 'skills' | 'map' | 'quests' | 'portal' | 'minimap' | 'menu' | 'up' | 'down' | 'left' | 'right';
+export type Keys = Record<Action, string[]>; export type PadMap = Partial<Record<Action, number>>;
 /** 键码 → KeyboardEvent.code；鼠标用 Mouse0/1/2。可在设置里改绑。 */
-export const DEFAULT_KEYS: Record<Action, string[]> = {
-  primary: [], core: ['Mouse2'], skill1: ['Digit1'], skill2: ['Digit2'], skill3: ['Digit3'], skill4: ['Digit4'], dodge: ['Space'], stand: ['ShiftLeft', 'ShiftRight'], potion: ['KeyQ'], interact: ['KeyE'], labels: ['AltLeft', 'AltRight'],
+export const DEFAULT_KEYS: Keys = {
+  primary: [], core: ['Mouse2'], skill1: ['Digit1'], skill2: ['Digit2'], skill3: ['Digit3'], skill4: ['Digit4'], dodge: ['Space'], stand: ['ShiftLeft', 'ShiftRight'], potion: ['KeyQ'], interact: ['KeyE'], wear: ['KeyF'],
   bag: ['KeyI'], char: ['KeyC'], skills: ['KeyK'], map: ['KeyM'], quests: ['KeyJ'], portal: ['KeyT'], minimap: ['Tab'], menu: ['Escape'], up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
 };
-/** 标准手柄按钮：0A 1B 2X 3Y 4LB 5RB 6LT 7RT 8Back 9Start 12↑ 13↓ 14← 15→ */
-export const DEFAULT_PAD: Partial<Record<Action, number>> = { primary: 2, core: 7, skill1: 1, skill2: 3, skill3: 5, skill4: 10, dodge: 0, potion: 4, stand: 6, menu: 9, map: 8, portal: 12, labels: 13, skills: 14, bag: 15 };
+/** 标准手柄按钮：0A 1B 2X 3Y 4LB 5RB 6LT 7RT 8Back 9Start 10L3 11R3 12↑ 13↓ 14← 15→ */
+export const DEFAULT_PAD: PadMap = { primary: 2, core: 7, skill1: 1, skill2: 3, skill3: 5, skill4: 11, dodge: 0, potion: 4, stand: 6, menu: 9, map: 8, portal: 12, wear: 13, skills: 14, bag: 15 };
+/** 界面动词：手柄/方向键统一翻译成这些，面板不关心设备。 */
+export type Verb = 'up' | 'down' | 'left' | 'right' | 'ok' | 'okUp' | 'back' | 'alt' | 'cmp' | 'tabL' | 'tabR' | 'subL' | 'subR' | 'sel' | 'start' | 'skip';
+const PAD_VERB: Verb[] = ['ok', 'back', 'alt', 'cmp', 'tabL', 'tabR', 'subL', 'subR', 'sel', 'start']; const KEY_VERB: Record<string, Verb> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', NumpadEnter: 'ok', Space: 'skip' };
 const SLOT: Action[] = ['primary', 'core', 'skill1', 'skill2', 'skill3', 'skill4'];
-const PANEL: Action[] = ['bag', 'char', 'skills', 'map', 'quests', 'portal', 'minimap', 'menu', 'labels'];
+const PANEL: Action[] = ['bag', 'char', 'skills', 'map', 'quests', 'portal', 'minimap', 'menu', 'wear'];
+type Pad = Gamepad & { vibrationActuator?: { playEffect(t: string, o: object): Promise<unknown> } };
 
 /** 键鼠 + 手柄 → Intent。边沿量在 take() 时清零，保证每次按下恰好进入一个 sim tick。 */
 export class Input {
-  keys: Record<Action, string[]> = structuredClone(DEFAULT_KEYS); pad: Partial<Record<Action, number>> = { ...DEFAULT_PAD };
-  device: 'kbm' | 'pad' = 'kbm'; wasd = false; mouse = { x: innerWidth / 2, y: innerHeight / 2 }; vibration = true;
+  keys: Keys = structuredClone(DEFAULT_KEYS); pad: PadMap = { ...DEFAULT_PAD };
+  device: 'kbm' | 'pad' = 'kbm'; padKind: 'xbox' | 'ps' = 'xbox'; glyphs: 'auto' | 'xbox' | 'ps' = 'auto'; wasd = false; mouse = { x: innerWidth / 2, y: innerHeight / 2 }; vibration = true;
   /** 世界瞄准，由 game 每帧 pick 写入 */
   aim = { x: 0, z: 0, hover: 0 };
   /** 光标下可交互物，由 game 每帧写入 */
   object: Intent['interact'] = null;
-  /** UI 面板打开时只处理面板键 */
-  blocked = false; onAction: (a: Action) => void = () => {}; onWheel: (d: number) => void = () => {}; onPadUi: ((a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'alt' | 'tabL' | 'tabR') => void) | null = null;
-  private down = new Set<string>(); private pressed = new Set<Action>(); private lmb = false; private lmbEdge = false; private click: Intent['interact'] = null; private padPrev: boolean[] = []; private padHeld = new Set<Action>(); private stick = { x: 0, z: 0, rx: 0, rz: 0 }; private navT = 0;
+  /** 界面占用输入时为真：角色不响应，方向/确认等转为界面动词 */
+  blocked = false; onAction: (a: Action) => void = () => {}; onWheel: (d: number) => void = () => {}; onUi: (v: Verb) => void = () => {}; onScroll: (d: number) => void = () => {};
+  /** 改键时独占下一次按键；返回后自动清除。null 表示取消(Esc)。 */
+  capture: { pad: boolean; done: (code: string | number | null) => void } | null = null;
+  private down = new Set<string>(); private pressed = new Set<Action>(); private lmb = false; private lmbEdge = false; private click: Intent['interact'] = null; private padPrev: boolean[] = []; private padHeld = new Set<Action>(); private mute = new Set<number>(); private stick = { x: 0, z: 0, rx: 0, rz: 0 }; private navT = 0; private navD: Verb | null = null; private wasBlocked = false;
   constructor(private el: HTMLElement, private bus: EventBus) {
-    addEventListener('keydown', (e) => { if (e.code === 'Tab' || e.code === 'Space' || e.altKey || e.code === 'AltLeft') e.preventDefault(); if (e.repeat || (e.target as HTMLElement).tagName === 'INPUT') return; this.dev('kbm'); this.press(e.code); }); addEventListener('keyup', (e) => { this.down.delete(e.code); if (e.code.startsWith('Alt')) e.preventDefault(); });
-    el.addEventListener('pointerdown', (e) => { this.dev('kbm'); this.mouse.x = e.clientX; this.mouse.y = e.clientY; if (e.button === 0) { this.lmb = this.lmbEdge = true; } this.press('Mouse' + e.button); }); addEventListener('pointerup', (e) => { if (e.button === 0) this.lmb = false; this.down.delete('Mouse' + e.button); }); addEventListener('pointermove', (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) this.dev('kbm'); this.mouse.x = e.clientX; this.mouse.y = e.clientY; });
+    addEventListener('keydown', (e) => {
+      if (e.code === 'Tab' || e.code === 'Space' || e.altKey || e.code === 'AltLeft' || e.code.startsWith('Arrow')) e.preventDefault(); if (this.capture) { e.preventDefault(); if (!this.capture.pad || e.code === 'Escape') this.captured(e.code === 'Escape' ? null : e.code); return; } if ((e.target as HTMLElement).tagName === 'INPUT') return; this.dev('kbm');
+      const v = this.blocked ? KEY_VERB[e.code] : undefined; if (v) { if (v.length > 2 && v !== 'skip') document.body.dataset.keynav = '1'; if (!e.repeat || v === 'up' || v === 'down' || v === 'left' || v === 'right') this.onUi(v); return; } if (!e.repeat) this.press(e.code);
+    });
+    addEventListener('keyup', (e) => { this.down.delete(e.code); if (e.code.startsWith('Alt')) e.preventDefault(); if (e.code === 'Enter') this.onUi('okUp'); });
+    addEventListener('pointerdown', (e) => { if (this.capture && !this.capture.pad) { e.preventDefault(); e.stopPropagation(); if (e.button !== 0) this.captured('Mouse' + e.button); } }, true);
+    el.addEventListener('pointerdown', (e) => { this.dev('kbm'); this.mouse.x = e.clientX; this.mouse.y = e.clientY; if (e.button === 0) { this.lmb = this.lmbEdge = true; } this.press('Mouse' + e.button); }); addEventListener('pointerup', (e) => { if (e.button === 0) this.lmb = false; this.down.delete('Mouse' + e.button); });
+    addEventListener('pointermove', (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) { this.dev('kbm'); delete document.body.dataset.keynav; } this.mouse.x = e.clientX; this.mouse.y = e.clientY; });
     addEventListener('contextmenu', (e) => e.preventDefault()); el.addEventListener('wheel', (e) => { e.preventDefault(); this.onWheel(Math.sign(e.deltaY)); }, { passive: false }); addEventListener('blur', () => this.release()); document.addEventListener('visibilitychange', () => this.release());
-    const buzz = (s: number, w: number, ms: number): void => this.rumble(s, w, ms); bus.on('player:hurt', (e) => buzz(Math.min(1, 0.3 + e.pct * 3), 0.4, 140)); bus.on('shake', (e) => { if (e.strength > 0.25) buzz(e.strength * 0.7, e.strength * 0.4, 120); }); bus.on('hit', (e) => { if (e.byPlayer && !e.dot && e.combo === 0 && (e.crit || e.weight === 'heavy' || e.weight === 'massive')) buzz(0.22, 0.35, 70); });
+    addEventListener('gamepaddisconnected', () => { if (this.device === 'pad' && !this.blocked) this.onAction('menu'); });
+    const buzz = (s: number, w: number, ms: number): void => this.rumble(s, w, ms); bus.on('player:hurt', (e) => buzz(Math.min(1, 0.3 + e.pct * 3), 0.4, 140)); bus.on('shake', (e) => { if (e.strength > 0.25) buzz(e.strength * 0.7, e.strength * 0.4, 120); }); bus.on('hit', (e) => { if (e.byPlayer && !e.dot && e.combo === 0 && (e.crit || e.weight === 'heavy' || e.weight === 'massive')) buzz(0.22, 0.35, 70); }); bus.on('drop:land', (e) => { if (e.quality === 'legendary' || e.quality === 'set') buzz(0.5, 0.9, 260); }); bus.on('player:level', () => buzz(0.4, 0.8, 320));
   }
-  release(): void { this.down.clear(); this.lmb = false; this.padHeld.clear(); }
+  private captured(c: string | number | null): void { const q = this.capture; this.capture = null; this.down.clear(); q?.done(c); }
+  release(): void { this.down.clear(); this.pressed.clear(); this.lmb = this.lmbEdge = false; this.padHeld.clear(); }
   private dev(d: 'kbm' | 'pad'): void { if (this.device === d) return; this.device = d; document.body.dataset.device = d; this.bus.emit('input:device', { device: d }); }
+  get glyphSet(): 'xbox' | 'ps' { return this.glyphs === 'auto' ? this.padKind : this.glyphs; }
   private match(code: string): Action[] { return (Object.keys(this.keys) as Action[]).filter((a) => this.keys[a].includes(code)); }
   private press(code: string): void { this.down.add(code); for (const a of this.match(code)) { if (!this.wasd && (a === 'up' || a === 'down' || a === 'left' || a === 'right')) continue; this.fire(a); } }
   private fire(a: Action): void { if (PANEL.includes(a)) this.onAction(a); else if (!this.blocked) this.pressed.add(a); }
   held(a: Action): boolean { return this.padHeld.has(a) || this.keys[a].some((k) => this.down.has(k)); }
-  /** HUD 上点击掉落名牌等 */
+  /** 界面替玩家发起交互 */
   requestInteract(i: Intent['interact']): void { this.click = i; }
-  rumble(strong: number, weak: number, ms: number): void { if (!this.vibration || this.device !== 'pad') return; const p = navigator.getGamepads?.().find(Boolean) as (Gamepad & { vibrationActuator?: { playEffect(t: string, o: object): Promise<unknown> } }) | undefined; void p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch(() => {}); }
+  private get gp(): Pad | undefined { return navigator.getGamepads?.().find((p) => !!p && p.connected !== false) as Pad | undefined; }
+  rumble(strong: number, weak: number, ms: number): void { if (!this.vibration || this.device !== 'pad') return; void this.gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch(() => {}); }
   /** 每帧轮询手柄 */
   poll(dt: number): void {
-    const p = navigator.getGamepads?.().find(Boolean); if (!p) { this.padHeld.clear(); this.stick.x = this.stick.z = this.stick.rx = this.stick.rz = 0; return; } const dz = (x: number, y: number): [number, number] => { const l = Math.hypot(x, y); if (l < 0.18) return [0, 0]; const k = Math.min(1, (l - 0.18) / 0.72) / l; return [x * k, y * k]; }; [this.stick.x, this.stick.z] = dz(p.axes[0] ?? 0, p.axes[1] ?? 0); [this.stick.rx, this.stick.rz] = dz(p.axes[2] ?? 0, p.axes[3] ?? 0);
-    const b = p.buttons.map((q) => q.pressed || q.value > 0.4); if (b.some(Boolean) || Math.hypot(this.stick.x, this.stick.z) > 0.3) this.dev('pad'); const edge = (i: number): boolean => !!b[i] && !this.padPrev[i];
-    if (this.blocked && this.onPadUi) { const n = this.onPadUi; if (edge(0)) n('ok'); if (edge(1)) n('back'); if (edge(2)) n('alt'); if (edge(4)) n('tabL'); if (edge(5)) n('tabR'); this.navT -= dt; const sx = this.stick.x, sz = this.stick.z; const d = b[12] || sz < -0.6 ? 'up' : b[13] || sz > 0.6 ? 'down' : b[14] || sx < -0.6 ? 'left' : b[15] || sx > 0.6 ? 'right' : null; if (!d) this.navT = 0; else if (this.navT <= 0) { n(d); this.navT = 0.17; } if (edge(9)) this.onAction('menu'); this.padHeld.clear(); }
-    else for (const [a, i] of Object.entries(this.pad) as [Action, number][]) { if (edge(i)) this.fire(a); if (b[i]) this.padHeld.add(a); else this.padHeld.delete(a); }
+    if (this.blocked !== this.wasBlocked) { this.wasBlocked = this.blocked; this.padPrev.forEach((b, i) => { if (b) this.mute.add(i); }); this.release(); this.navT = 0.3; }
+    const p = this.gp; if (!p) { this.padHeld.clear(); this.stick.x = this.stick.z = this.stick.rx = this.stick.rz = 0; return; } const dz = (x: number, y: number): [number, number] => { const l = Math.hypot(x, y); if (l < 0.18) return [0, 0]; const k = Math.min(1, (l - 0.18) / 0.72) / l; return [x * k, y * k]; }; [this.stick.x, this.stick.z] = dz(p.axes[0] ?? 0, p.axes[1] ?? 0); [this.stick.rx, this.stick.rz] = dz(p.axes[2] ?? 0, p.axes[3] ?? 0);
+    const b = p.buttons.map((q) => q.pressed || q.value > 0.4); const edge = (i: number): boolean => !!b[i] && !this.padPrev[i];
+    if (b.some((v, i) => v && !this.padPrev[i]) || Math.hypot(this.stick.x, this.stick.z) > 0.3) { const k = /054c|playstation|dualshock|dualsense|wireless controller/i.test(p.id ?? '') ? 'ps' : 'xbox'; if (k !== this.padKind) { this.padKind = k; if (this.device === 'pad') this.bus.emit('input:device', { device: 'pad' }); } this.dev('pad'); }
+    for (const i of this.mute) if (!b[i]) this.mute.delete(i);
+    if (this.capture?.pad) { const i = b.findIndex((v, k) => v && !this.padPrev[k]); this.padPrev = b; if (i >= 0) { this.mute.add(i); this.captured(i); } return; }
+    if (this.blocked) {
+      PAD_VERB.forEach((v, i) => { if (edge(i)) this.onUi(v); }); if (!b[0] && this.padPrev[0]) this.onUi('okUp'); if (Math.abs(this.stick.rz) > 0.1) this.onScroll(this.stick.rz * dt * 1500);
+      const sx = this.stick.x, sz = this.stick.z, h = Math.abs(sx) > Math.abs(sz); const d: Verb | null = b[12] || (!h && sz < -0.5) ? 'up' : b[13] || (!h && sz > 0.5) ? 'down' : b[14] || (h && sx < -0.5) ? 'left' : b[15] || (h && sx > 0.5) ? 'right' : null;
+      if (!d) { this.navD = null; this.navT = 0; } else if (d !== this.navD && !(this.navD === null && this.navT > 0)) { this.navD = d; this.onUi(d); this.navT = 0.3; } else if ((this.navT -= dt) <= 0) { this.navD = d; this.onUi(d); this.navT = 0.085; } this.padHeld.clear();
+    } else for (const [a, i] of Object.entries(this.pad) as [Action, number][]) { if (this.mute.has(i)) { this.padHeld.delete(a); continue; } if (edge(i)) this.fire(a); if (b[i] && !this.blocked) this.padHeld.add(a); else this.padHeld.delete(a); }
     this.padPrev = b;
   }
   /** 取走本 tick 意图；px/pz 主角位置与朝向，nearInteract 手柄 A 键优先交互。 */

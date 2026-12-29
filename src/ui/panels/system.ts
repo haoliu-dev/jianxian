@@ -1,0 +1,43 @@
+import type { Action, Input } from '../../input/input';
+import { btn, slider, type Ui, type View } from '../core';
+import { keyName, padGlyph } from '../glyph';
+import type { Settings } from '../settings';
+
+export interface MenuHooks { get<K extends keyof Settings>(k: K): Settings[K]; set<K extends keyof Settings>(k: K, v: Settings[K]): void; reset(): void; toTitle(): void; resetTutorial(): void }
+
+export function menuView(ui: Ui, h: MenuHooks): View {
+  return { id: 'menu', title: '暂停', kind: 'center', modal: true, cls: 'pause bare', first: '.mb',
+    render: () => `<h2>暂歇</h2><div class="mbs">${[['resume', '回到游戏'], ['p:bag', '行囊'], ['p:skills', '功法'], ['p:quests', '任务'], ['p:map', '舆图'], ['settings', '设置'], ['quit', '存档并回到标题']].map(([a, n]) => `<button class="mb" data-act="${a}">${n}</button>`).join('')}</div>`,
+    act: { resume: () => { ui.closeAll(); return false; }, p: (id) => { ui.closeAll(); ui.open(id); return false; }, settings: () => { ui.open('settings'); return false; }, quit: () => { ui.closeAll(); h.toTitle(); return false; } }, hints: () => [['ok', '选定'], ['back', '回到游戏']] };
+}
+
+const KB: [string, [Action, string][]][] = [
+  ['招式', [['core', '核心技'], ['skill1', '招式一'], ['skill2', '招式二'], ['skill3', '招式三'], ['skill4', '招式四'], ['dodge', '闪避'], ['potion', '服丹'], ['stand', '原地施展']]],
+  ['行动', [['interact', '交互'], ['wear', '换上更强的'], ['portal', '回镇'], ['up', '向上走'], ['down', '向下走'], ['left', '向左走'], ['right', '向右走']]],
+  ['界面', [['bag', '行囊'], ['skills', '功法'], ['quests', '任务'], ['map', '舆图'], ['minimap', '叠加地图'], ['menu', '菜单']]],
+];
+const PB: [Action, string][] = [['primary', '主攻'], ['core', '核心技'], ['skill1', '招式一'], ['skill2', '招式二'], ['skill3', '招式三'], ['skill4', '招式四'], ['dodge', '闪避／交互'], ['potion', '服丹'], ['stand', '原地施展'], ['wear', '换上更强的'], ['portal', '回镇'], ['bag', '行囊'], ['skills', '功法'], ['map', '舆图'], ['menu', '菜单']];
+
+export function settingsView(ui: Ui, h: MenuHooks, input: Input): View {
+  let wait = '';
+  const row = (n: string, c: string, note = ''): string => `<div class="set-r"><span>${n}${note ? `<small>${note}</small>` : ''}</span>${c}</div>`;
+  const tog = (k: 'dynRes' | 'fps' | 'numbers' | 'colorblind' | 'wasd' | 'vibration' | 'tutorial', n: string, note = ''): string => `<button class="set-r chk${h.get(k) ? ' on' : ''}" data-act="tog:${k}"><span>${n}${note ? `<small>${note}</small>` : ''}</span><i></i></button>`;
+  const seg = (k: 'quality' | 'glyphs' | 'keep', n: string, l: [string, string][], note = ''): string => row(n, `<div class="seg">${l.map(([v, t]) => `<button class="${h.get(k) === v ? 'on' : ''}" data-act="seg:${k}/${v}">${t}</button>`).join('')}</div>`, note);
+  const vol = (k: 'volMaster' | 'volMusic' | 'volSfx' | 'volAmbience', n: string): string => row(n, slider(k, h.get(k)));
+  const T: Record<string, () => string> = {
+    game: () => seg('keep', '行囊保留', [['auto', '随进度'], ['rare', '宝品以上'], ['legendary', '仅仙器']], '低于此品且不比身上强的，入手即化为余烬') + tog('numbers', '伤害飘字') + tog('tutorial', '新手提示') + row('重看提示', btn('hints', '从头再教', { c: 'sm' })) + row('镜头震动', slider('shake', h.get('shake'), 0, 100, 10, '%')) + row('界面缩放', slider('uiScale', h.get('uiScale'), 85, 110, 5, '%')) + tog('colorblind', '色弱辅助', '品质与升降另以形状标出'),
+    video: () => seg('quality', '画质', [['low', '低'], ['medium', '中'], ['high', '高']]) + tog('dynRes', '动态分辨率', '吃力时自动降低清晰度，保住帧率') + tog('fps', '显示帧率') + row('全屏', btn('full', document.fullscreenElement ? '退出全屏' : '进入全屏', { c: 'sm' })),
+    audio: () => vol('volMaster', '总音量') + vol('volMusic', '音乐') + vol('volSfx', '音效') + vol('volAmbience', '环境'),
+    keys: () => tog('wasd', 'WASD 移动', '关闭时左键点地行走') + `<p class="dimt">点一项后按下新键；Esc 作罢</p><div class="kbs">${KB.map(([t, l]) => `<section><h5>${t}</h5>${l.map(([a, n]) => (/^(up|down|left|right)$/.test(a) && !h.get('wasd') ? '' : `<button class="kbr${wait === a ? ' wait' : ''}" data-act="key:${a}"><span>${n}</span><b>${wait === a ? '按键…' : input.keys[a].map(keyName).join(' / ') || '未绑定'}</b></button>`)).join('')}</section>`).join('')}</div>`,
+    pad: () => tog('vibration', '震动') + seg('glyphs', '按钮图标', [['auto', '自动'], ['xbox', 'Xbox'], ['ps', 'PlayStation']]) + `<p class="dimt">选一项后按下手柄按钮；左摇杆行走，右摇杆瞄准</p><div class="kbs two">${[PB.slice(0, 8), PB.slice(8)].map((l) => `<section>${l.map(([a, n]) => { const i = input.pad[a]; return `<button class="kbr${wait === 'p' + a ? ' wait' : ''}" data-act="pad:${a}"><span>${n}</span><b>${wait === 'p' + a ? '按钮…' : i === undefined ? '未绑定' : padGlyph(i, input.glyphSet)}</b></button>`; }).join('')}</section>`).join('')}</div>`,
+  };
+  const v: View = { id: 'settings', title: '设置', kind: 'center', modal: true, cls: 'wide', tab: 'game', first: '.body button,.body [data-slide]', tabs: () => [{ id: 'game', name: '玩法' }, { id: 'video', name: '画面' }, { id: 'audio', name: '声音' }, { id: 'keys', name: '键鼠' }, { id: 'pad', name: '手柄' }],
+    render: () => `<div class="sets" data-scroll="set">${T[v.tab!]!()}</div><div class="btns">${btn('reset', '恢复默认', { c: 'sm', hold: 700 })}</div>`,
+    slide(k, n) { h.set(k as 'shake', n); }, open() { wait = ''; }, close() { input.capture = null; wait = ''; },
+    act: {
+      tog: (k) => { h.set(k as 'fps', !h.get(k as 'fps')); }, seg: (a) => { const [k, x] = a.split('/') as ['quality', 'high']; h.set(k, x); }, reset: () => { h.reset(); }, hints: () => { h.resetTutorial(); ui.snd('stamp'); }, full: () => { const d = document; void (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {}).then(() => ui.refresh()); },
+      key: (a) => { wait = a; input.capture = { pad: false, done: (c) => { wait = ''; if (typeof c === 'string') { const K = structuredClone(input.keys); for (const x of Object.keys(K) as Action[]) K[x] = K[x].filter((q) => q !== c); K[a as Action] = [c]; h.set('keys', K); } ui.refresh(); } }; },
+      pad: (a) => { if (input.device !== 'pad') { ui.snd('error'); return; } wait = 'p' + a; input.capture = { pad: true, done: (c) => { wait = ''; if (typeof c === 'number') { const P = { ...input.pad }, old = P[a as Action]; for (const x of Object.keys(P) as Action[]) if (P[x] === c) { if (old === undefined) delete P[x]; else P[x] = old; } P[a as Action] = c; h.set('pad', P); } ui.refresh(); } }; },
+    }, hints: () => [['ok', '更改'], ['tab', '换页'], ['back', '返回']] };
+  return v;
+}

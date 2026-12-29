@@ -3,16 +3,22 @@ import { createAudio, type GameAudio } from './audio';
 import { assets } from './render/assets';
 import { Renderer } from './render/renderer';
 import type { Quality } from './render/globals';
+import { TitleStage, type Look } from './render/title_stage';
+import type { ClassId } from './data/types';
+import { DB, need } from './data/registry';
+import { applyScale } from './ui/theme';
+import { DEFAULTS, loadSettings, storeSettings, type Settings } from './ui/settings';
+import { titleView } from './ui/title';
+import { portrait } from './ui/portrait';
 import { Input, type Action } from './input/input';
 import { Hud } from './ui/hud';
+import { refreshGlyphs } from './ui/glyph';
 import type { Bot } from './sim/bot';
 import { DT, Sim } from './sim/sim';
 import { emptyIntent } from './sim/player';
-import { deleteSlot, deserialize, readSlot, saveSlot } from './sim/save';
+import { deserialize, saveSlot, type SaveData } from './sim/save';
 
 const START = 'qingming_road';
-export type Settings = { quality: Quality; wasd: boolean; numbers: boolean; vibration: boolean; dynRes: boolean; shake: number; volMaster: number; volMusic: number; volSfx: number; volAmbience: number };
-const DEF: Settings = { quality: 'high', wasd: false, numbers: true, vibration: true, dynRes: true, shake: 100, volMaster: 80, volMusic: 70, volSfx: 90, volAmbience: 70 };
 export interface GameOpts { canvas: HTMLCanvasElement; ui: HTMLElement; progress(k: number, text: string): void; fresh?: boolean; seed?: number; quality?: Quality; noSave?: boolean }
 
 /** 循环与装配：60Hz 固定步 sim + 插值渲染。 */
@@ -24,28 +30,41 @@ export class Game {
   readonly perf = { fps: 0, sim: 0, cpu: 0, samples: [] as number[] }; private fpsN = 0; private fpsT = 0;
 
   constructor(private o: GameOpts) {
-    this.settings = { ...DEF }; try { Object.assign(this.settings, JSON.parse(localStorage.getItem('jinxiaolu.settings') ?? '{}')); } catch { /* 设置损坏则用默认 */ } if (o.quality) this.settings.quality = o.quality;
+    this.settings = loadSettings(); if (o.quality) this.settings.quality = o.quality;
     this.sim = new Sim(this.bus, o.seed ?? Date.now()); this.view = new Renderer(o.canvas, this.bus, this.settings.quality); this.input = new Input(o.canvas, this.bus); this.audio = createAudio(this.bus);
-    this.hud = new Hud(o.ui, () => this.sim, this.bus, this.input, this.view.rig, { resume: () => this.hud.panels.closeAll(), newGame: () => { deleteSlot(0); this.o.noSave = true; location.reload(); }, get: (k) => this.settings[k as keyof Settings], set: (k, v) => this.set(k as keyof Settings, v) });
-    this.input.onAction = (a) => this.action(a); this.input.onWheel = (d) => this.view.rig.zoom(d * 0.9); for (const k of Object.keys(this.settings) as (keyof Settings)[]) this.apply(k);
+    this.stage = new TitleStage(this.view.gl); const hooks = { get: <K extends keyof Settings>(k: K): Settings[K] => this.settings[k], set: <K extends keyof Settings>(k: K, v: Settings[K]): void => this.set(k, v), reset: () => { this.settings = structuredClone(DEFAULTS); this.applyAll(); storeSettings(this.settings); }, toTitle: () => void this.toTitle(), resetTutorial: () => this.hud.tutorial.reset() };
+    this.hud = new Hud(o.ui, () => this.sim, this.bus, this.input, this.view.rig, hooks, () => this.doll()); this.title = titleView(this.hud.ui, { play: (n, d) => void this.play(n, d), create: (n, c, name) => void this.create(n, c, name), stage: (c) => this.stage.show(c) });
+    this.input.onAction = (a) => this.action(a); this.input.onWheel = (d) => { if (this.inPlay && !this.input.blocked) this.view.rig.zoom(d * 0.9); }; this.applyAll();
     addEventListener('beforeunload', () => this.save()); document.addEventListener('visibilitychange', () => { this.last = performance.now(); if (document.hidden) this.save(); });
-    this.sim.onExit = (a) => void this.enter(a); this.bus.on('checkpoint', () => this.save());
+    this.sim.onExit = (a, at) => void this.enter(a, undefined, at); this.bus.on('checkpoint', () => this.save());
   }
-  private set(k: keyof Settings, v: string | number | boolean): void { (this.settings as Record<string, unknown>)[k] = v; this.apply(k); try { localStorage.setItem('jinxiaolu.settings', JSON.stringify(this.settings)); } catch { /* 隐私模式不落盘 */ } }
+  private set<K extends keyof Settings>(k: K, v: Settings[K]): void { this.settings[k] = v; this.apply(k); storeSettings(this.settings); }
+  private applyAll(): void { for (const k of Object.keys(this.settings) as (keyof Settings)[]) this.apply(k); }
   private apply(k: keyof Settings): void {
     const s = this.settings; switch (k) {
-      case 'quality': if (this.view.quality !== s.quality) this.view.setQuality(s.quality); break; case 'wasd': this.input.wasd = s.wasd; break; case 'numbers': this.view.numbers.enabled = s.numbers; break; case 'vibration': this.input.vibration = s.vibration; break; case 'dynRes': this.view.dynamicRes = s.dynRes; break; case 'shake': this.view.rig.shakeScale = s.shake / 100; break;
+      case 'quality': if (this.view.quality !== s.quality) { if (this.view.terrain) this.view.setQuality(s.quality); else this.view.quality = s.quality; } break; case 'fps': this.hud.showFps = s.fps; break; case 'uiScale': applyScale(s.uiScale / 100); break; case 'colorblind': document.body.toggleAttribute('data-cb', s.colorblind); break; case 'keys': this.input.keys = structuredClone(s.keys); refreshGlyphs(); break; case 'pad': this.input.pad = { ...s.pad }; refreshGlyphs(); break; case 'glyphs': this.input.glyphs = s.glyphs; refreshGlyphs(); break; case 'keep': this.sim.hero.keep = s.keep; break; case 'tutorial': this.hud.tutorial.enabled = s.tutorial; break; case 'wasd': this.input.wasd = s.wasd; break; case 'numbers': this.view.numbers.enabled = s.numbers; break; case 'vibration': this.input.vibration = s.vibration; break; case 'dynRes': this.view.dynamicRes = s.dynRes; break; case 'shake': this.view.rig.shakeScale = s.shake / 100; break;
       default: this.bus.emit('settings:change', { key: k, value: s[k] / 100 });
     }
   }
-  private action(a: Action): void { const P = this.hud.panels; if (a === 'menu') { if (!P.closeTop()) P.open('menu'); return; } if (a === 'minimap') { this.hud.toggleOverlay(); return; } if (a === 'labels') { if (this.input.device === 'pad') this.hud.showAll = !this.hud.showAll; return; } const id = a === 'char' ? 'bag' : a; if (P.has(id)) P.toggle(id); }
-  async start(): Promise<void> {
-    await assets.init(); const d = this.o.fresh ? null : readSlot(0); if (d) deserialize(this.sim, d); else this.sim.newHero('sword'); this.audio.setClass(this.sim.hero.cls);
-    await this.enter(this.sim.hero.area || START, this.o.seed ?? d?.areaSeed); this.running = true; this.last = performance.now(); requestAnimationFrame(this.loop);
+  private action(a: Action): void {
+    const P = this.hud.ui; if (a === 'menu') { if (P.onScreen && !P.any) return; if (P.any) { if (P.modal) P.verb('back'); else P.closeAll(); } else if (!this.loading) P.open('menu'); return; } if (!this.inPlay || this.loading || P.modal) return; if (a === 'minimap') { this.hud.toggleOverlay(); return; } if (a === 'wear') { if (P.any) return; this.hud.wear(); return; }
+    if (a === 'portal') { if (P.any) return; const r = this.sim.world.recall(); if (!r.ok) this.hud.notice(r.reason, 'bad'); return; } const id = a === 'char' ? 'bag' : a; if (P.has(id)) P.toggle(id);
   }
-  async enter(area: string, seed = Math.floor(Math.random() * 1e9)): Promise<void> { this.loading = true; this.sim.enterArea(area, seed); await this.view.load(this.sim, this.o.progress); this.loading = false; this.acc = 0; this.last = performance.now(); this.save(); }
-  save(): void { if (!this.o.noSave && this.sim.map) saveSlot(this.sim, 0); }
-  private loop = (now: number): void => { if (!this.running) return; requestAnimationFrame(this.loop); const real = Math.min(0.25, Math.max(0.0001, (now - this.last) / 1000)); this.last = now; if (!this.manual && !this.loading) this.frame(real); };
+  /** 行囊人像：当前穿戴的立绘；模型缺席时用墨绘头像 */
+  private doll(): string { const h = this.sim.hero, look = (s: 'weapon' | 'chest' | 'bracer' | 'boots' | 'head'): number => { const i = h.equip[s]; return i ? need(DB.itemBases, i.base).look : 1; }; const L: Look = { robe: look('chest'), bracer: look('bracer'), boots: look('boots'), crown: look('head'), weapon: look('weapon') }; const u = this.stage.doll(h.cls, L, () => { if (this.hud.ui.isOpen('bag')) this.hud.ui.invalidate(); }); return u ? `<img class="d3" src="${u}" alt="">` : assets.has('hero_' + h.cls) ? '' : `<img src="${portrait('hero_' + h.cls)}" alt="">`; }
+  private slot = 0; private inPlay = false; readonly stage: TitleStage; private title: ReturnType<typeof titleView>;
+  async start(): Promise<void> {
+    await assets.init(); this.last = performance.now(); this.running = true; if (this.o.fresh) { this.sim.newHero('sword'); await this.begin(this.o.seed); } else { this.showTitle(); this.o.progress(1, ''); } this.last = performance.now(); requestAnimationFrame(this.loop);
+  }
+  private showTitle(): void { this.inPlay = false; this.hud.show(false); this.stage.enter(); this.hud.ui.show(this.title); this.bus.emit('ui:panel', { panel: 'title', open: true }); }
+  /** 存档并回到标题 */
+  async toTitle(): Promise<void> { this.save(); this.showTitle(); }
+  private async play(slot: number, d: SaveData): Promise<void> { if (this.loading) return; this.slot = slot; deserialize(this.sim, d); await this.begin(d.areaSeed); }
+  private async create(slot: number, cls: ClassId, name: string): Promise<void> { if (this.loading) return; this.slot = slot; this.sim.newHero(cls, name); await this.begin(this.o.seed); const c = [...DB.cinematics.values()].find((x) => /prologue|open|intro|序/.test(x.id)); if (c) this.bus.emit('cinematic', { id: c.id, phase: 'start' }); }
+  private async begin(seed?: number): Promise<void> { this.sim.hero.keep = this.settings.keep; this.audio.setClass(this.sim.hero.cls); this.loading = true; const area = this.sim.hero.area && DB.areas.has(this.sim.hero.area) ? this.sim.hero.area : START; this.o.progress(0.02, DB.areas.get(area)?.name ?? ''); await new Promise((r) => setTimeout(r, 30)); this.stage.leave(); this.hud.ui.show(null); await this.enter(area, seed, 'cp'); }
+  async enter(area: string, seed?: number, at?: string): Promise<void> { this.loading = true; this.inPlay = false; const name = DB.areas.get(area)?.name ?? '', prog = (k: number): void => this.o.progress(Math.min(k, 0.99), name); prog(0.05); await new Promise((r) => setTimeout(r, 30)); this.sim.enterArea(area, seed, at); await this.view.load(this.sim, prog); this.o.progress(1, name); this.loading = false; this.inPlay = true; this.acc = 0; this.last = performance.now(); this.hud.show(true); this.hud.arrived(); this.save(true); }
+  save(quiet = false): void { if (this.o.noSave || !this.inPlay || !this.sim.map) return; const ok = saveSlot(this.sim, this.slot); if (!quiet || !ok) this.bus.emit('game:save', { slot: this.slot, ok }); }
+  private loop = (now: number): void => { if (!this.running) return; requestAnimationFrame(this.loop); const real = Math.min(0.25, Math.max(0.0001, (now - this.last) / 1000)); this.last = now; if (this.loading) return; if (this.stage.active) { this.input.poll(real); this.stage.frame(real); this.audio.update(real); this.hud.update(real); return; } if (!this.manual) this.frame(real); };
   /** 推进并绘制一帧 */
   frame(real: number): void {
     const t0 = performance.now(), s = this.sim, hold = Math.min(real, 0.1), paused = this.hud.panels.paused; this.input.poll(real);
@@ -53,7 +72,7 @@ export class Game {
     const p = s.player, aim = this.input.aim, kbm = this.input.device === 'kbm'; if (kbm) { this.view.pick(s, this.input.mouse.x, this.input.mouse.y, aim); this.input.object = aim.hover ? null : this.objectAt(aim.x, aim.z); } else { aim.x = p.x + Math.sin(p.facing) * 3; aim.z = p.z + Math.cos(p.facing) * 3; aim.hover = 0; } this.view.monsters.hover = kbm ? aim.hover : 0;
     this.view.frame(s, paused ? 1 : this.acc / DT, paused ? 0 : hold * s.timeScale, aim.x, aim.z, real); this.audio.setListener(p.x, p.z, 1, 0); this.audio.update(real); this.hud.update(real); this.sample(real, t1 - t0, performance.now() - t0); if ((this.saveT += real) > 30) { this.saveT = 0; this.save(); }
   }
-  private sample(real: number, sim: number, cpu: number): void { const P = this.perf; P.sim = P.sim * 0.95 + sim * 0.05; P.cpu = P.cpu * 0.95 + cpu * 0.05; P.samples.push(real * 1000); if (P.samples.length > 7200) P.samples.shift(); this.fpsN++; this.fpsT += real; if (this.fpsT >= 0.5) { P.fps = Math.round(this.fpsN / this.fpsT); this.fpsN = this.fpsT = 0; } }
+  private sample(real: number, sim: number, cpu: number): void { const P = this.perf; P.sim = P.sim * 0.95 + sim * 0.05; P.cpu = P.cpu * 0.95 + cpu * 0.05; P.samples.push(real * 1000); if (P.samples.length > 7200) P.samples.shift(); this.fpsN++; this.fpsT += real; if (this.fpsT >= 0.5) { P.fps = Math.round(this.fpsN / this.fpsT); this.hud.setFps(P.fps); this.fpsN = this.fpsT = 0; } }
   private objectAt(x: number, z: number): Input['object'] { let best: Input['object'] = null, bd = 0.9; for (const o of this.sim.objects) { if (o.used || o.kind === 'breakable') continue; const d = Math.hypot(o.x - x, o.z - z) - o.radius; if (d < bd) { bd = d; best = { kind: 'object', id: o.id }; } } return best; }
   tick(): void { const s = this.sim, p = s.player; const near = this.input.device === 'pad' && s.combatT <= 0 && !!s.nearestInteract(p.x, p.z, 1.6); s.step(this.bot ? this.bot.next(s) : this.manual ? emptyIntent() : this.input.take(p.x, p.z, p.facing, near)); }
 }

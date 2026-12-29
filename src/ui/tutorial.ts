@@ -1,0 +1,30 @@
+import type { EventBus } from '../core/events';
+import { DB } from '../data/registry';
+import { resourceInfo } from '../sim/hero';
+import type { Input } from '../input/input';
+import type { Sim } from '../sim/sim';
+import { withKeys } from './glyph';
+interface Hint { id: string; text: () => string; ok?: () => boolean; max?: number }
+const KEY = 'jinxiaolu.hints';
+/** 情境教程：碰到什么讲什么，每条只出现一次，做到了就收。不打断操作。 */
+export class Tutorial {
+  enabled = true; private seen: Record<string, 1> = {}; private cur: Hint | null = null; private t = 0; private wait = 1.5; private queue: Hint[] = []; private done = new Set<string>(); private moved = 0; private lx = 0; private lz = 0;
+  constructor(private e: HTMLElement, bus: EventBus, private input: Input, private sim: () => Sim) {
+    try { this.seen = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, 1>; } catch { /* 读不到就从头教 */ } const pad = (): boolean => input.device === 'pad', D = (k: string) => () => this.done.has(k); const use = (): void => { this.done.add('use'); };
+    bus.on('skill:cast', (e) => { if (e.kind !== 'player') return; this.done.add('cast'); if (DB.skills.get(e.skill)?.category === 'core') this.done.add('core'); }); bus.on('player:dodge', () => { this.done.add('dodge'); }); bus.on('player:potion', () => { this.done.add('potion'); }); bus.on('ui:panel', (e) => { if (e.open) this.done.add('ui:' + e.panel); }); bus.on('object:interact', use); bus.on('shrine:use', use); bus.on('chest:open', use);
+    bus.on('actor:aggro', (e) => { this.push({ id: 'attack', text: () => (pad() ? '{primary} 主攻，攒资源；{core} 核心技，花资源' : input.wasd ? '左键主攻，攒资源；{core} 核心技，花资源' : '左键点敌人出手，攒资源；{core} 核心技，花资源'), ok: D('core'), max: 12 }); if (e.tier === 'blue' || e.tier === 'gold') this.push({ id: 'elite', text: () => '有名字的精英：先看血条下的词缀，再动手。必掉好东西', max: 8 }); });
+    bus.on('telegraph', (e) => { const p = this.sim().player; if (Math.hypot(e.x - p.x, e.z - p.z) < 7) this.push({ id: 'dodge', text: () => '地上红圈是落点。{dodge} 闪避，途中不受伤', ok: D('dodge'), max: 8 }); }); bus.on('player:hurt', () => { const p = this.sim().player; if (p.life / p.maxLife < 0.45) this.push({ id: 'potion', text: () => '{potion} 服丹回血。多杀敌，丹药自会回充', ok: D('potion'), max: 8 }); });
+    bus.on('drop:pickup', (e) => { if (e.kind === 'item' && e.upgrade) this.push({ id: 'wear', text: () => '战利品会自己飞进行囊。{wear} 换上更强的，{bag} 打开行囊细看', max: 12 }); }); bus.on('player:level', (e) => { if (e.unlockedSkills.length) this.push({ id: 'skills', text: () => '学到新招。{skills} 打开功法，装到顺手的键上', ok: D('ui:skills'), max: 12 }); if (e.unlockedRunes.length) this.push({ id: 'runes', text: () => '符纹会改变招式的用法。{skills} 里可随时更换', max: 10 }); });
+    bus.on('quest:update', (e) => { if (e.state === 'started') this.push({ id: 'quest', text: () => (pad() ? '任务写在舆图下方，黄标是去处。{map} 打开舆图' : '任务写在舆图下方，黄标是去处。{map} 舆图　{quests} 任务'), ok: D('ui:map'), max: 9 }); });
+  }
+  private push(h: Hint): void { if (!this.enabled || this.seen[h.id] || this.cur?.id === h.id || this.queue.some((q) => q.id === h.id)) return; this.queue.push(h); }
+  update(dt: number): void {
+    const s = this.sim(), p = s.player; this.moved += Math.min(1, Math.hypot(p.x - this.lx, p.z - this.lz)); this.lx = p.x; this.lz = p.z; if (!this.enabled) { if (this.cur) this.end(); return; }
+    this.push({ id: 'move', text: () => (this.input.device === 'pad' ? '{move} 行走' : this.input.wasd ? '{up}{left}{down}{right} 行走，鼠标瞄准' : '左键点地行走，按住不放便一直走'), ok: () => this.moved > 8, max: 14 }); const h = s.hero; if (p.resource > 60 && this.done.has('cast') && !this.done.has('core') && s.combatT > 0) this.push({ id: 'core', text: () => `${resourceInfo(h.cls).name}够了，{core} 放核心技`, ok: () => this.done.has('core'), max: 9 });
+     const n = s.nearestInteract(p.x, p.z, 1.9); if (n) this.push({ id: 'use', text: () => '{interact} 与眼前之物打交道', ok: () => this.done.has('use'), max: 7 });
+    if (this.cur) { this.t += dt; if ((this.cur.ok?.() && this.t > 1.2) || this.t > (this.cur.max ?? 9)) this.end(); return; } if ((this.wait -= dt) > 0) return; const q = this.queue.shift(); if (!q || q.ok?.()) { if (q) this.mark(q.id); return; } this.cur = q; this.t = 0; this.e.innerHTML = `<p>${withKeys(q.text())}</p>`; this.e.classList.add('on');
+  }
+  private mark(id: string): void { this.seen[id] = 1; try { localStorage.setItem(KEY, JSON.stringify(this.seen)); } catch { /* 存不下就下次再教 */ } }
+  private end(): void { if (this.cur) this.mark(this.cur.id); this.cur = null; this.wait = 1.6; this.e.classList.remove('on'); }
+  reset(): void { this.seen = {}; try { localStorage.removeItem(KEY); } catch { /* 无妨 */ } }
+}

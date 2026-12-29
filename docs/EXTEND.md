@@ -10,8 +10,9 @@
 | 区域布局 | `src/world/generators/<id>.ts` | `export default` 一个 `Generator` |
 | 特效 | `src/render/fx/recipes/*.ts` | `export const fx: FxModule` |
 | 模型 | `public/assets/manifest.json` 有同名条目即用；没有就用占位体 | — |
-| 图标 | `src/ui/icons.ts` 的 `P` 表 | — |
-| 面板 | `PanelManager.register(panel)`，可聚焦元素加 `data-nav` 即支持手柄 | `Panel` |
+| 图标 | `src/ui/icons/` 的图样表（程序化水墨，带缓存） | — |
+| 面板 | `src/ui/panels/` 写一个 `View`，在 `hud.ts` 里 `ui.register(view)`；按钮写 `data-act="名:参数"`，键鼠与手柄自动通用（属性说明见 `src/ui/core.ts` 文件头） | `View` |
+| 设置项 | `src/ui/settings.ts` 加默认值，`game.ts` 的 `apply()` 生效，`panels/system.ts` 放控件 | `Settings` |
 
 类型契约在 `src/data/types/`，字段含义看注释。存档字段见 `HERO_SAVE_KEYS`（`src/sim/hero.ts`），只加不删。
 
@@ -42,6 +43,10 @@ export default defineContent({ skills: [{
 
 ## 怪物
 `MonsterDef.ai.brain` 选内置大脑：melee charger ranged shield bomber support brute assassin brood boss minion。前摇（`timeline[0].at`）≥0.4 秒；范围招给 `telegraph` 或用 `{kind:'telegraph', time, do}`，`do` 里 `anchor:'origin'`。`token` 控制同时出手人数。再写一个 `PackDef`，并加进区域的 `packs`。Boss 用 `bosses`，阶段在 `phases`，场地机制写成 behavior 并填到 `arena`。
+- 招式速记见 `src/data/monsterkit.ts`（move/tele/blast/march/spokes/rings/rain/swing）。`windup` 起手即执行；`chain` 接下一招，`chainOnly` 不会主动选中；受击反应用 `power.triggers` 的 `hurt` + `call('cast_skill',{id})`。
+- 小头目：`base`+`area` 写成原怪变体，`spawnMonster(base,{tier:'miniboss'})` 自动替换，id 与台词 id 相同；`gap/rest` 控制节奏，压迫值 `heat` 满即喘息。
+- `ambush.statue` 为看得见的石像（走近或挨打才醒）；`shield.guard` 为碎盾所需打断值；`fly` 为离地高度。怪包写在 `src/data/packs.ts` 一行一包，`ambush` 整包潜伏。
+- 怪物标志：`noShield`（盾失效）、`phalanx`（结阵）、`warded`（免疫直接命中）、`fly`（额外离地米数）。材质 `surface` 决定受击与死亡碎屑（`src/render/combat.ts`）。
 
 ## 区域
 `AreaDef.layout.generator` 指向生成器文件名。生成器用 `src/world/build.ts` 的积木：`spline/carve`（挖路）→ `finishGrid` → `shapeTerrain` → `paintTerrain` → `addProp/scatterProps` → `placePacks` → 推 `markers`（start、end、chest、shrine、lore、checkpoint、npc）。地材在 `src/render/terrain.ts` 的 `GROUND`（可用 `tex` 引用 manifest.textures 底图，glsl 里以 `T` 取得）；光、雾、调色、天气全部写在 `theme`。切区域：出口的 `to` 填区域 id。
@@ -61,13 +66,13 @@ export const fx: FxModule = { recipes: {
 ```
 - `emit` 粒子；`shader` 面片（slash ring beam column dome burst）；`decal` 贴花；`light` 瞬时光；`sprite`、`sword`、`lights.add` 只画当帧（用于逐帧回调）。
 - `add: 1` 是发光，`add: 0` 是墨与烟（会遮挡）。`bright` 超过 3 会被泛光冲白，大面积效果控制在 1.2 以内。
+- `glow(x,y,z,色,强度,半径)` 逐帧点光（投射物、区域），`solid` 逐帧画实体（纸/冰锥/印/铜钱），`linger(秒, fn)` 让一次性特效继续逐帧画，`ground/footRing` 逐帧贴地。点光一律走 `light/glow`：亮天与贴近主角时会自动压低，直接用 `lights.add` 会把地面和人照白。
+- 亮地与暗地共用一套配方：着色器末尾的 `cover()` 按 `uDay` 自动加深浅色、加墨边。配方只管选饱和的外色与浅色芯子，不要另写亮地分支。
 - 特效会在主角身形处自动让开（`GLSL_CLEAR`），自写材质若会盖住主角也要乘上 `heroClear()`。着色器里 `pow` 的底数先 clamp：MSAA 外插会出负值→NaN→泛光成白块。贴地平面材质要 `DoubleSide`。
 - 掉落模型在 `src/render/objects.ts` 的 `dropModel`；怪在被惊动时按主角等级定级（`Sim.scaleToHero`），`spawnMonster` 显式传 `level` 则固定。
 - 数据引用了没注册的 id，控制台会警告一次 `[fx] 未注册`，烟测也会因此失败。
 
 ## 声音
-- `glow(x,y,z,色,强度,半径)` 逐帧点光（投射物、区域），`solid` 逐帧画实体（纸/冰锥/印/铜钱），`linger(秒, fn)` 让一次性特效继续逐帧画，`ground/footRing` 逐帧贴地。点光一律走 `light/glow`：亮天与贴近主角时会自动压低，直接用 `lights.add` 会把地面和人照白。
-- 亮地与暗地共用一套配方：着色器末尾的 `cover()` 按 `uDay` 自动加深浅色、加墨边。配方只管选饱和的外色与浅色芯子，不要另写亮地分支。
 音效表在 `src/audio/table.ts`，按技能/特效/投射物 id 匹配；需要指定时在数据里写 `{ kind: 'sfx', id }`，id 是 `public/assets/audio/audio.json` 里的键。新增事件必须在该表的 `EVENTS` 登记。
 
 ## 看效果
@@ -78,3 +83,10 @@ npm run smoke                            # 键鼠、手柄、60 秒自动战斗
 npm run check                            # tsc + vitest + build
 ```
 图在 `.tmp/shots/`。`window.__game`（开发模式或 `?debug`）：`teleport along spawn pack give drop setLevel xp slot resource setSeed god freeze clear timeScale manual step cast bot panel hud perf/stats`。URL 参数：`?fresh`（不读写存档）`&seed=7&quality=high|medium|low`。浏览器与 Blender 一律经 `tools/lock.sh` 排队。
+
+## 加一个区域 / 改环境预设
+- 区域 = `src/data/content/act*/<名>.ts` 里一个 `AreaDef`：`theme`(环境预设) + `layout`(生成器 id 与参数) + `props`(散布规则) + `packs`/`events`/`exits`。生成器放 `src/world/generators/<id>.ts`，文件名即 id；必须给出 `start`、`end` 标记，出口用标记 id 对应 `exits[].at`。
+- 环境预设字段见 `AreaTheme`。给了 `sky` 就是亮场景：主光按 `azimuth` 如实照射、灯火乘 `lampK`、云影 `cloud`、光束 `shafts`、叶色 `leaf`、低处自动成云海。剧情变天直接调 `renderer.setTheme(新预设)`，不必重进区域。
+- 亮场景地材：`meadow` `sunpath` `paving` `goldleaf` `karst` `duskearth`（大色块、少噪点），在 `src/render/terrain.ts` 的 `GROUND` 里照样加。
+- 场景件入库后跑 `node tools/gen_props.mjs`，碰撞、灯、可踩高度从 manifest 生成到 `world/props.gen.ts`。
+- 改完必跑：`npx vitest run tests/world.test.ts`（标记可达、回城、存档、烬渊）与 `node tools/sim/run.mjs campaign <sword|talisman|monk> <种子> m1_3 rift`（从新档打通并出每区报表）。

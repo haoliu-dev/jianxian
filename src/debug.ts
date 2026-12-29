@@ -1,6 +1,6 @@
 import type { Game } from './game';
 import type { ItemQuality } from './data/types';
-import { Bot } from './sim/bot';
+import { Bot, StoryBot } from './sim/bot';
 import { DT } from './sim/sim';
 import { emptyIntent } from './sim/player';
 import { autoSlot, grantXp, refreshHero, setRune, setSlot } from './sim/hero';
@@ -24,13 +24,16 @@ export function debugApi(g: Game) {
     xp(n: number) { grantXp(s(), n); }, slot(i: number, id: string, rune?: string) { setSlot(s(), i, id); if (rune) setRune(s(), id, rune); }, resource(v = 999) { s().addResource(s().player, v); },
     /** 换门派重开（截图/平衡用） */
     async cls(c: 'sword' | 'talisman' | 'monk', level = 60, area?: string, seed = 7) { s().newHero(c); this.setLevel(level); await g.enter(area ?? 'qingming_road', seed); g.audio.setClass(c); },
+    /** 去某区；quest='m1_3:2' 先把主线推到该步（之前的主线全算完成）。 */
+    async go(area: string, quest?: string, at?: string) { if (quest) { const [id = '', n = '0'] = quest.split(':'), h = s().hero, all = ['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3', 'm3_1', 'm3_2', 'm3_3'], k = all.indexOf(id); for (let i = 0; i < k; i++) h.quests[all[i]!] = { step: DB.quests.get(all[i]!)!.steps.length, progress: 0, done: true }; h.quests[id] = { step: Number(n), progress: 0, done: false }; } s().world.forget(); await g.enter(area, undefined, at); },
+    story(on = true) { g.bot = on ? new StoryBot() : null; },
     async setSeed(seed: number, area?: string) { await g.enter(area ?? s().map.def.id, seed); }, god(on = true) { s().debug.god = on; }, freeze(on = true) { s().debug.freezeAI = on; }, clear() { for (const a of s().actors) if (!a.good && !a.dead) s().despawn(a); },
     timeScale(k: number) { s().slowmo(k, k === 1 ? 0 : 1e9); }, manual(on = true) { g.manual = on; },
     /** 手动推进 n 个 tick（先 manual()），每 tick 都绘制 */
     step(n = 1) { const a = g.input.aim; for (let i = 0; i < n; i++) { g.tick(); g.view.frame(s(), 1, DT, a.x, a.z); } g.hud.update(DT); },
     /** 直接放第 slot 格技能，目标点相对主角 (dx,dz) */
     cast(slot: number, dx: number, dz: number) { const p = s().player, it = emptyIntent(); it.aimX = p.x + dx; it.aimZ = p.z + dz; it.pressed[slot] = it.held[slot] = true; it.stand = true; s().step(it); },
-    bot(on = true) { g.bot = on ? new Bot() : null; }, panel(id: string) { g.hud.panels.open(id); }, hud(on = true) { g.hud.root.style.display = on ? '' : 'none'; }, resetPerf() { g.perf.samples.length = 0; },
+    bot(on = true) { g.bot = on ? new Bot() : null; }, panel(id: string, arg?: string) { g.hud.ui.open(id, arg); }, hud(on = true) { g.hud.root.style.display = on ? '' : 'none'; }, resetPerf() { g.perf.samples.length = 0; },
     stats() {
       const P = g.perf, a = [...P.samples].sort((x, y) => x - y), q = (k: number) => +(a[Math.min(a.length - 1, Math.floor(a.length * k))] ?? 0).toFixed(1), I = g.view.gl.info, m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
       return { fps: P.fps, p50: q(0.5), p95: q(0.95), p99: q(0.99), max: q(1), cpuMs: +P.cpu.toFixed(2), simMs: +P.sim.toFixed(2), drawCalls: g.view.drawCalls, triangles: g.view.triangles, res: `${g.view.gl.domElement.width}x${g.view.gl.domElement.height}`, monsters: s().actors.filter((x) => !x.dead && !x.good).length, visible: g.view.monsters.visible, particles: g.view.fx.particleCount, programs: I.programs?.length ?? 0, textures: I.memory.textures, geometries: I.memory.geometries, heapMB: m ? Math.round(m.usedJSHeapSize / 1048576) : 0, level: s().hero.level, kills: s().hero.stats.kills, deaths: s().hero.stats.deaths, life: Math.round(s().player.life) };
