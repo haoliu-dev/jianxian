@@ -13,8 +13,21 @@ WAIT="${LOCK_WAIT:-2400}"; MAX="${LOCK_MAX:-900}"; STALE=60
 if [ "${XIAN_LOCK_HELD:-}" = "$LOCK" ]; then exec "$@"; fi
 mkdir -p "$DIR"
 start=$(date +%s); said=0
-while ! mkdir "$LOCK" 2>/dev/null; do
+# 先到先得：每个等待者一张号票(文件名=到达时刻.pid，内容=心跳)，只有最前的有效号才去抢锁；15s 没心跳的号作废
+QUEUE="$DIR/queue.${LOCK_NAME:-$LANE}"; mkdir -p "$QUEUE"; TICKET="$start.$$"
+trap 'rm -f "$QUEUE/$TICKET"' EXIT; trap 'exit 130' INT; trap 'exit 143' TERM HUP
+my_turn() {
+  local t b n; n=$(date +%s); echo "$n" > "$QUEUE/$TICKET"
+  for t in $(ls "$QUEUE" | sort -t. -k1,1n -k2,2n); do
+    [ "$t" = "$TICKET" ] && return 0
+    b=$(cat "$QUEUE/$t" 2>/dev/null); [ -n "$b" ] || b=$n
+    if [ $((n - b)) -gt 15 ]; then rm -f "$QUEUE/$t"; else return 1; fi
+  done
+}
+while ! { my_turn && mkdir "$LOCK" 2>/dev/null; }; do
   now=$(date +%s)
+  if [ $((now - start)) -gt "$WAIT" ]; then echo "[lock] 等待超时 ${WAIT}s，持有者: $(cat "$LOCK/info" 2>/dev/null)" >&2; exit 75; fi
+  [ -d "$LOCK" ] || { sleep 0.5; continue; }  # 锁空着但没轮到自己
   beat=$(cat "$LOCK/beat" 2>/dev/null || true)
   if [ -z "$beat" ]; then
     # 刚创建还没写心跳，给它 3 秒
@@ -26,11 +39,11 @@ while ! mkdir "$LOCK" 2>/dev/null; do
     if mv "$LOCK" "$grave" 2>/dev/null; then echo "[lock] 清理陈旧锁: $(cat "$grave/info" 2>/dev/null)" >&2; rm -rf "$grave"; fi
     continue
   fi
-  if [ $((now - start)) -gt "$WAIT" ]; then echo "[lock] 等待超时 ${WAIT}s，持有者: $(cat "$LOCK/info" 2>/dev/null)" >&2; exit 75; fi
   if [ $said -eq 0 ]; then echo "[lock] 等待: $(cat "$LOCK/info" 2>/dev/null)" >&2; said=1; fi
   sleep 1
 done
 date +%s > "$LOCK/beat"; echo "$$" > "$LOCK/owner"; echo "pid $$ | $(date '+%H:%M:%S') | $*" > "$LOCK/info"
+rm -f "$QUEUE/$TICKET"
 hb=; cmd=
 release() {
   [ -n "$cmd" ] && kill -TERM "$cmd" 2>/dev/null
