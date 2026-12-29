@@ -76,16 +76,37 @@ export interface NpcDef {
   services?: ('smith' | 'alchemist' | 'merchant' | 'stash' | 'waypoint' | 'rift' | 'story' | 'bounty')[];
   /** 闲话（近身气泡）。 */
   barks?: string[];
+  /** 按当前幕覆盖 barks（4 = 主线完结后）。 */
+  barksByAct?: Record<number, string[]>;
 }
 
+/** 刷怪串：'怪物id:数量,怪物id:数量'。 */
+export type SpawnSpec = string;
+
 export interface QuestStep {
-  kind: 'reach' | 'kill' | 'interact' | 'talk' | 'collect' | 'survive' | 'escort' | 'event' | 'boss';
-  /** 目标：区域/标记/怪物/NPC/物体 id。 */
+  kind: 'reach' | 'kill' | 'interact' | 'talk' | 'collect' | 'survive' | 'escort' | 'event' | 'boss'
+    /** defend 守住物体 time 秒；track 依次寻得 count 处踪迹(前一处找到才现下一处)；chase 在 time 秒内击倒逃跑的怪；puzzle 按 order 触碰机关；choice 播 dialogue 并作出选择。 */
+    | 'defend' | 'track' | 'chase' | 'puzzle' | 'choice';
+  /** 目标：区域/标记/怪物/NPC/物体 id。kill 可填 'any'；reach 填区域 id 即进入该区。 */
   target: string;
   area?: string;
   count?: number; time?: number;
   text: string;                     // 任务追踪文字
-  onStart?: { dialogue?: string; spawn?: string }; onDone?: { dialogue?: string };
+  onStart?: { dialogue?: string; spawn?: SpawnSpec }; onDone?: { dialogue?: string };
+  /** talk/choice：播放此对白，整条对白链结束即完成本步。 */
+  dialogue?: string;
+  /** 任务物体的交互名、外观(PropDef id 建议，缺失用占位体)与摆放位置。 */
+  label?: string; prop?: string; at?: 'start' | 'path' | 'branch' | 'landmark' | 'end';
+  /** kill：指定阶级与显示名（小头目）；voice 为 VoiceDef id。 */
+  tier?: 'gold' | 'miniboss'; name?: string; voice?: string;
+  /** collect：掉落来源怪物(或 'any')与几率。 */
+  drop?: { from: string; chance: number };
+  /** puzzle：正确次序，每项是一个机关的刻字；机关摆放次序须打乱。hint 为给出答案的残碑。 */
+  order?: string[]; hint?: string;
+  /** defend/survive/escort：每 every 秒来一波。 */
+  waves?: { spawn: SpawnSpec; every: number };
+  /** 失败（超时/目标被毁/次序错）时的提示与惩罚；之后本步重来，任务不会失败。 */
+  fail?: { text: string; spawn?: SpawnSpec };
 }
 export interface QuestDef {
   id: string; name: string; kind: 'main' | 'side' | 'bounty'; act: 1 | 2 | 3;
@@ -93,15 +114,27 @@ export interface QuestDef {
   steps: QuestStep[];
   requires?: string[];
   auto?: boolean;                   // 前置满足自动接取
-  rewards: { xp?: number; gold?: number; item?: 'rare' | 'legendary'; gems?: number };
+  /** scaled=true 时 xp 为「当级升级所需」的倍率，gold 为 goldDrop(角色等级) 的倍率；否则为绝对值。 */
+  rewards: { xp?: number; gold?: number; item?: 'rare' | 'legendary'; gems?: number; scaled?: boolean };
   next?: string;
 }
 export interface DialogueDef {
   id: string; npc: string;
   /** 满足条件时可用；多条满足取 priority 最高、未看过的。 */
-  when?: { act?: number; questActive?: string; questDone?: string; questStep?: [string, number]; seen?: string };
+  when?: {
+    /** 当前幕：1/2/3，主线完结后为 4。 */
+    act?: number;
+    questActive?: string; questDone?: string; questStep?: [string, number]; seen?: string;
+    cls?: import('./common').ClassId;
+    /** 剧情标记，存 hero.seen['flag:'+id]。 */
+    flag?: string; notFlag?: string;
+  };
+  /** story 主动说一次；chat 闲谈，看完可循环；scripted 只由任务步骤或 goto 触发，不参与自动挑选。缺省 story。 */
+  kind?: 'story' | 'chat' | 'scripted';
   priority?: number; once?: boolean;
+  /** who：NPC id、Boss id、'hero'(主角) 或 'narrator'(旁白，无头像)。 */
   lines: { who: string; text: string }[];
+  /** action：'flag:<id>' 立标记；'spawn:<SpawnSpec>' 刷怪。goto 为后续对白。 */
   choices?: { text: string; goto?: string; action?: string }[];
   onEnd?: { startQuest?: string; advance?: string; open?: string };
 }
@@ -109,14 +142,42 @@ export interface LoreDef { id: string; title: string; text: string; area?: strin
 
 export interface WorldEventDef {
   id: string; name: string; desc: string;
-  kind: 'escort' | 'defend' | 'cursed_chest' | 'altar' | 'merchant' | 'hostage' | 'hunt';
+  kind: 'escort' | 'defend' | 'cursed_chest' | 'altar' | 'merchant' | 'hostage' | 'hunt' | 'chase' | 'puzzle' | 'duel' | 'ambush' | 'ritual' | 'ember' | 'gamble';
   areas?: string[];
   /** src/sim/behaviors 事件脚本 id；params 给它。 */
   script: string;
   params?: Record<string, number | string>;
   time?: number;
-  rewards: { xp: number; gold: number; chest?: 'common' | 'rich' | 'cursed' };
+  /** 靠近/开始/成功/失败时的一句字幕。 */
+  lines?: { offer: string; start?: string; success: string; fail?: string };
+  /** scaled 语义同 QuestDef.rewards。 */
+  rewards: { xp: number; gold: number; chest?: 'common' | 'rich' | 'cursed'; scaled?: boolean };
 }
+/** 字幕演出：黑屏逐行显现，任意键跳过。 */
+export interface CinematicDef {
+  id: string; kind: 'opening' | 'interlude' | 'ending';
+  /** 触发：area/任务完成由引擎按 id 约定播放，见 docs/STORY.md。 */
+  lines: { text: string; hold: number; cls?: import('./common').ClassId }[];
+  /** 结局标题。 */
+  title?: string;
+}
+/** 敌方台词（Boss/小头目/心魔/天劫）。id 一般为怪物 id。 */
+export interface VoiceDef {
+  id: string; name: string;
+  intro: string[];
+  introByClass?: Partial<Record<import('./common').ClassId, string[]>>;
+  /** 键为 boss:phase 事件的 phase（1、2）。 */
+  phases?: Record<number, string[]>;
+  /** 战斗中随机，间隔 ≥12 秒。 */
+  taunts?: string[];
+  /** 主角倒下 / 自己倒下。 */
+  win?: string[]; end?: string[];
+}
+/** 区域文案。id = AreaDef.id；first 为首次进入时的一句。 */
+export interface AreaTextDef { id: string; name: string; subtitle: string; first: string }
+export interface TipDef { id: string; text: string; kind: 'play' | 'lore' }
+/** 图鉴。id = 怪物 id。hint 为首杀后可见的应对提示。 */
+export interface BestiaryDef { id: string; name: string; act: 1 | 2 | 3; title: string; text: string; hint: string }
 export interface ShrineDef { id: string; name: string; desc: string; duration: number; status: string; color: number }
 
 export interface RealmDef {

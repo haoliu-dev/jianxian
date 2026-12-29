@@ -1,0 +1,83 @@
+# 《烬霄录》设定集与剧情契约
+数据在 `src/data/content/story/`，写法辅助在 `src/data/storykit.ts`，校验在 `tests/story.test.ts`。
+
+## 1. 真相（玩家到幕三才拼得全）
+- 仙人飞升须斩去旧名、旧相、旧情，斩下的都投进**斩相井**。井满了，爬出来的东西就是**无相**：没有脸，学别人的脸。
+- 它顶替了天庭百官。天帝在朝会上问百官乳名，无人记得，于是命**司火仙官**由外向内点灯，烧掉整座天庭，末一盏是他自己（第三千六百零一盏）。
+- 落入人间的碎片是**烬**（民间叫天金）。烬热，无相睡；烬凉，无相醒。以水浸烬（沉水城）、以烬入药（荒祠村）、以烬点睛（小满）都是后果。
+- **无目即司火仙官**。他答应天帝不闭眼，看着火烧完，眼烫瞎了。天帝的心火由他保管，某年冬天放进山门外一个弃婴的篮子里，那就是主角。葛玄同循火而来灭门，无目认为是自己的错。
+- 天帝本名阿昭，小时候放羊。
+
+## 2. 时间
+300 年前天庭塌；30 年前河改道、沉水城沉没；10 年前葛玄同被钉入古墓；3 个月前荒祠村死绝；昨夜灭门。幕二含冬至前一天。
+
+## 3. 三派与主角
+三派同在青冥山。葛玄同把有根骨的人拟成名录，一个个“送上天”。主角各有一件心虚事，由心魔说破：剑修洗剑时听见了喊声；符修退朱砂时多逛了一个时辰；体修躲在灶膛里没有应名。
+人数：凌霄剑宗 310，太乙门 204，金刚寺 96（主角不在册）。荒祠村 121 口，死 113，哑婆带走 7 人。
+
+## 4. 栖霞镇七人
+| 人 | 口吻 | 自己的故事 |
+|---|---|---|
+| 无目 wumu | 说书腔，慢，自嘲 | 见 §1。伏笔：从不点火、茶不凉、记得那夜无风、火苗见他矮一截、「风不大」 |
+| 欧冶残 ouyecan | 半聋，嗓门大，骂东西不骂人 | 镇魂钉偷工三分；徒弟阿铁应了炉子里的声音 |
+| 白芷 baizhi | 开方子的口气，数目精确 | 天金入药害死 113 人；尝不出味道，完结后尝到甜 |
+| 钱半仙 qianbanxian | 油滑生意经 | 算准自己的死期，到期无人来收：司命殿停笔了 |
+| 魏渡 weidu | 话极少，报数 | 沉城夜只载四十人，第四十一人是妻子，她把船推开了 |
+| 韩十七 hanshiqi | 公文腔 | 十七名捕快只剩她；十六号在雪岭追自己 |
+| 小满 xiaoman | 六岁，直来直去 | 沈三娘扎的纸人。她早知道自己是纸的，瞒着大家 |
+
+暗线：幕三镇上多出一个「你」（无相化身）。它敲门四下、鞋是干的、手印是凉的。它只是想知道自己是谁。
+
+## 5. 主线与结局
+幕一 下山 → 荒祠旧方 → 尸解；幕二 红线 → 四十一号 → 九只摇篮；幕三 口令 → 交班 → 还亮着么 → 没烧净的（开放烬渊）。
+抉择与回响：药方（bz_returned / bz_burned / bz_reported）→ 幕二白芷对白；阿生（asheng_saved / asheng_dead）→ 幕三白芷对白，生还则阿生住进镇里。
+结局在最后一战前选定：续火 ending_fire、还名 ending_names、戴冠 ending_crown。战后播同名字幕。完结后仍可游玩（幕=4）。
+
+## 6. 引擎契约
+**当前幕**：m1_3 完成→2，m2_3 完成→3，m3_3 完成→4。
+**标记**：`hero.seen['flag:<id>']`，同时计入 `stats['flag:<id>']=1`。对白看过记 `seen['dlg:<id>']`，`when.seen` 查它。
+**对白挑选**：NPC 上可用的 story（未看过）按 priority 取最高，没有则轮播 chat；scripted 只由步骤或 goto 触发。`onEnd.startQuest` 接支线。
+**步骤**（失败后本步重来，任务不会失败）
+| kind | 完成条件 |
+|---|---|
+| reach | 进入 target 区域 |
+| kill | 击杀 target（或 any）count 名；给了 tier/name 则在 at 处刷一名指定阶级并改名，代替该区随机小头目 |
+| interact / track | 触碰 count 处；interact 有 time 则限时；track 一处找到才现下一处 |
+| collect | 从 drop.from 以 chance 掉落，自动拾取；建议 3 次不掉必掉 |
+| talk / choice | dialogue 整条链（含 goto）播完 |
+| escort | target 走/漂到 at。target 是 NPC 或物体（river_lamp），主角离开 12 米则停下 |
+| defend / survive | 守住物体 / 存活 time 秒，每 waves.every 秒一波 |
+| chase | target 只逃不打（赶不上时会停顿），time 秒内击倒 |
+| puzzle | 按 order 触碰；摆放打乱；错则清零并刷 fail.spawn |
+| boss / event | boss:end 胜利 / rift 通关 |
+
+`waves.spawn`、`fail.spawn`、`spawn:` 动作格式为 `怪物id:数量,…`；事件参数另可用 any（本区怪组）、blue、gold（本区精英）。
+**字幕**：opening 新角色；interlude_1/2 在 m1_3/m2_3 完成时；interlude_3 在终局抉择后、Boss 前；ending_* 在 m3_3 完成时。
+**台词 voices**：Boss 用自身 id（introByClass 优先于 intro，phases 键同 boss:phase），小头目用步骤的 voice。天劫 trial_<等级>：intro 起、win 失败、end 成功；心魔 heart_<职业>。
+**NPC**：xiaoman 可复用 paper_doll 缩小。asheng 仅在 asheng_saved 且幕≥3 时在镇上。last_guard 用 heaven_remnant。
+**残碑**：按 `lore.area` 投放，区域作者把对应 id 填进 `AreaDef.lore`。zh_1、cs_1、dt_1、tg_2 是谜底，须放在谜题之前的主路上。
+
+### 事件脚本 params
+| script | 参数 |
+|---|---|
+| ev_escort | npc, distance 米, life（×杂兵血）, wave, every |
+| ev_defend | object, radius, life, wave, every |
+| ev_cursed_chest | waves, wave, every, bonusKills（达到则加开一箱） |
+| ev_altar | cost 气血比例, buff（random_shrine）, duration, elite 招来精英数 |
+| ev_merchant | items, quality, priceMul |
+| ev_hostage | guards, captive, failOnLife（主角血低于此比例仍有守卫时人质遇害） |
+| ev_hunt | tier, affixes, radius, guards |
+| ev_thief | model, speed, life, dropEvery（每失此比例血漏一次钱）, portalAt 秒 |
+| ev_lamps | count, rounds, penalty |
+| ev_duel | monster, tier, ring 半径, affixes |
+| ev_ambush | waves, wave, finale |
+| ev_ritual | casters, fill 秒, summon, guard |
+| ev_ember | radius, hold 秒, burn 每秒失血比例, wave, every |
+| ev_dice | stake（×goldDrop）, win 倍数, chance, rounds, loseSpawn |
+
+## 7. 成就统计键
+已有：kills elites chests breaks shrines gold legendary deaths kill:<怪>。
+需补：streak_best level realm（已渡天劫次数）trial_fail demon_bolt lore quest:<id> flag:<id> events event:<id> bounties rifts grift_best gambles sockets extracts。其中 streak_best、level、realm、grift_best 取最大值，lore 按不同 id 计。
+
+## 8. 文风
+短句，具体物件，先事后情。旁白不解释感受。一屏 ≤60 字。不用「命运」「黑暗」一类大词，不连用排比。笑话由人物的正经来，不由作者来。
