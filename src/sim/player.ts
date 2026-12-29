@@ -28,7 +28,7 @@ const BUFFER = 0.28;
 export class PlayerControl {
   private buf: { slot: number; t: number } | null = null; private dodgeBuf = 0;
   /** 左键锁定目标 */
-  lock = 0; private mode: 'none' | 'move' | 'attack' = 'none'; private lost = 0;
+  lock = 0; private mode: 'none' | 'move' | 'attack' = 'none'; private lost = 0; private blocked = 0;
   path: { x: number; z: number }[] = []; private repath = 0; private goal: { x: number; z: number } | null = null;
   pending: Intent['interact'] = null;
   reset(): void { this.buf = null; this.lock = 0; this.mode = 'none'; this.path = []; this.goal = null; this.pending = null; }
@@ -87,7 +87,9 @@ export class PlayerControl {
     if (this.buf) { const s = this.buf.slot; if (this.cast(sim, a, it, s, true)) { this.buf = null; return true; } if (!a.action) this.buf = null; }
     for (let i = 5; i >= 1; i--) if (it.held[i]) { const l = sim.hero.slots[i]; if (l && skillDef(sim, l.skill).repeat !== false && this.cast(sim, a, it, i, false)) return true; }
     if (it.held[0] || (it.smart && it.stand && !this.pending)) return this.cast(sim, a, it, 0, false);
-    if (this.mode === 'attack') { const t = sim.byId.get(this.lock); if (t && !t.dead && this.inReach(sim, a, t, 0)) return this.cast(sim, a, it, 0, false, t); }
+    if (this.mode === 'attack') { const t = sim.byId.get(this.lock); if (t && !t.dead && this.inReach(sim, a, t, 0)) { this.blocked = 0; return this.cast(sim, a, it, 0, false, t); }
+      // 被怪群堵住够不着目标：先砍身前的，杀出一条路
+      if (t && !t.dead) { this.blocked = hyp(a.x - a.px, a.z - a.pz) < 0.025 ? this.blocked + 1 : 0; if (this.blocked > 10) { const n = sim.nearestEnemy(a, a.x + dx(dirOf(t.x - a.x, t.z - a.z)), a.z + dz(dirOf(t.x - a.x, t.z - a.z)), 2.6); if (n && this.inReach(sim, a, n, 0)) return this.cast(sim, a, it, 0, false, n); } } }
     return false;
   }
   private cast(sim: Sim, a: Actor, it: Intent, slot: number, explicit: boolean, forced?: Actor): boolean {
