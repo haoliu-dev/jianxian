@@ -45,7 +45,7 @@ export default defineContent({
       pieces: P([['xm_head', '降魔·戒箍', 'head_cloud', ['t_core', 'crit'], '念咒的人已经死了，箍还在收紧。'], ['xm_chest', '降魔·虎皮裙', 'chest_cloud', ['t_melee', 'vit']], ['xm_bracer', '降魔·缚龙臂', 'bracer_cloud', ['crit', 'main']], ['xm_belt', '降魔·骷髅带', 'belt_cloud', ['main', 'gain']], ['xm_boots', '降魔·踏莲靴', 'boots_thunder', ['move', 't_mob']], ['xm_amulet', '降魔·金刚橛', 'amulet_eye', ['critdmg', 'main'], '钉过七十二个妖，第七十三个是自己。']]),
       bonuses: [
         { count: 2, desc: '金刚冲多 1 次充能，冷却缩短 30%。', power: { mods: [{ stat: 'cd:mo_charge', value: 0.3 }], skills: [{ skill: 'mo_charge', apply: (s) => { s.charges = (s.charges ?? 1) + 1; } }] } },
-        { count: 4, desc: '金刚冲每撞中一名敌人，8 秒内核心技能伤害提高 25%，至多 6 层。', power: { triggers: [{ on: 'hit', if: { skill: 'mo_charge' }, do: [{ kind: 'status', to: 'self', id: 'set_xiangmo' }] }] } },
+        { count: 4, desc: '金刚冲每撞中一名敌人，8 秒内核心技能伤害提高 22%，至多 6 层。', power: { triggers: [{ on: 'hit', if: { skill: 'mo_charge' }, do: [{ kind: 'status', to: 'self', id: 'set_xiangmo' }] }] } },
         { count: 6, desc: '施放伏魔震后，地裂再次迸发两次余震，每次造成 60% 的伤害；余震不会再引出余震。', power: { triggers: [{ on: 'cast', if: { skill: 'mo_quake' }, do: [{ kind: 'call', fn: 'it_echo', args: { mult: 0.6, wait: 0.35, n: 2, gap: 0.35, lean: true } }] }] } },
       ] },
   ],

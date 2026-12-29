@@ -40,7 +40,9 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   ctx.gained.n++;
   // 顿帧：近战命中才顿自己
   if (opt.melee && a.kind === 'player') { const n = Math.min(Math.round(W.self * F.self) + (crit ? 1 : 0) - a.hitstop, Math.floor(a.stopFuel)); if (n > 0) { a.hitstop += n; a.stopFuel -= n; } }
-  t.hitstop = Math.max(t.hitstop, Math.round(W.target * F.target * (t.tier === 'boss' ? 0.3 : 1)));
+  // 主角挨打只顿一两帧且同样吃额度：被围时出招不会一直被打断节奏
+  if (t.kind === 'player') { const n = Math.min(w === 'heavy' || w === 'massive' ? 3 : 1, Math.floor(t.stopFuel)) - t.hitstop; if (n > 0) { t.hitstop += n; t.stopFuel -= n; } }
+  else t.hitstop = Math.max(t.hitstop, Math.round(W.target * F.target * (t.tier === 'boss' ? 0.3 : 1)));
   // 资源
   const g = spec.gain ?? ctx.gain; if (g > 0 && a.kind === 'player') sim.addResource(a, g * (src.combo === 0 ? 1 : 0.25) * (1 + as.get('resourceGain')));
   if (crit && a.kind === 'player' && as.get('resourceOnCrit') > 0) sim.addResource(a, as.get('resourceOnCrit') * (src.combo === 0 ? 1 : 0.2));

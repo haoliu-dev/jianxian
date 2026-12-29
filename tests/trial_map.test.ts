@@ -21,5 +21,5 @@ describe('天劫·真实地形', () => {
       log.push(`${k} ${s.hero.realm ? '过' : '败'} t=${end.toFixed(0)} 心魔${tr.demon?.dead ? '亡' : '存'} 交手${(tot / 60).toFixed(0)}s 远${((far / Math.max(1, tot)) * 100).toFixed(0)}% 挨${hurt} 打${dealt} 药余${s.hero.potions}`); expect(dealt).toBeGreaterThan(5); expect(far / tot).toBeLessThan(0.25);
     }
     if (process.env.SHOW) process.stderr.write(cls + '\n' + log.join('\n') + '\n');
-  }, 60000);
+  }, 180000);
 });

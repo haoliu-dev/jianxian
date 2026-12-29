@@ -56,3 +56,13 @@ describe('输入层', () => {
   it('按下到下一个 tick 之间隔了几帧也不丢；换区读条里按的陈年旧键不会落地就触发', () => { const { i, key, take } = make(); key('KeyQ'); for (let k = 0; k < 5; k++) i.poll(0.016); expect(take().potion).toBe(true); const now = vi.spyOn(performance, 'now'); now.mockReturnValue(1000); key('Space'); now.mockReturnValue(4000); expect(take().dodge).toBe(false); now.mockRestore(); });
   it('手柄 LB 与 Q 同一条路', () => { const { i, pad, usePad, take } = make(); usePad(); i.poll(0.016); pad.buttons[4] = { pressed: true, value: 1 }; i.poll(0.016); expect(take().potion).toBe(true); i.poll(0.016); expect(take().potion).toBe(false); });
 });
+
+it('连击中换招：打中的那一下不丢，按下到出招中位不超过 90 毫秒', () => {
+  for (const [cls, prim, core] of [['sword', 'sw_flow', 'sw_wave'], ['talisman', 'ta_fire', 'ta_chain'], ['monk', 'mo_fist', 'mo_quake']] as const) {
+    const wait: number[] = []; for (let k = 0; k < 40; k++) {
+      const a = new Arena(cls); a.sim.hero.slots[0] = { skill: prim, rune: null }; a.sim.hero.slots[1] = { skill: core, rune: null }; for (let i = 0; i < 5; i++) a.dummy(i - 2, 1.8); let at = -1, begun = 0, out = 0; a.bus.on('skill:cast', (e) => { if (e.skill === core && at < 0) at = a.sim.time; if (e.skill === prim) begun++; }); a.bus.on('skill:release', (e) => { if (e.skill === prim) out++; });
+      const go = (o: Partial<Intent>): void => { a.sim.addResource(a.p, 999); a.sim.step(press(a, { held: slot(0), ...o })); }; for (let i = 0; i < 60 + k; i++) go({}); const t0 = a.sim.time, b0 = begun; go({ pressed: slot(1) }); for (let i = 0; i < 40 && at < 0; i++) go({}); expect(at, `${cls} 第 ${k} 帧`).toBeGreaterThan(0); expect(out, '出手被吞').toBe(begun); wait.push((at - t0) * 1000);
+    }
+    wait.sort((x, y) => x - y); expect(wait[20], cls).toBeLessThanOrEqual(90);
+  }
+});
