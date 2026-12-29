@@ -34,16 +34,16 @@ def torso_sdf(sk, puff=0., sl=.55):
 def skinmats(sk):
     c, s = HC(sk); MT.face('skin', c, s); MT.hair('hair_cap', ax=c + V(0, .10, -.05) * s); MT.hair('hair_str', freq=85)
     MT.cloth('trouser', (.105, .11, .125), dirtk=.55, foldf=(20, 7, 20), fold=1.1, dy=(.1, .7))
-def base_parts(sk, facep=None, hairtris=1500):
+def base_parts(sk, facep=None, hairtris=1200):
     c, s = HC(sk); skinmats(sk); hm, f0 = head_mesh(facep, c, 2300, M_('skin'), s, dens=2.1); hm.W = skin(sk, hm.P, [('head', c + V(0, -.02, 0), c + V(0, .05, 0), .09), ('neck', sk.p('neck') + V(0, .015, 0), sk.p('neck') + V(0, .05, .0), .05), ('chest', V(0, 1.44, -.01), V(0, 1.46, -.01), .06)], .06)
-    hands = [hand_mesh(sk, sd, 620, M_('skin'), s=1.06, dens=1.3) for sd in 'lr']
+    hands = [hand_mesh(sk, sd, 480, M_('skin'), s=1.06, dens=1.3) for sd in 'lr']
     # 裤：灯笼裤束入靴
     def tr(P):
         Q = mirX(P); H, K, A = sk.p('thigh_l'), sk.p('shin_l'), sk.p('foot_l'); d = ell(Q, (0, .97, 0), (.134, .09, .100)); d = smin(d, path(Q, [H + V(0, .0, 0), lerp(H, K, .5), K, lerp(K, A, .30), lerp(K, A, .42)], [.066, .078, .077, .083, .052], .03), .025); return smax(d, .33 - Q[:, 1], .01)
     leg = sculpt(tr, (-.3, .30, -.2), (.3, 1.10, .2), .014, 1100, M_('trouser'), .8); leg.W = smoothW(leg, skin(sk, leg.P, [('hips', V(0, .99, 0), V(0, 1.05, 0), .13)] + leg_segs(sk, 'l')[1:3] + leg_segs(sk, 'r')[1:3], .085), 3)
     # 发冠层
     def hs(P):
-        q = (P - c) / s; a = mirX(q); d = ell(a, (0, .034, -.020), (.0865, .0955, .1125)); d = smin(d, ell(a, (0, -.045, -.062), (.072, .085, .055)), .03); fr = ell(a, (0, -.052, .112), (.071, .112, .092)); d = smax(d, -fr, .012); d = smax(d, -ell(a, (.10, -.075, .035), (.045, .075, .05)), .012)
+        q = (P - c) / s; a = mirX(q); d = ell(a, (0, .034, -.020), (.0865, .0955, .1125)); d = smin(d, ell(a, (0, -.045, -.062), (.072, .085, .055)), .03); fr = ell(a, (0, -.040, .112), (.074, .121, .092)); d = smax(d, -fr, .012); d = smax(d, -ell(a, (.10, -.075, .035), (.045, .075, .05)), .012)
         az = np.arctan2(a[:, 0], q[:, 2] - .02); d = d - .0022 * np.sin(az * 21 + np.sin(q[:, 1] * 40) * .5) * ss(.11, .04, np.hypot(a[:, 0], q[:, 1] - .12)); d = smin(d, ell(q, (0, .140, -.058), (.036, .033, .038)), .012); return d * s
     hcap = sculpt(hs, c + V(-.13, -.17, -.17), c + V(.13, .22, .14), .0068, hairtris, M_('hair_cap'), 1.1); hcap.W = sk.one(len(hcap.P), 'head')
     st = []; rng = np.random.RandomState(4)
@@ -52,11 +52,13 @@ def base_parts(sk, facep=None, hairtris=1500):
     for sg, sd in ((1, 'l'), (-1, 'r')):                  # 鬓发
         for j, (w, dx, ln) in enumerate(((.026, 0, 1.), (.016, .010, .78))):
             L = [V(sg * (.040 + dx), 1.785, .078), V(sg * (.074 + dx * .6), 1.735, .078), V(sg * (.089 + dx * .4), 1.64, .070 + dx), V(sg * (.088 - dx * .2), 1.64 - .19 * ln, .092)]; st.append(cw(sk, strand(L, w, .45, 3, 8, M_('hair_str'), taper=(.3, 1., .9, .04), up=(sg, 0, .4)), 'lock_' + sd, 'head', .1))
-    for x, l in ((-.022, .075), (.012, .055), (.034, .07)):  # 额前碎发
-        L = [V(x * .4, 1.812, .040), V(x * 1.1, 1.795, .098), V(x * 1.6, 1.795 - l * .6, .122), V(x * 2.0, 1.795 - l, .117)]; m = strand(L, .013, .5, 3, 6, M_('hair_str'), taper=(.5, 1, .7, .05)); m.W = sk.one(len(m.P), 'head'); st.append(m)
+    for sg in (1, -1):                                    # 中分帘发
+        for j, (w, y1, z1, e) in enumerate(((.040, .100, .085, 0.), (.034, .108, .068, .004), (.018, .092, .098, .012))):
+            L = [c + V(sg * .004, .124 - .004 * j, .052 - .018 * j) * s, c + V(sg * .026, y1 + .016, z1) * s, c + V(sg * (.058 + .4 * e), y1 - .042, z1 + .004) * s, c + V(sg * (.080 + .3 * e), .012, .062 - .006 * j) * s, c + V(sg * (.083 - e * .6), -.045 - .02 * j, .050 + e) * s]; m = strand(L, w, .40, 4, 9, M_('hair_str'), taper=(.35, 1., .95, .6, .05), up=(sg * .3, .3, 1)); m.W = sk.one(len(m.P), 'head'); st.append(m)
+    x = .012; L = [c + V(-.002, .124, .05) * s, c + V(-.012, .112, .092) * s, c + V(-.022, .072, .108) * s, c + V(-.018, .030, .108) * s]; m = strand(L, .012, .5, 3, 7, M_('hair_str'), taper=(.5, 1, .7, .05)); m.W = sk.one(len(m.P), 'head'); st.append(m)
     return dict(head=hm, body=join(hands + [leg]), hair=join([hcap] + st))
 
-def coat(sk, mo, mi, hem, top=(.168, .136), y=1.05, yh=.20, a0=34, nu=52, nv=11, pl=(8, .024), cut=None, th=.007, mrim=None, seed=1, flare=1.12):
+def coat(sk, mo, mi, hem, top=(.168, .136), y=1.05, yh=.20, a0=34, nu=44, nv=10, pl=(8, .024), cut=None, th=.007, mrim=None, seed=1, flare=1.12):
     a = R2(np.linspace(a0, 360 - a0, nu)); Q = skirt(a, top, hem, y, yh, nv, pl, flare, seed, cut=cut); ms = shell(Q, th, mo, mi, flip=True, densin=.5); A0, A1 = sk.angs[0], sk.angs[-1]
     for i, m in enumerate(ms):
         vv = np.clip((y - m.P[:, 1]) / (y - .20), 0, 1); an = np.arctan2(m.P[:, 0], m.P[:, 2]) % (2 * np.pi); u = np.clip((an - A0) / (A1 - A0), 0, 1) * 7; m.W = cols(sk, m.P, [c['ids'] for c in sk.chains[:8]], 'hips', vv, .10, u); L = (y - yh)

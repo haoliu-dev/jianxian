@@ -7,7 +7,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; FAST = '--f
 GOLD = (.78, .58, .28); INK = (.075, .085, .10); PAPER = (.70, .67, .60); CIN = (.56, .13, .085); EMB = (1., .42, .10)
 
 def crown(sk, t):
-    c, s = HC(sk); k = c + V(0, .140, -.058) * s; J = M_(f't{t}_metal'); o = []
+    c, s = HC(sk); k = c + V(0, .138, -.058) * s; J = M_(f't{t}_metal'); o = []
     if t == 1:
         o.append(strap(lambda P: sphere(P, k, .030), [k + V(np.sin(a) * .034, -.012, np.cos(a) * .034) for a in np.linspace(0, 6.283, 8, endpoint=False)], .022, .007, .002, 12, M_('t1_sash'), closed=True, cross=4)); o.append(tube([k + V(-.085, .010, .004), k + V(0, .002, 0), k + V(.075, -.006, -.004), k + V(.092, -.004, -.004)], [.003, .0042, .005, .008], 6, J))
     elif t == 2:
@@ -38,7 +38,7 @@ def tier1(sk):
             t = i / (n - 1); wx = lerp(.078, .268 if j == 0 else .20, t ** .8); wz = lerp(.072, .185 if j == 0 else .145, t ** .75); Q[i] = np.stack([np.sin(a) * (wx + .012 * t * np.sin(a * 9 + j)), y0 + .02 * np.cos(a) * 0 - ln * t ** 1.35 * (1 + .22 * np.abs(np.cos(a))) - e * t ** 3 + 0 * a, np.cos(a) * (wz + .010 * t * np.sin(a * 7)) - .012], 1)
         P = Q.reshape(-1, 3); d = f(P); g = sgrad(f, P, .004); P = P + g * np.maximum(.012 + .008 * j - d, 0)[:, None]; Q = P.reshape(Q.shape); sh += shell(Q, .008, M_('t1_hemp'), M_('t1_hemp'), closed=True, densin=.3, flip=True)
     m = join(sh); segs = [('chest', V(0, 1.30, 0), V(0, 1.47, -.01), .11)] + [('clav_' + s, sk.p('clav_' + s), lerp(sk.p('clav_' + s), sk.p('uparm_' + s), .9), .06) for s in 'lr'] + [('uparm_' + s, sk.p('uparm_' + s), sk.p('foarm_' + s), .06) for s in 'lr']; m.W = smoothW(m, skin(sk, m.P, segs, .12), 3)
-    kn = tube([V(-.045, 1.475, .085), V(0, 1.462, .112), V(.045, 1.478, .085)], [.012, .02, .012], 8, Sa); kn.W = sk.one(len(kn.P), 'chest')
+    kn = join([tube([V(-.022, 1.452, .118), V(0, 1.446, .126), V(.022, 1.453, .118)], [.007, .013, .007], 7, M_('t1_wrap'))] + [ribbon([V(x * .3, 1.446, .126), V(x, 1.40, .142), V(x * 1.5, 1.335, .140)], .020, 6, M_('t1_wrap'), taper=(.6, 1, 1.1), up=(0, 0, -1)) for x in (-.02, .024)]); kn.W = sk.one(len(kn.P), 'chest')
     br = both(sk, bracer(sk, .046, .037, M_('t1_wrap'), bulge=[0, .003, .001, .003, 0, .002, .001, 0]), foarmw(sk))
     bt = boots(sk, M_('t1_leath'), shaft=.40, r=.056)
     bw = []; f2 = boot_sdf(sk, 'l', 1.04, .012, .40, .056)

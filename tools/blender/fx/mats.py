@@ -83,10 +83,10 @@ def face(name, center, scale=1., tone=(.74, .55, .43), brow=(.07, .055, .05), ir
         b = mix(b, tone * np.array([.42, .30, .30]), np.clip(-c.cv * 1.2 + np.clip(c.cav, 0, 1) * .9, 0, 1) * .75); b = mix(b, np.minimum(tone * 1.22, 1), np.clip(c.cv, 0, 1) * .5); r = .56 + .08 * n; h = (w - .4) * .00018 + n * .00015
         if old: cr = fbm(c.P, (90, 40, 90), 3, seed + 2, ridge=True); q2 = ss(.3, .8, cr) * old; b = b * (1 - .4 * q2)[:, None]; h -= q2 * .0012
         fr = hd & (z > .03)
-        bl = ss(.0072, .0035, np.abs(y - .0165 - (.055 - np.abs(ax - .055)) * browang * .9 + .004)) * ss(.008, .014, ax) * (1 - ss(.050, .060, ax)) * fr; b = mix(b, brow, bl * (.75 + .25 * noise(c.P, 900., seed)))
-        e = np.hypot((ax - .0315), (y + .003)); rr = np.linalg.norm(np.stack([ax - .0315, y + .003, z - .0725], 1), axis=1); eye = fr & (rr < .0153) & (y < .001 + 0 * y) & (y > -.0095) & (np.abs(ax - .0315) < .0135)
+        bl = ss(.0072, .0035, np.abs(y - .0185 - (.055 - np.abs(ax - .055)) * browang * .9 + .004)) * ss(.008, .014, ax) * (1 - ss(.050, .060, ax)) * fr; b = mix(b, brow, bl * (.75 + .25 * noise(c.P, 900., seed)))
+        e = np.hypot((ax - .0315), (y + .003)); rr = np.linalg.norm(np.stack([ax - .0315, y + .003, z - .0725], 1), axis=1); eye = fr & (rr < .0155) & (y < .0022 + .16 * (ax - .031)) & (y > -.0090 + .12 * (ax - .031)) & (np.abs(ax - .0315) < .0135)
         b = np.where(eye[:, None], np.array([.80, .77, .72]), b); ir = eye * (1 - ss(.0058, .0066, e)); b = mix(b, iris, ir); b = mix(b, (.02, .015, .015), eye * (1 - ss(.0024, .0032, e))); r = np.where(eye, .15, r); h = np.where(eye, 0, h)
-        ln = fr * ss(.0026, .0008, np.abs(y - .0012 + .12 * np.abs(ax - .031))) * (np.abs(ax - .0315) < .0165); b = mix(b, (.05, .035, .03), ln * .9)
+        ln = fr * ss(.0026, .0008, np.abs(y - .0030 + .12 * np.abs(ax - .031) - .16 * (ax - .031))) * (np.abs(ax - .0315) < .0165); b = mix(b, (.05, .035, .03), ln * .9)
         lp = fr * np.exp(-(np.maximum(ax - .012, 0) ** 2 / .00008 + (y + .0725) ** 2 / .00005)) * (z > .07); b = mix(b, lip, np.clip(lp * 1.1, 0, 1) * .8); mt = fr * ss(.0016, .0005, np.abs(y + .0715 + ax * .05)) * (ax < .022) * (z > .07); b = mix(b, np.array(lip) * .25, mt * .85)
         if stubble: s = hd * ss(-.05, -.075, y) * (1 - ss(.055, .065, ax)) * (1 - np.clip(lp, 0, 1)) * (z > -.01); b = mix(b, tone * np.array([.62, .60, .62]), s * stubble)
         if sallow: b = mix(b, (.45, .48, .36), sallow)
