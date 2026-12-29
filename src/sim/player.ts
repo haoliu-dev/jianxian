@@ -19,16 +19,20 @@ export interface Intent {
   dodge: boolean; potion: boolean; stand: boolean;
   /** 点击/按键交互的对象 */
   interact: { kind: 'object' | 'npc' | 'near'; id: number } | null;
+  /** 切走窗口：手上的路全作废，原地站住。 */
+  halt?: boolean;
   /** 手柄：自动锁定 */
   assist: boolean;
 }
 export const emptyIntent = (): Intent => ({ moveX: 0, moveZ: 0, smart: false, smartPressed: false, aimX: 0, aimZ: 0, hover: 0, held: [false, false, false, false, false, false], pressed: [false, false, false, false, false, false], dodge: false, potion: false, stand: false, interact: null, assist: false });
 
 const BUFFER = 0.28;
+/** 左键按过这么久就算「按住」，不算「单击」。 */
+const HOLD = 0.2;
 export class PlayerControl {
   private buf: { slot: number; t: number } | null = null; private dodgeBuf = 0;
   /** 左键锁定目标 */
-  lock = 0; private mode: 'none' | 'move' | 'attack' = 'none'; private lost = 0; private blocked = 0;
+  lock = 0; private mode: 'none' | 'move' | 'attack' = 'none'; private lost = 0; private blocked = 0; private holdT = 0;
   path: { x: number; z: number }[] = []; private repath = 0; private goal: { x: number; z: number } | null = null;
   pending: Intent['interact'] = null;
   /** 可再次施放的技能：截止时间与初次施放处。UI 读它点亮图标。 */
@@ -36,9 +40,11 @@ export class PlayerControl {
   reset(): void { this.recasts.clear(); this.buf = null; this.lock = 0; this.mode = 'none'; this.path = []; this.goal = null; this.pending = null; }
 
   /** 顿帧里只记输入不执行，免得重击的几帧吞掉按键 */
-  remember(sim: Sim, it: Intent): void { for (let i = 0; i < 6; i++) if (it.pressed[i] && sim.hero.slots[i]) this.buf = { slot: i, t: BUFFER }; if (it.dodge) this.dodgeBuf = 0.2; if (it.interact) this.pending = it.interact; }
+  remember(sim: Sim, it: Intent): void { if (it.halt) { this.path = []; this.goal = null; this.mode = 'none'; this.pending = null; } for (let i = 0; i < 6; i++) if (it.pressed[i] && sim.hero.slots[i]) this.buf = { slot: i, t: BUFFER }; if (it.dodge) this.dodgeBuf = 0.2; if (it.interact) this.pending = it.interact; }
   tick(sim: Sim, a: Actor, it: Intent, dt: number): void {
     a.wantX = a.wantZ = 0; if (a.dead) return; const h = sim.hero;
+    // 按住走路，松手即停；短促一点才走到点上
+    if (it.smartPressed) this.holdT = 0; if (it.smart) this.holdT += dt; else { if (this.holdT > HOLD && !this.pending || it.halt) { this.path = []; this.goal = null; this.mode = 'none'; this.lock = 0; if (it.halt) this.pending = null; } this.holdT = 0; }
     if (this.buf && (this.buf.t -= dt) <= 0) this.buf = null; this.dodgeBuf -= dt;
     for (let i = 0; i < 6; i++) if (it.pressed[i] && h.slots[i]) this.buf = { slot: i, t: BUFFER };
     if (it.dodge) this.dodgeBuf = 0.2; if (it.potion) sim.usePotion(); if (it.interact) this.pending = it.interact;
@@ -125,6 +131,6 @@ export class PlayerControl {
   }
   private tryInteract(sim: Sim, a: Actor, _it: Intent): void {
     const p = this.pending; if (!p) return; if (p.kind === 'near') { this.pending = null; const o = sim.nearestInteract(a.x, a.z, 3); if (o) sim.interact(o.id); return; }
-    const o = sim.interactPos(p.id); if (!o) { this.pending = null; return; } if (hyp(o.x - a.x, o.z - a.z) < o.r + 1.1) { this.pending = null; this.path = []; this.mode = 'none'; a.facing = dirOf(o.x - a.x, o.z - a.z); sim.interact(p.id); } else if (!this.path.length) { this.goTo(sim, a, o.x, o.z); if (!this.path.length) this.pending = null; }
+    const o = sim.interactPos(p.id); if (!o) { this.pending = null; return; } if (hyp(o.x - a.x, o.z - a.z) < o.r + 1.1) { this.pending = null; this.path = []; this.mode = 'none'; a.facing = dirOf(o.x - a.x, o.z - a.z); sim.interact(p.id); } else if (!this.path.length) { this.goTo(sim, a, o.x, o.z); const e = this.path.at(-1); if (!e || hyp(e.x - a.x, e.z - a.z) < 0.4) { this.pending = null; this.path = []; if (hyp(o.x - a.x, o.z - a.z) < o.r + 2.6) sim.interact(p.id); } }
   }
 }
