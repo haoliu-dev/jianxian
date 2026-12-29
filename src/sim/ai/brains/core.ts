@@ -1,6 +1,6 @@
 import type { Brain } from '../index';
 /** 内置大脑。新增 AI：在本目录另建文件导出 brains。 */
-const melee: Brain = (b) => { const reach = b.range * 0.8 + b.t.radius; if (b.dist > reach) b.approach(b.dist > 7 ? 1 : 0.92); else if (b.ai.cds.some((c) => c <= 0)) b.strafe(0.3); else { b.ai.mem.osc = (b.ai.mem.osc ?? 0) - b.dt; if (b.ai.mem.osc! < 0) { b.ai.mem.osc = b.sim.rng.range(0.7, 1.8); if (b.sim.rng.chance(0.3)) b.ai.side *= -1; } b.strafe(0.22); } };
+export const melee: Brain = (b) => { const reach = b.near * 0.85 + b.t.radius; if (b.dist > reach) b.approach(b.dist > 7 ? 1 : 0.92); else if (b.ai.cds.some((c) => c <= 0)) b.strafe(0.3); else { b.ai.mem.osc = (b.ai.mem.osc ?? 0) - b.dt; if (b.ai.mem.osc! < 0) { b.ai.mem.osc = b.sim.rng.range(0.7, 1.8); if (b.sim.rng.chance(0.3)) b.ai.side *= -1; } b.strafe(0.22); } };
 const ranged: Brain = (b) => { const p = b.a.def!.ai.prefer ?? 8, f = b.a.def!.ai.flee ?? 3.5; const los = b.sim.map.grid.clear(b.a.x, b.a.z, b.t.x, b.t.z, 0.2); if (!los || b.dist > p * 1.25) b.approach(0.95); else if (b.dist < f) b.retreat(0.85); else if (b.sim.rng.chance(0.004)) b.ai.side *= -1; else b.strafe(b.a.def!.ai.strafe ?? 0.3); };
 export const brains: Record<string, Brain> = {
   melee, ranged,

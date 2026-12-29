@@ -3,11 +3,12 @@ import { angDiff, dirOf, dx, dz, hyp, turnTo } from '../../core/math';
 import type { Actor, AIState } from '../actor';
 import type { Sim } from '../sim';
 import { startAction } from '../actions';
-import { testCond } from '../effects';
+import { runEffects, testCond } from '../effects';
+import { chooseBoss } from './boss_choose';
 
 /** 大脑只决定「想去哪/怎么站位」；选招、令牌、前摇由公共代码处理。返回期望速度比例。 */
 export type Brain = (b: BrainCtx) => void;
-export interface BrainCtx { sim: Sim; a: Actor; ai: AIState; t: Actor; dist: number; dt: number; range: number; /** 向目标移动(寻路) */ approach(k?: number): void; retreat(k?: number): void; strafe(k?: number): void; hold(): void; goto(x: number, z: number, k?: number): void }
+export interface BrainCtx { sim: Sim; a: Actor; ai: AIState; t: Actor; dist: number; dt: number; range: number; /** 最短一招的距离：近战应贴到这里 */ near: number; /** 向目标移动(寻路) */ approach(k?: number): void; retreat(k?: number): void; strafe(k?: number): void; hold(): void; goto(x: number, z: number, k?: number): void }
 const mods = import.meta.glob<{ brains?: Record<string, Brain> }>('./brains/*.ts', { eager: true });
 let table: Map<string, Brain> | null = null;
 function brain(id: string): Brain { if (!table) { table = new Map(); for (const m of Object.values(mods)) for (const [k, f] of Object.entries(m.brains ?? {})) table.set(k, f); } const b = table.get(id); if (!b) throw new Error(`未注册 AI ${id}`); return b; }
@@ -24,7 +25,7 @@ export function tickAI(sim: Sim, a: Actor, dt: number): void {
   const dist = t ? hyp(t.x - a.x, t.z - a.z) : 1e9;
   // 召唤物：不离主人太远，无敌时跟随；掉队过远直接归位
   if (a.kind === 'minion' && a.owner && !a.action && !a.dash && speed > 0) { const o = sim.byId.get(a.owner); if (o && !o.dead) { const od = hyp(o.x - a.x, o.z - a.z); if (od > 20) { const g = sim.map.grid.nearest(o.x + dx(a.id) * 2, o.z + dz(a.id) * 2, a.radius, 6); if (g) { a.teleport(g.x, g.z); ai.path = null; } return; } if (od > (t ? 14 : 3.2)) { let u = dirOf(o.x - a.x, o.z - a.z); if (!sim.map.grid.clear(a.x, a.z, o.x, o.z, a.radius * 0.9) && sim.flow.sample(a.x, a.z, F)) u = dirOf(F.x, F.z); u = steer(sim, a, u); a.facing = turnTo(a.facing, u, 9 * dt); const k = od > 6 ? 1.15 : 0.8; a.wantX = dx(u) * speed * k; a.wantZ = dz(u) * speed * k; return; } } }
-  if (ai.mode === 'ambush') { if (t && dist < d.ambush!.radius) { a.hidden = false; sim.scaleToHero(a); a.spawnT = d.ambush!.time; ai.mode = 'chase'; sim.wake(a); sim.bus.emit('actor:spawn', { actor: a.id, kind: a.kind, def: a.defId, tier: a.tier, x: a.x, z: a.z }); } return; }
+  if (ai.mode === 'ambush') { if (a.life < a.maxLife && !a.hidden || t && dist < (ai.mem.ambushR ?? d.ambush?.radius ?? 5)) { if (ai.mem.ambushR && a.pack) for (const o of sim.actors) if (o !== a && o.pack === a.pack && !o.dead && o.ai?.mode === 'ambush') reveal(sim, o, 0.5 + sim.rng.next() * 0.6); reveal(sim, a, d.ambush?.time ?? 0.7); } return; }
   if (ai.mode === 'idle') {
     if (t && dist < d.ai.aggro && (dist < 4 || sim.map.grid.clear(a.x, a.z, t.x, t.z, 0.1))) { sim.wake(a); return; }
     if (d.ai.wander === false) return; if ((ai.wander -= dt) < 0) { ai.wander = sim.rng.range(2, 6); const g = sim.map.grid.nearest(ai.homeX + sim.rng.range(-3, 3), ai.homeZ + sim.rng.range(-3, 3), a.radius, 3); if (g) { ai.goalX = g.x; ai.goalZ = g.z; } }
@@ -34,13 +35,15 @@ export function tickAI(sim: Sim, a: Actor, dt: number): void {
   if (ai.mode === 'alert') { a.facing = turnTo(a.facing, dirOf(t.x - a.x, t.z - a.z), 8 * dt); if (ai.t > (ai.mem.react ?? 0.3)) { ai.mode = 'chase'; ai.t = 0; } return; }
   if (a.kind === 'monster' && dist > (d.ai.leash ?? 42) && !a.boss) { ai.mode = 'idle'; ai.homeX = a.x; ai.homeZ = a.z; return; }
   if (a.dash) return; if (a.action) { const m = a.action.def.moveSpeed; if (m && t) { const u = dirOf(t.x - a.x, t.z - a.z); a.wantX = dx(u) * speed * m; a.wantZ = dz(u) * speed * m; } return; }
-  if ((ai.think -= dt) <= 0) { ai.think = 0.1 + sim.rng.next() * 0.07; if (choose(sim, a, ai, t, dist)) return; }
-  const range = Math.max(...d.skills.map((s) => s.range[1]), 1.4); const go = (u: number, k: number, face: number) => { a.facing = turnTo(a.facing, face, 9 * dt); a.wantX = dx(u) * speed * k; a.wantZ = dz(u) * speed * k; }; const to = dirOf(t.x - a.x, t.z - a.z);
-  const b: BrainCtx = { sim, a, ai, t, dist, dt, range,
+  if ((ai.think -= dt) <= 0) { ai.think = 0.1 + sim.rng.next() * 0.07; if (a.boss || d.rest ? chooseBoss(sim, a, ai, t, dist) : choose(sim, a, ai, t, dist)) return; }
+  let range = 1.4, near = 99; for (const s of d.skills) { if (s.chainOnly) continue; range = Math.max(range, s.range[1]); near = Math.min(near, s.range[1]); } if (near > 90) near = range; const go = (u: number, k: number, face: number) => { a.facing = turnTo(a.facing, face, 9 * dt); a.wantX = dx(u) * speed * k; a.wantZ = dz(u) * speed * k; }; const to = dirOf(t.x - a.x, t.z - a.z);
+  const b: BrainCtx = { sim, a, ai, t, dist, dt, range, near,
     approach(k = 1) { let u = to; if (!sim.map.grid.clear(a.x, a.z, t!.x, t!.z, a.radius * 0.9)) { if (t!.kind === 'player' ? sim.flow.sample(a.x, a.z, F) : follow(sim, a, ai, t!, dt)) u = dirOf(F.x, F.z); } go(steer(sim, a, u), k, u); },
     retreat(k = 0.8) { let u = to + Math.PI; const g = sim.map.grid; if (g.dist(a.x + dx(u) * 1.5, a.z + dz(u) * 1.5) < a.radius) u += ai.side * 1.2; go(u, k, to); }, strafe(k = 0.45) { const u = to + ai.side * 1.45 + (dist > range * 1.1 ? -ai.side * 0.4 : 0); if (sim.map.grid.dist(a.x + dx(u) * 1.2, a.z + dz(u) * 1.2) < a.radius) ai.side *= -1; go(u, k, to); }, hold() { a.facing = turnTo(a.facing, to, 8 * dt); }, goto(x, z, k = 1) { const u = dirOf(x - a.x, z - a.z); if (hyp(x - a.x, z - a.z) > 0.4) go(steer(sim, a, u), k, u); else b.hold(); } };
   brain(d.ai.brain)(b);
 }
+/** 从潜伏中现身。 */
+export function reveal(sim: Sim, a: Actor, time: number): void { a.hidden = false; sim.scaleToHero(a); a.spawnT = time; a.ai!.mode = 'chase'; a.ai!.t = 0; sim.bus.emit('fx', { id: a.def?.ambush?.statue ? 'statue_wake' : 'emerge', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id, params: { def: a.defId } }); sim.wake(a); sim.bus.emit('actor:spawn', { actor: a.id, kind: a.kind, def: a.defId, tier: a.tier, x: a.x, z: a.z }); if (a.tier !== 'minion_of_gold') sim.bus.emit('actor:aggro', { actor: a.id, def: a.defId, tier: a.tier, pack: a.pack, x: a.x, z: a.z }); }
 function follow(sim: Sim, a: Actor, ai: AIState, t: Actor, dt: number): boolean { if ((ai.pathT -= dt) <= 0 || !ai.path?.length) { ai.pathT = 0.6; ai.path = sim.map.grid.findPath(a.x, a.z, t.x, t.z, a.radius, 4000); } const p = ai.path?.[0]; if (!p) return false; const L = hyp(p.x - a.x, p.z - a.z); if (L < 0.5) { ai.path!.shift(); } F.x = (p.x - a.x) / (L || 1); F.z = (p.z - a.z) / (L || 1); return true; }
 /** 前方被同伴堵住时向侧面绕，形成包围而不是排队。 */
 function steer(sim: Sim, a: Actor, u: number): number { const fx = a.x + dx(u) * (a.radius + 0.7), fz = a.z + dz(u) * (a.radius + 0.7); for (const o of sim.alliesIn(a, fx, fz, 0.6)) if (o !== a && !o.dead && hyp(o.vx, o.vz) < 1.2) return u + a.ai!.side * 0.95; return u; }
@@ -48,12 +51,12 @@ function pickTarget(sim: Sim, a: Actor): Actor | undefined { if (a.good) return 
 
 function choose(sim: Sim, a: Actor, ai: AIState, t: Actor, dist: number): boolean {
   const d = a.def!; const edge = dist - t.radius; let sum = 0; const ok: number[] = [];
-  for (let i = 0; i < d.skills.length; i++) { const s = d.skills[i]!; if (ai.cds[i]! > 0 || edge < s.range[0] || edge > s.range[1] || (a.silenced && s.token !== 'melee')) continue; if (s.phases && a.boss && !s.phases.includes(a.boss.phase)) continue; if (s.if && !testCond(sim, s.if, { src: a, skill: s.id, tags: [], x: a.x, z: a.z, dir: a.facing, aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 0, gain: 0, gained: { n: 0 } })) continue; if (s.range[1] > 4 && !sim.map.grid.clear(a.x, a.z, t.x, t.z, 0.1)) continue; ok.push(i); sum += s.weight ?? 1; }
+  for (let i = 0; i < d.skills.length; i++) { const s = d.skills[i]!; if (s.chainOnly || ai.cds[i]! > 0 || edge < s.range[0] || edge > s.range[1] || (a.silenced && s.token !== 'melee')) continue; if (s.phases && a.boss && !s.phases.includes(a.boss.phase)) continue; if (s.if && !testCond(sim, s.if, { src: a, skill: s.id, tags: [], x: a.x, z: a.z, dir: a.facing, aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 0, gain: 0, gained: { n: 0 } })) continue; if (s.range[1] > 4 && !sim.map.grid.clear(a.x, a.z, t.x, t.z, 0.1)) continue; ok.push(i); sum += s.weight ?? 1; }
   if (!ok.length) return false; let r = sim.rng.next() * sum, i = ok[0]!; for (const k of ok) { r -= d.skills[k]!.weight ?? 1; if (r < 0) { i = k; break; } } const s = d.skills[i]!; const to = dirOf(t.x - a.x, t.z - a.z);
   if (Math.abs(angDiff(a.facing, to)) > 1.2) { a.facing = turnTo(a.facing, to, 0.6); return false; } const token = s.token ?? (s.range[1] > 4 ? 'ranged' : 'melee'); if (a.kind === 'monster' && !sim.director.request(a, token)) return false;
   castMonster(sim, a, s, t); ai.cds[i] = s.cooldown * sim.rng.range(0.85, 1.2) / Math.max(0.5, a.stats.get('attackSpeed')); return true;
 }
 export function castMonster(sim: Sim, a: Actor, s: MonsterSkillDef, t: Actor | undefined): void {
-  const r = startAction(sim, a, s.action, { id: s.id, ms: s, aimX: t?.x ?? a.x + dx(a.facing), aimZ: t?.z ?? a.z + dz(a.facing), target: t }); const tok = s.token ?? (s.range[1] > 4 ? 'ranged' : 'melee'); r.token = tok === 'none' ? null : tok; r.ctx.dir = a.facing;
+  const r = startAction(sim, a, s.action, { id: s.id, ms: s, aimX: t?.x ?? a.x + dx(a.facing), aimZ: t?.z ?? a.z + dz(a.facing), target: t }); const tok = s.token ?? (s.range[1] > 4 ? 'ranged' : 'melee'); r.token = tok === 'none' ? null : tok; r.ctx.dir = a.facing; if (s.windup) runEffects(sim, s.windup, { ...r.ctx, x: a.x, z: a.z });
   if (s.telegraph) { const at = (s.action.timeline[0]?.at ?? 0) / r.rate; const g = s.telegraph; const aim = g.anchor === 'aim'; sim.addTelegraph({ shape: g.shape, x: aim ? r.aimX : a.x, z: aim ? r.aimZ : a.z, dir: a.facing, time: at, src: a, skill: s.id, lethal: g.lethal ?? false, follow: true, forward: g.forward ?? 0 }); }
 }

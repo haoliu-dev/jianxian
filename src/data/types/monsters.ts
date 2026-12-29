@@ -24,6 +24,14 @@ export interface MonsterSkillDef {
   lockBefore?: number;
   /** 瞄准提前量 0..1。 */
   lead?: number;
+  /** 动作一开始就执行的效果（预警圈、喊声、起手光）。 */
+  windup?: Effect[];
+  /** 连招：本招收势后立刻接下列之一（按顺序掷点，都不中则停）。 */
+  chain?: { to: string; chance?: number }[];
+  /** 只能由 chain 接出，不会被主动选中。 */
+  chainOnly?: boolean;
+  /** 压迫值，缺省 1；累计到 rest.heat 就喘息（Boss/小头目）。 */
+  heat?: number;
 }
 
 export interface MonsterAI {
@@ -60,12 +68,22 @@ export interface MonsterDef {
   deathStyle?: 'normal' | 'shatter' | 'burst' | 'ash';
   corpse?: boolean;                 // 是否留下可利用尸体，缺省 true
   /** 潜伏：玩家进入半径才现身。 */
-  ambush?: { radius: number; anim: 'spawn'; time: number };
+  ambush?: { radius: number; anim: 'spawn'; time: number; /** 潜伏时看得见：一尊石像，走近或挨打才醒 */ statue?: boolean };
   /** 正面减伤（盾）。 */
-  shield?: { arc: number; reduce: number };
+  shield?: { arc: number; reduce: number; /** 架势：格挡累计的打断值超过则破防 */ guard?: number };
+  /** 飞行高度(米)。 */
+  fly?: number;
   tint?: number; glow?: number;     // 占位体/染色
   lore?: string;                    // 图鉴
   dropMult?: number;
+  /** 小头目变体：base 为原怪 id。spawnMonster(base,{tier:'miniboss'}) 自动换成本定义，Actor.defId 仍记原怪。 */
+  base?: string;
+  /** 同一原怪有多个变体时，优先匹配所在区域。 */
+  area?: string;
+  title?: string;
+  /** Boss/小头目节奏：两招之间的间隔；压迫值累计满后喘息 time 秒（受伤 +25%）。 */
+  gap?: [number, number];
+  rest?: { heat: number; time: number };
 }
 
 export interface BossDef extends MonsterDef {
@@ -83,6 +101,10 @@ export interface BossDef extends MonsterDef {
   /** 专属竞技场机制：behaviors 注册的 id，每 tick 调用。 */
   arena?: string;
   music: string;
+  /** 场地半径：开战后以出生点为心封场。缺省 15。 */
+  arenaR?: number;
+  /** 开战多少秒后开始狂暴（每 10 秒叠一层），缺省 240。 */
+  enrage?: number;
   drops?: { legendary?: string[]; guaranteed?: number };
 }
 
@@ -107,4 +129,8 @@ export interface PackDef {
   /** formation: 阵型。 */
   formation?: 'cluster' | 'line' | 'ring' | 'front_back';
   elite?: boolean;                  // 可否升格精英
+  /** 所属区域（见 src/data/packs.ts）。 */
+  area?: string;
+  /** 伏击：全员潜伏，主角踏入半径才一起现身。 */
+  ambush?: number;
 }

@@ -72,6 +72,14 @@ export class Actor {
   flash = 0; flashCrit = false; spawnT = 0; hidden = false;
   onDeath: Effect[] | null = null; onExpire: { do: Effect[]; ctx: Ctx } | null = null;
   noLoot = false; talk = '';
+  /** 被招魂唤起过（不再留尸）与唤起者 */
+  revived = false; raisedBy: ActorId = 0;
+  /** 最近一次被哪个技能打中（无面者模仿用） */
+  lastSkill = '';
+  /** 格挡累计 */
+  guard = 0;
+  /** 可见的连线（增益/锁魂/火链），render 逐帧画；until 为 sim 时间 */
+  links: { to: Actor; kind: string; until: number }[] = [];
   constructor(readonly id: ActorId, readonly kind: ActorKind, readonly defId: string, readonly def: MonsterDef | null, public name: string, readonly good: boolean) {}
   get maxLife(): number { return this.stats.get('maxLife'); }
   get busy(): boolean { return this.action !== null || this.dash !== null; }

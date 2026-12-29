@@ -1,0 +1,30 @@
+import type { Brain } from '../index';
+import { dirOf, dx, dz, hyp } from '../../../core/math';
+import type { Actor } from '../../actor';
+import type { Sim } from '../../sim';
+import { melee } from './core';
+
+/** 同包同种、仍站着的伙伴，按 id 排（含自己） */
+function squad(sim: Sim, a: Actor): Actor[] { return sim.actors.filter((o) => !o.dead && !o.hidden && o.defId === a.defId && o.pack === a.pack && hyp(o.x - a.x, o.z - a.z) < 14); }
+export const brains: Record<string, Brain> = {
+  /** 盾阵：并排成墙、举盾缓步推进。两翼的人距离够近才算结阵；落单就没有阵。 */
+  phalanx(b) {
+    const { sim, a, t } = b; const l = squad(sim, a), n = l.length, i = l.indexOf(a), lead = l[0]!; if (n < 2 || a.status('guard_broken')) { if (b.dist > b.near * 0.8 + t.radius) b.approach(0.95); else b.hold(); return; }
+    // 阵心朝目标缓推；阵列垂直于「阵心→目标」
+    let cx = 0, cz = 0; for (const o of l) { cx += o.x / n; cz += o.z / n; } const u = dirOf(t.x - cx, t.z - cz), D = hyp(t.x - cx, t.z - cz); const row = Math.min(n, 5), r = Math.floor(i / row), c = i % row, m = Math.min(row, n - r * row); const side = (c - (m - 1) / 2) * 1.15; const go = Math.max(0, Math.min(2, D - b.near * 0.75 - r * 1.6)); const gx = cx + dx(u) * go - dx(u) * r * 1.5 + dz(u) * side, gz = cz + dz(u) * go - dz(u) * r * 1.5 - dx(u) * side;
+    if (hyp(gx - a.x, gz - a.z) > 0.35 && sim.map.grid.dist(gx, gz) > a.radius) { const w = dirOf(gx - a.x, gz - a.z), v = a.stats.get('moveSpeed') * (1 - a.slow); a.wantX = dx(w) * v; a.wantZ = dz(w) * v; } b.hold(); void lead;
+    if (l.some((o) => o !== a && hyp(o.x - a.x, o.z - a.z) < 1.9)) sim.addStatus(a, a, 'phalanx', 0.3);
+  },
+  /** 山贼：一伙里推个头目出来（更壮，头上有标识），其余跟着上 */
+  gang(b) {
+    const { sim, a, ai } = b; if (!ai.mem.led) { const l = squad(sim, a); for (const o of l) o.ai!.mem.led = 1; if (l.length >= 4 && !a.elite && !l.some((o) => o.elite || o.status('gang_leader'))) { const k = l[0]!; k.scale *= 1.16; k.height *= 1.16; k.stats.setBase('maxLife', k.maxLife * 2.2); k.life = k.maxLife; k.name = '山贼头目'; sim.addStatus(k, k, 'gang_leader'); } }
+    melee(b);
+  },
+  /** 纸人：先散成一圈围住，再轮番扑上来；身上着火就慌着往同伴那里跑，碰着的一起烧 */
+  swarm(b) {
+    const { a, ai, t, sim } = b; if (a.surface === 'paper' && a.status('burn')) { ai.mem.lit = (ai.mem.lit ?? 0) - b.dt; if (ai.mem.lit! < 0) { ai.mem.lit = 0.3; const src = sim.byId.get(a.status('burn')!.src) ?? sim.player; ai.mem.pu = sim.rng.range(0, 6.28); let near = 9; for (const o of sim.alliesIn(a, a.x, a.z, 7)) { if (o === a || o.dead || o.surface !== 'paper' || o.status('burn')) continue; const L = hyp(o.x - a.x, o.z - a.z); if (L < 2.1) sim.addStatus(src, o, 'burn', 3); else if (L < near) { near = L; ai.mem.pu = dirOf(o.x - a.x, o.z - a.z); } } } b.goto(a.x + dx(ai.mem.pu!) * 4, a.z + dz(ai.mem.pu!) * 4, 1.45); return; }
+    ai.mem.dive = (ai.mem.dive ?? b.sim.rng.range(0.5, 2.5)) - b.dt; if (b.dist > 6) { b.approach(1); return; }
+    if (ai.mem.dive! < 0) { if (b.dist > b.near * 0.7 + t.radius) b.approach(1.25); else b.hold(); if (ai.mem.dive! < -1.6) ai.mem.dive = b.sim.rng.range(1.2, 2.6); return; }
+    const w = (a.id * 2.399) % 6.283 + b.sim.time * 0.5; b.goto(t.x + dx(w) * 2.5, t.z + dz(w) * 2.5, 0.95);
+  },
+};

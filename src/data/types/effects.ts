@@ -60,6 +60,7 @@ export interface Cond {
   hits?: number;                                          // 本次施放已命中至少 N 次
   shielded?: boolean;                                     // 施法者有护盾
   minions?: number;                                       // 至少有 N 个召唤物
+  alliesNear?: { radius: number; count: number };         // 附近同伴数（不含自己）
 }
 
 interface Base {

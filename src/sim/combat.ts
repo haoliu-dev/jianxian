@@ -17,7 +17,7 @@ export function offense(a: Actor, skill: string, tags: readonly string[], el: El
 export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?: number; z?: number; dir?: number; melee?: boolean; mult?: number } = {}): number {
   const a = ctx.src; if (t.dead || t.good === a.good || t.hidden) return 0;
   const el = spec.element, w = spec.weight ?? 'medium', W = WEIGHT[w]; const F = a.kind === 'player' ? FEEL[sim.hero.cls] : FEEL.sword; const byPlayer = a.kind === 'player' || (a.good && a.owner !== 0);
-  if (t.invuln > 0 && !(spec.unavoidable && t.kind === 'player')) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: t.dash ? 'iframe' : 'immune' }); return 0; }
+  if ((t.invuln > 0 || t.flags.warded) && !(spec.unavoidable && t.kind === 'player')) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: t.dash ? 'iframe' : 'immune' }); return 0; }
   if (!spec.unavoidable && t.stats.get('dodgeChance') > 0 && sim.rng.chance(Math.min(0.6, t.stats.get('dodgeChance')))) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: 'dodge' }); return 0; }
   const as = a.stats, ts = t.stats;
   let dmg = offense(a, ctx.skill, ctx.tags, el) * spec.coef * ctx.mult * (opt.mult ?? 1);
@@ -33,7 +33,7 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   dmg *= sim.rng.range(0.92, 1.08);
   // 防御
   const dir = opt.dir ?? dirOf(t.x - (opt.x ?? a.x), t.z - (opt.z ?? a.z)); let blocked = false;
-  if (t.def?.shield && !t.stunned && t.staggerT <= 0 && Math.abs(angDiff(t.facing, dir + Math.PI)) < (t.def.shield.arc * Math.PI) / 360 && w !== 'massive') { dmg *= 1 - t.def.shield.reduce; blocked = true; }
+  if (t.def?.shield && !t.flags.noShield && !t.stunned && t.staggerT <= 0 && Math.abs(angDiff(t.facing, dir + Math.PI)) < (t.def.shield.arc * Math.PI) / 360 && w !== 'massive') { dmg *= 1 - (t.flags.phalanx ? 0.92 : t.def.shield.reduce); blocked = true; t.guard += W.stagger * (crit ? 1.4 : 1); if (t.guard >= (t.def.shield.guard ?? 60) * (t.elite ? 2.5 : 1)) { t.guard = 0; sim.bus.emit('shield:break', { target: t.id, x: t.x, z: t.z }); sim.cancelAction(t, true); t.staggerT = Math.max(t.staggerT, 0.7); sim.addStatus(t, t, 'guard_broken'); } }
   if (ts.get('blockChance') > 0 && sim.rng.chance(Math.min(0.75, ts.get('blockChance')))) { dmg = Math.max(dmg * 0.2, dmg - ts.get('blockAmount')); blocked = true; }
   dmg = mitigate(a, t, dmg, el, opt.melee ?? false);
   const src = { skill: ctx.skill, crit, element: el, weight: w, dir, x: opt.x ?? t.x, z: opt.z ?? t.z, dot: false, blocked, combo: ctx.gained.n, byPlayer, depth: ctx.depth };
@@ -76,7 +76,7 @@ export function damage(sim: Sim, a: Actor, t: Actor, amount: number, i: DmgInfo,
   let left = amount;
   if (t.shield > 0) { const s = Math.min(t.shield, left); t.shield -= s; left -= s; if (t.shield <= 0) { sim.bus.emit('shield:break', { target: t.id, x: t.x, z: t.z }); fire(sim, t, 'shieldBreak', { target: a, depth: i.depth }); } }
   const before = t.life; t.life -= left; if (!i.dot) { t.hurtT = 0; t.flash++; t.flashCrit = i.crit; }
-  if (t.kind === 'player' && t.life <= 0 && sim.cheatDeath(t)) t.life = 1;
+  t.lastSkill = i.skill; if (t.kind === 'player' && t.life <= 0 && sim.cheatDeath(t)) t.life = 1;
   // Boss 锁阶段血线
   if (t.boss) { const ph = t.boss.def.phases[t.boss.phase + 1]; if (ph && t.life < ph.at * t.maxLife) t.life = Math.max(1, ph.at * t.maxLife); }
   const killed = t.life <= 0;
@@ -94,7 +94,7 @@ export function push(t: Actor, ux: number, uz: number, dist: number): void {
 }
 export const KNOCK_K = 9;
 export function applyStagger(sim: Sim, t: Actor, amount: number, heavy: boolean): void {
-  if (t.kind === 'player' ? !heavy : t.boss) return; if (t.action?.def.poise && !heavy) return;
+  if (t.kind === 'player' ? !heavy : t.boss || t.tier === 'miniboss') return; if (t.action?.def.poise && !heavy) return;
   t.staggerAcc += amount; const poise = (t.def?.poise ?? 40) * TIER[t.tier].poise; if (t.staggerAcc < poise) return;
   t.staggerAcc = 0; const T = heavy ? 0.5 : 0.28; t.staggerT = Math.max(t.staggerT, t.kind === 'player' ? 0.3 : T); t.staggerHeavy = heavy;
   sim.cancelAction(t, true); sim.bus.emit('stagger', { actor: t.id, def: t.defId, x: t.x, z: t.z, heavy });

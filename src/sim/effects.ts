@@ -34,6 +34,7 @@ export function testCond(sim: Sim, c: Cond, x: Ctx, el?: Element): boolean {
   if (c.enemiesNear && sim.countEnemies(a, a.x, a.z, c.enemiesNear.radius) < c.enemiesNear.count) return false;
   if (c.hits !== undefined && x.gained.n < c.hits) return false; if (c.shielded !== undefined && a.shield > 0 !== c.shielded) return false;
   if (c.minions !== undefined && sim.minionsOf(a).length < c.minions) return false;
+  if (c.alliesNear && sim.alliesIn(a, a.x, a.z, c.alliesNear.radius).length - 1 < c.alliesNear.count) return false;
   return true;
 }
 const P = { x: 0, z: 0 };
@@ -102,7 +103,7 @@ const EXEC: Exec = {
     const ap = (t: Actor) => (e.remove ? sim.removeStatus(t, e.id) : sim.addStatus(c.src, t, e.id, e.duration, e.stacks ?? 1)); const p = anchorPos(c, e.anchor), x = p.x, z = p.z;
     if (e.to === 'self') ap(c.src); else if (e.to === 'target') { if (c.target) ap(c.target); } else if (e.to === 'enemies') sim.enemiesIn(c.src, x, z, e.radius ?? 5).forEach(ap); else if (e.to === 'allies') sim.alliesIn(c.src, x, z, e.radius ?? 8).forEach(ap); else sim.minionsOf(c.src).forEach(ap);
   },
-  knock(sim, e, c) { const p = anchorPos(c, e.anchor), x = p.x, z = p.z; for (const t of sim.enemiesIn(c.src, x, z, shapeReach(e.shape) + 1)) { if (!inShape(e.shape, x, z, c.dir, t.x, t.z, t.radius, c.size) || t.mass > 100) continue; const d = hyp(t.x - x, t.z - z) || 1; const k = (t.elite ? 0.4 : 1) / Math.max(0.5, t.mass); if (e.dir === 'toward') push(t, (x - t.x) / d, (z - t.z) / d, Math.min(d, e.dist) * k); else if (e.dir === 'away') push(t, (t.x - x) / d, (t.z - z) / d, e.dist * k); else push(t, dx(c.dir), dz(c.dir), e.dist * k); if (e.up && !t.elite) t.vy = Math.sqrt(44 * e.up); } },
+  knock(sim, e, c) { const p = anchorPos(c, e.anchor), x = p.x, z = p.z; for (const t of sim.enemiesIn(c.src, x, z, shapeReach(e.shape) + 1)) { if (!inShape(e.shape, x, z, c.dir, t.x, t.z, t.radius, c.size) || t.mass > 100 || (t.kind === 'player' && t.invuln > 0)) continue; const d = hyp(t.x - x, t.z - z) || 1; const k = (t.elite ? 0.4 : 1) / Math.max(0.5, t.mass); if (e.dir === 'toward') push(t, (x - t.x) / d, (z - t.z) / d, Math.min(d, e.dist) * k); else if (e.dir === 'away') push(t, (t.x - x) / d, (t.z - z) / d, e.dist * k); else push(t, dx(c.dir), dz(c.dir), e.dist * k); if (e.up && !t.elite) t.vy = Math.sqrt(44 * e.up); } },
   summon(sim, e, c) {
     const p = anchorPos(c, e.anchor), bx = p.x, bz = p.z; const own = sim.minionsOf(c.src).filter((m) => m.defId === e.unit);
     for (let i = 0; i < e.count; i++) { if (e.max && own.length >= e.max) { if (c.src.kind !== 'player') return; const o = own.shift(); if (o) sim.expire(o); } const a = (i / e.count) * 6.283 + c.dir, r = e.radius ?? 1.6; const g = sim.map.grid.nearest(bx + dx(a) * r, bz + dz(a) * r, 0.45, 5) ?? { x: bx, z: bz }; const m = sim.summon(c.src, e, g.x, g.z); if (e.onExpire) m.onExpire = { do: e.onExpire, ctx: c }; own.push(m); }
