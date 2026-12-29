@@ -88,6 +88,7 @@ export class Quests {
     const s = this.sim, st = r.step, lamp = !DB.npcs.has(st.target); const end = this.spotsFor(st.at, 1, r.quest.id + 'dst')[0]!; r.spots = [end];
     // 从同一 NPC 现处出发；否则从主路上离终点约 60 米处
     const old = s.actors.find((a) => a.kind === 'npc' && a.defId === st.target && !a.dead); let p: Pt | null = old ? { x: old.x, z: old.z } : null; if (old) this.w.removeNpc(old);
+    if (!lamp && old) { const sp = s.map.spine, a = this.alongSpine(old), b = this.alongSpine(end), k = sp[Math.round((a + b) / 2)]!; r.spots = [s.map.grid.nearest(k.x, k.z, 0.8, 8) ?? k]; }
     if (!p) { const sp = s.map.spine, e = this.alongSpine(end); let k = e, L = 0; const step = e > sp.length / 2 ? -1 : 1; while (k + step >= 0 && k + step < sp.length && L < 70) { L += hyp(sp[k]!.x - sp[k + step]!.x, sp[k]!.z - sp[k + step]!.z); k += step; } p = s.map.grid.nearest(sp[k]!.x, sp[k]!.z, 0.8, 8) ?? sp[k]!; }
     r.home = p; const n = DB.npcs.get(st.target); r.unit = spawnUnit(s, { id: st.target, name: n?.name ?? st.label ?? '', ...(n ? { model: n.model, ...(this.w.npcScale(st.target)) } : { radius: 0.3, height: 0.6 }), x: p.x, z: p.z, hits: 70, speed: 3.6 }); r.units.add(r.unit.id); if (lamp) { const o = this.object(r, p, '', 'follow', st.prop ?? 'river_lamp'); o.radius = 0; o.used = false; } r.on = false; r.waveT = 6; r.nav.path = null;
   }
@@ -145,19 +146,29 @@ export class Quests {
   private wave(r: Run, x: number, z: number, dt: number, cap = 26): void {
     const w = r.step.waves; if (!w || (r.waveT -= dt) > 0) return; r.waveT = w.every; const s = this.sim; if (s.enemiesIn(s.player, x, z, 20).length > cap) return; spawnWave(s, w.spawn, x, z);
   }
+  /** 守一处：清得快，下一波就来得快，时钟跟着拨快；越往后越多，末波带精英，清完提前收工。 */
+  private rush(r: Run, x: number, z: number, dt: number, cap = 26): void {
+    const w = r.step.waves, T = r.step.time!, s = this.sim; if (!w) return; const near = s.enemiesIn(s.player, x, z, 22).length, N = Math.max(3, Math.round((T - 4) / w.every)); r.waveT -= dt;
+    if (r.order >= N) { if (near === 0 && r.waveT < w.every - 1.5) r.t = T; return; }
+    if (near <= 2 && r.waveT > 0.9) { r.t += r.waveT - 0.9; r.waveT = 0.9; } r.t = Math.min(r.t, T - 0.5); if (r.waveT > 0) return; r.waveT = w.every; if (near > cap) return;
+    r.order++; spawnWave(s, w.spawn, x, z); if (r.order > 2) spawnWave(s, `any:${Math.min(8, r.order + 1)}`, x, z); if (r.order === N) spawnWave(s, 'blue:1', x, z);
+  }
   private one(r: Run, dt: number): void {
     const s = this.sim, st = r.step, P = s.player, q = r.quest; if (P.dead) return; const d = (p: Pt): number => hyp(p.x - P.x, p.z - P.z);
     switch (st.kind) {
       case 'survive':
         if (!r.on) { if ((r.t += dt) > 2.5) { r.on = true; r.t = 0; r.waveT = 0; this.emit(q, 'progress'); } return; }
-        r.t += dt; if (r.t < st.time! - 4) this.wave(r, P.x, P.z, dt, 34); if (r.t >= st.time!) this.progress(q); break;
+        r.t += dt; this.rush(r, P.x, P.z, dt, 34); if (r.t >= st.time!) this.progress(q); break;
       case 'defend': {
-        if (!r.on) return; r.t += dt; if (r.t < st.time! - 5) this.wave(r, r.home.x, r.home.z, dt); if (r.unit && !r.unit.dead && d(r.home) > 26) { r.miss += dt; if (r.miss > 8) { r.miss = 0; this.fail(r); return; } } else r.miss = 0; if (r.t >= st.time!) this.progress(q, st.count ?? 1); break;
+        if (!r.on) return; r.t += dt; this.rush(r, r.home.x, r.home.z, dt); if (r.unit && !r.unit.dead && d(r.home) > 26) { r.miss += dt; if (r.miss > 8) { r.miss = 0; this.fail(r); return; } } else r.miss = 0; if (r.t >= st.time!) this.progress(q, st.count ?? 1); break;
       }
       case 'escort': {
         const a = r.unit; if (!a || a.dead) return; const L = d(a); const o = r.objs[0]; if (o) { o.x = a.x; o.z = a.z; } const threat = s.enemiesIn(P, a.x, a.z, 4.5).length > 0;
         if (!r.on) { a.wantX = a.wantZ = 0; if (L < 7) { r.on = true; r.waveT = 5; this.emit(q, 'progress'); } return; }
-        if (a.hurtT > 5) a.life = Math.min(a.maxLife, a.life + a.maxLife * 0.05 * dt); if (L > 12) { a.wantX = a.wantZ = 0; return; } this.wave(r, a.x, a.z, dt, 18); const e = r.spots[0]!; if (walkTo(s, a, r.nav, e.x, e.z, threat ? 1.2 : a.stats.get('moveSpeed'), dt)) this.progress(q); break;
+        a.life = a.maxLife; const e = r.spots[0]!;
+        // 人跟着你走，你到她就到；灯自己漂，路上有怪会等你
+        if (a.defId !== 'river_lamp') { this.wave(r, a.x, a.z, dt, 18); if (L > 28) { const g = s.map.grid.nearest(P.x - dx(P.facing) * 3, P.z - dz(P.facing) * 3, 0.4, 5); if (g) a.teleport(g.x, g.z); r.nav.path = null; } if (L > 2.6) { if ((r.miss -= dt) <= 0) { r.miss = 0.3; r.nav.path = null; } walkTo(s, a, r.nav, P.x, P.z, L > 6 ? 7.5 : 5.6, dt); } else a.wantX = a.wantZ = 0; if (hyp(P.x - e.x, P.z - e.z) < 5 && L < 9) this.progress(q); break; }
+        if (L > 12) { a.wantX = a.wantZ = 0; return; } this.wave(r, a.x, a.z, dt, 18); if (walkTo(s, a, r.nav, e.x, e.z, threat ? 1.2 : a.stats.get('moveSpeed'), dt)) this.progress(q); break;
       }
       case 'chase': {
         const a = r.unit; if (!a || a.dead) return; if (!r.on) { a.wantX = a.wantZ = 0; if (d(a) < 11 || a.life < a.maxLife) { r.on = true; r.t = 0; r.flee = 3; } return; } r.t += dt; if (r.t > (st.time ?? 50)) { a.life = a.maxLife; const h = r.home; s.despawn(a); this.fail(r); void h; return; }
@@ -184,7 +195,7 @@ export class Quests {
     const s = this.sim, S = this.state(id), q = DB.quests.get(id); if (!S || S.done || !q || !s.map) return null; const st = q.steps[S.step]!, P = s.player, here = s.map.def.id, area = st.kind === 'reach' ? st.target : st.area ?? here;
     if (area !== here) { const o = this.w.exitTowards(area); return o ? { x: o.x, z: o.z, what: 'exit', id: o.id } : null; } const r = this.runs.get(id); const near = (l: { x: number; z: number; id: number }[]) => l.reduce<{ x: number; z: number; id: number } | null>((b, o) => (!b || hyp(o.x - P.x, o.z - P.z) < hyp(b.x - P.x, b.z - P.z) ? o : b), null);
     if (st.kind === 'talk' || st.kind === 'choice') { const o = s.objects.find((k) => k.kind === 'npc' && k.def === st.target); return o ? { x: o.x, z: o.z, what: 'talk', id: o.id } : null; } if (!r) return null;
-    if (st.kind === 'escort' && r.unit) return { x: r.unit.x, z: r.unit.z, what: 'stay', id: 0 }; if (st.kind === 'defend' && r.on) return { ...r.home, what: 'stay', id: 0 }; if (st.kind === 'survive') return { x: P.x, z: P.z, what: 'stay', id: 0 };
+    if (st.kind === 'escort' && r.unit && r.on && r.unit.defId !== 'river_lamp') return { ...r.spots[0]!, what: 'go', id: 0 }; if (st.kind === 'escort' && r.unit) return { x: r.unit.x, z: r.unit.z, what: 'stay', id: 0 }; if (st.kind === 'defend' && r.on) return { ...r.home, what: 'stay', id: 0 }; if (st.kind === 'survive') return { x: P.x, z: P.z, what: 'stay', id: 0 };
     if (st.kind === 'puzzle') { const o = r.objs.find((k) => k.data.endsWith(':' + st.order![S.progress])); return o ? { x: o.x, z: o.z, what: 'use', id: o.id } : null; }
     if (r.objs.length) { const o = near(r.objs.filter((k) => !k.used)); if (o) return { x: o.x, z: o.z, what: 'use', id: o.id }; }
     if (r.unit && !r.unit.dead) return { x: r.unit.x, z: r.unit.z, what: 'kill', id: r.unit.id }; if (st.kind === 'boss') { const m = s.map.marker('boss'); return m ? { x: m.x, z: m.z, what: 'kill', id: 0 } : null; }

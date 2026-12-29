@@ -7,7 +7,7 @@ export default defineContent({
       { kind: 'kill', target: 'any', area: 'qingming_road', count: 25, text: '打下山去' },
       { kind: 'track', target: 'lantern_drop', area: 'qingming_road', count: 3, at: 'path', label: '掉落的灯笼', prop: 'lantern', text: '循着路上掉落的灯笼找过去', onStart: { dialogue: 'q11_track' } },
       { kind: 'talk', target: 'xiaoman', area: 'qingming_road', at: 'landmark', dialogue: 'q11_man', text: '问问檐下等雨停的女孩' },
-      { kind: 'escort', target: 'xiaoman', area: 'qingming_road', at: 'end', text: '送小满到山口，别让水滴着她', waves: { spawn: 'bandit_blade:5,weasel_spirit:2', every: 18 }, fail: { text: '风一吹，满树的水珠都下来了。小满退回檐下等你。' }, onDone: { dialogue: 'q11_arrive' } },
+      { kind: 'escort', target: 'xiaoman', area: 'qingming_road', at: 'end', text: '带小满下山，她跟着你走', waves: { spawn: 'bandit_blade:5,weasel_spirit:2', every: 18 }, fail: { text: '风一吹，满树的水珠都下来了。小满退回檐下等你。' }, onDone: { dialogue: 'q11_arrive' } },
       { kind: 'kill', target: 'bandit_blade', area: 'qingming_road', count: 1, tier: 'miniboss', name: '大当家·过山响', voice: 'mb_bandit', at: 'end', text: '山口有人收过路钱', waves: { spawn: 'bandit_blade:6', every: 20 } },
       { kind: 'talk', target: 'hanshiqi', area: 'qixia_town', dialogue: 'q11_han', text: '到栖霞镇，向捕快韩十七报到' },
     ] },

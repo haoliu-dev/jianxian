@@ -1,4 +1,4 @@
-import type { AreaDef, DialogueDef, QuestDef } from '../../data/types';
+import type { AreaDef, CinematicDef, DialogueDef, QuestDef } from '../../data/types';
 import { DB, need } from '../../data/registry';
 import { dx, dz, hyp } from '../../core/math';
 import type { AreaMap, FlowField, Marker } from '../../world';
@@ -30,6 +30,8 @@ const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reas
 export class World extends BasicWorld {
   readonly q = new Quests(this); readonly ev = new Events(this); readonly rf = new Rift(this); fog!: Fog; traps: Trap[] = []; bossId = 0;
   private reach: { map: AreaMap; n: number; seen: Uint8Array } | null = null;
+  /** 旁白叠在能走能打的画面上，不黑屏。 */
+  narrate(c: CinematicDef): void { for (const l of c.lines) if (!l.cls || l.cls === this.sim.hero.cls) this.lines.push({ id: 'narrator', name: '', text: l.text, time: l.hold }); }
   /** 封着的门后头走不到：任务指引与补怪只认走得到的地方。 */
   reachable(x: number, z: number): boolean {
     if (!this.gates.length) return true; const s = this.sim, g = s.map.grid, R = 0.3; let c = this.reach;
@@ -153,6 +155,13 @@ export class World extends BasicWorld {
   // ═════ Sim 钩子 ═════
   onKill(a: Actor): void { this.rf.kill(a); this.q.kill(a); this.ev.kill(a); if (a.id === this.bossId && a.id) { this.rewardChest('boss', a.x, a.z); const s = this.sim, k = s.map.marker('boss')!, g = s.map.grid.nearest(k.x + 4, k.z + 2, 1, 6) ?? k; this.homeGate(g.x, g.z); } }
   /** 下一步在镇上：就地开门，免走回头路。 */
+  /** 没打架时站过的最后一处；撞上精英头目就记作还魂点，倒下后几步路便能再打。 */
+  private calm = { x: 0, z: 0 }; private foeMark = 0;
+  private rescue(): void {
+    const s = this.sim, P = s.player; if (P.dead || s.map.def.kind === 'town') return; if (s.combatT <= 0 || hyp(P.x - this.calm.x, P.z - this.calm.z) > 45) this.calm = { x: P.x, z: P.z };
+    for (const o of s.objects) { if (o.kind !== 'checkpoint' || hyp(o.x - P.x, o.z - P.z) > 4.5) continue; if (!o.used) s.interact(o.id); else s.checkpoint = { x: o.x, z: o.z + 1.5 }; }
+    const big = s.actors.find((a) => !a.dead && !a.good && (a.boss || a.elite) && a.id !== this.foeMark && a.ai?.mode !== 'idle' && hyp(a.x - P.x, a.z - P.z) < 18); if (big) { this.foeMark = big.id; s.checkpoint = { ...this.calm }; }
+  }
   homeGate(x: number, z: number): void { const s = this.sim, k = s.map.def.kind; if (k === 'town' || k === 'rift' || s.objects.some((o) => o.data === 'town' && !o.used)) return;
     // 别和宝箱叠在一处
     for (let i = 0; i < 12 && s.objects.some((o) => o.kind !== 'breakable' && hyp(o.x - x, o.z - z) < 3); i++) { const q = s.map.grid.nearest(x + Math.sin(i * 2.4) * (2 + i * 0.5), z + Math.cos(i * 2.4) * (2 + i * 0.5), 0.9, 3); if (q) { x = q.x; z = q.z; } }
@@ -163,7 +172,7 @@ export class World extends BasicWorld {
   }
   tick(dt: number): void {
     const s = this.sim, P = s.player; if (s.tick % 60 === 0) checkAchievements(s); if ((this.lineT -= dt) <= 0 && this.lines.length) { const l = this.lines.shift()!; const T = l.time ?? 1.5 + l.text.length * 0.1; this.lineT = T; s.bus.emit('voice', { ...l, text: l.text.replace(/^#/, ''), time: T }); }
-    if (s.debug.noSpawn || !this.fog) return; if (s.tick % 10 === 0) { this.fog.reveal(P.x, P.z); const w = s.map.marker('waypoint'); if (w && hyp(w.x - P.x, w.z - P.z) < 5) this.unlock(); }
+    if (s.debug.noSpawn || !this.fog) return; if (s.tick % 10 === 0) { this.rescue(); this.fog.reveal(P.x, P.z); const w = s.map.marker('waypoint'); if (w && hyp(w.x - P.x, w.z - P.z) < 5) this.unlock(); }
     if (this.chan) { const c = this.chan; if (P.dead || hyp(P.x - c.x, P.z - c.z) > 0.35 || P.action || P.dash || P.hurtT < dt * 2) { this.chan = null; s.bus.emit('portal', { phase: 'cancel', x: P.x, z: P.z }); } else if ((c.t += dt) >= CHANNEL) { this.chan = null; this.save.portal = { area: s.map.def.id, x: P.x, z: P.z }; s.bus.emit('portal', { phase: 'open', x: P.x, z: P.z }); this.go([...DB.areas.values()].find((a) => a.kind === 'town')!.id, 'portal'); } }
     this.q.tick(dt); this.ev.tick(dt); this.rf.tick(dt); this.stroll(dt); this.field.tick(); this.tickTraps(); this.barks(dt);
   }

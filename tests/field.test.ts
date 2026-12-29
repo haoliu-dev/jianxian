@@ -31,3 +31,13 @@ describe('封门', () => {
       const t = sim.world.q.target('m1_3'); expect(t, String(seed)).toBeTruthy(); const p = sim.map.grid.findPath(sim.player.x, sim.player.z, t!.x, t!.z, 0.3, 900000)!; const e = p[p.length - 1]!; expect(Math.hypot(e.x - t!.x, e.z - t!.z), String(seed)).toBeLessThan(2.5); }
   });
 });
+describe('评审 A：不空跑', () => {
+  it('引魂灯路过即亮，撞上精英先记还魂点', () => {
+    const sim = new Sim(new EventBus(), 7); sim.newHero('sword'); sim.enterArea('qingming_road', 7); sim.debug.god = true; const o = sim.objects.find((k) => k.kind === 'checkpoint')!; sim.actors = [sim.player]; sim.player.x = o.x + 3; sim.player.z = o.z; run(sim, 0.4); expect(o.used).toBe(true); expect(sim.checkpoint.x).toBeCloseTo(o.x, 1);
+    const p = sim.player, q = sim.map.grid.nearest(p.x + 30, p.z - 30, 1, 30)!; p.x = q.x; p.z = q.z; sim.combatT = 0; run(sim, 0.4); const e = sim.spawnMonster('bandit_blade', p.x + 4, p.z, { tier: 'blue' }); e.ai!.mode = 'chase' as never; run(sim, 0.6); expect(Math.hypot(sim.checkpoint.x - q.x, sim.checkpoint.z - q.z)).toBeLessThan(8);
+  });
+  it('守钟：清得快就收得早', () => {
+    const sim = new Sim(new EventBus(), 9); sim.newHero('sword'); sim.hero.quests = { m1_1: { step: 9, progress: 0, done: true }, m1_2: { step: 2, progress: 0, done: false } } as never; sim.enterArea('huangci_village', 9); sim.debug.god = true; const r = sim.world.q.runs.get('m1_2')!, o = r.objs[0]!; sim.player.x = o.x + 1.5; sim.player.z = o.z; sim.interact(o.id);
+    let t = 0, elite = 0; while (sim.hero.quests.m1_2!.step === 2 && t < 80) { run(sim, 0.5); t += 0.5; for (const a of sim.actors) if (a.kind === 'monster' && !a.dead && Math.hypot(a.x - o.x, a.z - o.z) < 24) { if (a.elite) elite++; a.life = 0.01; a.dead = true; a.deadT = 0; } } expect(t).toBeLessThan(30); expect(elite).toBeGreaterThan(0);
+  });
+});

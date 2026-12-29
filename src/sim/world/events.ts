@@ -33,10 +33,12 @@ const S: Record<string, Script> = {
   ev_thief: {
     auto: 9, setup(c) { const a = c.s.spawnMonster(monsterOf(c.str('model', 'paper_doll')), c.e.x, c.e.z, {}); a.name = '搬财小鬼'; c.s.toughen(a, c.n('life', 14)); a.stats.setBase('moveSpeed', c.n('speed', 6.4)); a.ai = null; a.scale *= 0.85; a.noLoot = true; c.e.unit = a; c.e.units.push(a.id); c.e.m.drop = 1; c.e.goal = c.e.def.time ?? 22; },
     tick(c, dt) { const a = c.e.unit!, P = c.s.player, s = c.s; c.e.x = a.x; c.e.z = a.z; c.e.prog = Math.floor(c.e.t); const k = a.life / a.maxLife; while (k < c.e.m.drop! - c.n('dropEvery', 0.08)) { c.e.m.drop! -= c.n('dropEvery', 0.08); for (let i = 0; i < 2; i++) spawnDrop(s, { kind: 'gold', amount: Math.round(goldDrop(s.hero.level) * s.rng.range(1.4, 2.4)), name: '灵石' }, a.x, a.z, i); }
-      if (c.e.t > c.n('portalAt', 22)) { s.bus.emit('fx', { id: 'summon_end', x: a.x, z: a.z, y: 0, dir: 0, scale: 1, actor: a.id }); s.despawn(a); return c.lose(); }
+      if (c.e.t > c.n('portalAt', 22)) { s.bus.emit('fx', { id: 'summon_end', x: a.x, z: a.z, y: 0, dir: 0, scale: 1, actor: a.id }); s.despawn(a); return c.lose(); } // 口袋越跑越沉，越跑越慢
       c.e.m.f = (c.e.m.f ?? 3) - dt; if (a.stunned || a.rooted || a.staggerT > 0) return; if (c.e.m.f < 0) { a.wantX = a.wantZ = 0; if (c.e.m.f < -0.8) { c.e.m.f = s.rng.range(2, 3.4); c.e.nav.path = null; } return; }
       if (!c.e.nav.path) { let b: { x: number; z: number } | null = null, bs = -1e9; for (let i = 0; i < 12; i++) { const u = dirOf(a.x - P.x, a.z - P.z) + s.rng.range(-1.6, 1.6), g = s.map.grid.nearest(a.x + dx(u) * 13, a.z + dz(u) * 13, 0.6, 4); if (!g) continue; const v = hyp(g.x - P.x, g.z - P.z); if (v > bs) { bs = v; b = g; } } c.e.nav.path = b ? s.map.grid.findPath(a.x, a.z, b.x, b.z, 0.4, 6000) : null; }
-      const p = c.e.nav.path?.at(-1); if (p && walkTo(s, a, c.e.nav, p.x, p.z, a.stats.get('moveSpeed') * (1 - a.slow), dt)) c.e.nav.path = null; },
+      const p = c.e.nav.path?.at(-1); if (p && walkTo(s, a, c.e.nav, p.x, p.z, a.stats.get('moveSpeed') * Math.max(0.55, 1 - c.e.t * 0.022) * (1 - a.slow), dt)) c.e.nav.path = null; },
+    // 没打死也不白追：打掉几成血，就撒几成钱
+    over(c, win) { const a = c.e.unit; if (win || !a) return; const k = 1 - Math.max(0, a.life) / a.maxLife, n = Math.round(14 * k); for (let i = 0; i < n; i++) spawnDrop(c.s, { kind: 'gold', amount: Math.round(goldDrop(c.s.hero.level) * 2), name: '灵石' }, a.x, a.z, i); if (n) c.s.bus.emit('notice', { text: `小鬼跑了，口袋漏下 ${Math.round(k * 100)}%`, tone: 'good' }); },
     kill(c, a) { if (a === c.e.unit) { for (let i = 0; i < 14; i++) spawnDrop(c.s, { kind: 'gold', amount: Math.round(goldDrop(c.s.hero.level) * 2), name: '灵石' }, a.x, a.z, i); c.s.count('thieves'); c.win(); } },
   },
 };
@@ -77,7 +79,8 @@ export class Events {
     for (const e of this.list) {
       if (e.state === 'over') continue; const d = hyp(e.x - P.x, e.z - P.z), X = S[e.def.script]!;
       if (e.state !== 'on') { if (e.state === 'wait' && d < 11) { e.state = 'offered'; this.line(e.def.lines?.offer); this.emit(e, 'offered'); } if (X.auto && d < X.auto && !this.current()) this.start(e); continue; }
-      e.t += dt; const p = e.prog, c = this.ctx(e), every = Number(e.def.params?.every ?? 0); if (every && (e.waveT -= dt) <= 0) { e.waveT = every; if (e.m.waves === undefined || e.m.done! < e.m.waves) { c.wave(); if (e.m.waves !== undefined) e.m.done!++; } }
+      e.t += dt; const p = e.prog, c = this.ctx(e), every = Number(e.def.params?.every ?? 0); if (every && (e.waveT -= dt) <= 0) { e.waveT = every; if (e.m.waves === undefined || e.m.done! < e.m.waves) { c.wave(); if (e.m.waves !== undefined) e.m.done!++; } } // 清得快就来得快
+      if (every && e.waveT > 0.9 && e.waveT < every - 1 && s.enemiesIn(P, e.x, e.z, 18).length <= 1) { if (e.def.script === 'ev_defend') e.t += e.waveT - 0.9; e.waveT = 0.9; }
       X.tick?.(c, dt); if ((e.state as string) === 'on') { if (e.prog !== p) this.emit(e, 'progress'); if (hyp(e.x - P.x, e.z - P.z) > 45) this.end(e, false); }
     }
   }

@@ -36,7 +36,7 @@ export function dressValley(map: AreaMap, main: PathPoint[], clear: PathPoint[],
   // 补空坡：八米内没有立着的东西就种一丛花树
   const solid = map.props.filter((p) => need(DB.props, p.def).radius * p.scale > 0.35 || need(DB.props, p.def).tall).map((p) => ({ x: p.x, z: p.z })); const BLOOM = ['vale_maple', 'vale_ginkgo_b', 'vale_maple', 'vale_ginkgo'];
   for (let z = -map.depth / 2 + 8; z < map.depth / 2 - 8; z += 3.5) for (let x = -map.width / 2 + 8; x < map.width / 2 - 8; x += 3.5) {
-    const X = x + rng.range(-1.4, 1.4), Z = z + rng.range(-1.4, 1.4), d = g.dist(X, Z); if (d < -5 || (d > -0.6 && d < 1.7) || map.paintAt(X, Z, 0) > 0.3 || map.paintAt(X, Z, 1) > 0.2 || wet(map, X, Z, 1.4) || map.markers.some((m) => hyp(m.x - X, m.z - Z) < 4.6) || [3, 5].some((k) => map.paintAt(X, Z - k, 0) > 0.4) || solid.some((o) => hyp(o.x - X, o.z - Z) < 5.4) || map.decks.some((o) => hyp(o.x - X, o.z - Z) < 5)) continue;
+    const X = x + rng.range(-1.4, 1.4), Z = z + rng.range(-1.4, 1.4), d = g.dist(X, Z); if (d < -5 || (d > -0.6 && d < 1.7) || map.paintAt(X, Z, 0) > 0.3 || map.paintAt(X, Z, 1) > 0.2 || wet(map, X, Z, 1.4) || map.markers.some((m) => hyp(m.x - X, m.z - Z) < 4.6) || [3, 5, 7].some((k) => map.paintAt(X, Z - k, 0) > 0.4) || solid.some((o) => hyp(o.x - X, o.z - Z) < 5.4) || map.decks.some((o) => hyp(o.x - X, o.z - Z) < 5)) continue;
     addProp(map, rng.pick(BLOOM), X, Z, rng.next() * 6.28, rng.range(0.78, 1)); solid.push({ x: X, z: Z }); for (let i = 0; i < 7; i++) { const a = rng.next() * 6.28, q = rng.range(0.9, 2.8), u = X + Math.sin(a) * q, w = Z + Math.cos(a) * q; if (map.paintAt(u, w, 0) < 0.3 && !wet(map, u, w, 0.2)) addProp(map, rng.chance(0.65) ? 'vale_flowers' : i ? 'vale_grass' : 'vale_bush', u, w, rng.next() * 6.28, rng.range(0.8, 1.6)); }
   }
   // 云海奇峰：峰顶压在路面以下，不挡镜头
@@ -56,7 +56,7 @@ function dressPath(map: AreaMap, line: PathPoint[], main: PathPoint[], rng: Rng)
     const at = (o: number): [number, number] => [p.x + nx * (p.w * 0.55 + o), p.z + nz * (p.w * 0.55 + o)]; n++;
     if (line === main && n % 7 === 3 && Math.abs(nz) > 0.45) { let ok = 0; for (let j = 0; j < 3; j++) for (let k = -1; k <= 1; k++) if (put('vale_tea_row', p.x + nx * 3 + k * 3.05, p.z + nz * (p.w * 0.55 + 1.6) + Math.sign(nz) * j * 1.7, 0.41, 1, 0)) ok++; if (ok > 2) continue; }
     if (n % 5 === 1) { const [x, z] = at(rng.range(1.6, 3)); if (put('vale_rock', x, z, 0.9, rng.range(0.55, 0.95))) { put('vale_bush', x + rng.range(-1.8, 1.8), z + 1.3, 0.5, rng.range(0.8, 1.1)); soft(x, z, 9); continue; } }
-    const far = nz > 0.35 ? 3 : 0.9; for (let o = far; o < far + 6; o += 0.6) { const [x, z] = at(o); if (!put(TREES[n % TREES.length]!, x, z, 1.5, rng.range(0.82, 1.05))) continue; if (rng.chance(0.6)) put('vale_bush', x + rng.range(-2.2, 2.2), z + rng.range(0.8, 1.8), 0.5, rng.range(0.7, 1)); soft(x, z, 9); break; }
+    if (nz > 0.35 && rng.chance(0.45)) { const [x, z] = at(1.4); if (put('vale_bush', x, z, 0.5, rng.range(0.8, 1.1))) soft(x, z, 11); continue; } const far = nz > 0.35 ? 5 : 0.9; for (let o = far; o < far + 6; o += 0.6) { const [x, z] = at(o); if (!put(TREES[n % TREES.length]!, x, z, 1.5, rng.range(0.82, 1.05))) continue; if (rng.chance(0.6)) put('vale_bush', x + rng.range(-2.2, 2.2), z + rng.range(0.8, 1.8), 0.5, rng.range(0.7, 1)); soft(x, z, 9); break; }
   }
 }
 
