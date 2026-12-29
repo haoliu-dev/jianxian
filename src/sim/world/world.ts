@@ -1,6 +1,7 @@
 import type { AreaDef, CinematicDef, DialogueDef, QuestDef } from '../../data/types';
 import { DB, need } from '../../data/registry';
 import { dx, dz, hyp } from '../../core/math';
+import type { EventMap } from '../../core/events';
 import type { AreaMap, FlowField, Marker } from '../../world';
 import type { Actor } from '../actor';
 import type { Drop } from '../loot';
@@ -23,7 +24,7 @@ export interface Trap { x: number; z: number; dir: number; kind: 'spikes' | 'fir
 interface Gate { obj: WorldObject; undo: Map<number, number>; quest: string; step: number }
 /** 离开一区后短时保留现场：回城卖货再回来，怪、箱、掉落照旧。 */
 interface Instance { id: string; seed: number; map: AreaMap; flow: FlowField; actors: Actor[]; objects: WorldObject[]; drops: Drop[]; runs: Map<string, Run>; events: Ev[]; gates: Gate[]; traps: Trap[]; boss: number; at: number }
-const KEEP = 3, KEEP_SEC = 900, CHANNEL = 2.2;
+const KEEP = 3, KEEP_SEC = 900, CHANNEL = 2.2, RECALL_WAIT = 1.5;
 const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason }), OK = { ok: true } as const;
 
 /** 剧情/任务/事件/传送的运行时。规则见 docs/STORY.md §6，UI 契约见 world_api.ts。 */
@@ -38,7 +39,7 @@ export class World extends BasicWorld {
     if (!c || c.map !== s.map || c.n !== this.gates.length) { c = this.reach = { map: s.map, n: this.gates.length, seen: new Uint8Array(g.cols * g.rows) }; const q = g.nearest(s.player.x, s.player.z, R); if (!q) return true; const st = [g.cz(q.z) * g.cols + g.cx(q.x)]; c.seen[st[0]!] = 1; while (st.length) { const k = st.pop()!; for (const d of [1, -1, g.cols, -g.cols]) { const n = k + d; if (n < 0 || n >= c.seen.length || c.seen[n] || g.sdf[n]! < R) continue; c.seen[n] = 1; st.push(n); } } }
     const q = g.nearest(x, z, R); return !q || !!c.seen[g.cz(q.z) * g.cols + g.cx(q.x)];
   }
-  private insts: Instance[] = []; private gates: Gate[] = []; private lines: { id: string; name: string; text: string; time?: number }[] = []; private lineT = 0; private chan: { t: number; x: number; z: number } | null = null; private root = ''; private next = ''; private barkT = 4; private trapSrc: Actor | null = null;
+  private insts: Instance[] = []; private gates: Gate[] = []; private lines: { id: string; name: string; text: string; time?: number }[] = []; private lineT = 0; /** wait>0：回城已记住，等收招站稳 */ private chan: { t: number; x: number; z: number; wait: number } | null = null; private root = ''; private next = ''; private barkT = 4; private trapSrc: Actor | null = null;
   /** 当前正在播的字幕对白之外，正等 UI 处理的对白 id（无头 bot 读它）。 */
   asking: string | null = null;
   constructor(override readonly sim: Sim) { super(sim); this.field = new Field(sim); }
@@ -117,10 +118,19 @@ export class World extends BasicWorld {
   override travel(area: string): Result { const w = this.waypoints().find((x) => x.area === area); if (!w?.unlocked) return no('此处尚未踏足'); if (w.current) return no('你就在这里'); if (this.sim.combatT > 0 || this.sim.player.dead) return no('敌人在侧，不能传送'); this.go(area, 'waypoint'); return OK; }
   override recall(): Result {
     const s = this.sim, town = [...DB.areas.values()].find((a) => a.kind === 'town'); if (!town) return no('回镇的路还没有通'); if (s.player.dead) return no('先活过来'); if (s.map.def.id === town.id) { if (!this.save.portal) return no('没有可回的地方'); this.go(this.save.portal.area, 'return'); return OK; }
-    if (!s.hero.seen['area:' + town.id]) return no('还不认得回镇的路'); if (this.chan) return no('正在画符'); this.chan = { t: 0, x: s.player.x, z: s.player.z }; s.control.reset(); s.bus.emit('portal', { phase: 'channel', x: s.player.x, z: s.player.z }); return OK;
+    if (!s.hero.seen['area:' + town.id]) return no('还不认得回镇的路'); if (this.chan) return no('正在画符'); const P = s.player; s.control.reset(); if (this.steady()) this.channel(); else { this.chan = { t: 0, x: P.x, z: P.z, wait: RECALL_WAIT }; s.bus.emit('portal', { phase: 'wait', x: P.x, z: P.z }); } return OK;
+  }
+  private steady(): boolean { const P = this.sim.player; return !P.action && !P.dash && P.hitstop <= 0 && P.staggerT <= 0 && hyp(P.wantX, P.wantZ) < 0.1; }
+  private channel(): void { const P = this.sim.player; this.chan = { t: 0, x: P.x, z: P.z, wait: 0 }; this.sim.bus.emit('portal', { phase: 'channel', x: P.x, z: P.z }); }
+  private tickRecall(c: NonNullable<World['chan']>, dt: number): void {
+    const s = this.sim, P = s.player, stop = (reason: NonNullable<EventMap['portal']['reason']>): void => { this.chan = null; s.bus.emit('portal', { phase: 'cancel', x: P.x, z: P.z, reason }); };
+    if (P.dead) return stop('dead');
+    if (c.wait > 0) { if (this.steady()) this.channel(); else if ((c.wait -= dt) <= 0) stop('busy'); return; }
+    if (P.action || P.dash) return stop('cast'); if (P.hurtT < dt * 2) return stop('hurt'); if (hyp(P.x - c.x, P.z - c.z) > 0.35) return stop('move');
+    if ((c.t += dt) >= CHANNEL) { this.chan = null; this.save.portal = { area: s.map.def.id, x: P.x, z: P.z }; s.bus.emit('portal', { phase: 'open', x: P.x, z: P.z }); this.go([...DB.areas.values()].find((a) => a.kind === 'town')!.id, 'portal'); }
   }
   /** 回城符引导进度 0..1，未引导为 null。 */
-  get channeling(): number | null { return this.chan ? Math.min(1, this.chan.t / CHANNEL) : null; }
+  get channeling(): number | null { return this.chan && this.chan.wait <= 0 ? Math.min(1, this.chan.t / CHANNEL) : null; }
   /** 沿出口图走向目标区的第一扇门。 */
   exitTowards(area: string): WorldObject | null {
     const s = this.sim, here = s.map.def.id, P0 = this.save.portal, short = DB.areas.get(area)?.kind === 'town' ? 'town' : s.map.def.kind === 'town' && P0 && (P0.area === area || DB.areas.get(P0.area)?.exits.some((e) => e.to === area)) ? 'return' : '', gate = short && s.objects.find((o) => o.data === short && !o.used); if (gate) return gate; const open = (e: AreaDef['exits'][number]): boolean => !e.needQuest || this.q.done(e.needQuest); const prev = new Map<string, string>([[here, '']]), Q = [here]; while (Q.length) { const c = Q.shift()!; if (c === area) break; for (const e of DB.areas.get(c)?.exits ?? []) if (open(e) && !prev.has(e.to)) { prev.set(e.to, c); Q.push(e.to); } }
@@ -173,7 +183,7 @@ export class World extends BasicWorld {
   tick(dt: number): void {
     const s = this.sim, P = s.player; if (s.tick % 60 === 0) checkAchievements(s); if ((this.lineT -= dt) <= 0 && this.lines.length) { const l = this.lines.shift()!; const T = l.time ?? 1.5 + l.text.length * 0.1; this.lineT = T; s.bus.emit('voice', { ...l, text: l.text.replace(/^#/, ''), time: T }); }
     if (s.debug.noSpawn || !this.fog) return; if (s.tick % 10 === 0) { this.rescue(); this.fog.reveal(P.x, P.z); const w = s.map.marker('waypoint'); if (w && hyp(w.x - P.x, w.z - P.z) < 5) this.unlock(); }
-    if (this.chan) { const c = this.chan; if (P.dead || hyp(P.x - c.x, P.z - c.z) > 0.35 || P.action || P.dash || P.hurtT < dt * 2) { this.chan = null; s.bus.emit('portal', { phase: 'cancel', x: P.x, z: P.z }); } else if ((c.t += dt) >= CHANNEL) { this.chan = null; this.save.portal = { area: s.map.def.id, x: P.x, z: P.z }; s.bus.emit('portal', { phase: 'open', x: P.x, z: P.z }); this.go([...DB.areas.values()].find((a) => a.kind === 'town')!.id, 'portal'); } }
+    if (this.chan) this.tickRecall(this.chan, dt);
     this.q.tick(dt); this.ev.tick(dt); this.rf.tick(dt); this.stroll(dt); this.field.tick(); this.tickTraps(); this.barks(dt);
   }
   private barks(dt: number): void { if ((this.barkT -= dt) > 0) return; this.barkT = 1; const s = this.sim, P = s.player; for (const o of s.objects) { if (o.kind !== 'npc' || hyp(o.x - P.x, o.z - P.z) > 7) continue; const n = DB.npcs.get(o.def)!, l = n.barksByAct?.[this.act()] ?? n.barks; if (!l?.length) continue; this.barkT = s.rng.range(9, 16); s.bus.emit('bark', { x: o.x, z: o.z, text: s.rng.pick(l) }); return; } }

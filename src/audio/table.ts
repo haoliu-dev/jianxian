@@ -336,7 +336,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'boss:start': (e) => ['boss_start', { id: voiceOf(e.def) + '_aggro', delay: 1.1 }],
   'boss:phase': (e) => ['boss_phase', { id: voiceOf(e.def) + '_aggro', delay: 0.6 }],
   'boss:end': (e) => (e.victory ? ['boss_end', { id: voiceOf(e.def) + '_death', delay: 0.05 }] : null),
-  'portal': (e) => ({ channel: 'portal_channel', open: 'portal_open', cancel: 'portal_cancel', arrive: 'portal_arrive' })[e.phase],
+  'portal': (e) => ({ wait: null, channel: 'portal_channel', open: 'portal_open', cancel: 'portal_cancel', arrive: 'portal_arrive' })[e.phase],
   'thunder': (e, c) => (c.trial
     ? [e.delay > 0.5 && at('trib_warn', e, 0.9), { ...at('trib_strike', e), delay: Math.max(0, e.delay) }]
     : { id: e.intensity > 0.6 ? 'thunder_near' : 'thunder_far', gain: 0.5 + e.intensity * 0.5, delay: Math.max(0, e.delay) + (1 - e.intensity) * 1.2 }),

@@ -112,7 +112,8 @@ export interface EventMap {
   'boss:start': { actor: ActorId; def: string; name: string; title: string };
   'boss:phase': { actor: ActorId; def: string; phase: number };
   'boss:end': { def: string; victory: boolean };
-  'portal': { phase: 'channel' | 'open' | 'cancel' | 'arrive'; x: number; z: number };
+  /** 回城符。wait=按下时还在出招/走动，先记住；channel=站稳开始引导；cancel 必带 reason：busy=等了 1.5 秒没等到空档，其余为引导中被打断 */
+  'portal': { phase: 'wait' | 'channel' | 'open' | 'cancel' | 'arrive'; x: number; z: number; reason?: 'busy' | 'cast' | 'move' | 'hurt' | 'dead' };
   'thunder': { x: number; z: number; delay: number; intensity: number };
   /** 音乐：track = 区域曲目 id；intensity 0 探索..1 激战；mode boss 时播 boss 曲。 */
   'music:state': { track: string; ambience: string; mode: 'title' | 'explore' | 'combat' | 'boss' | 'trial' | 'silence'; intensity: number };
