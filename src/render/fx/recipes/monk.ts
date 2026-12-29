@@ -25,9 +25,9 @@ function palm(f: Fx, e: FxEvent, c: number, c2: number, stone: number, bright: n
 }
 /** 伏魔震主招 */
 function quake(f: Fx, e: FxEvent, c: number, c2: number, k: number): void {
-  const L = e.scale, [x, z] = at(e, L * 0.4), y = f.groundY(e.x, e.z); f.shader('beam', { x: e.x, y: 0.35, z: e.z, dir: e.dir, scale: L * 1.08, life: 0.5, color: c, color2: c2, params: [1.1 * k, 0, 0, 0], bright: 0.95 * k }); rift(f, e, L, 1.25, c, 2.2 * k); heave(f, e, L, 1.1, 0x4a4034, c2, Math.round(4 * k));
-  for (let i = 1; i <= 4; i++) { const [px, pz] = at(e, (i / 4.4) * L); f.shader('column', { x: px, z: pz, scale: 0.55, life: 0.4 + i * 0.07, color: c, color2: c2, bright: 1.1, params: [1.7 + i * 0.25, 0.35, 0, 0] }); }
-  dust(f, e.x, y, e.z, 10, 1.6); f.light(x, y + 1.2, z, c, 60 * k, 10, 0.26);
+  const L = e.scale, [x, z] = at(e, L * 0.4), y = f.groundY(e.x, e.z); f.shader('beam', { x: e.x, y: 0.35, z: e.z, dir: e.dir, scale: L * 1.08, life: 0.5, color: c, color2: c2, params: [1.1 * k, 0, 0, 0], bright: 0.7 * k }); rift(f, e, L, 1.25, c, 2.2 * k); heave(f, e, L, 1.1, 0x4a4034, c2, Math.round(4 * k));
+  for (let i = 1; i <= 4; i++) { const [px, pz] = at(e, (i / 4.4) * L); f.shader('column', { x: px, z: pz, scale: 0.55, life: 0.4 + i * 0.07, color: c, color2: c, bright: 0.6, params: [1.7 + i * 0.25, 0.35, 0, 0] }); }
+  dust(f, e.x, y, e.z, 10, 1.6); f.light(x, y + 1.2, z, c, 32 * k, 9, 0.22);
 }
 /** 横扫：整圈棍风 */
 function sweep(f: Fx, e: FxEvent, c: number, c2: number, ground: number, life: number, k: number): void {

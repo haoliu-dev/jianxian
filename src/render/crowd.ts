@@ -45,10 +45,10 @@ export class Crowd {
     rigid.forEach((r, i) => add(r, (g) => { const c = g.attributes.position!.count, si = new Uint16Array(c * 4), sw = new Float32Array(c * 4); for (let k = 0; k < c; k++) { si[k * 4] = rid[i]!; sw[k * 4] = 1; } g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }));
   }
   private patch(src: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
-    const m = src.clone(), toon = this.toon; m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uBones: { value: this.boneTex }, uNoise: U.uNoise, uRim: U.uRim, uSun: SUN }); if (toon) s.fragmentShader = toonify(s.fragmentShader); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <skinnormal_vertex>', 'mat4 cp = crowdPose(); objectNormal = mat3(cp) * objectNormal;\n#ifdef USE_TANGENT\nobjectTangent = mat3(cp) * objectTangent;\n#endif').replace('#include <skinning_vertex>', 'vLocal = transformed; transformed = (cp * vec4(transformed, 1.)).xyz; vFx = iFx; vTint = vec4(iTint.rgb, mod(iTint.a, 2.));');
+    const m = src.clone(), toon = this.toon, basic = !!(src as unknown as THREE.MeshBasicMaterial).isMeshBasicMaterial; m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { uBones: { value: this.boneTex }, uNoise: U.uNoise, uRim: U.uRim, uSun: SUN }); if (toon) s.fragmentShader = toonify(s.fragmentShader); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <skinnormal_vertex>', 'mat4 cp = crowdPose(); objectNormal = mat3(cp) * objectNormal;\n#ifdef USE_TANGENT\nobjectTangent = mat3(cp) * objectTangent;\n#endif').replace('#include <skinning_vertex>', 'vLocal = transformed; transformed = (' + (basic ? 'crowdPose()' : 'cp') + ' * vec4(transformed, 1.)).xyz; vFx = iFx; vTint = vec4(iTint.rgb, mod(iTint.a, 2.));');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FX_FRAG_HEAD).replace('#include <map_fragment>', DISSOLVE + '\n#include <map_fragment>').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + FX_FRAG);
-    }; m.customProgramCacheKey = () => 'crowd' + toon; return m;
+    }; m.customProgramCacheKey = () => 'crowd' + toon + basic; return m;
   }
   /** 描边：背面外扩。被指向的实例(iTint.a ≥ 2)画亮橙粗线；半卡通模型其余实例画墨色细轮廓。 */
   private outline(): THREE.ShaderMaterial {
