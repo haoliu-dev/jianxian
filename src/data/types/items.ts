@@ -39,6 +39,8 @@ export interface AffixDef {
 export interface LegendaryDef {
   id: string; name: string; base: string;   // ItemBaseDef id
   cls?: ClassId;
+  /** 对这些门派没有意义，不会掉给他们。 */
+  notFor?: ClassId[];
   lore?: string;
   /** 机制数值 roll。 */
   roll?: { min: number; max: number; step?: number; pct?: boolean };
@@ -89,5 +91,7 @@ export interface ItemInstance {
   set?: string; setPiece?: string;
   sockets?: (GemInstance | null)[];
   isNew?: boolean; locked?: boolean;
+  /** 洗炼：已付费待选的候选词缀(进存档，防止读档重掷)；reforges 累计次数(抬价)。 */
+  reforge?: { index: number; options: RolledAffix[] }; reforges?: number;
 }
 export interface GemInstance { gem: string; tier: number; legendary?: boolean }

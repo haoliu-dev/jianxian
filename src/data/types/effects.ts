@@ -47,6 +47,7 @@ export interface Cond {
   lifeBelow?: number; lifeAbove?: number;                 // 施法者气血比例
   targetLifeBelow?: number; targetLifeAbove?: number;
   resourceAtLeast?: number;                               // 资源比例 0..1
+  resourceBelow?: number;
   crit?: boolean; killed?: boolean;                       // 触发语境
   skill?: string | string[]; tag?: SkillTag;              // 触发它的技能
   distAbove?: number; distBelow?: number;

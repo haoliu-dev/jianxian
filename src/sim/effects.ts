@@ -26,6 +26,7 @@ export function testCond(sim: Sim, c: Cond, x: Ctx, el?: Element): boolean {
   if (c.lifeBelow !== undefined && lr >= c.lifeBelow) return false; if (c.lifeAbove !== undefined && lr <= c.lifeAbove) return false;
   if (c.targetLifeBelow !== undefined && !(t && t.life / t.maxLife < c.targetLifeBelow)) return false; if (c.targetLifeAbove !== undefined && !(t && t.life / t.maxLife > c.targetLifeAbove)) return false;
   if (c.resourceAtLeast !== undefined && a.resource < c.resourceAtLeast * a.stats.get('maxResource') - 0.01) return false;
+  if (c.resourceBelow !== undefined && a.resource >= c.resourceBelow * a.stats.get('maxResource')) return false;
   if (c.crit !== undefined && !!x.crit !== c.crit) return false; if (c.killed !== undefined && !!x.killed !== c.killed) return false;
   if (c.skill && !(Array.isArray(c.skill) ? c.skill.includes(x.skill) : c.skill === x.skill)) return false; if (c.tag && !x.tags.includes(c.tag)) return false;
   if (c.element && el !== c.element) return false;

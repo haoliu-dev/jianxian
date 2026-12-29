@@ -3,11 +3,14 @@ import type { Actor, Ctx } from './actor';
 import type { Sim } from './sim';
 import { runEffects, testCond } from './effects';
 
+/** 角色身上「修改技能」的能力版本号；hero.skillDef 据此重算缓存（变身/状态也能改技能）。 */
+export const skillVer = new WeakMap<Actor, number>();
+const bump = (a: Actor, p: PowerDef | undefined): void => { if (p?.skills) skillVer.set(a, (skillVer.get(a) ?? 0) + 1); };
 /** 给角色挂/卸一个长期能力。key 唯一；n 为层数。 */
 export function setPower(a: Actor, key: string, power: PowerDef, n = 1): void {
-  a.powers.set(key, { power, n }); if (power.mods) a.stats.set(key, power.mods, n); rebuild(a);
+  bump(a, power); a.powers.set(key, { power, n }); if (power.mods) a.stats.set(key, power.mods, n); rebuild(a);
 }
-export function removePower(a: Actor, key: string): void { if (a.powers.delete(key)) { a.stats.remove(key); a.stats.remove('dyn:' + key); rebuild(a); } }
+export function removePower(a: Actor, key: string): void { bump(a, a.powers.get(key)?.power); if (a.powers.delete(key)) { a.stats.remove(key); a.stats.remove('dyn:' + key); rebuild(a); } }
 export function removePowers(a: Actor, prefix: string): void { for (const k of [...a.powers.keys()]) if (k.startsWith(prefix)) { a.powers.delete(k); a.stats.remove(k); a.stats.remove('dyn:' + k); } rebuild(a); }
 function rebuild(a: Actor): void {
   const old = a.triggers; a.triggers = []; a.flags = {}; a.auras = []; a.hasDynamic = false;

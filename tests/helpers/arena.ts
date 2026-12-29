@@ -17,10 +17,12 @@ export class Arena {
   readonly bus = new EventBus(); readonly sim: Sim; hits: Hit[] = []; heals: EventMap['heal'][] = []; ox = 0; oz = 0;
   constructor(readonly cls: ClassId = 'sword', next: number | null = 0.5, level = 60) {
     const s = (this.sim = new Sim(this.bus, 11)); s.debug.noSpawn = true; s.debug.freezeAI = true; s.newHero(cls); s.hero.level = level; s.enterArea('qingming_road', 11); s.objects = [];
-    let best = -1; for (const p of s.map.spine) { const d = s.map.grid.dist(p.x, p.z); if (d > best) { best = d; this.ox = p.x; this.oz = p.z; } } s.player.teleport(this.ox, this.oz); s.player.facing = 0;
+    let best = -1; for (const p of s.map.spine) { const d = s.map.grid.dist(p.x, p.z); if (d > best) { best = d; this.ox = p.x; this.oz = p.z; } } this.flat(); s.player.teleport(this.ox, this.oz); s.player.facing = 0;
     s.hero.equip = { weapon: this.item('weapon') }; if (next !== null) this.pin(next); this.refresh(); this.bus.on('hit', (e) => this.hits.push(e)); this.bus.on('heal', (e) => this.heals.push(e)); this.idle(2);
   }
   get p(): Actor { return this.sim.player; }
+  /** 抹平地形：无墙、无寻路，几何判定可手算。 */
+  private flat(): void { const g = this.sim.map.grid; Object.assign(g, { dist: () => 50, clear: () => true, resolve: () => undefined, nearest: (x: number, z: number) => ({ x, z }) }); }
   pin(v: number): void { this.sim.rng.next = () => v; }
   refresh(): void { refreshHero(this.sim); this.p.life = this.p.maxLife; }
   item(slot: string, o: Partial<ItemInstance> = {}): ItemInstance { const s = slot.replace(/\d$/, ''); const b = o.base ? need(DB.itemBases, o.base) : [...DB.itemBases.values()].find((q) => q.slot === s && (!q.cls || q.cls === this.cls))!; return { uid: newUid(), base: b.id, quality: 'legendary', ilvl: 60, name: 'x', affixes: [], ...(s === 'weapon' ? { damage: [900, 1100] as [number, number] } : {}), ...o }; }

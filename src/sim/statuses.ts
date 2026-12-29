@@ -27,7 +27,7 @@ export function addStatus(sim: Sim, src: Actor, t: Actor, id: string, duration?:
   if (hostile) fire(sim, src, 'statusApply', { target: t, x: t.x, z: t.z, skill: id, depth: 1 });
 }
 export function removeStatus(sim: Sim, t: Actor, id: string): void {
-  const i = t.statuses.findIndex((s) => s.def.id === id); if (i < 0) return; const s = t.statuses[i]!; t.statuses.splice(i, 1); if (s.def.power) removePower(t, 'status:' + id);
+  const i = t.statuses.findIndex((s) => s.def.id === id); if (i < 0) return; const s = t.statuses[i]!; t.statuses.splice(i, 1); if (s.def.power) removePower(t, 'status:' + id); t.stats.remove('buff:' + id); if (t.form && id === 'form_' + t.form) t.form = '';
   refreshCC(t); sim.bus.emit('status:remove', { target: t.id, status: id });
   if (s.def.onEnd) { const src = sim.byId.get(s.src) ?? t; runEffects(sim, s.def.onEnd, { src, skill: id, tags: [], x: t.x, z: t.z, dir: t.facing, aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 2, gain: 0, gained: { n: 0 }, force: true }); }
 }

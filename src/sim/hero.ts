@@ -4,7 +4,7 @@ import { DB, need } from '../data/registry';
 import { heroLife, weaponBase, xpNeed, MAX_LEVEL } from '../data/curves';
 import type { Actor } from './actor';
 import type { Sim } from './sim';
-import { removePower, removePowers, setPower } from './powers';
+import { removePower, removePowers, setPower, skillVer } from './powers';
 
 export interface Loadout { skill: string; rune: string | null }
 export interface SkillCd { charges: number; t: number; max: number }
@@ -45,8 +45,8 @@ export const resourceInfo = (c: ClassId) => RESOURCE[c];
 export function refreshHero(sim: Sim): void {
   const h = sim.hero, a = sim.player, s = a.stats; const ratio = a.life / Math.max(1, a.maxLife); a.level = h.level;
   s.setBase('maxLife', heroLife(h.level)); s.setBase('main', 10 + h.level * 3); s.setBase('vit', 0); s.setBase('critChance', 0.06); s.setBase('critDamage', 0.5); s.setBase('attackSpeed', 1); s.setBase('moveSpeed', 6.3); s.setBase('lifeRegen', 1 + h.level * 0.5);
-  s.setBase('dodgeCharges', 2); s.setBase('dodgeRecharge', 4); s.setBase('potionCharges', 4); s.setBase('pickupRadius', 2.2); s.setBase('armor', 10 + h.level * 5); const R = RESOURCE[h.cls]; s.setBase('maxResource', R.max); s.setBase('resourceRegen', R.regen);
-  removePowers(a, 'gear:'); removePowers(a, 'passive:'); removePowers(a, 'set:'); removePowers(a, 'codex:'); removePowers(a, 'realm:'); removePowers(a, 'rune:'); removePower(a, 'paragon');
+  s.setBase('dodgeCharges', 2); s.setBase('dodgeRecharge', 4); const pot = DB.potions.get(h.potionId); s.setBase('potionCharges', pot?.charges ?? 4); s.setBase('blockAmount', heroLife(h.level) * 0.12); s.setBase('pickupRadius', 2.2); s.setBase('armor', 10 + h.level * 5); const R = RESOURCE[h.cls]; s.setBase('maxResource', R.max); s.setBase('resourceRegen', R.regen);
+  removePowers(a, 'gear:'); removePowers(a, 'passive:'); removePowers(a, 'set:'); removePowers(a, 'codex:'); removePowers(a, 'realm:'); removePowers(a, 'rune:'); removePower(a, 'paragon'); removePower(a, 'potion'); if (pot?.power) setPower(a, 'potion', pot.power);
   let wd = weaponBase(1) * 0.8, aps = 1.3; const sets = new Map<string, number>(); const sockets: PowerDef[] = [];
   for (const slot of SLOTS) {
     const it = h.equip[slot]; if (!it) continue; const base = need(DB.itemBases, it.base); const mods: NonNullable<PowerDef['mods']> = [];
@@ -57,8 +57,8 @@ export function refreshHero(sim: Sim): void {
     setPower(a, 'gear:' + slot, { mods }); if (it.legendary) { const L = DB.legendaries.get(it.legendary); if (L) setPower(a, 'gear:L:' + it.legendary, L.power(it.roll ?? 0)); } if (it.set) sets.set(it.set, (sets.get(it.set) ?? 0) + 1);
   }
   sockets.forEach((p, i) => setPower(a, 'gear:gem' + i, p)); s.setBase('weaponDamage', wd); s.setBase('attackSpeed', aps / 1.3);
-  for (const [id, n] of sets) for (const b of DB.sets.get(id)?.bonuses ?? []) if (n + (a.flags.setMinus ?? 0) >= b.count) setPower(a, `set:${id}:${b.count}`, b.power);
   for (const id of h.codexActive) { const L = id ? DB.legendaries.get(id) : undefined; if (L && id && !a.powers.has('gear:L:' + id)) setPower(a, 'codex:' + id, L.power(h.codex[id] ?? L.roll?.min ?? 0)); }
+  for (const [id, n] of sets) for (const b of DB.sets.get(id)?.bonuses ?? []) if ((n >= 2 ? n + (a.flags.setMinus ?? 0) : n) >= b.count) setPower(a, `set:${id}:${b.count}`, b.power);
   const inn = DB.passives.get(h.cls + '_innate'); if (inn) setPower(a, 'passive:innate', inn.power);
   for (const id of h.passives) { const p = id ? DB.passives.get(id) : undefined; if (p) setPower(a, 'passive:' + p.id, p.power); }
   for (const r of DB.realms.values()) if (r.id <= h.realm) setPower(a, 'realm:' + r.id, r.power);
@@ -69,11 +69,12 @@ export function refreshHero(sim: Sim): void {
 }
 
 // ───── 技能定义缓存：基础 → 符纹 → 能力修改 ─────
-const defs = new WeakMap<Hero, Map<string, SkillDef>>();
+const defs = new WeakMap<Hero, Map<string, SkillDef>>(), defVer = new WeakMap<Hero, number>();
 /** 深拷贝纯数据，函数按引用保留。 */
 export function cloneDef<T>(v: T): T { if (Array.isArray(v)) return v.map((x) => cloneDef(x as unknown)) as T; if (v && typeof v === 'object') { const o: Record<string, unknown> = {}; for (const [k, x] of Object.entries(v)) o[k] = cloneDef(x); return o as T; } return v; }
 /** 主角当前实际生效的技能定义（含符纹与仙器修改）。UI 描述也用它。 */
 export function skillDef(sim: Sim, id: string): SkillDef {
+  const ver = skillVer.get(sim.player) ?? 0; if (defVer.get(sim.hero) !== ver) { defVer.set(sim.hero, ver); defs.delete(sim.hero); }
   let m = defs.get(sim.hero); if (!m) defs.set(sim.hero, (m = new Map())); let d = m.get(id); if (d) return d;
   const base = need(DB.skills, id); d = cloneDef(base); const rune = sim.hero.runes[id]; if (rune) base.runes.find((r) => r.id === rune)?.apply(d);
   for (const { power } of sim.player.powers.values()) power.skills?.forEach((k) => { if (k.skill === id || k.skill === '*') k.apply(d!); }); m.set(id, d); return d;
