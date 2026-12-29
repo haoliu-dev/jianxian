@@ -192,7 +192,7 @@ def rubble(rs, n, lo, hi, s, mat, tris, seed, y=.03, flat=.6, res=.035, dens=.8)
 def basket(c, r, h, mat, nu=10, fill=None, dens=1.): m = [lathe([(0, 0), (r * .75, 0), (r, h), (r * .93, h), (r * .72, h * .25 if fill is None else h * .8), (0, h * .25 if fill is None else h * .8)], nu, mat, dens).tf(None, c)]; return m + ([lathe([(r * .95, h * .82), (r * .6, h * 1.05), (0, h * 1.16)], nu, fill, dens).tf(None, c)] if fill else [])
 def out(name, parts, size=512, radius=.5, q=80, aodist=.5, ao=.6, light=None, col=None, use='', tall=False, sway=0., ground=None, **meta):
     """导出；light=[x,y,z,'#rrggbb',强度,半径] 建议点光；col 建议碰撞(半径或 [半宽x,半宽z])"""
-    t0 = time.time(); m = finalize(join(list(flat_(parts)))); a = Atlas(name, size, q=q, ao=ao * (.62 if BRIGHT[0] else 1)); a.half = ('orm', 'emi'); a.parts = [m]; bb = [[round(float(x), 2) for x in m.P.min(0)], [round(float(x), 2) for x in m.P.max(0)]]; R = float(np.abs(np.array(bb))[:, [0, 2]].max()); a.bake(aodist=aodist, ground=ground or max(3., R * 1.3)); mm = dict(bbox=bb, use=use); mm.update(meta)
+    t0 = time.time(); m = finalize(join(list(flat_(parts)))); a = Atlas(name, size, q=q, ao=ao * (.62 if BRIGHT[0] else 1)); a.half = ('orm', 'emi'); a.parts = [m]; bb = [[round(float(x), 2) for x in m.P.min(0)], [round(float(x), 2) for x in m.P.max(0)]]; R = float(np.abs(np.array(bb))[:, [0, 2]].max()); a.bake(aodist=aodist, ground=False if ground is False else ground or max(3., R * 1.3)); mm = dict(bbox=bb, use=use); mm.update(meta)
     if light: mm['light'] = light if isinstance(light[0], (list, tuple)) else [light]
     if col is not None: mm['box'] = col
     if tall: mm['tall'] = True

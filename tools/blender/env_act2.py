@@ -280,12 +280,66 @@ def hive_eggs_burst():
     for i, (x, z, a, h, t, u) in enumerate(SPE):
         f0 = eggf((x, .04, z), a, h, t, u); cut = h * (.42 + .05 * (i % 3)); f = lambda P, f0=f0, a=a, x=x, z=z, cut=cut, i=i: (lambda an: np.maximum(np.maximum(f0(P), -(f0(P) + .045)), P[:, 1] - cut - .11 * np.abs(((an * 7 / 6.283 + .3 * np.sin(an * 2 + i)) % 1) * 2 - 1)))(np.arctan2(P[:, 0] - x, P[:, 2] - z)); m += [sc(f, (x - a - .15, -.03, z - a - .15), (x + a + .15, cut + .2, z + a + .15), .026, int(220 + 260 * a), EGG, 1.), lathe([(a * .88, .20), (0, .22)], 9, GOO, 1.).tf(None, (x, 0, z))]
     nest(m, r, .5); m.append(sc(lambda P: nestf(P - V(.35, 0, 1.25), .72, .50, 8, .10), (-.7, -.02, .5), (1.4, .16, 2.0), .045, 160, GOO, .8)); out('hive_eggs_burst', m, 512, 1.0, ao=.3, q=84, light=[0, .5, .6, '#8dff7a', 5, 3.5], use='卵囊簇·破(同位替换，可走)')
+def _lobe(a, seed): return 1 + .05 * np.sin(a * 5 + seed) + .045 * np.sin(a * 9 + seed * 2) + .03 * np.sin(a * 3 - seed)
+def _pool(c):
+    """毒液：深处墨绿，近岸转亮，岸线一圈泡沫；弯弯的流纹"""
+    x, z = c.P[:, 0] / 1.90, c.P[:, 2] / 1.70; a = np.arctan2(x, z); R = np.hypot(x, z) / _lobe(a, 5); w = fbm(c.P, 1.2, 3, 3465); t = np.clip(R ** 1.6 + .16 * w, 0, 1); b = ramp(t * .92, ((.05, .20, .20), (.08, .34, .26), (.18, .56, .30), (.46, .84, .38)), .45); sw = np.abs(((R * 3.2 + a / 3.1416 + w * 1.1) % 1) - .5); ln = ss(.05, .02, sw) * ss(.12, .35, R) * ss(-.15, .15, fbm(c.P, 2.6, 2, 3466)); foam = ss(.86, .90, R + .05 * fbm(c.P, 7, 2, 3467)); b = mix(b, (.62, .92, .46), ln * .6); b = mix(b, (.88, 1., .70), foam * .9); return dict(col=np.clip(b, 0, 1), rough=np.full(c.n, .12), h=ln * .004, emi=A3(.34, .92, .38) * (.10 + .34 * t + .20 * ln + .35 * foam)[:, None])
 @env
 def hive_pool():
-    """毒潭 R1.7：发光毒液，踩入中毒"""
-    r = RS(3461); rim = lambda P: smax(nestf(P, 2.05, 1.85, 5, .20), -nestf(P * V(1, .0, 1), 1.66, 1.49, 5, .5), .06); m = [sc(rim, (-2.6, -.05, -2.4), (2.6, .36, 2.4), .062, 900, HVF, .8)]; a = np.linspace(0, 6.2832, 25); g = grid(np.array([[(np.sin(q) * s * 1.80, .045, np.cos(q) * s * 1.62) for q in a] for s in (.02, .5, 1.)]), GOO, .9); m.append(faceup(g))
-    for x, z, s in ((.4, .3, .20), (-.6, .5, .14), (.1, -.6, .16), (-.3, -.2, .10), (.9, -.2, .11)): m.append(lathe([(s, 0), (s * .9, s * .45), (s * .5, s * .8), (0, s * .92)], 9, EGG, 1.).tf(None, (x, .03, z)))
-    out('hive_pool', m, 512, 1.8, ao=.3, q=84, light=[0, .6, 0, '#8dff7a', 11, 5], trap='poison', use='毒潭 R1.7(地面危险区，逼走位)')
+    """毒潭 R1.7：凹在肉质唇沿里的毒液，踩入中毒"""
+    r = RS(3461); POOL = MT.reg('lf_pool', _pool); BUB = MT.reg('lf_bub', lambda c: (lambda t: dict(col=ramp(t, ((.16, .50, .30), (.42, .84, .42), (.82, 1., .62), (1., 1., .92))), rough=np.full(c.n, .1), h=c.u * 0, emi=A3(.34, .92, .38) * (.5 * t)[:, None]))(np.clip(.25 + .45 * c.N[:, 1] - .35 * c.N[:, 0] - .2 * c.N[:, 2], 0, 1)))
+    def rim(P): a = np.arctan2(P[:, 0] / 1.90, P[:, 2] / 1.70); k = _lobe(a, 5); q = np.hypot(P[:, 0] / 1.90, P[:, 2] / 1.70) / k; lip = np.hypot((q - 1.07) * 1.8 * .85, (P[:, 1] - .05 - .05 * np.sin(a * 7 + 1)) * 1.) - .17; return smin(lip, np.maximum(np.hypot((q - 1.22) * 1.8 * .55, P[:, 1] * 1.2) - .16, 0 - P[:, 1] - .1), .10) - .03 * fbm(P, 4., 3, 3462)
+    m = [sc(rim, (-2.9, -.06, -2.7), (2.9, .42, 2.7), .062, 1100, HVF, .8)]; an = np.linspace(0, 6.2832, 41); m.append(faceup(grid(np.array([[(np.sin(q) * s * 1.98 * _lobe(q, 5), .10, np.cos(q) * s * 1.78 * _lobe(q, 5)) for q in an] for s in (.001, .45, .8, 1.)]), POOL, 1.2)))
+    for x, z, s in ((.4, .3, .17), (.62, .42, .09), (-.6, .5, .12), (.1, -.6, .14), (-.05, -.42, .07), (-1.0, -.2, .09), (1.0, -.35, .10)): m.append(lathe([(s, 0), (s * .92, s * .42), (s * .55, s * .8), (0, s * .95)], 10, BUB, 1., 180).tf(None, (x, .10, z)))
+    ref = None
+    for x, z, h, R in ((-1.75, 1.15, .52, .22), (-2.0, .85, .34, .15), (-1.45, 1.5, .28, .12), (1.95, -.95, .44, .19), (1.7, -1.25, .28, .13)): ref = shroom(x, z, h, R, .06, r.rand() * 6.28, m, ref)
+    for i in range(6): a = i * 1.05 + .5; k = _lobe(a, 5); tend([(np.sin(a) * 2.5 * k, -.03, np.cos(a) * 2.3 * k), (np.sin(a + .12) * 2.1 * k, .20, np.cos(a + .12) * 1.9 * k), (np.sin(a + .2) * 1.72 * k, .20, np.cos(a + .2) * 1.55 * k), (np.sin(a + .25) * 1.5 * k, .06, np.cos(a + .25) * 1.36 * k)], .055, m)
+    out('hive_pool', m, 1024, 1.8, ao=.35, q=84, light=[0, .6, 0, '#8dff7a', 9, 5], trap='poison', use='毒潭 R1.7(地面危险区，逼走位)')
+# ---------- 九婴祭池 ----------
+NINE = ('w', 'p', 'f', 'f', 'p', 'w', 'p', 'w', 'f'); ELC = dict(w=((.06, .26, .44), (.12, .50, .70), (.40, .84, .94), (.86, 1., 1.)), f=((.40, .08, .10), (.74, .20, .08), (1., .50, .16), (1., .88, .48)), p=((.08, .26, .20), (.18, .52, .26), (.48, .84, .34), (.90, 1., .62))); ELE = dict(w=(.25, .75, 1.), f=(1., .42, .12), p=(.40, .95, .34))
+def _liq(k, seed): return MT.reg(f'lf_liq{k}', lambda c: (lambda w: (lambda t, l: dict(col=mix(ramp(t, ELC[k], .4), ELC[k][3], l * .30), rough=np.full(c.n, .15), h=l * .004, emi=A3(*ELE[k]) * (.08 + .24 * np.clip(t, 0, 1) + .12 * l)[:, None]))(np.clip(.38 + .6 * w, 0, .99), ss(.05, .02, np.abs(((w * 3 + c.P[:, 0] * .4) % 1) - .5))))(fbm(c.P + .3 * fbm(c.P, 1.2, 2, seed)[:, None], 1.1, 3, seed + 1)))
+def _altar(c):
+    """祭台面(40° 一瓣)：骨白环纹、放射血槽，暗紫石底压低，不抢预警圈"""
+    x, z = c.P[:, 0], c.P[:, 2]; R = np.hypot(x, z); a = np.degrees(np.arctan2(x, z)); a = (a + 20) % 40 - 20; n = fbm(c.P, 1.6, 3, 3502); b = ramp(.40 + .45 * n + .06 * np.sin(R * 9), ((.19, .13, .27), (.25, .18, .34), (.33, .25, .42), (.42, .34, .50)), .25); s = R * np.radians(a); g = np.maximum(ss(.10, .06, np.abs(s)) * (R > 1.9) * (R < 2.9), ss(.05, .03, np.abs(R - 2.05 - .05 * np.cos(np.radians(a) * 27)))); g = np.maximum(g, ss(.04, .02, np.abs(np.abs(s) - .55 * np.sin(np.clip((R - 2.05) / 2.5, 0, 1) * np.pi) ** .8)) * (R > 2.1) * (R < 4.5)); bone = np.maximum(ss(.05, .035, np.abs(R - 4.56)), ss(.05, .035, np.abs(R - 5.62))); jt = ss(.02, .01, np.abs(np.abs(a) - 20) * np.pi / 180 * R) * (R > 1.9); b = mix(b, (.10, .07, .16), np.maximum(g * .9, jt * .8)); b = mix(b, (.80, .72, .66), bone * .8); return dict(col=np.clip(b, 0, 1), rough=np.full(c.n, .6), h=-g * .02 - jt * .012 + bone * .01, emi=A3(.60, .24, .80) * (g * .30)[:, None])
+@env
+def hive_altar():
+    """九首祭池：中央巢座，九口颈井按水/毒/火上色(与九婴九首方位一致)，外圈半水半火"""
+    r = RS(3501); AM = MT.reg('lf_altar', _altar); Y = .10; L = {k: _liq(k, 3510 + i * 5) for i, k in enumerate('wpf')}; L.update({k + '2': MT.reg('lf_liqd' + k, (lambda b0: lambda c: (lambda o: dict(o, col=mix(o['col'] * .62, (.22, .15, .30), .22), emi=o['emi'] * .7))(b0(c)))(MATS['lf_liq' + k])) for k in 'wf'}); A = np.radians(np.linspace(-20, 20, 9)); seg = lambda R0, R1, y0, y1, mt, d=1.: faceup(grid(np.array([[(np.sin(q) * R_, y_, np.cos(q) * R_) for q in A] for R_, y_ in zip(np.linspace(R0, R1, 3), np.linspace(y0, y1, 3))]), mt, d, False, False))
+    S1_ = [seg(.02, 4.62, Y, Y, AM, 1.2), seg(5.55, 5.9, Y, -.05, AM)]; W_ = lathe([(1.02, 0), (.98, .15), (.88, .17), (.80, .08), (.78, .02)], 20, flat('bone_', ((.42, .34, .44), (.62, .54, .58), (.82, .76, .72), (.94, .90, .82)), 3503, 3.), 1.); m = []; wl = {}
+    for i, k in enumerate(NINE):
+        T = rot('y', 40 * i); m += S1_ if i == 0 else turn(S1_, T); q = W_ if i == 0 else inst(W_, None, None); 
+        if i == 0: W0 = W_; W_.tf(None, (0, Y, 3.7)); m.append(W_)
+        else: m.append(inst(W0, T))
+        d = faceup(grid(np.array([[(np.sin(a) * s, Y + .05, np.cos(a) * s) for a in np.linspace(0, 6.2832, 17)] for s in (.001, .5, .82)]), L[k], 1.1)).tf(T, T @ V(0, 0, 3.7))
+        if k in wl: d.share = wl[k]
+        else: wl[k] = d
+        m.append(d)
+    for k, a0 in (('w', 90), ('f', -90)):
+        aa = np.radians(np.linspace(a0 - 88, a0 + 88, 33)); m.append(faceup(grid(np.array([[(np.sin(q) * R_, Y - .02, np.cos(q) * R_) for q in aa] for R_ in (4.60, 5.08, 5.56)]), L[k + '2'], .9)))
+    for a in (0, 180): m.append(bx(rot('y', a) @ V(0, Y + .02, 5.08), (.20, .06, .52), AM, rot('y', a), dens=.9))
+    f = lambda P: (lambda R, a: np.minimum(torus(P * V(1, 1.2, 1), (0, .06, 0), 1.72, .20 + .05 * np.sin(a * 9 + P[:, 1] * 6)) , np.maximum(R - 1.7, np.abs(P[:, 1] - .06) - .12)))(np.hypot(P[:, 0], P[:, 2]), np.arctan2(P[:, 0], P[:, 2])) - .03 * fbm(P, 4, 3, 3505); m.append(sc(f, (-2.1, -.02, -2.1), (2.1, .50, 2.1), .06, 900, HVF, .9))
+    out('hive_altar', m, 1024, 5.6, ao=.35, q=84, light=[[2.6, 1.0, 0, '#5fc8ff', 8, 6], [-2.6, 1.0, 0, '#ff8a3a', 8, 6]], walk=.10, use='九首祭池 R5.6(九婴场中央，可走，几乎平)：中央巢座 R1.7；颈井在 R3.7、方位 i×40°，水/毒/火三色与九首一一对应')
+CLOTH = [flat(f'swad{i}', p, 3520 + i, 4., emi=(p[1], .28)) for i, p in enumerate((((.62, .16, .16), (.84, .28, .20), (.96, .50, .32)), ((.80, .56, .20), (.94, .74, .32), (1., .90, .56)), ((.24, .40, .60), (.40, .60, .78), (.68, .84, .92))))]
+@env
+def hive_cradle():
+    """九摇篮母巢：拱起的巢肋下挂着九只旧摇篮，亮着人间的灯火。首领场北侧背景"""
+    r = RS(3531); ribs = []
+    for i, x in enumerate((-4.1, -2.5, -.9, .9, 2.5, 4.1)): h = 4.6 + 1.3 * np.cos(x * .32); ribs.append([(x * 1.05, -.2, -.2), (x * 1.15, h * .45, -.9), (x * .85, h * .85, -.5), (x * .55, h, .55), (x * .40, h * .93, 1.35)])
+    def f(P):
+        d = ell(P, (0, -.1, -.9), (5.0, 1.0, 1.1))
+        for q in ribs: d = smin(d, path(P, catmull(np.array(q, float), np.linspace(0, 1, 9)), np.interp(np.linspace(0, 1, 9), (0, .5, 1), (.46, .27, .10)), .05), .28)
+        d = smin(d, path(P, [(-4.4, 2.2, -.9), (-2., 2.9, -1.0), (0, 3.2, -1.1), (2., 2.9, -1.0), (4.4, 2.2, -.9)], [.22, .30, .34, .30, .22], .05), .25); return d - .05 * fbm(P, 2.2, 3, 3532)
+    m = [sc(f, (-5.6, -.05, -2.3), (5.6, 6.4, 2.0), .10, 3000, HV, .7)]; WK = flat('wick_', ((.44, .28, .16), (.66, .46, .24), (.84, .66, .38)), 3533, 7., emi=((1., .55, .25), .16)); GLO = flat('glow_', ((1., .62, .24), (1., .84, .48)), 3, emi=((1., .55, .20), 1.0)); K = {}
+    P_ = [(-3.4, 2.5, .55), (-2.35, 3.3, .95), (-1.45, 2.1, 1.15), (-.75, 3.6, 1.05), (.15, 2.6, 1.35), (.95, 3.7, 1.0), (1.75, 2.2, 1.15), (2.55, 3.2, .9), (3.5, 2.5, .55)]
+    for i, (x, y, z) in enumerate(P_):
+        ps = [lathe([(.10, -.26), (.30, -.22), (.42, -.02), (.44, .06), (.40, .06), (.34, -.08)], 10, WK, 1.).tf(None, None, V(1.45, 1, .85)), grid(np.array([[(-.60 + .34 * np.sin(t), .02 + .46 * np.sin(q) * np.cos(t * .5), .37 * np.cos(q)) for q in np.linspace(0, np.pi, 7)] for t in (0, .7, 1.3)]), WK, 1., False, True), lathe([(0, .0), (.10, .03), (.09, .10), (0, .13)], 7, GLO, 1.).tf(None, None, 1.7).tf(None, (-.34, .0, 0))]; cl = lathe([(.38, .02), (.30, .10), (0, .15)], 10, CLOTH[i % 3], 1.).tf(None, (.14, 0, 0), V(1.1, 1, .8)); ps = [dbl(q) if j == 1 else q for j, q in enumerate(ps)] + [cl]; T = rot('y', r.uniform(-30, 30)) @ rot('z', r.uniform(-9, 9))
+        for j, q in enumerate(ps):
+            key = j if j < 3 else 3 + i % 3
+            if key in K: q.share = K[key]
+            else: K[key] = q
+            q.tf(T, (x, y, z)); m.append(q)
+        top = 4.6 + 1.0 * np.cos(x * .32) - .1; m += [tube([T @ V(s * .55, .05, 0) + V(x, y, z), (x * .9, max(top, y + .8), z * .7)], .020, 4, WK, .5) for s in (-1, 1)]
+    out('hive_cradle', m, 1024, 4.6, ao=.4, q=82, light=[[-2., 2.4, 1.8, '#ffb060', 30, 9], [2., 2.4, 1.8, '#ffb060', 30, 9]], col=[4.4, 1.2], tall=True, aodist=.8, use='九摇篮母巢(九婴场北侧背景，宽 10 高 6)，正面 +Z')
 @env
 def hive_wall():
     """巢壁 4m：沿 X，高 3.3，正面 +Z，壁龛嵌荧卵"""

@@ -141,12 +141,56 @@
 | hive_pier_low | 1.7×1.2×1.8 | ±0.5×±0.5 | 近侧矮墙接点 |
 | hive_shrooms | 1.2×0.8×1.0 | 无 | 小菌簇(铺路边，可实例化)；带光 |
 
+### 九婴场与幕三件（`hive_altar/hive_cradle`、断天雪岭 `snow_*` / 崩坏天宫 `sky_*` / 司命殿 `fate_*`）
+- 九婴场：`hive_altar` 放首领原点、旋转 0；九口颈井在 R3.7、方位 i×40°，颜色依次为 水毒火火毒水毒水火，与 `src/sim/behaviors/act2.ts` 的 NINE/NECK 一致，那边改了这里要跟着改。`hive_cradle` 放场地北侧圈外。
+- 同位替换：`snow_ice`→`snow_ice_crack`→`snow_ice_hole`（踩/重击逐级破）；`sky_lift`↔`sky_lift_fall`（**青光可久站，橙光踩上会坠**）；`fate_chain`→`fate_chain_cut`；`fate_lamp`↔`fate_lamp_off`。
+- 天宫件台面都是 y=0：`sky_isle` R5、`sky_deck` 4m、`sky_lift` R1.6；岩锥与云头在 y<0，下面须是虚空，不能铺地形。`sky_rail` 贴 R5 台边时，弦心距 4.55、每段转 52°。
+- 司命殿用 4m 网格，`fate_shelf` 当墙、`fate_shelf_low` 当近侧矮边；`fate_dial` 可绕 Y 慢转，黑日在正中 R1.36。
+
+| 件 | 尺寸 宽×高×深 m | 碰撞 | 用途 |
+|---|---|---|---|
+| hive_altar | 11.8×0.3×11.8 | 无 | 九首祭池 R5.6(九婴场中央，可走，几乎平)：中央巢座 R1.7；颈井在 R3.7、方位 i×40°，水/毒/火三色与九首一一对应；带光 |
+| hive_cradle | 10.2×6.1×3.8 | ±4.4×±1.2 | 九摇篮母巢(九婴场北侧背景，宽 10 高 6)，正面 +Z；带光 |
+| snow_cliff | 8.9×4.7×3.9 | ±4×±1.2 | 雪崖 8m 模块(沿 X，边界)，正面 +Z |
+| snow_hand | 5.5×5.3×4.3 | r1.3 | 仙人石像之手(高 5.3，地标/绕柱挡路)，掌心朝 +Z |
+| snow_head | 5.2×3.9×4.9 | r1.95 | 坠落的仙人石首(高 4，地标)，面朝 +Z |
+| snow_ice | 5.3×0.3×5.3 | 无 | 裂冰面·整 R2.1(可走；踩过/重击后换 snow_ice_crack，再换 snow_ice_hole) |
+| snow_ice_crack | 5.3×0.3×5.3 | 无 | 裂冰面·将破(同位替换，白裂满布=警示) |
+| snow_ice_hole | 5.3×0.5×5.3 | 无 | 裂冰面·破(露出寒潭，同位替换；掉落/冻伤区) |
+| snow_palace | 9.5×6.5×7.8 | ±3.2×±2.2 | 坠落仙宫残骸(金顶斜插雪中，地标/挡路)，正面 +Z |
+| snow_pillar | 5.4×2.1×2.7 | 见 colliders | 断玉柱(残桩+倒伏柱身，矮掩体，可绕打) |
+| snow_pine | 4.8×6.8×5.0 | r0.5 | 雪松·大(高 6.8) |
+| snow_pine_b | 3.3×4.2×3.4 | r0.35 | 雪松·小(高 4) |
+| snow_rock | 2.6×1.4×1.8 | r0.9 | 雪石(高 1.4) |
+| sky_cloud | 5.5×1.9×2.6 | 无 | 祥云团(平台边缘/遮接缝，宜缓慢浮动) |
+| sky_deck | 4.0×0.8×3.4 | 无 | 飞桥 4m 模块(沿 X 首尾相接)，面 y=0，净宽 2.8 |
+| sky_gate | 10.4×7.7×2.6 | 见 colliders | 南天门(区域入口/关底门)，中间净宽 4.2，匾朝 +Z |
+| sky_hall | 8.0×8.0×6.6 | ±3.9×±2.9 | 琉璃金殿(地标/阻挡，高 7.7)，正面 +Z；带光 |
+| sky_isle | 11.0×5.1×10.4 | 无 | 浮空玉台 R5(台面 y=0，战斗平台；底部岩锥下探 5m) |
+| sky_lift | 3.4×1.0×3.8 | 无 | 踏台·稳 R1.6(青光=会升降/可久站)，面 y=0；引擎上下移动；带光 |
+| sky_lift_fall | 3.4×1.6×3.4 | 无 | 踏台·将坠 R1.6(橙光碎裂=踩上即抖、随后坠落)，与 sky_lift 同位；带光 |
+| sky_peach | 6.1×5.5×5.3 | r0.4 | 蟠桃花树(高 5，落英) |
+| sky_pillar | 1.2×6.4×1.2 | r0.62 | 盘云玉柱(高 6.3，顶上长明火)；带光 |
+| sky_rail | 4.1×1.3×0.3 | ±2×±0.12 | 玉栏 4m 模块(沿 X，高 1.3) |
+| fate_chain | 2.0×9.9×2.0 | r0.95 | 垂天金锁·整(可击破：断一条，天倾一分/Boss 失一重护)，高 9.5；带光 |
+| fate_chain_cut | 3.8×1.8×2.8 | r0.95 | 垂天金锁·断(同位替换，余锁委地) |
+| fate_column | 1.8×6.9×1.8 | r0.85 | 盘龙墨柱(高 6.9)，龙首朝 +Z |
+| fate_dial | 12.6×0.2×12.6 | 无 | 命簿星盘 R6.2(Boss 场中央，可走，高 .12)；45° 一瓣八重对称，可缓慢自转；带光 |
+| fate_eclipse | 12.0×12.0×0.0 | 无 | 日蚀(直径 12 面片，中心为原点，黑日 R2.4；俯视战斗镜头看不到，供 Boss 登场/标题低机位)；带光 |
+| fate_lamp | 1.6×2.8×1.6 | r0.4 | 连枝长明灯·燃(九盏；三千六百盏由外向内点)；带光 |
+| fate_lamp_off | 1.6×2.6×1.6 | r0.4 | 连枝长明灯·熄(同位替换：点灯/灭灯机制) |
+| fate_shelf | 4.0×4.1×1.1 | ±2×±0.42 | 命簿架墙 4m 模块(4m 网格，正面 +Z)，泛金光者命未尽；带光 |
+| fate_shelf_low | 4.0×1.2×0.7 | ±2×±0.34 | 近侧矮阶栏 4m(屏幕下方) |
+| fate_throne | 7.2×6.2×5.0 | ±3.6×±2.4 | 天帝空座(场北地标，高 6)，座上倚一根牧羊鞭；正面 +Z；带光 |
+| fate_well | 3.5×2.0×3.5 | r1.7 | 斩相井(召唤点/机关/剧情物)：白面从井中浮起；带光 |
+
 ### 地表（`textures/ground_<名>_col.webp` RGB+高度 alpha、`_nrm.webp`，4m 一铺）
 - 幕一：grass mud gravel leaves slab scorched；镇 cobble；古墓 tomb（石砖）tombdirt（墓土）；荒祠村 ash（灰烬）
 - 明亮户外：meadow（青草地）warmslab（暖石板）teasoil（茶田土）shoal（溪滩卵石）
 - 幕二：bamfloor（碧竹苔地）redleaf（赤叶蚀土）moonslab（月白莲纹石板）mycel（菌毯，发光脉仅为颜色）。
+- 幕三：snowfield（晴雪）frostslab（覆雪仙道）skytile（玉京砖）fatetile（墨金命砖）。
 - 旧暗色地表（bamboo swamp silt drowned flesh / snow snowrock ice jade heavenash）为旧基调，优先用新的。
-- 生成：`tools/blender/run_env.sh`/`go.sh` 跑 env_town.py、env_dungeon.py、env_burnt.py、ground2.py、env_vale.py、ground3.py、env_act2.py、ground4.py；布景小样 `go.sh sheet_scene.py <out.jpg> vale|sunset|bamboo|sunken|hive|gate|tomb|burnt`。
+- 生成：`tools/blender/run_env.sh`/`go.sh` 跑 env_town.py、env_dungeon.py、env_burnt.py、ground2.py、env_vale.py、ground3.py、env_act2.py、ground4.py、env_act3.py、ground5.py；布景小样 `go.sh sheet_scene.py <out.jpg> vale|sunset|bamboo|sunken|hive|nest|snow|sky|fate|gate|tomb|burnt`。
 
 ## 怪物 id 更新（2026-12-29）
 以 docs/GDD.md §12 为准。废弃：walking_corpse, hungry_ghost, foxfire_monk, bloat_corpse, soul_caller, yin_spearman, tomb_beast, 及其他未列入 §12 的旧 id；替换落地后删除旧模型与数据。
