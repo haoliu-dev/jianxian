@@ -5,6 +5,7 @@ import { StoryBot } from '../src/sim/bot';
 import { DT, Sim } from '../src/sim/sim';
 import { emptyIntent } from '../src/sim/player';
 import { deserialize, serialize } from '../src/sim/save';
+import { addObject } from '../src/sim/world/spawn';
 import { generateArea } from '../src/world';
 
 /** 新开一局；切区请求由返回的 pump 处理（代替 Game 的加载流程）。 */
@@ -31,6 +32,10 @@ describe('往来', () => {
   it('挨打会打断回城', () => { const { s, run } = start(); s.hero.seen['area:qixia_town'] = true; run(0.5); s.world.recall(); run(0.3); expect(s.world.channeling).not.toBeNull(); s.player.vx = 0; run(0.1, () => { const i = emptyIntent(); i.moveX = 1; return i; }); expect(s.world.channeling).toBeNull(); });
 });
 describe('主线与烬渊', () => {
+  it('箱子祭坛正挡在路上时，走路的人会自己绕开', () => {
+    const { s, run } = start(); s.debug.god = true; for (const a of s.actors) if (a.kind === 'monster') s.despawn(a); s.objects = []; const p = s.player, g = s.map.grid; let dir = 0; for (let a = 0; a < 6.28; a += 0.2) if (g.clear(p.x, p.z, p.x + Math.sin(a) * 6, p.z + Math.cos(a) * 6, 1.6)) { dir = a; break; }
+    const ux = Math.sin(dir), uz = Math.cos(dir), x0 = p.x, z0 = p.z; addObject(s, { kind: 'chest', def: 'chest', x: x0 + ux * 2, z: z0 + uz * 2, radius: 0.7, label: '' }); run(1.6, () => { const i = emptyIntent(); i.moveX = ux; i.moveZ = uz; return i; }); expect((p.x - x0) * ux + (p.z - z0) * uz).toBeGreaterThan(4);
+  });
   it('机器人能从新档打通青冥山道并推进到下一卷', () => { const { s, run } = start(); s.debug.god = true; const b = new StoryBot(); for (let k = 0; k < 60 && !s.hero.quests.m1_1?.done; k++) run(15, () => b.next(s)); expect(s.hero.quests.m1_1?.done).toBe(true); expect(s.hero.level).toBeGreaterThan(5); });
   it('烬渊：杀满进度出守关者，倒下后留箱与出口', () => { const { s, run } = start('sword', 'qixia_town'); s.debug.god = true; run(0.1); const r = s.world.startRift(1); if (!r.ok) { for (const id of ['m1_1', 'm1_2', 'm1_3']) s.hero.quests[id] = { step: 99, progress: 0, done: true }; expect(s.world.startRift(1).ok).toBe(true); } const b = new StoryBot(); b.wantRift = true; const n = s.hero.stats.rifts ?? 0; for (let k = 0; k < 40 && (s.hero.stats.rifts ?? 0) === n; k++) run(15, () => b.next(s)); expect(s.hero.stats.rifts ?? 0).toBe(n + 1); });
 });

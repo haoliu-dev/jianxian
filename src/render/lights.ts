@@ -13,7 +13,9 @@ export class Lights {
   setCount(n: number): void { while (this.pool.length < n) { const l = new THREE.PointLight(0, 0, 10, 1.7); this.scene.add(l); this.pool.push(l); } while (this.pool.length > n) { const l = this.pool.pop()!; l.removeFromParent(); l.dispose(); } }
   setTheme(t: AreaTheme): void { this.sunColor.set(t.sun.color); this.gloom = 0; this.baseSun = t.sun.intensity; this.dir.set(Math.sin(t.sun.azimuth) * Math.cos(t.sun.elevation), Math.sin(t.sun.elevation), Math.cos(t.sun.azimuth) * Math.cos(t.sun.elevation)); if (!t.sky && this.dir.z > 0) this.dir.z *= -0.6; this.dir.normalize(); this.hemi.color.set(t.hemi.sky); this.hemi.groundColor.set(t.hemi.ground); this.baseHemi = t.hemi.intensity; this.hero.color.set(t.heroLight.color); this.hero.intensity = t.heroLight.intensity; this.hero.distance = t.heroLight.radius; U.uRim.value.set(t.sun.color).multiplyScalar(0.85); }
   /** 本帧点光请求（投射物、常驻火源）。 */
-  add(x: number, y: number, z: number, color: number, intensity: number, radius: number): void { this.reqs.push({ x, y, z, color, intensity, radius, score: 0 }); }
+  /** 场景固定灯火的倍率：大白天的灯不该把石板照穿。 */
+  dim = 1;
+  add(x: number, y: number, z: number, color: number, intensity: number, radius: number): void { this.reqs.push({ x, y, z, color, intensity: intensity * this.dim, radius, score: 0 }); }
   /** 瞬时闪光，自动衰减。 */
   burst(x: number, y: number, z: number, color: number, intensity: number, radius: number, life = 0.25): void { this.temps.push({ x, y, z, color, intensity, radius, t: 0, life }); if (this.temps.length > 24) this.temps.shift(); }
   update(fx: number, fy: number, fz: number, dt: number): void {

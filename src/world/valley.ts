@@ -27,13 +27,31 @@ export function dressValley(map: AreaMap, main: PathPoint[], clear: PathPoint[],
     if (!(g.dist(x, z) > 0.4 && g.dist(x, z - 0.5) <= 0.4)) continue; const nx = g.dist(x + 1.5, z - 0.6) - g.dist(x - 1.5, z - 0.6), nz = g.dist(x, z + 0.9) - g.dist(x, z - 2.1), r = Math.atan2(nx, Math.max(0.01, nz)); if (nz < 0.8 || Math.abs(r) > 1.1 || falls.some((f) => hyp(f.x - x, f.z - z) < 6.5)) continue; const y = map.height(x, z + 1) - 0.15;
     if (g.dist(x, z - 8) < -6 && terr-- <= 0 && rng.chance(0.55)) { outer(map, 'vale_terraces', x - Math.sin(r) * 4.6, z - Math.cos(r) * 4.6, r, 1, y); terr = 2; } else if (rng.chance(0.78)) outer(map, 'vale_cliff', x - Math.sin(r) * 2.3, z - Math.cos(r) * 2.3, r + rng.range(-0.1, 0.1), rng.range(0.92, 1.12), y - rng.range(0, 0.9));
   }
-  // 茶田：第二处空地外沿三垄
-  const tea = clear[1]; if (tea) for (let j = 0; j < 3; j++) for (let i = -2; i <= 2; i++) { const x = tea.x + i * 3.5, z = tea.z + (0.45 + j * 0.2) * tea.w; if (g.dist(x, z) > 1.2 && map.paintAt(x, z, 0) < 0.3 && !map.markers.some((m) => hyp(m.x - x, m.z - z) < 4)) addProp(map, 'vale_tea_row', x, z, 0); }
+  // 茶田：第二处空地外沿五垄
+  const tea = clear[1]; if (tea) for (let j = 0; j < 5; j++) for (let i = -2; i <= 2; i++) { const x = tea.x + i * 3.05, z = tea.z + 0.32 * tea.w + j * 1.75; if (g.dist(x, z) > 1.2 && map.paintAt(x, z, 0) < 0.3 && !map.markers.some((m) => hyp(m.x - x, m.z - z) < 4)) addProp(map, 'vale_tea_row', x, z, 0); }
   // 烬灾侵蚀：第三处空地整片焦黑，枯木与余烬
-  const bl = clear[2] ?? clear[clear.length - 1]; if (bl) { const R = bl.w * 1.05; for (let j = 0; j < map.hr; j++) for (let i = 0; i < map.hc; i++) { const x = i - map.width / 2, z = j - map.depth / 2, d = hyp(x - bl.x, z - bl.z); if (d > R * 1.7) continue; const v = 1 - smooth(R * 0.75, R * 1.15, d + (fbm2(x * 0.17, z * 0.17, 61, 3) - 0.5) * R * 1.1), k = (j * map.hc + i) * 4; map.paint[k + 1] = v * 255; map.paint[k] = map.paint[k]! * (1 - v * 0.75); }
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283 + rng.range(-0.2, 0.2), r = bl.w * rng.range(0.75, 1.05), q = g.nearest(bl.x + Math.sin(a) * r, bl.z + Math.cos(a) * r, 0.5, 5); if (q) addProp(map, i % 3 === 0 ? 'burnt_debris' : i % 3 === 1 ? 'burnt_tree_a' : 'burnt_tree_b', q.x, q.z, rng.next() * 6.28, rng.range(0.8, 1.05)); } }
+  const bl = clear[2] ?? clear[clear.length - 1]; if (bl) { const R = bl.w * 1.05; for (let j = 0; j < map.hr; j++) for (let i = 0; i < map.hc; i++) { const x = i - map.width / 2, z = j - map.depth / 2, d = hyp(x - bl.x, z - bl.z); if (d > R * 1.7) continue; const v = 1 - smooth(R * 0.75, R * 1.15, d + (fbm2(x * 0.17, z * 0.17, 61, 3) - 0.5) * R * 1.1), k = (j * map.hc + i) * 4; map.paint[k + 1] = v * smooth(-2.5, 0.3, g.dist(x, z)) * 255; map.paint[k] = map.paint[k]! * (1 - v * 0.75); }
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283 + rng.range(-0.2, 0.2), r = bl.w * rng.range(0.55, 1.05), q = g.nearest(bl.x + Math.sin(a) * r, bl.z + Math.cos(a) * r, 0.5, 5); if (q) addProp(map, i % 3 === 0 ? 'burnt_debris' : i % 3 === 1 ? 'burnt_tree_a' : 'burnt_tree_b', q.x, q.z, rng.next() * 6.28, rng.range(0.8, 1.05)); } }
+  for (const l of [main, ...map.branches]) dressPath(map, l, rng);
   // 云海奇峰：峰顶压在路面以下，不挡镜头
   let n = 0; const peaks: { x: number; z: number }[] = []; for (let t = 0; t < 900 && n < 16; t++) { const x = rng.range(-map.width / 2 - 14, map.width / 2 + 14), z = rng.range(-map.depth / 2, map.depth / 2 + 16); const inside = Math.abs(x) < map.width / 2 && Math.abs(z) < map.depth / 2; if ((inside && (map.height(x, z) > -11 || g.dist(x, z) > -8)) || peaks.some((p) => hyp(p.x - x, p.z - z) < 17)) continue; peaks.push({ x, z }); const hi = rng.chance(0.55), s = rng.range(0.7, 1.05); outer(map, hi ? 'vale_peak_a' : 'vale_peak_b', x, z, rng.next() * 6.28, s, -(hi ? 26 : 17) * s - rng.range(0.5, 4)); n++; }
+}
+
+const wet = (map: AreaMap, x: number, z: number, r: number): boolean => map.streams.some((s) => s.some((q) => hyp(q.x - x, q.z - z) < q.w + r));
+/** 沿路每五六米一处小景，左右交替：花树、茶垄、山石、花丛。路面与会战处留空。 */
+function dressPath(map: AreaMap, line: PathPoint[], rng: Rng): void {
+  const g = map.grid, spots: { x: number; z: number; r: number }[] = map.props.map((p) => ({ x: p.x, z: p.z, r: need(DB.props, p.def).tall ? 2.2 : 1 })); for (const m of map.markers) spots.push({ x: m.x, z: m.z, r: 3.2 });
+  const put = (id: string, x: number, z: number, r: number, s: number, rot = rng.next() * 6.28): boolean => { const d = g.dist(x, z); if (d < -1.2 || (r > 0.5 && d > 0 && d < 1) || map.paintAt(x, z, 1) > 0.25 || wet(map, x, z, r) || spots.some((q) => hyp(q.x - x, q.z - z) < q.r + r)) return false; addProp(map, id, x, z, rot, s); spots.push({ x, z, r }); return true; };
+  const soft = (x: number, z: number, n: number): void => { for (let i = 0; i < n; i++) { const a = rng.next() * 6.28, q = rng.range(0.7, 2.6), X = x + Math.sin(a) * q, Z = z + Math.cos(a) * q; if (g.dist(X, Z) > -1 && map.paintAt(X, Z, 0) < 0.3 && map.paintAt(X, Z, 1) < 0.25 && !wet(map, X, Z, 0.2)) addProp(map, rng.chance(0.55) ? 'vale_flowers' : 'vale_grass', X, Z, rng.next() * 6.28, rng.range(0.8, 1.2)); } };
+  const TREES = ['vale_maple', 'vale_ginkgo_b', 'vale_pine', 'vale_maple', 'vale_ginkgo', 'vale_ginkgo_b']; let acc = 3, side = rng.chance(0.5) ? 1 : -1, n = rng.int(0, 5);
+  for (let i = 3; i < line.length - 2; i++) {
+    const a = line[i - 1]!, p = line[i]!; acc += hyp(p.x - a.x, p.z - a.z); if (acc < 5) continue; acc = rng.range(-0.8, 0.8); side = -side; const L = hyp(p.x - a.x, p.z - a.z) || 1, nx = (-(p.z - a.z) / L) * side, nz = ((p.x - a.x) / L) * side;
+    // 从路缘往外找第一处立得住的地方；南侧的树再退远些，免得树冠压住战斗
+    const at = (o: number): [number, number] => [p.x + nx * (p.w * 0.55 + o), p.z + nz * (p.w * 0.55 + o)]; n++;
+    if (n % 5 === 3 && Math.abs(nz) > 0.45) { let ok = 0; for (let j = 0; j < 3; j++) for (let k = -1; k <= 1; k++) if (put('vale_tea_row', p.x + nx * 3 + k * 3.05, p.z + nz * (p.w * 0.55 + 1.6) + Math.sign(nz) * j * 1.7, 0.45, 1, 0)) ok++; if (ok > 2) continue; }
+    if (n % 5 === 1) { const [x, z] = at(rng.range(1.6, 3)); if (put('vale_rock', x, z, 0.9, rng.range(0.55, 0.95))) { put('vale_bush', x + rng.range(-1.8, 1.8), z + 1.3, 0.5, rng.range(0.8, 1.1)); soft(x, z, 6); continue; } }
+    const far = nz > 0.35 ? 3.4 : 1.8; for (let o = far; o < far + 5; o += 0.8) { const [x, z] = at(o); if (!put(TREES[n % TREES.length]!, x, z, 1.5, rng.range(0.82, 1.05))) continue; if (rng.chance(0.6)) put('vale_bush', x + rng.range(-2.2, 2.2), z + rng.range(0.8, 1.8), 0.5, rng.range(0.7, 1)); soft(x, z, 7); break; }
+  }
 }
 
 function stream(map: AreaMap, p: PathPoint, rot: number, rng: Rng, falls: { x: number; z: number }[]): void {

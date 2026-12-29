@@ -64,7 +64,7 @@ const gen: Generator = (def, seed) => {
   let tn = 0; for (const c of cors) { if (c.wide !== 2 || c.len < 8 || tn >= 3 || hyp(c.x - S0.x, c.z - S0.z) < 30 || rng.chance(0.35)) continue; tn++; const ca = Math.cos(c.rot), sa = Math.sin(c.rot); if (tn === 2) { for (const o of [-2, 2]) { const x = c.x - ca * 3.1 + sa * o, z = c.z + sa * 3.1 + ca * o, f = c.rot + Math.PI / 2; addProp(map, `${S}_trap_firehead`, x, z, f); m.push({ id: `trap${m.length}`, kind: 'trap', x, z, dir: f, data: 'fire' }); } } else for (const o of [-2.2, 2.2]) for (const q of [-1, 1]) { if ((o > 0) === (q > 0) && rng.chance(0.4)) continue; m.push({ id: `trap${m.length}`, kind: 'trap', x: c.x + ca * q * 1.5 + sa * o, z: c.z - sa * q * 1.5 + ca * o, dir: c.rot, data: 'spikes' }); } }
   // 残碑与奖励、怪包
   const pre = boss ? path.slice(0, Math.floor(path.length * 0.86)) : path; placeRewards(map, [pre, ...branches], rng, sides.map((r) => ({ x: r.cx, z: r.cz }))); scatterProps(map, def.props, rng); placePacks(map, [pre, ...branches, ...branches], rng);
-  for (let i = 0; i < 160; i++) { const p = rng.pick(rng.pick([path, ...branches])), x = p.x + rng.range(-p.w, p.w), z = p.z + rng.range(-p.w, p.w); if (g.dist(x, z) > 0.8) map.decals.push({ id: rng.pick(['stain', 'scorch']), x, z, rot: rng.next() * 6.28, scale: rng.range(1, 2.6) }); }
+  for (let i = 0; i < 90; i++) { const p = rng.pick(rng.pick([path, ...branches])), x = p.x + rng.range(-p.w, p.w), z = p.z + rng.range(-p.w, p.w); if (g.dist(x, z) > 0.8) map.decals.push({ id: 'stain', x, z, rot: rng.next() * 6.28, scale: rng.range(1, 2.6) }); }
   return map;
 };
 export default gen;

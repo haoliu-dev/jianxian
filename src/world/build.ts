@@ -133,7 +133,7 @@ export function scatterProps(map: AreaMap, rules: PropRule[], rng: Rng): void {
         const a = rng.next() * TAU, q = c ? rng.range(0.4, 0.5 + cl * 0.34) : 0; const px = x + Math.sin(a) * q, pz = z + Math.cos(a) * q; const s = rng.range(s0, s1); const r = def.radius * s;
         if (near(px, pz, r + (rule.minGap ?? (def.radius > 0 ? 0.35 : 0)))) continue;
         // 挡路件不得堵窄道
-        const dd = g.dist(px, pz); if (def.radius > 0.25 && dd > 0 && dd < r + 1.5 && w !== 'edge') continue; if (def.radius > 0.25 && w === 'edge' && dd > 0.9) continue;
+        const dd = g.dist(px, pz); if (map.streams.some((s) => s.some((o) => hyp(o.x - px, o.z - pz) < o.w + r + 0.5)) || map.decks.some((o) => hyp(o.x - px, o.z - pz) < o.hx + r + 0.4)) continue; if (def.radius > 0.25 && dd > 0 && dd < r + 1.5 && w !== 'edge') continue; if (def.radius > 0.25 && w === 'edge' && dd > 0.9) continue;
         addProp(map, rule.prop, px, pz, rng.next() * TAU, s); if (def.radius > 0) put(px, pz, r);
       }
     }

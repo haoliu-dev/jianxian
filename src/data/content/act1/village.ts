@@ -6,8 +6,8 @@ export default defineContent({
     id: 'huangci_village', name: '荒祠村', subtitle: '一百二十一口 · 三月无炊', act: 1, kind: 'field', level: [7, 14],
     theme: {
       // 火烧云落日：长影、橙红对绛紫，余烬飘飞
-      ground: ['duskearth', 'sunpath', 'ashfield', 'karst'], sun: { color: 0xffb482, intensity: 2.8, azimuth: -1.2, elevation: 0.5 }, hemi: { sky: 0x9a7cc8, ground: 0x8a6060, intensity: 1.45 }, heroLight: { color: 0xffc898, intensity: 8, radius: 11 },
-      fog: { color: 0xb86a5c, high: 0xf4a878, density: 0.005, height: 1.8, start: 20, mist: 0.18 }, grade: { tint: 0xfff0e4, shadow: 0x24143c, saturation: 1.0, contrast: 1.06, exposure: 1.0, vignette: 0.16 },
+      ground: ['duskearth', 'sunpath', 'ashfield', 'karst'], sun: { color: 0xffca98, intensity: 2.7, azimuth: -1.2, elevation: 0.52 }, hemi: { sky: 0x92a4e0, ground: 0x7c6a70, intensity: 1.5 }, heroLight: { color: 0xffc898, intensity: 8, radius: 11 },
+      fog: { color: 0xb48a92, high: 0xf6c09c, density: 0.005, height: 1.8, start: 20, mist: 0.18 }, grade: { tint: 0xfff6ee, shadow: 0x1c1840, saturation: 0.96, contrast: 1.06, exposure: 1.0, vignette: 0.16 },
       weather: 'ash', weatherIntensity: 0.45, wetness: 0, wind: 0.6, grass: { density: 0.9, color: 0x8a5a2c, color2: 0xd89a4c, height: 0.45 }, edge: 'flat', relief: 0.28, backdrop: 'ruins',
       sky: { top: 0x6a5cb0, horizon: 0xffa468, glow: 0xff8040, intensity: 0.5 }, cloud: 0.4, shafts: { color: 0xff9a58, strength: 0.06 }, lampK: 0.25, propGain: 1.7, leaf: { color: 0xa84a24, mix: 0.6 },
     },
