@@ -66,6 +66,7 @@ export class PlayerControl {
       const dir = moving ? dirOf(it.moveX, it.moveZ) : hyp(it.aimX - a.x, it.aimZ - a.z) > 0.4 && !it.assist ? dirOf(it.aimX - a.x, it.aimZ - a.z) : a.facing; const dist = 5.4;
       beginDash(a, { dist, time: 0.3, dir, iframe: true, through: true, visual: 'dodge' }); this.path = []; this.goal = null; sim.bus.emit('player:dodge', { x: a.x, z: a.z, dir, charges: h.dodge.charges }); fire(sim, a, 'dodge', { dir }); return;
     }
+    if (!a.canAct) { const s = this.buf && h.slots[this.buf.slot]; if (s && skillDef(sim, s.skill).unstoppable && !a.dash && this.cast(sim, a, it, this.buf!.slot, true)) this.buf = null; return; }
     this.smart(sim, a, it, dt);
     // ── 动作中：更新持续键/瞄准，判断取消窗口 ──
     const r = a.action;
