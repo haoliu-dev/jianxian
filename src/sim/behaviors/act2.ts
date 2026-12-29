@@ -21,7 +21,7 @@ interface Nest { slots: Slot[]; told: number; open: boolean }
 const nests = new WeakMap<Actor, Nest>();
 /** 八方九首：水火毒相间；wake = 第几阶段醒 */
 const NINE: [Slot['el'], number][] = [['water', 0], ['poison', 2], ['fire', 1], ['fire', 0], ['poison', 1], ['water', 2], ['poison', 0], ['water', 2], ['fire', 2]];
-const NECK = 3.7, REGROW = 7.5;
+const NECK = 4.7, REGROW = 7.5;
 const nestOf = (a: Actor): Nest => { let n = nests.get(a); if (!n || !a.ai!.mem.arena) { a.ai!.mem.arena = 1; nests.set(a, (n = { slots: NINE.map(([el, wake], i) => ({ u: (i * 40 * Math.PI) / 180, el, wake, st: 'sleep', a: null, t: 0 })), told: 0, open: false })); } return n; };
 function tell(sim: Sim, n: Nest, bit: number, text: string, tone: 'info' | 'good' | 'bad'): void { if (n.told & bit) return; n.told |= bit; sim.bus.emit('notice', { text, tone }); }
 function grow(sim: Sim, a: Actor, s: Slot, unit: string, life: number): Actor { const o = sim.spawnMonster(unit, a.x + dx(s.u) * NECK, a.z + dz(s.u) * NECK, { owner: a.id, level: a.level, pack: a.pack }); o.noLoot = true; o.life = o.maxLife * life; o.facing = o.pfacing = s.u; o.ai!.mode = 'chase'; o.spawnT = unit === 'nine_stump' ? 0 : 0.9; s.a = o; s.t = 0; sim.bus.emit('actor:spawn', { actor: o.id, kind: o.kind, def: o.defId, tier: o.tier, x: o.x, z: o.z }); return o; }
@@ -111,6 +111,8 @@ export const behaviors: Record<string, Behavior> = {
   /** 歌声骤停，九首齐噬：每颗醒着的头咬自己那一瓣，断了头的方位就是生路。头太多时分两拨 */
   nine_devour(sim, c, a) {
     const s = c.src, l = nestOf(s).slots.filter((k) => k.st === 'head'), two = l.length >= 7, T = Number(a.time); emit(sim, 'nine_hush', s.x, s.z, 0, 1, s.id, { time: T });
+    // 生路亮冷青：分两拨时先亮头一拨的空当，咬完再亮第二拨的
+    const bites = (k: Slot, w: number): boolean => l.includes(k) && (!two || (nestOf(s).slots.indexOf(k) & 1) === w), show = (w: number, time: number): void => { if (l.length > 3) for (const k of nestOf(s).slots) if (!bites(k, w)) emit(sim, 'nine_safe', s.x, s.z, k.u, 14, 0, { angle: 38, time }); }; show(0, T); if (two) sim.after(T, () => { if (!s.dead) show(1, 1.2); });
     l.forEach((k) => { const w = two && nestOf(s).slots.indexOf(k) & 1 ? 1 : 0; const o = k.a!; sim.cancelAction(o, true); o.ai!.cds.fill(T + w * 1.2 + 1.4); runEffects(sim, [{ kind: 'telegraph', anchor: 'origin', shape: arc(14, 40), time: T, delay: w * 1.2, lethal: true, do: [{ kind: 'fx', id: 'nine_bite', anchor: 'origin', scale: 14, params: { angle: 40, ...EL[k.el === 'water' ? 'cold' : k.el] } }, { kind: 'strike', anchor: 'origin', shape: arc(14, 40), damage: dmg(4.4, 'physical', { knock: 2 }) }, { kind: 'shake', strength: 0.5 }] }], { ...c, x: s.x, z: s.z, dir: k.u }); });
   },
 };
