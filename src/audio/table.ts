@@ -1,0 +1,357 @@
+/**
+ * 事件 → 音效的纯数据映射（不依赖 WebAudio/DOM，可在 node 里测试）。
+ * 查找顺序：精确 id → 关键词规则 → 类别缺省。新增技能/怪/特效时，只要 id 含有常见英文关键词就会自动得到合适的声音，
+ * 想精确指定则在对应表里加一行，或在数据里用 {kind:'sfx', id:'<音效 id>'}。
+ */
+import type { EventMap, EventName } from '../core/events';
+import type { Element, HitWeight, SlotId } from '../data/types/common';
+
+export interface Cue {
+  id: string;
+  gain?: number;
+  /** 播放速率（音高）。 */
+  rate?: number;
+  delay?: number;
+  x?: number; z?: number;
+}
+export type CueIn = string | Cue | null | undefined | false;
+type Rules = readonly (readonly [RegExp, string | null])[];
+
+const match = (rules: Rules, id: string): string | null | undefined => {
+  for (const [re, v] of rules) if (re.test(id)) return v;
+  return undefined;
+};
+
+// ───────── 玩家技能：cast = 起手，release = 出伤帧 ─────────
+export interface SkillSfx { cast?: string; release?: string; stages?: readonly string[] }
+export const SKILLS: Record<string, SkillSfx> = {
+  sw_flow: { stages: ['sword_slash1', 'sword_slash2', 'sword_slash3'] },
+  sw_flying: { release: 'sword_thrust' },
+  sw_wave: { cast: 'sword_wave_cast', release: 'sword_wave' },
+  sw_rain: { cast: 'sword_rain_cast' },
+  sw_dash: { cast: 'sword_dash' },
+  sw_wheel: { cast: 'sword_wheel_start' },
+  sw_array: { cast: 'sword_wave_cast', release: 'sword_array_place' },
+  sw_focus: { cast: 'sword_charge', release: 'sword_burst' },
+  sw_heaven: { cast: 'sword_ult_rise' },
+};
+/** 按职业前缀 + 关键词推断（GDD 技能名的英文/拼音写法）。 */
+export const SKILL_RULES: readonly (readonly [RegExp, SkillSfx])[] = [
+  [/^sw_.*(heaven|ult|feixian)/, { cast: 'sword_ult_rise' }],
+  [/^sw_.*(rain|wanjian)/, { cast: 'sword_rain_cast' }],
+  [/^sw_/, { release: 'sword_slash1' }],
+  [/^ta_.*(pool|storm|heaven|sky|leichi|ult|nine)/, { cast: 'storm_cast' }],
+  [/^ta_.*(chain|five|wulei|orthodox|thunder5|law)/, { cast: 'thunder_cast', release: 'chain_thunder' }],
+  [/^ta_.*(bolt|lightning|yinlei|thunder|spark|shock)/, { cast: 'fu_flick', release: 'bolt' }],
+  [/^ta_.*(rain|meteor|inferno|burn|fentian|sky_?fire|blaze)/, { cast: 'firerain_cast' }],
+  [/^ta_.*(fire|flame|lihuo|ember)/, { cast: 'fu_flick', release: 'fire_shot' }],
+  [/^ta_.*(ice|frost|cold|xuanbing|nova)/, { cast: 'frost_cast', release: 'frost_burst' }],
+  [/^ta_.*(blink|wind|escape|dun|flash|step)/, { cast: 'blink' }],
+  [/^ta_.*(seal|mount|stamp|zhenyue|yin)/, { cast: 'seal_fall' }],
+  [/^ta_.*(doll|paper|puppet|summon|zhiren)/, { cast: 'fu_flick', release: 'doll_summon' }],
+  [/^ta_/, { cast: 'fu_flick' }],
+  [/^mo_.*(form|avatar|giant|golden|faxiang|titan|ult|heaven)/, { cast: 'giant_on' }],
+  [/^mo_.*(roar|shout|lion|shihou)/, { release: 'lion_roar' }],
+  [/^mo_.*(iron|shirt|cloth|bell|guard|shield|skin)/, { release: 'iron_shirt' }],
+  [/^mo_.*(grab|pull|dragon|hook|seize|qinlong)/, { cast: 'dragon_grab' }],
+  [/^mo_.*(charge|rush|dash|vajra|chong)/, { cast: 'rush' }],
+  [/^mo_.*(sweep|army|whirl|hengsao|spin)/, { release: 'sweep' }],
+  [/^mo_.*(quake|fissure|demon|fumo|wave|crack_line)/, { release: 'fissure' }],
+  [/^mo_.*(palm|split|earth|liedi|slam)/, { release: 'palm_quake' }],
+  [/^mo_.*(fist|punch|beng|combo)/, { stages: ['fist1', 'fist2', 'fist3'] }],
+  [/^mo_/, { release: 'fist2' }],
+];
+export function skillSfx(id: string): SkillSfx | null {
+  const e = SKILLS[id];
+  if (e) return e;
+  for (const [re, v] of SKILL_RULES) if (re.test(id)) return v;
+  return null;
+}
+
+// ───────── 视觉 id（projectile / zone / fx）→ 声音 ─────────
+/** 投射物发射。玩家技能的发射声已由 release 负责，因此飞剑/符火这里为 null。 */
+export const PROJECTILE_SPAWN: Rules = [
+  [/(flying|rain|planted|giant)_?sword|sword_wave|whirl|firebolt|lihuo|talisman/, null],
+  [/foxfire|ghostfire|wisp|soul|skull/, 'mob_ghostfire'],
+  [/arrow|bolt_wood|needle|dart|spine|thorn/, 'mob_arrow'],
+  [/venom|poison|spit|acid|toad|gu/, 'mob_spit'],
+  [/ice|frost|snow|shard/, 'mob_ice'],
+  [/thunder|lightning|shock|spark/, 'mob_lightning'],
+  [/wraith|ghost/, 'affix_wraith'],
+  [/fire|ember|flame/, 'mob_ghostfire'],
+  [/rock|stone|boulder|spear|halberd|blade|axe/, 'mob_spear'],
+];
+export const PROJECTILE_HIT: Rules = [
+  [/rain_sword|planted_sword/, 'sword_rain_hit'], [/giant_sword/, 'sword_ult_impact'], [/sword|blade/, 'sword_fly_hit'],
+  [/meteor|firerain/, 'meteor_hit'], [/seal|mount/, 'seal_impact'],
+  [/foxfire|ghostfire|wisp|soul/, 'mob_ghostfire_hit'], [/fire|flame|ember|lihuo/, 'fire_hit'],
+  [/arrow|needle|dart|spine|thorn|bolt_wood/, 'mob_arrow_hit'], [/venom|poison|spit|acid|gu/, 'mob_poison_pool'],
+  [/ice|frost|snow|shard/, 'elem_cold'], [/thunder|lightning|shock|spark/, 'mob_lightning'], [/paper|talisman/, 'break_paper'],
+  [/rock|stone|boulder/, 'break_stone'],
+];
+export const ZONE_SPAWN: Rules = [
+  [/sword_array/, null], [/sword_wheel/, null], [/giant_sword/, null], [/poison|venom|toxic|miasma/, 'mob_poison_pool'],
+  [/ember|fire|flame|burn|lava/, 'flame_zone'], [/thunder|lightning|storm/, 'thunder_cast'], [/ice|frost|snow/, 'mob_ice'],
+  [/void|vortex|pull|black/, 'affix_vortex'], [/shrine|holy|gold/, 'shrine'],
+];
+export const ZONE_TICK: Rules = [
+  [/sword_wheel/, 'sword_wheel_tick'], [/sword_array/, 'sword_array_tick'], [/thunder|storm|pool_lightning/, 'storm_strike'],
+  [/rain|meteor/, 'meteor_hit'], [/ember|fire|flame|burn/, 'elem_fire'], [/poison|venom|toxic|miasma/, null], [/ice|frost|snow/, 'elem_cold'],
+];
+/** 'fx' cue：多数是纯视觉，只有命中这些规则的才出声。 */
+export const FX: Rules = [
+  [/^(dash|dodge|afterimage)$/, null],
+  [/^leap/, 'mob_swing_heavy'], [/charge_full/, 'sword_intent'], [/transform_/, 'giant_on'], [/cheat_death/, 'realm_ready'], [/summon_end/, 'doll_poof'],
+  [/blink_out/, 'blink'], [/blink_in/, null], [/rain_sword|sword_rain/, 'sword_rain_hit'], [/giant_sword|heaven_(land|impact|slam)|sword_fall/, 'sword_ult_impact'],
+  [/sword_(burst|explode)|focus/, 'sword_burst'], [/sword/, null],
+  [/frost_burst|ice_(burst|nova)|freeze/, 'frost_burst'], [/shatter/, 'status_shatter'], [/thunder_ring|elite_thunder/, 'mob_lightning'],
+  [/chain/, 'bolt'], [/lightning|thunder|bolt/, 'mob_lightning'], [/meteor/, 'meteor_hit'], [/seal/, 'seal_impact'],
+  [/corpse_(burst|explo)|explo|bloat|ember_burst|burst/, 'mob_explode'], [/fissure|quake|crack|ground|slam|shock_?wave|impact|stomp/, 'mob_slam'],
+  [/revive|resurrect/, 'mob_revive'], [/summon|spawn|rise/, 'mob_summon'], [/roar|howl/, 'mob_buff'], [/teleport|blink/, 'mob_teleport'],
+  [/reflect/, 'reflect'], [/ward|shield|barrier/, 'affix_ward'], [/pull|vortex|void/, 'affix_vortex'], [/mirror|clone/, 'affix_mirror'], [/leech|drain|lifesteal/, 'affix_leech'],
+];
+// ───────── 怪物招式（按技能 id 关键词） ─────────
+export const MOB_CAST: Rules = [
+  [/fuse|self_?destruct|swell/, 'mob_fuse'], [/charge|pounce|lunge|leap|rush/, 'mob_charge'], [/burrow|ambush|emerge/, 'mob_burrow'],
+];
+export const MOB_RELEASE: Rules = [
+  [/bell|toll/, 'boss_bell'], [/talisman_storm|paper_storm/, 'boss_talisman_storm'], [/tentacle|tail/, 'boss_tentacle'], [/screech|scream/, 'boss_screech'],
+  [/egg|hatch|brood/, 'boss_egg'], [/ember_rain|star_?fall|fire_rain/, 'boss_ember_rain'], [/void|devour|singular/, 'boss_void'], [/silence|erase|blank/, 'boss_silence'],
+  [/volley|barrage/, 'boss_volley'], [/shock_?wave|cataclysm/, 'boss_shock'], [/great_?blade|cleave|judg/, 'boss_blade'],
+  [/revive|resurrect|raise/, 'mob_revive'], [/summon|call/, 'mob_summon'], [/buff|chant|bless|totem|drum/, 'mob_buff'], [/explo|burst|detonate/, 'mob_explode'],
+  [/shield|bash|block/, 'mob_shield'], [/spear|thrust|pierce|stab|halberd/, 'mob_spear'], [/beam|ray|gaze/, 'mob_beam'], [/teleport|blink|shift/, 'mob_teleport'],
+  [/grab|drag|drown|pull|web|tongue/, 'mob_grab'], [/slam|smash|stomp|quake|pound|crush|hammer|pillar/, 'mob_slam'],
+  [/bolt|shoot|arrow|spit|throw|fire|flame|ice|frost|thunder|lightning/, null],        // 由投射物/区域发声
+  [/heavy|sweep|swing|spin|whirl/, 'mob_swing_heavy'], [/./, 'mob_swing'],
+];
+/** 状态施加音；VOICES = 有专属喉音的怪物（含 Boss），其他 id 用相近的声音代替。 */
+const STATUS: Rules = [[/^freeze|frozen/, 'status_freeze'], [/^stun/, 'status_stun'], [/^fear/, 'status_fear']];
+export const VOICES = ['walking_corpse', 'paper_doll', 'hungry_ghost', 'yin_spearman', 'foxfire_monk', 'bloat_corpse', 'soul_caller', 'tomb_beast', 'bamboo_fiend', 'gu_swarm', 'blood_bat', 'drowned', 'snake_archer', 'puppet_brute', 'venom_toad', 'gu_shaman', 'snow_ape', 'ice_bone_swordsman', 'heaven_remnant', 'thunder_crow', 'fallen_immortal', 'heaven_colossus', 'ember_spirit', 'faceless', 'boss_corpse_immortal', 'boss_nine_infant', 'boss_wuxiang'] as const;
+const VOICE_SET: ReadonlySet<string> = new Set(VOICES);
+const VOICE_RULES: Rules = [
+  [/wuxiang|emperor|avatar/, 'boss_wuxiang'], [/infant|gu_mother|hydra/, 'boss_nine_infant'], [/corpse_immortal|ge_xuan/, 'boss_corpse_immortal'],
+  [/paper|doll/, 'paper_doll'], [/ghost|wraith/, 'hungry_ghost'], [/beast|lion|golem|stone/, 'tomb_beast'], [/monk/, 'foxfire_monk'], [/spear|soldier|guard/, 'yin_spearman'],
+  [/swarm|insect|larva|worm/, 'gu_swarm'], [/bat/, 'blood_bat'], [/snake|serpent/, 'snake_archer'], [/toad|frog/, 'venom_toad'], [/shaman|witch/, 'gu_shaman'], [/puppet/, 'puppet_brute'], [/bamboo|tree|wood/, 'bamboo_fiend'], [/drown|water/, 'drowned'],
+  [/ape|yeti|bear/, 'snow_ape'], [/ice|frost/, 'ice_bone_swordsman'], [/crow|bird/, 'thunder_crow'], [/immortal/, 'fallen_immortal'], [/colossus|giant|titan/, 'heaven_colossus'], [/ember|fire/, 'ember_spirit'], [/heaven|remnant/, 'heaven_remnant'], [/faceless|mirror|demon/, 'faceless'], [/./, 'walking_corpse'],
+];
+export const voiceOf = (def: string): string => (VOICE_SET.has(def) ? def : match(VOICE_RULES, def)!);
+export const isBoss = (def: string): boolean => voiceOf(def).startsWith('boss_');
+
+// ───────── 其他表 ─────────
+export const GROUND: Rules = [
+  [/water|shallow|flood|river|marsh/, 'step_water'], [/snow|ice|frost/, 'step_snow'], [/wood|plank|bridge|floorboard/, 'step_wood'],
+  [/cobble|rock|stone|tile|brick|marble|jade|palace|slab|ruin|bone/, 'step_stone'], [/grass|leaf|bamboo|moss|straw|petal/, 'step_grass'], [/./, 'step_mud'],
+];
+export const stepSfx = (ground: string): string => match(GROUND, ground) ?? 'step_mud';
+export const ELEMENT_HIT: Record<Element, string | null> = { physical: null, fire: 'elem_fire', lightning: 'elem_lightning', cold: 'elem_cold', poison: 'elem_poison', holy: 'elem_holy' };
+export const WEIGHT_HIT: Record<HitWeight, { layer: string | null; gain: number; rate: number }> = {
+  light: { layer: null, gain: 0.8, rate: 1.08 }, medium: { layer: null, gain: 1, rate: 1 }, heavy: { layer: 'hit_heavy', gain: 1, rate: 0.94 }, massive: { layer: 'hit_massive', gain: 1, rate: 0.88 },
+};
+export const EQUIP: Record<SlotId, string> = { weapon: 'equip_metal', offhand: 'equip_jade', head: 'equip_metal', chest: 'equip_cloth', bracer: 'equip_metal', belt: 'equip_cloth', boots: 'equip_cloth', amulet: 'equip_jade', ring1: 'equip_jade', ring2: 'equip_jade' };
+export const LAND = { common: 'land_common', magic: 'land_magic', rare: 'land_rare', legendary: 'land_legendary', set: 'land_set' } as const;
+
+/** 每个音效的播放策略，按 id 前缀匹配，先中先用。pri 越大越不会被抢占。 */
+export interface Meta { pri: number; /** 同 id 最多并发 */ max: number; /** 同 id 最小间隔秒 */ gap: number; /** 音高随机幅度 */ jit: number; /** 半衰距离(米) */ ref: number; /** 混响送出 */ rev: number; /** 对音乐/环境的压低 dB 与秒数 */ duck?: [number, number]; ui?: boolean }
+export const META: readonly (readonly [RegExp, Meta])[] = [
+  [/^land_(legendary|set|ancient)/, { pri: 10, max: 2, gap: 0.25, jit: 0, ref: 40, rev: 0.2, duck: [-11, 2.6] }],
+  [/^(boss_(start|phase|end)|realm_|giant_on|miniboss)/, { pri: 10, max: 1, gap: 0.5, jit: 0, ref: 60, rev: 0.15, duck: [-8, 2.2] }],
+  [/^telegraph_lethal/, { pri: 9, max: 2, gap: 0.3, jit: 0.01, ref: 40, rev: 0.1, duck: [-6, 0.8] }],
+  [/^(levelup|player_death|respawn|chest_boss|sword_ult_impact|trib_strike)/, { pri: 9, max: 2, gap: 0.15, jit: 0.02, ref: 40, rev: 0.25, duck: [-6, 1.2] }],
+  [/^ui_(event|quest_done|notice_epic)/, { pri: 8, max: 1, gap: 0.3, jit: 0, ref: 99, rev: 0.1, duck: [-4, 1.2], ui: true }],
+  [/^ui_/, { pri: 7, max: 3, gap: 0.03, jit: 0.02, ref: 99, rev: 0, ui: true }],
+  [/^elite_/, { pri: 8, max: 2, gap: 0.5, jit: 0.02, ref: 30, rev: 0.3, duck: [-5, 1.2] }],
+  [/^(hurt|heartbeat|potion|dodge|power_full|streak|skill_unlock)/, { pri: 8, max: 2, gap: 0.08, jit: 0.04, ref: 40, rev: 0.08 }],
+  [/^boss_/, { pri: 8, max: 3, gap: 0.12, jit: 0.03, ref: 26, rev: 0.35 }],
+  [/^(land_|pick_|equip_|craft_|salvage)/, { pri: 6, max: 4, gap: 0.045, jit: 0.03, ref: 18, rev: 0.12 }],
+  [/^sword_rain_hit|^meteor_hit|^storm_strike/, { pri: 6, max: 5, gap: 0.05, jit: 0.07, ref: 18, rev: 0.25 }],
+  [/^sword_(wheel|array)_tick/, { pri: 4, max: 3, gap: 0.08, jit: 0.08, ref: 16, rev: 0.12 }],
+  [/^(sword_|fist|palm|fissure|sweep|rush|lion|iron|dragon|giant|rage|fu_|fire_|bolt|thunder_cast|chain_|frost_|blink|seal_|firerain|doll_|storm_)/, { pri: 7, max: 4, gap: 0.03, jit: 0.05, ref: 20, rev: 0.22 }],
+  [/^(crit|hit_heavy|hit_massive|stagger|block)/, { pri: 7, max: 3, gap: 0.05, jit: 0.06, ref: 18, rev: 0.15 }],
+  [/^hit_/, { pri: 5, max: 5, gap: 0.022, jit: 0.09, ref: 15, rev: 0.12 }],
+  [/^elem_/, { pri: 4, max: 3, gap: 0.05, jit: 0.08, ref: 15, rev: 0.12 }],
+  [/_death$/, { pri: 5, max: 4, gap: 0.05, jit: 0.08, ref: 17, rev: 0.22 }],
+  [/_aggro$/, { pri: 5, max: 2, gap: 0.25, jit: 0.07, ref: 20, rev: 0.3 }],
+  [/_(attack|hurt)$/, { pri: 2, max: 2, gap: 0.09, jit: 0.09, ref: 13, rev: 0.18 }],
+  [/^step_/, { pri: 1, max: 4, gap: 0.06, jit: 0.1, ref: 10, rev: 0.06 }],
+  [/^(miss|mob_swing$)/, { pri: 2, max: 3, gap: 0.06, jit: 0.09, ref: 13, rev: 0.08 }],
+  [/^thunder_/, { pri: 6, max: 2, gap: 0.4, jit: 0.06, ref: 60, rev: 0.1 }],
+  [/./, { pri: 5, max: 3, gap: 0.05, jit: 0.06, ref: 18, rev: 0.2 }],
+];
+const metaCache = new Map<string, Meta>();
+export function metaOf(id: string): Meta {
+  let m = metaCache.get(id);
+  if (!m) { m = META.find(([re]) => re.test(id))![1]; metaCache.set(id, m); }
+  return m;
+}
+
+/** 映射需要的少量运行时状态（由管理器维护）。 */
+export interface RuleCtx {
+  /** 当前职业 id。 */ cls: string;
+  /** 0..1 随机。 */ rnd: () => number;
+  /** 正在渡劫。 */ trial: boolean;
+}
+export type Rule<K extends EventName> = (e: EventMap[K], c: RuleCtx) => CueIn | CueIn[];
+
+/** 事件表。每个事件都必须显式登记（null = 有意不发声），新增事件时 tsc 会报缺项。 */
+export const EVENTS: { [K in EventName]: Rule<K> | null } = {
+  'skill:cast': (e, c) => {
+    if (e.kind === 'monster') {
+      const m = match(MOB_CAST, e.skill), boss = isBoss(e.actorDef);
+      return [m && at(m, e), (boss || c.rnd() < 0.55) && at(voiceOf(e.actorDef) + '_attack', e, boss ? 1 : 0.9)];
+    }
+    if (e.kind === 'minion') return at('doll_attack', e, 0.8);
+    const s = skillSfx(e.skill);
+    return s?.cast ? at(s.cast, e, 1, rate(e.rate)) : null;
+  },
+  'skill:release': (e) => {
+    if (e.kind === 'monster') { const m = match(MOB_RELEASE, e.skill); return m ? at(m, e) : null; }
+    if (e.kind === 'minion') return null;
+    const s = skillSfx(e.skill);
+    const id = s?.stages ? s.stages[Math.min(e.stage, s.stages.length - 1)] : s?.release;
+    return id ? at(id, e) : null;
+  },
+  'skill:end': null,
+  'skill:denied': (e) => (e.reason === 'cc' ? null : 'ui_denied'),
+  'skill:ready': () => 'ui_ready',
+  'hit': (e, c) => {
+    if (e.targetKind === 'player') return e.blocked ? at('block', e) : null;            // 玩家受击由 player:hurt 负责
+    if (e.dot) return null;
+    const w = WEIGHT_HIT[e.weight], fall = e.combo < 3 ? 1 : e.combo < 8 ? 0.6 : 0;      // 一次命中很多目标时只响前几声
+    if (!fall) return null;
+    const el = ELEMENT_HIT[e.element];
+    return [
+      at(e.blocked ? 'block' : 'hit_' + e.surface, e, w.gain * fall * (e.byPlayer ? 1 : 0.6), w.rate),
+      e.combo === 0 && w.layer && at(w.layer, e),
+      e.combo < 2 && el && at(el, e, 0.9 * fall),
+      e.crit && e.combo < 2 && at('crit', e),
+      !e.killed && e.combo < 2 && c.rnd() < 0.3 && at(voiceOf(e.targetDef) + '_hurt', e, 0.8),
+    ];
+  },
+  'miss': (e) => at(e.reason === 'immune' ? 'immune' : 'miss', e),
+  'heal': (e) => (e.source === 'orb' ? at('pick_orb', e) : e.source === 'skill' ? at('heal', e, 0.8) : null),
+  'shield:break': (e) => at('shield_break', e),
+  'status:add': (e) => { const m = match(STATUS, e.status); return m ? at(m, e) : null; },
+  'status:remove': null,
+  'actor:death': (e) => {
+    if (e.kind === 'player' || e.kind === 'npc') return null;
+    if (e.kind === 'minion') return at('doll_poof', e);
+    const big = e.tier !== 'trash' && e.tier !== 'minion_of_gold';
+    return [
+      at(voiceOf(e.def) + '_death', e, big ? 1.4 : 1, big ? 0.92 : 1),
+      e.style === 'shatter' && at(e.surface === 'ice' || e.element === 'cold' ? 'status_shatter' : e.surface === 'paper' ? 'break_paper' : 'break_stone', e, 0.8),
+      e.style === 'burst' && at('mob_explode', e, 0.7), e.style === 'ash' && at('fire_hit', e, 0.6),
+      e.style === 'launch' && at('hit_heavy', e, 0.7), big && at('hit_massive', e, 0.8),
+    ];
+  },
+  'actor:spawn': null,                                  // 仅用于预载音效包
+  'actor:aggro': (e) => [at(voiceOf(e.def) + '_aggro', e), e.tier === 'blue' ? at('elite_blue', e) : e.tier === 'gold' ? at('elite_gold', e) : e.tier === 'miniboss' ? 'miniboss' : null],
+  'telegraph': (e) => at(e.lethal ? 'telegraph_lethal' : 'telegraph', e),
+  'stagger': (e) => at('stagger', e, e.heavy ? 1 : 0.6),
+  'step': (e, c) => {
+    const g = stepSfx(e.ground), v = e.kind === 'player' ? 1 : e.kind === 'npc' ? 0.5 : 0.35;
+    return [at(e.def.includes('colossus') || e.def.includes('tomb_beast') ? 'giant_step' : g, e, v), e.wet > 0.55 && g !== 'step_water' && c.rnd() < e.wet * 0.6 && at('step_water', e, v * 0.45)];
+  },
+  'projectile:spawn': (e) => rule(PROJECTILE_SPAWN, e.visual, e),
+  'projectile:hit': (e) => rule(PROJECTILE_HIT, e.visual, e, e.wall ? 0.6 : 1),
+  'zone:spawn': (e) => rule(ZONE_SPAWN, e.visual, e),
+  'zone:tick': (e) => rule(ZONE_TICK, e.visual, e),
+  'zone:end': null,
+  'fx': (e) => rule(FX, e.id, e),
+  'sfx': (e) => ({ id: e.id, gain: e.gain ?? 1, rate: e.pitch ?? 1, ...(e.x !== undefined && e.z !== undefined ? { x: e.x, z: e.z } : {}) }),
+  'shake': null,
+  'slowmo': null,                                       // 管理器据此整体降调
+
+  'player:dodge': () => 'dodge',
+  'player:hurt': (e) => (e.pct > 0.18 ? 'hurt_heavy' : e.pct > 0.015 ? { id: 'hurt', gain: 0.7 + Math.min(0.5, e.pct * 3) } : null),
+  'player:lowlife': null,                               // 管理器循环心跳 + 音乐低通
+  'player:death': () => 'player_death',
+  'player:respawn': () => 'respawn',
+  'player:potion': () => 'potion',
+  'player:resourceFull': (e, c) => (e.on ? (c.cls === 'monk' ? 'rage_full' : c.cls === 'sword' ? 'sword_intent' : 'power_full') : null),
+  'player:xp': null,
+  'player:level': (e) => ['levelup', e.unlockedSkills.length > 0 && { id: 'skill_unlock', delay: 1.6 }],
+  'player:realm': (e) => `realm_${e.phase}`,
+  'player:streak': (e) => (e.count === 0 ? null : e.count === 10 || e.count === 20 ? 'streak1' : e.count === 40 ? 'streak2' : e.count >= 70 && e.count % 35 === 0 ? 'streak3' : null),
+  'player:loadout': null,
+
+  'drop:spawn': (e) => at('drop_toss', { x: e.fromX, z: e.fromZ }, e.kind === 'gold' ? 0.5 : 1),
+  'drop:land': (e) => (e.kind === 'item' ? at(e.ancient ? 'land_ancient' : LAND[e.quality ?? 'common'], e) : e.kind === 'orb' ? null : at(`land_${e.kind}`, e)),
+  'drop:pickup': (e) => (e.kind === 'item' ? (e.quality === 'legendary' || e.quality === 'set' ? 'pick_legendary' : 'pick_item') : `pick_${e.kind}`),
+  'item:equip': (e) => [EQUIP[e.slot], (e.quality === 'legendary' || e.quality === 'set') && { id: 'power_full', gain: 0.7, delay: 0.1 }],
+  'item:salvage': () => 'salvage',
+  'item:craft': (e) => `craft_${e.kind}`,
+  'bag:full': () => 'ui_bagfull',
+
+  'area:enter': (e) => (e.first ? { id: 'ui_notice_epic', gain: 0.6, delay: 0.4 } : null),
+  'area:leave': null,
+  'object:interact': (e) => at(/door|gate/.test(e.kind + e.def) ? 'door' : 'interact', e),
+  'object:break': (e) => at(e.surface === 'wood' ? 'break_wood' : e.surface === 'paper' ? 'break_paper' : /jar|pot|urn|vase|jug/.test(e.def) ? 'break_jar' : 'break_stone', e),
+  'chest:open': (e) => at(`chest_${e.tier}`, e),
+  'shrine:use': (e) => at('shrine', e),
+  'checkpoint': (e) => at('checkpoint', e),
+  'event:state': (e) => (e.state === 'started' ? 'ui_event_start' : e.state === 'success' ? 'ui_event_success' : e.state === 'failed' ? 'ui_event_fail' : e.state === 'offered' ? 'ui_notice' : null),
+  'quest:update': (e) => (e.state === 'done' ? 'ui_quest_done' : e.state === 'progress' ? null : 'ui_quest_update'),
+  'dialogue:start': () => 'ui_talk_open',
+  'dialogue:line': (e) => (e.index > 0 ? 'ui_talk' : null),
+  'dialogue:end': () => 'ui_close',
+  'lore:read': () => 'ui_lore',
+  'boss:start': (e) => ['boss_start', { id: voiceOf(e.def) + '_aggro', delay: 1.1 }],
+  'boss:phase': (e) => ['boss_phase', { id: voiceOf(e.def) + '_aggro', delay: 0.6 }],
+  'boss:end': (e) => (e.victory ? ['boss_end', { id: voiceOf(e.def) + '_death', delay: 0.05 }] : null),
+  'portal': (e) => ({ channel: 'portal_channel', open: 'portal_open', cancel: 'portal_cancel', arrive: 'portal_arrive' })[e.phase],
+  'thunder': (e, c) => (c.trial
+    ? [e.delay > 0.5 && at('trib_warn', e, 0.9), { ...at('trib_strike', e), delay: Math.max(0, e.delay) }]
+    : { id: e.intensity > 0.6 ? 'thunder_near' : 'thunder_far', gain: 0.5 + e.intensity * 0.5, delay: Math.max(0, e.delay) + (1 - e.intensity) * 1.2 }),
+  'music:state': null,                                  // 由 music.ts 处理
+  'notice': (e) => ({ info: 'ui_notice', good: 'ui_notice', bad: 'ui_notice_bad', epic: 'ui_notice_epic' })[e.tone],
+
+  'ui:sound': (e) => `ui_${e.id}`,
+  'ui:panel': (e) => (e.open ? 'ui_open' : 'ui_close'),
+  'settings:change': null,
+  'game:pause': null,
+  'input:device': null,
+};
+
+function rate(r: number): number { return Math.min(1.25, Math.max(0.85, 1 + (r - 1) * 0.35)); }
+function at(id: string, e: { x: number; z: number }, gain = 1, r = 1): Cue { return { id, x: e.x, z: e.z, gain, rate: r }; }
+function rule(rules: Rules, key: string, e: { x: number; z: number }, gain = 1): Cue | null { const m = match(rules, key); return m ? at(m, e, gain) : null; }
+
+/** 执行一条事件规则，得到要播放的 cue 列表。 */
+export function cuesFor<K extends EventName>(name: K, e: EventMap[K], c: RuleCtx): Cue[] {
+  const r = EVENTS[name] as Rule<K> | null;
+  if (!r) return [];
+  const out = r(e, c), list = Array.isArray(out) ? out : [out], cues: Cue[] = [];
+  for (const q of list) if (q) cues.push(typeof q === 'string' ? { id: q } : q);
+  return cues;
+}
+
+// ───────── 音乐与环境 ─────────
+/** 曲目组：explore 常驻，combat 层同步叠加。 */
+export const SUITES = {
+  title: { explore: 'title' }, town: { explore: 'town' },
+  act1: { explore: 'act1_explore', combat: 'act1_combat' }, act2: { explore: 'act2_explore', combat: 'act2_combat' }, act3: { explore: 'act3_explore', combat: 'act3_combat' },
+  dungeon: { explore: 'dungeon' }, rift: { explore: 'rift' }, tribulation: { explore: 'tribulation' },
+  boss1: { explore: 'boss1' }, boss2: { explore: 'boss2' }, boss3: { explore: 'boss3' },
+} as const satisfies Record<string, { explore: string; combat?: string }>;
+export type SuiteId = keyof typeof SUITES;
+const SUITE_RULES: readonly (readonly [RegExp, SuiteId])[] = [
+  [/boss.*(1|corpse)|ge_?xuan/, 'boss1'], [/boss.*(2|nine|infant|gu)|mother/, 'boss2'], [/boss.*(3|wuxiang|emperor)|wuxiang/, 'boss3'],
+  [/title|menu/, 'title'], [/town|qixia|hub/, 'town'], [/trib|trial|realm/, 'tribulation'], [/rift|secret|abyss/, 'rift'],
+  [/dungeon|tomb|crypt|cave|nest|hall|undercity|act\d_d/, 'dungeon'], [/act1|qing|ruin|village/, 'act1'], [/act2|bamboo|blood|water|sunken/, 'act2'], [/act3|snow|heaven|palace|sky/, 'act3'], [/boss/, 'boss1'],
+];
+export function suiteOf(track: string, mode: EventMap['music:state']['mode'] = 'explore'): SuiteId {
+  if (mode === 'title') return 'title';
+  if (mode === 'trial') return 'tribulation';
+  if (track in SUITES) return track as SuiteId;
+  return SUITE_RULES.find(([re]) => re.test(track))?.[1] ?? 'act1';
+}
+export const AMBIENCES = ['rain', 'wind', 'bamboo', 'water', 'snow', 'dungeon', 'town', 'void'] as const;
+export type AmbienceId = (typeof AMBIENCES)[number];
+const AMB_RULES: readonly (readonly [RegExp, AmbienceId | null])[] = [
+  [/none|silence/, null], [/rain|storm/, 'rain'], [/bamboo/, 'bamboo'], [/snow|blizzard|ice/, 'snow'], [/town|hub|village_day/, 'town'], [/tomb|dungeon|crypt|cave|nest|hall/, 'dungeon'], [/water|sunken|drown|swamp|river/, 'water'], [/void|rift|heaven|sky|palace|abyss/, 'void'], [/./, 'wind'],
+];
+export const ambienceOf = (id: string): AmbienceId | null => (id ? AMB_RULES.find(([re]) => re.test(id))![1] : null);
+/** 每种环境的混响(秒, 湿量)。 */
+export const SPACE: Record<AmbienceId, [number, number]> = { rain: [1.4, 0.5], wind: [1.6, 0.5], bamboo: [0.9, 0.45], water: [2.6, 0.9], snow: [1.2, 0.35], dungeon: [2.8, 1], town: [0.8, 0.4], void: [3.2, 0.9] };
+/** 预载：怪物/职业 → 音效包。 */
+export const CLASS_PACK: Record<string, string> = { sword: 'sword', talisman: 'talisman', monk: 'monk' };
