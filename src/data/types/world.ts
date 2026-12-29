@@ -56,6 +56,10 @@ export interface PropDef {
   light?: PropLight; lights?: PropLight[];
   /** 盒碰撞 [局部x, 局部z, 半宽x, 半宽z]；给了它就不再用 radius 圆。 */
   colliders?: [number, number, number, number][];
+  /** 可破坏的路障：立着时按 [半宽, 半厚] 挡路，打断后放行并朝受力方向倒下。 */
+  wall?: [number, number];
+  /** 卵囊：主角走近片刻便孵出这些怪；先打破就没事。 */
+  hatch?: SpawnSpec;
   sway?: number;                    // 风动
   /** 可踩上去的台面高度（米）；addDeck 会把脚下地面抬到这里。 */
   walk?: number;

@@ -16,6 +16,15 @@ export default defineContent({
     { id: 'stone_lantern_unlit', model: 'act1_stone_lantern_unlit', fallback: 'crate', radius: 0.4 },
     { id: 'wall_broken', model: 'act1_wall_broken', fallback: 'crate', radius: 1.7 },
     { id: 'waypoint', model: 'act1_waypoint', fallback: 'crate', radius: 1.3 },
+    { id: 'bam_cut', model: 'bam_cut', fallback: 'crate', radius: 1.7, tall: true, sway: 0.05, breakable: { life: 1, surface: 'wood', loot: 0.35 }, wall: [1.65, 0.35] }, // 可斩竹障·整(宽 3.2，沿 X 挡路)；斩断后换 bam_cut_broken
+    { id: 'bam_cut_broken', model: 'bam_cut_broken', fallback: 'crate', radius: 0 }, // 可斩竹障·断(可通行，与 bam_cut 同位)
+    { id: 'bam_fence', model: 'bam_fence', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.16]] }, // 竹篱 4m 模块(沿 X)，矮挡
+    { id: 'bam_grove', model: 'bam_grove', fallback: 'lantern', radius: 0.75, tall: true, sway: 0.1 }, // 碧竹丛·大(5 竿，高 6.5)
+    { id: 'bam_lodge', model: 'bam_lodge', fallback: 'lantern', radius: 0, colliders: [[0,-1.7,2.55,0.15],[-1.1,-0.3,0.62,0.4],[-2.5,1.7,0.12,0.12],[2.5,1.7,0.12,0.12]], tall: true, walk: 0.36, lights: [{ x: 0, y: 2.1, z: 0.9, color: 0xffb060, intensity: 9, radius: 5, flicker: 0.22 }] }, // 竹寮·歇脚敞棚(NPC/宝箱/事件点)，台面 .36，正面 +Z
+    { id: 'bam_pair', model: 'bam_pair', fallback: 'lantern', radius: 0.35, tall: true, sway: 0.1 }, // 碧竹·双竿斜(疏处/路边)
+    { id: 'bam_red', model: 'bam_red', fallback: 'lantern', radius: 0.75, tall: true, sway: 0.1 }, // 赤竹丛(烬蚀)，与 bam_grove 同位替换
+    { id: 'bam_root', model: 'bam_root', fallback: 'lantern', radius: 1.45, tall: true, lights: [{ x: 0, y: 1.1, z: 1, color: 0xff6a2a, intensity: 14, radius: 6, flicker: 0.22 }] }, // 赤竹母根·烬心(可击破的侵蚀源/刷怪点)，正面 +Z
+    { id: 'bam_shoots', model: 'bam_shoots', fallback: 'crate', radius: 0.45 }, // 竹笋与苔石(路边点缀/可采)
     { id: 'burnt_bell', model: 'burnt_bell', fallback: 'lantern', radius: 0, colliders: [[-0.96,0,0.15,0.4],[0.96,0,0.15,0.4]], tall: true }, // 村口警钟(任务件 village_bell)
     { id: 'burnt_corpse_mat', model: 'burnt_corpse_mat', fallback: 'crate', radius: 0 }, // 草席裹尸(单)，长轴 Z
     { id: 'burnt_debris', model: 'burnt_debris', fallback: 'crate', radius: 0.7, lights: [{ x: 0, y: 0.5, z: 0, color: 0xff6a1e, intensity: 7, radius: 4, flicker: 0.22, flame: true }] }, // 焦梁堆，余火
@@ -55,6 +64,25 @@ export default defineContent({
     { id: 'dun_wall_door', model: 'dun_wall_door', fallback: 'crate', radius: 0, colliders: [[-1.55,0,0.5,0.45],[1.55,0,0.5,0.45]], tall: true }, // 门洞段 4m，净宽 2.0
     { id: 'dun_wall_low', model: 'dun_wall_low', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.45]] }, // 近侧(屏幕下方)矮墙 4m，不挡视线
     { id: 'dun_wall_mural', model: 'dun_wall_mural', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.45]], tall: true }, // 壁画墙 4m，双面同画
+    { id: 'hive_arch', model: 'hive_arch', fallback: 'lantern', radius: 0, colliders: [[-1.72,0,0.5,0.55],[1.72,0,0.5,0.55]], tall: true, lights: [{ x: 0, y: 2.4, z: 0.5, color: 0x8dff7a, intensity: 9, radius: 5, flicker: 0.22 }] }, // 巢门(4m 格)，净宽 2.4，垂挂荧卵
+    { id: 'hive_eggs', model: 'hive_eggs', fallback: 'crate', radius: 1, breakable: { life: 1, surface: 'flesh', loot: 0.35 }, hatch: 'moth_spirit:3', lights: [{ x: 0, y: 1, z: 0.6, color: 0x8dff7a, intensity: 10, radius: 4.5, flicker: 0.22 }] }, // 卵囊簇·整(可击破/到时孵化)
+    { id: 'hive_eggs_burst', model: 'hive_eggs_burst', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.5, z: 0.6, color: 0x8dff7a, intensity: 5, radius: 3.5, flicker: 0.22 }] }, // 卵囊簇·破(同位替换，可走)
+    { id: 'hive_mushroom', model: 'hive_mushroom', fallback: 'lantern', radius: 0.62, tall: true, sway: 0.02, lights: [{ x: 0.1, y: 2, z: 0.6, color: 0x7dff9a, intensity: 16, radius: 7, flicker: 0.22 }] }, // 巨菌伞(主光源，高 3.2)
+    { id: 'hive_pier', model: 'hive_pier', fallback: 'lantern', radius: 0, colliders: [[0, 0, 0.5, 0.5]], tall: true }, // 巢柱：墙角/丁字接点(4m 网格顶点)，也可独立立柱
+    { id: 'hive_pier_low', model: 'hive_pier_low', fallback: 'crate', radius: 0, colliders: [[0, 0, 0.5, 0.5]] }, // 近侧矮墙接点
+    { id: 'hive_pool', model: 'hive_pool', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.6, z: 0, color: 0x8dff7a, intensity: 11, radius: 5, flicker: 0.22 }] }, // 毒潭 R1.7(地面危险区，逼走位)
+    { id: 'hive_shrooms', model: 'hive_shrooms', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.7, z: 0.2, color: 0xc77dff, intensity: 5, radius: 3.5, flicker: 0.22 }] }, // 小菌簇(铺路边，可实例化)
+    { id: 'hive_wall', model: 'hive_wall', fallback: 'lantern', radius: 0, colliders: [[0, 0, 2, 0.5]], tall: true, lights: [{ x: 0, y: 1.6, z: 1.1, color: 0x8dff7a, intensity: 5, radius: 4, flicker: 0.22 }] }, // 巢壁 4m 模块，双面可看，正面 +Z；与 dun 套件同网格
+    { id: 'hive_wall_low', model: 'hive_wall_low', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.42]] }, // 巢壁·近侧矮段(屏幕下方)
+    { id: 'sunk_bell', model: 'sunk_bell', fallback: 'lantern', radius: 0, colliders: [[0, 0, 1.75, 1]], tall: true, lights: [{ x: 0, y: 1.5, z: 1.4, color: 0x7ff0e0, intensity: 9, radius: 5, flicker: 0.22 }] }, // 镇水铜钟(可敲：震慑/开水道)，正面与撞木 +Z
+    { id: 'sunk_bridge', model: 'sunk_bridge', fallback: 'crate', radius: 0, colliders: [[0,-1.45,2,0.14],[0,1.47,2,0.12]], walk: 0.3 }, // 石桥 4m 模块(沿 X 首尾相接)，净宽 2.8，面高 .30；远侧 -Z 有栏，近侧矮缘
+    { id: 'sunk_bridge_end', model: 'sunk_bridge_end', fallback: 'crate', radius: 0, walk: 0.3 }, // 断桥端头，断口朝 +X(死路/跳台/宝箱位)
+    { id: 'sunk_dais', model: 'sunk_dais', fallback: 'crate', radius: 0, walk: 0.3, lights: [{ x: 0, y: 0.9, z: 0, color: 0x7ff0e0, intensity: 12, radius: 6, flicker: 0.22 }] }, // 发光莲台 R2，台面 .30，与石桥同高(桥与桥的转折落脚点/机关/复苏)
+    { id: 'sunk_gate', model: 'sunk_gate', fallback: 'lantern', radius: 0, colliders: [[-2.1,0,0.46,0.5],[2.1,0,0.46,0.5]], tall: true, lights: [{ x: 0, y: 2, z: 0.7, color: 0xffb060, intensity: 10, radius: 6, flicker: 0.22 }] }, // 幽都石坊(区域入口)，净宽 3.6，匾朝 +Z
+    { id: 'sunk_lamp', model: 'sunk_lamp', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.5, z: 0.2, color: 0xffa050, intensity: 8, radius: 4, flicker: 0.22 }] }, // 莲灯浮·三盏(y=水面，宜随波轻晃)
+    { id: 'sunk_lotus', model: 'sunk_lotus', fallback: 'crate', radius: 0, lights: [{ x: 0.2, y: 0.9, z: 0.2, color: 0xffb8e0, intensity: 6, radius: 4, flicker: 0.22 }] }, // 夜莲(发光)，y=水面
+    { id: 'sunk_moonwall', model: 'sunk_moonwall', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.26]], tall: true }, // 月窗墙 4m 模块(沿 X)，隔断视线与路线
+    { id: 'sunk_tower', model: 'sunk_tower', fallback: 'lantern', radius: 0, colliders: [[0, 0, 3.5, 2.6]], tall: true, lights: [{ x: 0, y: 1.2, z: 3.2, color: 0xffb060, intensity: 14, radius: 7, flicker: 0.22 }, { x: 0, y: 3.2, z: 2.6, color: 0xffb060, intensity: 6, radius: 5, flicker: 0.22 }] }, // 半淹楼阁(地标/阻挡)，水面约 y=0，正面 +Z
     { id: 'town_apothecary', model: 'town_apothecary', fallback: 'lantern', radius: 0, colliders: [[0, 0, 3.1, 2.2]], tall: true, lights: [{ x: 0.6, y: 2, z: 2.6, color: 0xffa455, intensity: 18, radius: 7, flicker: 0.22 }] }, // 药铺(白芷)，药柜在左开间，NPC 站 (-1.8,0,2.9)
     { id: 'town_barrels', model: 'town_barrels', fallback: 'crate', radius: 0.8, breakable: { life: 1, surface: 'wood', loot: 0.35 } }, // 木桶、粮袋、箩筐一组(可破坏)
     { id: 'town_boat', model: 'town_boat', fallback: 'crate', radius: 0, colliders: [[0, 0, 0.85, 2.8]], lights: [{ x: 0, y: 1, z: 1.3, color: 0xff9a48, intensity: 12, radius: 5, flicker: 0.22 }] }, // 乌篷船，船头 +Z；水面约在 y=.18
