@@ -46,7 +46,7 @@ const gen: Generator = (def, seed) => {
   if (vale) dressValley(map, main, clear, rng);
   placeRewards(map, [main, ...branches], rng, ends0(branches));
   // 路灯：沿路交错，给夜路节奏
-  if (P.lantern) { let acc = 0, side = 1; for (let i = 6; i < main.length - 4; i++) { acc += hyp(main[i]!.x - main[i - 1]!.x, main[i]!.z - main[i - 1]!.z); if (acc < 15) continue; const d = dirAt(i), p = main[i]!; const off = p.w * 0.62; const x = p.x + Math.cos(d) * off * side, z = p.z - Math.sin(d) * off * side; if (map.grid.dist(x, z) > 0.4 && !map.markers.some((m) => hyp(m.x - x, m.z - z) < 3)) { addProp(map, String(P.lantern), x, z, d + (side > 0 ? -1 : 1) * 1.57); acc = rng.range(-3, 3); side = -side; } } }
+  if (P.lantern) { let acc = 0, side = 1; for (let i = 6; i < main.length - 4; i++) { acc += hyp(main[i]!.x - main[i - 1]!.x, main[i]!.z - main[i - 1]!.z); if (acc < 15) continue; const d = dirAt(i), p = main[i]!; const off = p.w * 0.62; const x = p.x + Math.cos(d) * off * side, z = p.z - Math.sin(d) * off * side; if (map.grid.dist(x, z) > 0.4 && !map.streams.some((s) => s.some((o) => hyp(o.x - x, o.z - z) < o.w + 1)) && !map.markers.some((m) => hyp(m.x - x, m.z - z) < 3)) { addProp(map, String(P.lantern), x, z, d + (side > 0 ? -1 : 1) * 1.57); acc = rng.range(-3, 3); side = -side; } } }
   scatterProps(map, def.props, rng); placePacks(map, paths, rng);
   for (let i = 0; i < (def.theme.sky ? 24 : 130); i++) { const p = rng.pick(rng.pick(paths)); const a = rng.next() * TAU, q = rng.next() * p.w; map.decals.push({ id: rng.pick(def.theme.sky ? ['stain'] : ['leaves', 'leaves', 'stain', 'scorch']), x: p.x + Math.sin(a) * q, z: p.z + Math.cos(a) * q, rot: rng.next() * TAU, scale: rng.range(1, 2.8) }); }
   return map;
