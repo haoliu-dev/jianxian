@@ -9,8 +9,8 @@ import { assets } from './assets';
 import { fallbackGeometry } from './fallback';
 import { GLSL_HEIGHT, U } from './globals';
 
-/** 遮挡主角的像素抖动剔除：以「镜头→主角」射线为轴的软洞。 */
-const HOLE = /* glsl */ `{ vec3 rd = uHero - uCam; float L = length(rd); rd /= L; vec3 q = vWp - uCam; float t = dot(q, rd); if (t < L - 1.1) { float dist = length(q - rd * t); float a = smoothstep(1.3, 2.7, dist); float ign = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))); if (ign > a * .92 + .08) discard; } }`;
+/** 遮挡主角的树冠/屋檐：以「镜头→主角」射线为轴整块剔净，边缘按世界噪声收成笔触，只掺一丝逐帧变化的细颗粒，不留网点。 */
+const HOLE = /* glsl */ `{ vec3 rd = uHero - uCam; float L = length(rd); rd /= L; vec3 q = vWp - uCam; float t = dot(q, rd); if (t < L - 1.1) { float dist = length(q - rd * t); float a = max(smoothstep(1.7, 2.7, dist), smoothstep(.5, 0., dot(vWp.xz - uHero.xz, normalize(uCam.xz - uHero.xz)))); float cut = texture2D(uNoise, vWp.xz * .31 + vWp.y * vec2(.23, .17)).r * .84 + texture2D(uNoise, gl_FragCoord.xy / 256. + fract(uTime * vec2(7.13, 3.37))).a * .12 + .02; if (cut > a) discard; } }`;
 export function patchProp(src: THREE.Material, sway: number, tall: boolean, styled = false, flow = false): THREE.Material {
   const m = src.clone() as THREE.MeshStandardMaterial; const T = tall ? 1 : 0; const leaf = m.alphaTest > 0 && (!styled || sway > 0); if (m.isMeshStandardMaterial && m.map) { m.color.multiplyScalar(styled ? 1.05 : leaf ? 2.4 : 1.35); m.aoMapIntensity = leaf ? 0.35 : 0.7; m.metalness = Math.min(m.metalness, 0.4); } m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: U.uTime, uWind: U.uWind, uHero: U.uHero, uCam: U.uCam, uPropK: U.uPropK, uLeaf: U.uLeaf, uNoise: U.uNoise });
