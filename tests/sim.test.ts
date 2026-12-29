@@ -8,6 +8,8 @@ import { deserialize, serialize } from '../src/sim/save';
 import { refreshHero, setRune, setSlot, skillDef } from '../src/sim/hero';
 import { behavior } from '../src/sim/behaviors';
 import type { Effect } from '../src/data/types';
+import { installDummy } from './fixtures/dummy';
+installDummy();
 
 const make = (seed = 1) => { const bus = new EventBus(); const sim = new Sim(bus, seed); sim.newHero('sword'); sim.enterArea('qingming_road', seed); return { bus, sim }; };
 
@@ -22,7 +24,7 @@ describe('战斗', () => {
     const { sim, bus } = make(3); const n = { kill: 0, hit: 0, drop: 0, death: 0 }; let first = 0; const lv: number[] = []; bus.on('actor:death', (e) => { if (e.kind === 'monster') { n.kill++; first ||= sim.time; } else if (e.kind === 'player') n.death++; }); bus.on('hit', () => n.hit++); bus.on('drop:spawn', (e) => { if (e.kind === 'item') n.drop++; }); bus.on('player:level', () => lv.push(Math.round(sim.time)));
     const b = new Bot(); let peak = 0, sum = 0; for (let i = 0; i < 60 * 180; i++) { const t = performance.now(); sim.step(b.next(sim)); const d = performance.now() - t; peak = Math.max(peak, d); sum += d; if (i % 60 === 0) for (const a of sim.actors) { expect(Number.isFinite(a.x + a.z + a.life + a.y)).toBe(true); if (!a.dead) expect(sim.map.grid.dist(a.x, a.z)).toBeGreaterThan(-0.3); } }
     console.log('bot', n, 'first', first.toFixed(1), 'lv', sim.hero.level, lv, 'way', b.progress, '/', sim.map.spine.length, 'avg ms', (sum / 10800).toFixed(3), 'peak', peak.toFixed(1), 'gear', Object.keys(sim.hero.equip).length);
-    expect(n.kill).toBeGreaterThan(80); expect(first).toBeLessThan(10); expect(sim.hero.level).toBeGreaterThan(3); expect(n.drop).toBeGreaterThan(8);
+    expect(n.kill).toBeGreaterThan(80); expect(first).toBeLessThan(10); expect(sim.hero.level).toBeGreaterThan(3); expect(n.drop).toBeGreaterThan(3); // 少而精：约半分钟一件
   });
   it('每个技能×每个符纹都能放出并造成伤害', () => {
     const { sim, bus } = make(5); sim.hero.level = 60; refreshHero(sim); sim.debug.god = true; const t0 = sim.player; let dmg = 0; bus.on('hit', (e) => { if (e.byPlayer && !e.dot) dmg += e.amount; });
