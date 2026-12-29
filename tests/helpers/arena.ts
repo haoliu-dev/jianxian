@@ -8,9 +8,8 @@ import { refreshHero } from '../../src/sim/hero';
 import { emptyIntent, type Intent } from '../../src/sim/player';
 import { Sim } from '../../src/sim/sim';
 import { newUid } from '../../src/sim/itemgen';
-import { installPending } from '../fixtures/pending_skills';
 import { installDummy } from '../fixtures/dummy';
-installPending(); installDummy();
+installDummy();
 
 type Hit = EventMap['hit'];
 /** 可控试验场：空旷处、无刷怪、靶子不动、随机数可钉死，因此每个数字都能手算核对。 */

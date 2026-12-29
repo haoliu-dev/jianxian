@@ -8,10 +8,8 @@ import { makeCtx } from '../src/sim/actions';
 import { cooldownOf, costOf, refreshHero, skillDef } from '../src/sim/hero';
 import { evaluate, withEquip } from '../src/sim/itemeval';
 import { emptyIntent } from '../src/sim/player';
-import { installPending } from './fixtures/pending_skills';
 import { Arena } from './helpers/arena';
 
-const pending = installPending();
 type T = (a: Arena, b: Arena, r: number) => void;
 const L = (id: string): string => 'gear:L:' + id;
 const near = (x: number, y: number, tol = 0.02): void => expect(Math.abs(x - y), `得 ${x} 期望 ${y}`).toBeLessThanOrEqual(Math.abs(y) * tol + 1e-6);
@@ -96,7 +94,6 @@ describe('仙器', () => {
   });
   it('与每个符纹叠加都不出错，且描述可渲染', () => { for (const cls of CLASS_IDS) { const a = new Arena(cls); for (const l of all) if (!l.cls || l.cls === cls) { a.legendary(l.id); for (const s of [...DB.skills.values()].filter((k) => k.cls === cls)) for (const rn of [null, ...s.runes.map((x) => x.id)]) { a.sim.hero.runes[s.id] = rn; refreshHero(a.sim); const d = skillDef(a.sim, s.id); expect(d.desc(d), `${l.id} ${s.id} ${rn}`).not.toMatch(/NaN|undefined/); } } } });
   it('万宝录中同样生效，且不与已穿戴的同件叠加', () => { for (const l of all) { const a = new Arena(l.cls ?? 'sword'); a.sim.hero.codex[l.id] = l.roll?.min ?? 0; a.sim.hero.codexActive[0] = l.id; a.refresh(); expect(a.p.powers.has('codex:' + l.id)).toBe(true); a.legendary(l.id); expect(a.p.powers.has('codex:' + l.id)).toBe(false); expect(a.p.powers.has('gear:L:' + l.id)).toBe(true); } });
-  it('待接清单（依赖尚未实现的技能，目前以契约桩验证）', () => { const dep = [...all.map((l) => [l.name, l.cls, JSON.stringify([...(l.power(l.roll?.max ?? 0).skills ?? []).map((s) => s.skill), l.power(l.roll?.max ?? 0).triggers, l.power(l.roll?.max ?? 0).mods])] as const), ...[...DB.sets.values()].map((s) => [s.name, s.cls, JSON.stringify(s.bonuses.map((b) => [b.power.skills?.map((k) => k.skill), b.power.triggers, b.power.mods]))] as const)].filter(([, c, j]) => c && c !== 'sword' && (pending.some((p) => j.includes(p)))); const doc = readFileSync('docs/SKILL_IDS.md', 'utf8'); for (const [n] of dep) expect(doc, `${n} 应列入 docs/SKILL_IDS.md 待接清单`).toContain(n); for (const p of pending) expect(doc).toContain('`' + p + '`'); });
 });
 
 /** 套装：每档一条断言。a=恰好 n 件, b=n-1 件。 */

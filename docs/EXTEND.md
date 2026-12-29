@@ -20,7 +20,7 @@
 - 朝向：0 = +Z，π/2 = +X，等于 three 的 `rotation.y`。镜头在 +Z 侧，屏幕上方是 -Z。角度字段用度，时间用秒，百分比用小数。
 - 技能描述 `desc(s)` 从最终定义里取数，不要写死数字。
 - `PowerDef` 是所有长期效果的统一写法（被动、仙器、套装、宝石、状态、词缀、境界）。
-- `flags` 登记：`cheatDeath`(秒，免死冷却)、`setMinus`(套装所需件数 -N)、`taunt`(召唤物嘲讽权重)。加新标志请写到这里。
+- `flags` 登记：`cheatDeath`(秒，免死冷却)、`setMinus`(套装所需件数 -N)、`taunt`(召唤物嘲讽权重)。`taunted`、`reflect`(反弹投射物)、`cheatHeal`(免死时回复的气血比例)。加新标志请写到这里。
 
 ## 例：加一个技能
 ```ts
@@ -66,6 +66,8 @@ export const fx: FxModule = { recipes: {
 - 数据引用了没注册的 id，控制台会警告一次 `[fx] 未注册`，烟测也会因此失败。
 
 ## 声音
+- `glow(x,y,z,色,强度,半径)` 逐帧点光（投射物、区域），`solid` 逐帧画实体（纸/冰锥/印/铜钱），`linger(秒, fn)` 让一次性特效继续逐帧画，`ground/footRing` 逐帧贴地。点光一律走 `light/glow`：亮天与贴近主角时会自动压低，直接用 `lights.add` 会把地面和人照白。
+- 亮地与暗地共用一套配方：着色器末尾的 `cover()` 按 `uDay` 自动加深浅色、加墨边。配方只管选饱和的外色与浅色芯子，不要另写亮地分支。
 音效表在 `src/audio/table.ts`，按技能/特效/投射物 id 匹配；需要指定时在数据里写 `{ kind: 'sfx', id }`，id 是 `public/assets/audio/audio.json` 里的键。新增事件必须在该表的 `EVENTS` 登记。
 
 ## 看效果

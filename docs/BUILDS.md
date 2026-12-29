@@ -1,6 +1,6 @@
 # 流派与装备经济
 
-剑修的流派今天就能玩。符修、体修的流派已按技能契约写完并测过，要等真技能落地才能进游戏，见 `docs/SKILL_IDS.md` 待接清单。
+三派流派都能玩。技能与符纹的当前数字见 `docs/SKILL_IDS.md`，木桩所用符纹见 `tools/sim/builds.ts`。
 
 穿戴规则：10 个部位，加万宝录三条（兵器 / 防具 / 佩饰各一）。同名仙器穿戴与万宝录只生效一份。
 
@@ -30,7 +30,7 @@
 - **循环**：剑阵聚怪，流云三式点燃，剑雨落地。步斩把插在地上的剑全部召回穿敌。第一只燃烧的敌人死后，爆燃自己会走完全场。
 - **手感**：怪越多越快，单体偏弱。赤髓镶头部。
 
-## 2. 符修（待接）
+## 2. 符修
 
 ### 五雷天师：叠雷威
 - **核心组合**：五雷天师 6 件，引雷木剑，雷池令，灵泉眼，五行轮。万宝录：雷母钗、天书残页。
@@ -52,7 +52,7 @@
 - **循环**：火雨封路，镇岳印聚怪，离火符在怪群里弹射点燃。死一只，爆一片，黄泉引的磷火去找下一群。
 - **与别派不同**：靠击杀滚雪球，怪少时没有后劲。
 
-## 3. 体修（待接）
+## 3. 体修
 
 ### 不动明王：站着让你打
 - **核心组合**：不动明王 6 件，舍利杖，不灭心灯，法相金轮。万宝录：百衲金衣、不问归期。词缀追荆棘、格挡、体魄，赤髓镶胸甲。
@@ -71,21 +71,21 @@
 
 ## 4. 流派木桩
 
-`node tools/sim/run.mjs builds`。60 级，无上古，4 阶宝石，40 秒固定循环。桩技能没有符纹，召唤物不动手，击杀类能力不计，所以带「桩」的读数偏低，只用来抓离群值。
+`node tools/sim/run.mjs builds`。60 级，无上古，4 阶宝石，40 秒固定循环。召唤物不动手、击杀类能力不计，所以纸人与靠击杀滚雪球的流派读数偏低，只用来抓离群值。
 
 | 流派 | 群体(6靶) | 相对均值 | 单体 | 群体伤害构成 |
 |---|---|---|---|---|
-| 万剑凌霄 | 5.48M/秒 | 1.19 | 1.93M/秒 | sw_rain 44%、set:set_lingxiao:6 18%、sw_array 18%、sw_wheel 7%、sw_heaven 5% |
-| 断岳一剑 | 6.55M/秒 | 1.42 | 1.62M/秒 | sw_focus 51%、sw_heaven 29%、sw_dash 5%、sw_wave 4%、sw_array 4% |
-| 剑气回响 | 4.37M/秒 | 0.95 | 0.76M/秒 | sw_wave 55%、sw_array 11%、sw_heaven 10%、gear:L:leg_yinguo 8%、sw_dash 6% |
-| 荧惑焚身 | 5.58M/秒 | 1.21 | 0.71M/秒 | sw_rain 34%、gear:L:leg_yinghuo 18%、sw_dash 12%、codex:leg_yinguo 11%、sw_heaven 9% |
-| 五雷天师(桩) | 6.07M/秒 | 1.32 | 0.93M/秒 | set:set_leibu:6 45%、ta_chain 28%、ta_storm 11%、gear:L:leg_yinlei 10%、ta_bolt 3% |
-| 纸人成军(桩) | 5.02M/秒 | 1.09 | 1.06M/秒 | ta_fire 56%、codex:leg_lihuo 14%、ta_chain 12%、ta_seal 10%、ta_storm 5% |
-| 玄冰碎玉(桩) | 4.73M/秒 | 1.03 | 0.63M/秒 | ta_frost 31%、gear:L:leg_zhenhun 18%、ta_seal 12%、gear:L:leg_xuanbing 10%、gear:L:leg_yinlei 8% |
-| 焚天野火(桩) | 4.59M/秒 | 1.00 | 0.64M/秒 | gear:L:leg_lihuo 28%、ta_rain 25%、ta_chain 17%、ta_fire 8%、gear:L:leg_yinguo 8% |
-| 不动明王(桩) | 2.46M/秒 | 0.54 | 0.41M/秒 | gear:L:leg_sheli 31%、set:set_budong:6 21%、mo_sweep 16%、set:set_budong:4 14%、gear:L:leg_bumie 9% |
-| 降魔冲阵(桩) | 3.57M/秒 | 0.78 | 0.66M/秒 | mo_quake 86%、gear:L:leg_bumie 7%、mo_charge 4%、mo_fist 3%、mo_drag 1% |
-| 血煞法相(桩) | 2.17M/秒 | 0.47 | 0.33M/秒 | mo_sweep 87%、codex:leg_yinguo 9%、mo_drag 2%、mo_roar 1%、thorns 0% |
+| 万剑凌霄 | 3.65M/秒 | 0.77 | 1.46M/秒 | sw_rain 36%、sw_array 22%、set:set_lingxiao:6 19%、sw_wheel 9%、sw_heaven 5% |
+| 断岳一剑 | 6.23M/秒 | 1.31 | 1.38M/秒 | sw_focus 45%、sw_heaven 41%、sw_dash 4%、sw_wave 4%、sw_array 3% |
+| 剑气回响 | 3.23M/秒 | 0.68 | 0.68M/秒 | sw_wave 51%、sw_array 13%、sw_heaven 10%、gear:L:leg_yinguo 7%、sw_wheel 5% |
+| 荧惑焚身 | 4.93M/秒 | 1.04 | 0.64M/秒 | sw_rain 31%、gear:L:leg_yinghuo 26%、sw_dash 9%、codex:leg_yinguo 9%、sw_heaven 8% |
+| 五雷天师 | 7.10M/秒 | 1.49 | 0.84M/秒 | ta_chain 51%、set:set_leibu:6 31%、ta_storm 10%、gear:L:leg_yinlei 4%、ta_seal 4% |
+| 纸人成军 | 5.07M/秒 | 1.06 | 0.74M/秒 | ta_fire 63%、ta_seal 23%、ta_chain 5%、ta_storm 4%、codex:leg_lihuo 2% |
+| 玄冰碎玉 | 4.22M/秒 | 0.89 | 0.72M/秒 | gear:L:leg_yinlei 18%、gear:L:leg_zhenhun 18%、gear:L:leg_xuanbing 15%、ta_frost 15%、ta_seal 10% |
+| 焚天野火 | 3.90M/秒 | 0.82 | 0.59M/秒 | ta_rain 26%、gear:L:leg_lihuo 22%、ta_chain 17%、ta_seal 12%、ta_fire 7% |
+| 不动明王 | 3.40M/秒 | 0.71 | 0.56M/秒 | gear:L:leg_sheli 29%、mo_sweep 23%、set:set_budong:6 21%、set:set_budong:4 13%、gear:L:leg_bumie 5% |
+| 降魔冲阵 | 7.65M/秒 | 1.61 | 1.77M/秒 | mo_quake 90%、mo_charge 5%、gear:L:leg_bumie 3%、mo_fist 1%、mo_avatar 0% |
+| 血煞法相 | 3.02M/秒 | 0.63 | 0.45M/秒 | mo_sweep 91%、codex:leg_yinguo 5%、mo_bleed 2%、mo_avatar 1%、mo_drag 1% |
 
 ## 5. 强度曲线
 

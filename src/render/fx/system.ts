@@ -158,7 +158,7 @@ export class Fx {
   /** 亮天里点光只留一点染色，否则地面会被照成一片白 */
   private get dim(): number { return 1 - DAY.value * 0.82; }
   /** 贴着主角的光压低，否则人物会被自己的招式照成白影 */
-  private near(x: number, z: number): number { const p = this.sim?.player; return p ? Math.min(1, 0.22 + 0.78 * (Math.hypot(p.x - x, p.z - z) / 2.6) ** 2) : 1; }
+  private near(x: number, z: number): number { const p = this.sim?.player; return p ? Math.min(1, 0.1 + 0.9 * (Math.hypot(p.x - x, p.z - z) / 4) ** 2) : 1; }
   light(x: number, y: number, z: number, color: number, intensity: number, radius: number, life = 0.25): void { this.lights.burst(x, y, z, color, intensity * this.dim * this.near(x, z), radius, life); }
   /** 逐帧点光（投射物、区域），配方里用它而不是直接 lights.add */
   glow(x: number, y: number, z: number, color: number, intensity: number, radius: number): void { this.lights.add(x, y, z, color, intensity * this.dim * this.near(x, z), radius); }
