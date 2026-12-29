@@ -116,9 +116,7 @@ export default defineContent({
   statuses: [
     { id: 'mo_roar', name: '狮吼', desc: '受到的伤害降低 30%', kind: 'buff', duration: 5, power: { mods: [{ stat: 'damageReduction', value: 0.3 }] }, icon: 'mo_roar', fx: 'buff_gold' },
     { id: 'mo_glare', name: '怒目', desc: '荆棘提高 100%', kind: 'buff', duration: 4, power: { mods: [{ stat: 'thorns', kind: 'inc', value: 1 }] }, icon: 'mo_roar', fx: 'buff_red' },
-    { id: 'mo_terror', name: '丧胆', desc: '受到的伤害提高 12%', kind: 'debuff', duration: 3.5, vulnerable: 0.12, tint: 0x6a4a90 },
     { id: 'mo_iron', name: '铁布衫', desc: '荆棘 +60，并提高 100%', kind: 'buff', duration: 6, power: { mods: [{ stat: 'thorns', value: 60 }, { stat: 'thorns', kind: 'inc', value: 1 }] }, icon: 'mo_iron', fx: 'iron_shirt' },
-    { id: 'mo_bell', name: '金钟', desc: '格挡率提高 40%', kind: 'buff', duration: 6, power: { mods: [{ stat: 'blockChance', value: 0.4 }] }, icon: 'mo_iron', fx: 'gold_bell' },
     { id: 'mo_bloodcoat', name: '血衣', desc: '受伤时额外获得血怒', kind: 'buff', duration: 6, power: { triggers: [{ on: 'hurt', do: [{ kind: 'call', fn: 'mo_rage', args: { per: 1.5, max: 40 } }] }] }, icon: 'mo_iron', fx: 'buff_red' },
     { id: 'mo_mirror', name: '移花', desc: '护盾存在时弹回投射物', kind: 'buff', duration: 6, power: { flags: { reflect: 1 } }, icon: 'mo_iron', fx: 'mirror_petals' },
     { id: 'mo_ward', name: '不退', desc: '金刚护体', kind: 'buff', duration: 3, icon: 'mo_charge', fx: 'iron_shirt' },

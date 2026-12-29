@@ -129,8 +129,6 @@ export default defineContent({
     { id: 'taunt', name: '嘲讽', desc: '只会攻击嘲讽者', kind: 'cc', duration: 3, cc: 'taunt', fx: 'taunt' },
     { id: 'ta_wind', name: '风行', desc: '移动速度提高 30%，伤害提高 10%', kind: 'buff', duration: 3, power: { mods: [{ stat: 'moveSpeed', kind: 'inc', value: 0.3 }, { stat: 'damage', value: 0.1 }] }, icon: 'ta_blink', fx: 'buff_jade' },
     { id: 'ta_frostarmor', name: '玄甲', desc: '寒冰护体', kind: 'buff', duration: 5, icon: 'ta_frost', fx: 'frost_armor' },
-    { id: 'ta_suppress', name: '镇压', desc: '受到的伤害提高 15%', kind: 'debuff', duration: 5, vulnerable: 0.15, fx: 'seal_mark' },
-    { id: 'ta_heartburn', name: '焚心', desc: '受到的伤害提高 25%', kind: 'debuff', duration: 3, vulnerable: 0.25, tint: 0xff5a20 },
     { id: 'ta_mire', name: '雷泽', desc: '移动减缓 60%', kind: 'debuff', duration: 0.7, slow: 0.6, hidden: true },
   ],
 });
