@@ -9,7 +9,12 @@ for (const [p, m] of Object.entries(gens)) table.set(p.replace(/^.*\/|\.ts$/g, '
 
 export function generateArea(def: AreaDef, seed: number): AreaMap {
   const g = table.get(def.layout.generator); if (!g) throw new Error(`未知布局生成器 ${def.layout.generator}`);
-  const m = g(def, seed); sealPockets(m); return m;
+  // 约五十张图里有一张会被杂物堵断主路：查出来就换个种子重排。同一存档种子永远得到同一张图
+  let m!: AreaMap; for (let k = 0; k < 8; k++) { m = g(def, seed + k * 7919); sealPockets(m); if (sound(m)) break; } return m;
+}
+/** 要紧的标记是否都从起点走得到（封口之后，走得到 ⇔ 近旁还有落脚处）。 */
+function sound(map: AreaMap): boolean {
+  return map.markers.every((k) => { if (k.kind === 'lore' || k.kind === 'trap' || k.kind === 'gate') return true; const p = map.grid.nearest(k.x, k.z, 0.46, 6); return !!p && Math.hypot(p.x - k.x, p.z - k.z) < 5.5; });
 }
 /** 树、墙、茶垄摆完后可能围出走不进也走不出的小口袋。从起点灌一遍，灌不到的封死：怪不会生在里头，人也不会闪进去出不来。 */
 function sealPockets(map: AreaMap): void {
