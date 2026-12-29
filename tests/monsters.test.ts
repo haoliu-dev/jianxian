@@ -82,3 +82,9 @@ it('灯婆守在蛊母巢：每张图恰好一处，带着自家的蛾', () => {
     const { sim } = make(); const out = sim.spawnPack({ ...p[0]!, x: sim.player.x + 8, z: sim.player.z }); expect(out[0]!.def!.id).toBe('mb_moth'); expect(out[0]!.tier).toBe('miniboss');
   }
 });
+describe('预警分级', () => {
+  const rings = (id: string, sk: string, tier: Tier) => { const { sim, bus } = make(); const l: { lethal: boolean }[] = [], g: string[] = []; bus.on('telegraph', (e) => l.push(e)); bus.on('fx', (e) => { if (e.id === 'mob_glint') g.push(e.id); }); const a = put(sim, id, 3, { tier }); a.affixes = []; a.ai!.cds.fill(99); l.length = 0; castMonster(sim, a, skill(a, sk), sim.player); run(sim, 0.5); return { n: l.length, lethal: l.some((e) => e.lethal), glint: g.length }; };
+  it('小怪轻击不画圈，只亮兵器；同一招精英来使才有圈', () => { expect(rings('terracotta_guard', 'terracotta_spear', 'trash')).toEqual({ n: 0, lethal: false, glint: 1 }); expect(rings('terracotta_guard', 'terracotta_spear', 'blue')).toEqual({ n: 1, lethal: false, glint: 0 }); });
+  it('重手照画，致命另有颜色', () => { expect(rings('boar_brute', 'boar_charge', 'trash')).toMatchObject({ n: 1, lethal: false }); expect(rings('stone_guardian', 'guardian_slam', 'trash')).toMatchObject({ n: 1, lethal: true }); });
+  it('山贼突刺脚下没有长条，精英也没有', () => { for (const t of ['trash', 'blue'] as Tier[]) expect(rings('bandit_blade', 'bandit_lunge', t).n).toBe(0); });
+});

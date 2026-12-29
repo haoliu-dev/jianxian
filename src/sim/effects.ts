@@ -137,7 +137,7 @@ const EXEC: Exec = {
   random(sim, e, c) { const o = sim.rng.shuffle([...e.options]).slice(0, e.pick ?? 1); for (const l of o) runEffects(sim, l, c); },
   telegraph(sim, e, c) {
     const p = anchorPos(c, e.anchor, e.forward); let x = p.x, z = p.z; if (e.lead && c.target) { x += c.target.vx * e.lead; z += c.target.vz * e.lead; } const dir = c.dir + (e.turn ?? 0) * DEG;
-    sim.addTelegraph({ shape: e.shape, x, z, dir, time: e.time, src: c.src, skill: c.skill, lethal: e.lethal ?? false, follow: false }); const cc = at(c, x, z, { dir, aimX: x, aimZ: z }); sim.after(e.time, () => { if (!c.src.dead || c.force) runEffects(sim, e.do, cc); });
+    sim.addTelegraph({ shape: e.shape, x, z, dir, time: e.time, src: c.src, skill: c.skill, lethal: e.lethal ?? false, heavy: e.heavy ?? false, follow: false }); const cc = at(c, x, z, { dir, aimX: x, aimZ: z }); sim.after(e.time, () => { if (!c.src.dead || c.force) runEffects(sim, e.do, cc); });
   },
   corpses(sim, e, c) {
     const list = sim.corpsesIn(c.x, c.z, e.radius).slice(0, e.max);

@@ -1,5 +1,5 @@
 import { defineContent } from '../../types';
-import { arc, call, circle, dmg, fx, hitAt, hitSelf, line, march, move, rain, shake, swing, tele } from '../../monsterkit';
+import { arc, call, circle, dmg, fx, hitAt, hitSelf, line, move, rain, shake, swing, tele } from '../../monsterkit';
 /**
  * 幕二六种妖怪（GDD §12）。每种一个「讲给朋友听」的瞬间：
  * 竹妖倒成多米诺 / 青蛇女的满弓箭能劈回去 / 金蟾把你吞了，从肚里杀出来 / 蟹将军翻个底朝天当石头踢 / 灯蛾扑火自焚 / 锦鲤跃在半空被砍中就躺在岸上扑腾。
@@ -9,11 +9,10 @@ const LEAPING = { notSelfStatus: 'flopping' };
 export default defineContent({
   monsters: [
     { // 杂兵：死后竹身朝受力方向倒下，砸倒一溜；砸到的竹妖接着倒
-      id: 'bamboo_fiend', name: '竹妖', act: 2, role: 'trash', surface: 'wood', life: 1.9, damage: 1.25, xp: 1.2, speed: 3.2, radius: 0.4, height: 2.3, mass: 1, poise: 14, tint: 0x5a8a3a, resist: { fire: -0.4, poison: 0.4 }, corpse: false,
+      id: 'bamboo_fiend', name: '竹妖', act: 2, role: 'trash', surface: 'wood', life: 1.9, damage: 1.6, xp: 1.2, speed: 3.2, radius: 0.4, height: 2.3, mass: 1, poise: 14, tint: 0x5a8a3a, resist: { fire: -0.4, poison: 0.4 }, corpse: false,
       ai: { brain: 'melee', aggro: 12 }, lore: '一座山的竹子是一条根。你砍一棵，整座山都知道是你。',
       skills: [
         { id: 'bamboo_whip', range: [0, 2], cooldown: 1.9, action: move('attack1', 0.55, 0.45, [hitSelf(arc(2.6, 110), dmg(1, 'physical', { knock: 0.6 })), fx('claw_arc', 2.6, { angle: 110, color: 0xa8e070 })]) },
-        { id: 'bamboo_root', range: [3, 9], cooldown: 7, initialCooldown: 1.5, action: move('special', 0.5, 1.1, march(0.95, 5, 1.7, 0.16, 0.7, dmg(1.1, 'physical', { knock: 0.3 }), { from: 1.6, also: [fx('bamboo_spike', 0.95, undefined, { anchor: 'origin' })] })) },
       ],
       onDeath: [call('bamboo_fall', { len: 6, width: 1.7, pct: 0.45 })],
     },
@@ -33,9 +32,9 @@ export default defineContent({
       id: 'gold_toad', name: '金蟾', act: 2, role: 'brute', surface: 'fur', life: 11, damage: 1.45, xp: 5, speed: 2.4, radius: 1, height: 1.7, mass: 5, poise: 80, tint: 0xc89a30, glow: 0xffc850, armor: 0.15, resist: { poison: 0.7 }, immune: ['poison'],
       ai: { brain: 'brute', aggro: 13 }, lore: '吐钱给人花是积德，它也确实吐。只是从不说钱是哪儿来的。',
       skills: [
-        { id: 'toad_tongue_grab', range: [1.2, 7.5], cooldown: 8, initialCooldown: 0.3, weight: 2, if: { notSelfStatus: 'belly_full' }, lockBefore: 0.3, telegraph: { shape: line(8.5, 1.1), lethal: true }, windup: [fx('toad_gape', 1, { time: 0.95 }, { attach: true })], action: move('attack1', 0.95, 1.1, [fx('toad_tongue', 1, { len: 8.5 }), { kind: 'strike', shape: line(8.5, 1.1), damage: dmg(0.5, 'physical', { knock: 0 }), onHit: [call('toad_swallow', { time: 3.2 })] }], { poise: true }) },
-        { id: 'toad_coin_rain', range: [2, 12], cooldown: 6.5, initialCooldown: 3, if: { notSelfStatus: 'belly_full' }, action: move('special', 0.6, 1.4, [rain(1.35, 6, 3.6, 0.18, 0.9, dmg(0.9, 'poison'), { seek: 0.35, also: [fx('coin_drop', 1, undefined, { anchor: 'origin' }), { kind: 'zone', visual: 'toad_pool', anchor: 'origin', shape: circle(1.25), duration: 2.8, interval: 0.5, arm: 0.25, damage: dmg(0.22, 'poison', { stagger: 0 }) }] })]) },
-        { id: 'toad_stomp', range: [0, 2.2], cooldown: 3.6, if: { notSelfStatus: 'belly_full' }, telegraph: { shape: circle(2.8) }, action: move('attack2', 0.75, 0.8, [hitSelf(circle(2.8), dmg(1.2, 'physical', { knock: 2 })), fx('ground_slam', 2.8), shake(0.3)], { poise: true }) },
+        { id: 'toad_tongue_grab', range: [1.2, 7.5], cooldown: 8, initialCooldown: 0.3, weight: 2, if: { notSelfStatus: 'belly_full' }, lockBefore: 0.3, telegraph: { shape: line(8.5, 1.1), heavy: true }, windup: [fx('toad_gape', 1, { time: 0.95 }, { attach: true })], action: move('attack1', 0.95, 1.1, [fx('toad_tongue', 1, { len: 8.5 }), { kind: 'strike', shape: line(8.5, 1.1), damage: dmg(0.5, 'physical', { knock: 0 }), onHit: [call('toad_swallow', { time: 3.2 })] }], { poise: true }) },
+        { id: 'toad_coin_rain', range: [2, 12], cooldown: 14, initialCooldown: 3, if: { notSelfStatus: 'belly_full' }, action: move('special', 0.6, 1.4, [rain(1.6, 3, 2.6, 0.22, 0.9, dmg(0.9, 'poison'), { seek: 0.35, heavy: true, also: [fx('coin_drop', 1, undefined, { anchor: 'origin' }), { kind: 'zone', visual: 'toad_pool', anchor: 'origin', shape: circle(1.25), duration: 2.8, interval: 0.5, arm: 0.25, damage: dmg(0.22, 'poison', { stagger: 0 }) }] })]) },
+        { id: 'toad_stomp', range: [0, 2.2], cooldown: 3.6, if: { notSelfStatus: 'belly_full' }, telegraph: { shape: circle(2.8), heavy: true }, action: move('attack2', 0.75, 0.8, [hitSelf(circle(2.8), dmg(1.2, 'physical', { knock: 2 })), fx('ground_slam', 2.8), shake(0.3)], { poise: true }) },
       ],
       onDeath: [call('toad_spit', { dead: true })],
     },
@@ -44,7 +43,7 @@ export default defineContent({
       shield: { arc: 170, reduce: 0.8, guard: 62, broken: 'flipped' }, ai: { brain: 'sidle', aggro: 12 }, lore: '龙宫没了，军衔还在。自己给自己升过三回，没有人反对。',
       skills: [
         { id: 'crab_pinch', range: [0, 1.9], cooldown: 2.8, telegraph: { shape: arc(2.9, 100) }, action: move('attack1', 0.7, 0.8, [...swing(2.9, 100, dmg(1.35, 'physical', { knock: 1.6 }), 0xffa080), { kind: 'status', to: 'self', id: 'shield_down', duration: 0.7 }]) },
-        { id: 'crab_scuttle_charge', range: [3, 8], cooldown: 7, initialCooldown: 2, telegraph: { shape: line(8, 1.7) }, action: move('special', 0.8, 0.8, [{ kind: 'dash', distance: 8, time: 0.5, width: 1.7, damage: dmg(1.3, 'physical', { knock: 2.4 }), trail: { every: 1.2, do: [fx('dust_puff', 1, undefined, { anchor: 'origin' })] } }], { poise: true }) },
+        { id: 'crab_scuttle_charge', range: [3, 8], cooldown: 10, initialCooldown: 2, telegraph: { shape: line(8, 1.7), heavy: true }, action: move('special', 0.8, 0.8, [{ kind: 'dash', distance: 8, time: 0.5, width: 1.7, damage: dmg(1.3, 'physical', { knock: 2.4 }), trail: { every: 1.2, do: [fx('dust_puff', 1, undefined, { anchor: 'origin' })] } }], { poise: true }) },
       ],
     },
     { // 蜂群：见亮就扑。死了自己也烧成一团亮——剩下的又扑上来
@@ -58,7 +57,7 @@ export default defineContent({
       power: { triggers: [{ on: 'hurt', if: { selfStatus: 'koi_airborne' }, do: [call('koi_beach', { time: 3.4 })] }] },
       ai: { brain: 'koi', aggro: 13 }, lore: '全城的人往池里扔铜钱，求它保佑。它都答应了，后来城沉了。',
       skills: [
-        { id: 'koi_leap', range: [0, 7], cooldown: 5, initialCooldown: 1.2, if: { selfStatus: 'koi_diving' }, lead: 0.2, action: move('leap', 0.45, 0.9, [call('koi_surface'), tele(circle(1.9), 0.95, [{ ...hitAt(circle(1.9), dmg(1.5, 'cold', { knock: 1.8 })), if: LEAPING }, { ...fx('koi_splash', 1.9, undefined, { anchor: 'origin' }), if: LEAPING }], { anchor: 'aim' }), { kind: 'status', to: 'self', id: 'koi_airborne', duration: 1.05 }, { kind: 'leap', time: 0.95, height: 2.7, iframe: false }], { poise: true }) },
+        { id: 'koi_leap', range: [0, 7], cooldown: 5, initialCooldown: 1.2, if: { selfStatus: 'koi_diving' }, lead: 0.2, action: move('leap', 0.45, 0.9, [call('koi_surface'), tele(circle(1.9), 0.95, [{ ...hitAt(circle(1.9), dmg(1.15, 'cold', { knock: 1.8 })), if: LEAPING }, { ...fx('koi_splash', 1.9, undefined, { anchor: 'origin' }), if: LEAPING }], { anchor: 'aim' }), { kind: 'status', to: 'self', id: 'koi_airborne', duration: 1.05 }, { kind: 'leap', time: 0.95, height: 2.7, iframe: false }], { poise: true }) },
         { id: 'koi_tail', range: [0, 1.7], cooldown: 1.8, if: { notSelfStatus: 'koi_diving' }, action: move('attack1', 0.5, 0.45, [hitSelf(arc(2.3, 140), dmg(0.9, 'physical', { knock: 1 })), fx('claw_arc', 2.3, { angle: 140, color: 0xffb080 })]) },
       ],
     },

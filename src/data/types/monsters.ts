@@ -16,7 +16,7 @@ export interface MonsterSkillDef {
   /** 占用攻击令牌类型。melee/ranged 各有全局上限；none 不占（自爆、受限招式）。 */
   token?: 'melee' | 'ranged' | 'none';
   /** 前摇期间的地面预警（从动作开始到第一条 timeline）。 */
-  telegraph?: { shape: Shape; forward?: number; anchor?: 'self' | 'aim'; lethal?: boolean };
+  telegraph?: { shape: Shape; forward?: number; anchor?: 'self' | 'aim'; /** 一下能要近半条命：血红圈与专属警声 */ lethal?: boolean; /** 小怪的重手，照样画圈；缺省小怪不画 */ heavy?: boolean };
   if?: Cond;
   /** 仅这些 Boss 阶段可用（0 起）。 */
   phases?: number[];

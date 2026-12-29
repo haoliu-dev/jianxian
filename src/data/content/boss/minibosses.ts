@@ -9,7 +9,7 @@ const P2 = [1];
 export default defineContent({
   monsters: [
     mb({ // 青冥·旋风双斧：转着追你，转完自己先晕。喊弟兄；他一死，全寨散伙
-      id: 'mb_bandit', model: 'mb_bandit', base: 'bandit_blade', area: 'qingming_road', name: '大当家·过山响', title: '此山是我开', role: 'brute', surface: 'flesh', life: 1.15, damage: 1.6, xp: 1, speed: 3.6, radius: 0.55, height: 1.95, mass: 4, tint: 0x8a3a24, glow: 0xffa040,
+      id: 'mb_bandit', model: 'mb_bandit', base: 'bandit_blade', area: 'qingming_road', name: '大当家·过山响', title: '此山是我开', role: 'brute', surface: 'flesh', life: 0.92, damage: 1.6, xp: 1, speed: 3.6, radius: 0.55, height: 1.95, mass: 4, tint: 0x8a3a24, glow: 0xffa040,
       skills: [
         { id: 'chief_whirl_spin', name: '旋风斧', range: [0, 8], cooldown: 11, initialCooldown: 3.5, heat: 3, windup: [call('bark', { key: 'chief_whirl' })], telegraph: { shape: circle(2.9) }, action: move('spin', 0.8, 3.6, [{ kind: 'repeat', count: 9, interval: 0.32, do: [hitSelf(circle(2.9), dmg(0.42, 'physical', { knock: 0.8 })), fx('claw_arc', 2.9, { angle: 340, color: 0xffd0a0 })] }], { moveSpeed: 1.15, poise: true, also: [{ at: 3.75, do: [{ kind: 'status', to: 'self', id: 'dizzy', duration: 2.6 }] }] }) },
         { id: 'chief_chop', range: [0, 2.6], cooldown: 2.6, weight: 1.4, chain: [{ to: 'chief_chop_slam', chance: 0.7 }], telegraph: { shape: arc(3.2, 130) }, action: move('attack1', 0.6, 0.15, swing(3.2, 130, dmg(1, 'physical', { knock: 0.8 })), { lunge: { dist: 1, from: 0.35, to: 0.6 } }) },
@@ -20,7 +20,7 @@ export default defineContent({
       onDeath: [call('gang_rout')],
     }),
     mb({ // 荒祠·折纸：满地撒纸，纸落处站起新的纸人；纸人站在你身边久了越来越多。火一烧一片
-      id: 'mb_papermaker', model: 'mb_papermaker', base: 'paper_doll', area: 'huangci_village', name: '纸扎匠·裘三', title: '还差一张纸', role: 'ranged', surface: 'flesh', life: 1.05, damage: 2.9, xp: 1, speed: 3.6, radius: 0.45, height: 1.85, mass: 3, tint: 0xe0d0b0, glow: 0xf0e0c0, resist: { fire: -0.25 }, ai: { brain: 'ranged', prefer: 5, flee: 2, strafe: 0.4 },
+      id: 'mb_papermaker', model: 'mb_papermaker', base: 'paper_doll', area: 'huangci_village', name: '纸扎匠·裘三', title: '还差一张纸', role: 'ranged', surface: 'flesh', life: 0.95, damage: 2.9, xp: 1, speed: 3.6, radius: 0.45, height: 1.85, mass: 3, tint: 0xe0d0b0, glow: 0xf0e0c0, resist: { fire: -0.25 }, ai: { brain: 'ranged', prefer: 5, flee: 2, strafe: 0.4 },
       skills: [
         { id: 'maker_fold_summon', name: '折人', range: [0, 14], cooldown: 6, initialCooldown: 0.8, weight: 5, action: move('special', 0.7, 0.8, [fx('paper_toss', 1), call('fold_dolls', { unit: 'paper_doll', n: 5, max: 12, r: 2.8, time: 1 })]) },
         { id: 'maker_scissor_bolt', name: '剪', range: [2, 12], cooldown: 4, chain: [{ to: 'maker_scissor_bolt2', chance: 0.7 }], action: move('attack1', 0.55, 0.15, [{ kind: 'projectile', visual: 'paper_blade', speed: 10, radius: 0.3, range: 14, count: 3, spread: 40, hitsOnce: true, damage: dmg(0.9) }]) },

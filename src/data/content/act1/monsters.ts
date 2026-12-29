@@ -11,7 +11,7 @@ export default defineContent({
       ai: { brain: 'gang', aggro: 12 }, lore: '山上原本有三十个好汉。来得早的都下山了，剩下的是没处去的。',
       skills: [
         { id: 'bandit_chop', range: [0, 1.5], cooldown: 1.6, action: { anim: 'attack1', duration: 0.95, timeline: [{ at: 0.5, do: [hitSelf(arc(2, 100), dmg(1))] }], lunge: { dist: 0.7, from: 0.34, to: 0.5 } } },
-        { id: 'bandit_lunge', range: [2.4, 4.6], cooldown: 7, initialCooldown: 2, weight: 0.8, telegraph: { shape: line(4.8, 1.2) }, action: move('attack2', 0.7, 0.9, [{ kind: 'dash', distance: 4.2, time: 0.22, width: 1.2, stopOnHit: true, damage: dmg(1.25, 'physical', { knock: 0.8 }) }]) },
+        { id: 'bandit_lunge', range: [2.4, 4.6], cooldown: 9, initialCooldown: 2, weight: 0.8, action: move('attack2', 0.7, 0.9, [{ kind: 'dash', distance: 4.2, time: 0.22, width: 1.2, stopOnHit: true, damage: dmg(0.95, 'physical', { knock: 0.8 }) }]) },
         { id: 'bandit_rally_call', range: [0, 14], cooldown: 12, initialCooldown: 0.6, weight: 5, token: 'none', if: { selfStatus: 'gang_leader', alliesNear: { radius: 10, count: 2 } }, windup: [call('bark', { key: 'gang_rally' })], action: move('special', 0.7, 0.4, [fx('shout', 5, { color: 0xd0482a }), { kind: 'status', to: 'allies', radius: 10, id: 'gang_spirit' }]) },
       ],
       onDeath: [call('gang_rout')],
@@ -33,7 +33,7 @@ export default defineContent({
       power: { triggers: [{ on: 'hurt', icd: 5.5, do: [call('cast_skill', { id: 'mushroom_umbrella' })] }] },
       ai: { brain: 'ranged', aggro: 14, prefer: 7.5, flee: 3, strafe: 0.2 }, lore: '下雨天它最高兴，以为大家都带了伞。',
       skills: [
-        { id: 'mushroom_spore_lob', range: [2, 11], cooldown: 2.8, initialCooldown: 0.6, token: 'ranged', action: move('attack1', 0.55, 0.6, [tele(circle(1.6), 0.95, [fx('spore_pop', 1.6, undefined, { anchor: 'origin' }), { kind: 'strike', anchor: 'origin', shape: circle(1.6), damage: dmg(1.1, 'poison') }, { kind: 'zone', visual: 'spore_cloud', anchor: 'origin', shape: circle(1.5), duration: 2.2, interval: 0.5, arm: 0.3, damage: dmg(0.2, 'poison', { stagger: 0 }) }], { anchor: 'target', lead: 0.25 }), { kind: 'projectile', visual: 'spore_ball', speed: 9, radius: 0.2, range: 12, lob: { height: 3.2, time: 0.95 } }]) },
+        { id: 'mushroom_spore_lob', range: [2, 11], cooldown: 8, initialCooldown: 0.6, token: 'ranged', action: move('attack1', 0.55, 0.6, [tele(circle(1.6), 1.35, [fx('spore_pop', 1.6, undefined, { anchor: 'origin' }), { kind: 'strike', anchor: 'origin', shape: circle(1.6), damage: dmg(0.85, 'poison') }, { kind: 'zone', visual: 'spore_cloud', anchor: 'origin', shape: circle(1.5), duration: 2.2, interval: 0.5, arm: 0.3, damage: dmg(0.12, 'poison', { stagger: 0 }) }], { anchor: 'target', lead: 0.25, heavy: true }), { kind: 'projectile', visual: 'spore_ball', speed: 9, radius: 0.2, range: 12, lob: { height: 4, time: 1.35 } }]) },
         { id: 'mushroom_umbrella', range: [0, 99], cooldown: 0, chainOnly: true, windup: [{ kind: 'status', to: 'self', id: 'umbrella', duration: 1.5 }, tele(circle(2.3), 1.5, [fx('spore_pop', 2.3, undefined, { anchor: 'origin' }), { kind: 'strike', anchor: 'origin', shape: circle(2.3), damage: dmg(0.8, 'poison', { knock: 2.2 }) }])], action: move('special', 1.5, 0.35, [], { poise: true, speed: 'none' }) },
       ],
       onDeath: [call('true_form', { k: 0.5 })],
@@ -42,7 +42,7 @@ export default defineContent({
       id: 'boar_brute', name: '野猪精', act: 1, role: 'brute', surface: 'fur', life: 4.6, damage: 1.2, xp: 3.6, speed: 3.6, radius: 0.8, height: 1.85, mass: 4, poise: 60, tint: 0x5a4238, armor: 0.1,
       ai: { brain: 'charger', aggro: 13 }, lore: '山里的墙，一半是它撞的，一半是它修的。修好了好再撞。',
       skills: [
-        { id: 'boar_charge', range: [3.4, 11], cooldown: 6, initialCooldown: 0.6, weight: 3, lockBefore: 0.28, telegraph: { shape: line(12, 1.8) }, action: move('special', 0.95, 0.9, [{ kind: 'dash', distance: 12, time: 0.8, width: 1.8, damage: dmg(1.7, 'physical', { knock: 3 }), trail: { every: 1.2, do: [fx('dust_puff', 1, undefined, { anchor: 'origin' })] }, onImpact: [fx('ground_slam', 2, undefined, { anchor: 'origin' }), shake(0.45), { kind: 'status', to: 'self', id: 'dizzy', duration: 2.4 }] }], { poise: true }) },
+        { id: 'boar_charge', range: [3.4, 11], cooldown: 6, initialCooldown: 0.6, weight: 3, lockBefore: 0.28, telegraph: { shape: line(12, 1.8), heavy: true }, action: move('special', 0.95, 0.9, [{ kind: 'dash', distance: 12, time: 0.8, width: 1.8, damage: dmg(1.7, 'physical', { knock: 3 }), trail: { every: 1.2, do: [fx('dust_puff', 1, undefined, { anchor: 'origin' })] }, onImpact: [fx('ground_slam', 2, undefined, { anchor: 'origin' }), shake(0.45), { kind: 'status', to: 'self', id: 'dizzy', duration: 2.4 }] }], { poise: true }) },
         { id: 'boar_gore', range: [0, 1.8], cooldown: 2.6, telegraph: { shape: arc(2.8, 120) }, action: move('attack1', 0.6, 0.7, [hitSelf(arc(2.8, 120), dmg(1.2, 'physical', { knock: 2.4 })), fx('claw_arc', 2.8, { angle: 120, color: 0xf0e0c0 })], { poise: true }) },
       ],
       onDeath: [call('true_form', { k: 0.75 })],
@@ -68,7 +68,7 @@ export default defineContent({
     },
     { // 巨力：看着就是一尊石像；走近了才睁眼。跃起压顶，落地露出石心
       id: 'stone_guardian', name: '镇墓石兽', act: 1, role: 'brute', surface: 'stone', life: 6, damage: 1.25, xp: 5, speed: 3, radius: 0.95, height: 2.1, mass: 5, poise: 90, tint: 0x7a7a70, armor: 0.3, resist: { poison: 0.6, lightning: 0.2 }, immune: ['poison', 'fear'],
-      ambush: { radius: 4.6, anim: 'spawn', time: 0.95, statue: true }, power: { mods: [{ stat: 'damageReduction', value: 0.45 }] }, ai: { brain: 'brute', aggro: 12 }, lore: '石匠嘱咐它：看见什么都别管。它忍了很久。',
+      ambush: { radius: 4.6, anim: 'spawn', time: 0.95, statue: true }, power: { mods: [{ stat: 'damageReduction', value: 0.3 }] }, ai: { brain: 'brute', aggro: 12 }, lore: '石匠嘱咐它：看见什么都别管。它忍了很久。',
       skills: [
         { id: 'guardian_slam', range: [0, 3], cooldown: 4, lockBefore: 0.35, telegraph: { shape: circle(2.7), forward: 1.7, lethal: true }, action: move('attack1', 1.05, 1.5, [{ kind: 'strike', shape: circle(2.7), forward: 1.7, damage: dmg(1.9, 'physical', { knock: 2.2 }) }, fx('ground_slam', 2.7, undefined, { forward: 1.7 }), shake(0.4), { kind: 'status', to: 'self', id: 'stone_open', duration: 1.5 }], { poise: true }) },
         { id: 'guardian_swipe', range: [0, 2.2], cooldown: 2.4, weight: 0.8, action: move('attack2', 0.6, 0.7, [hitSelf(arc(3, 130), dmg(1.1, 'physical', { knock: 1.4 })), fx('claw_arc', 3, { angle: 130 })], { poise: true }) },

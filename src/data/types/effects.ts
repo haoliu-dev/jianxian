@@ -166,7 +166,7 @@ export interface RepeatEffect extends Base { kind: 'repeat'; count: number; inte
 export interface ScatterEffect extends Base { kind: 'scatter'; count: number; radius: number; interval: number; anchor?: Anchor; do: Effect[]; seekEnemies?: number; /** 中心随施法者移动 */ follow?: boolean }
 export interface RandomEffect extends Base { kind: 'random'; pick?: number; options: Effect[][] }
 /** 敌方地面预警，time 秒后在同一位置执行 do。do 中 anchor 用 origin。 */
-export interface TelegraphEffect extends Base { kind: 'telegraph'; shape: Shape; time: number; anchor?: Anchor; forward?: number; turn?: number; lethal?: boolean; lead?: number; do: Effect[] }
+export interface TelegraphEffect extends Base { kind: 'telegraph'; shape: Shape; time: number; anchor?: Anchor; forward?: number; turn?: number; lethal?: boolean; /** 小怪的重手：照样画圈。小怪其余招式只有抬手与闪光 */ heavy?: boolean; lead?: number; do: Effect[] }
 /** 消耗/利用附近尸体。 */
 export interface CorpseEffect extends Base { kind: 'corpses'; radius: number; max: number; consume?: boolean; revive?: { lifePct: number }; do?: Effect[] }
 export interface TransformEffect extends Base { kind: 'transform'; form: string; duration: number }

@@ -58,5 +58,7 @@ function choose(sim: Sim, a: Actor, ai: AIState, t: Actor, dist: number): boolea
 }
 export function castMonster(sim: Sim, a: Actor, s: MonsterSkillDef, t: Actor | undefined): void {
   const r = startAction(sim, a, s.action, { id: s.id, ms: s, aimX: t?.x ?? a.x + dx(a.facing), aimZ: t?.z ?? a.z + dz(a.facing), target: t }); const tok = s.token ?? (s.range[1] > 4 ? 'ranged' : 'melee'); r.token = tok === 'none' ? null : tok; r.ctx.dir = a.facing; if (s.windup) runEffects(sim, s.windup, { ...r.ctx, x: a.x, z: a.z });
-  if (s.telegraph) { const at = (s.action.timeline[0]?.at ?? 0) / r.rate; const g = s.telegraph; const aim = g.anchor === 'aim'; sim.addTelegraph({ shape: g.shape, x: aim ? r.aimX : a.x, z: aim ? r.aimZ : a.z, dir: a.facing, time: at, src: a, skill: s.id, lethal: g.lethal ?? false, follow: true, forward: g.forward ?? 0 }); }
+  // 没有地面圈的出手：抬手末尾兵器一亮
+  const hitT = (s.action.timeline[0]?.at ?? 0) / r.rate; if (a.kind === 'monster' && tok !== 'none' && hitT > 0.3 && (!s.telegraph || (!s.telegraph.heavy && !s.telegraph.lethal && a.def?.act && (a.tier === 'trash' || a.tier === 'minion_of_gold')))) sim.after(hitT - 0.28, () => { if (a.action === r && !a.dead) sim.bus.emit('fx', { id: 'mob_glint', x: a.x, z: a.z, y: 0, dir: a.facing, scale: 1, actor: a.id }); });
+  if (s.telegraph) { const at = (s.action.timeline[0]?.at ?? 0) / r.rate; const g = s.telegraph; const aim = g.anchor === 'aim'; sim.addTelegraph({ shape: g.shape, x: aim ? r.aimX : a.x, z: aim ? r.aimZ : a.z, dir: a.facing, time: at, src: a, skill: s.id, lethal: g.lethal ?? false, heavy: g.heavy ?? false, follow: true, forward: g.forward ?? 0 }); }
 }

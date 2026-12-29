@@ -20,8 +20,8 @@ export const goldDrop = (lv: number) => 4 + lv * 2.2;
 
 export const TIER: Record<Tier, { life: number; damage: number; xp: number; scale: number; poise: number; kb: number; drops: number }> = {
   trash:          { life: 1,   damage: 1,    xp: 1,  scale: 1,    poise: 1, kb: 1,    drops: 1 },
-  blue:           { life: 9,   damage: 1.25, xp: 5,  scale: 1.12, poise: 3, kb: 0.45, drops: 4 },
-  gold:           { life: 18,  damage: 1.5,  xp: 14, scale: 1.32, poise: 7, kb: 0.2,  drops: 10 },
+  blue:           { life: 6.5,  damage: 1.25, xp: 5,  scale: 1.12, poise: 3, kb: 0.45, drops: 4 },
+  gold:           { life: 9,   damage: 1.5,  xp: 14, scale: 1.32, poise: 7, kb: 0.2,  drops: 10 },
   minion_of_gold: { life: 2.4, damage: 1.1,  xp: 2,  scale: 1.04, poise: 1.5, kb: 0.8, drops: 1.4 },
   miniboss:       { life: 60,  damage: 1.7,  xp: 40, scale: 1.4,  poise: 14, kb: 0.05, drops: 18 },
   boss:           { life: 1,   damage: 1,    xp: 1,  scale: 1,    poise: 40, kb: 0,   drops: 40 },
@@ -39,8 +39,8 @@ export const FEEL: Record<'sword' | 'talisman' | 'monk', { self: number; target:
   talisman: { self: 0,   target: 0.6,  shake: 0.5,  knock: 0.55 },
   monk:     { self: 1.5, target: 1.45, shake: 1.45, knock: 1.35 },
 };
-/** 精英(蓝/金/小头目)随等级追加的气血倍率：抵消中后期技能与装备的乘算，使 TTK 稳定在 8–15 秒。标定见 tools/sim/gear_curve.ts。 */
-export const eliteLife = (tier: Tier, lv: number) => tier === 'blue' || tier === 'gold' || tier === 'miniboss' ? 1 + 1.9 * Math.min(1, Math.max(0, (lv - 12) / 28)) : 1;
+/** 精英(蓝/金/小头目)随等级追加的气血倍率：抵消中后期技能与装备的乘算，使 TTK 稳定在 5–10 秒（长度靠词缀机制，不靠血）。标定见 tools/sim/gear_curve.ts。 */
+export const eliteLife = (tier: Tier, lv: number) => tier === 'blue' || tier === 'gold' || tier === 'miniboss' ? 1 + (tier === 'miniboss' ? 1.9 : 3.4) * Math.min(1, Math.max(0, (lv - 12) / 28)) : 1;
 
 /** 秘境层数：唯一的难度。主线恒为 1 层；层数同时抬高挑战与奖励，没有上限。 */
 export interface Diff { layer: number; life: number; damage: number; loot: number; xp: number; gold: number; legendary: number }
