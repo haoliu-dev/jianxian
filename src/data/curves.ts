@@ -33,5 +33,11 @@ export const WEIGHT = {
   heavy:   { self: 5, target: 8,  stagger: 26, shake: 0.28 },
   massive: { self: 8, target: 12, stagger: 60, shake: 0.55 },
 } as const;
+/** 门派手感：顿帧(自身/目标)、震屏、击退的倍率。符修轻而远，体修重而近。 */
+export const FEEL: Record<'sword' | 'talisman' | 'monk', { self: number; target: number; shake: number; knock: number }> = {
+  sword:    { self: 1,   target: 1,    shake: 1,    knock: 1 },
+  talisman: { self: 0,   target: 0.6,  shake: 0.5,  knock: 0.55 },
+  monk:     { self: 1.5, target: 1.45, shake: 1.45, knock: 1.35 },
+};
 /** 精英(蓝/金/小头目)随等级追加的气血倍率：抵消中后期技能与装备的乘算，使 TTK 稳定在 8–15 秒。标定见 tools/sim/gear_curve.ts。 */
 export const eliteLife = (tier: Tier, lv: number) => tier === 'blue' || tier === 'gold' || tier === 'miniboss' ? 1 + 1.9 * Math.min(1, Math.max(0, (lv - 12) / 28)) : 1;

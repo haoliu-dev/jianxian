@@ -19,8 +19,11 @@ export function tickAI(sim: Sim, a: Actor, dt: number): void {
   if (a.staggerT > 0 || a.stunned) return;
   const speed = a.stats.get('moveSpeed') * (1 - a.slow) * (a.rooted ? 0 : 1);
   if (a.feared) { const s = sim.player; const u = dirOf(a.x - s.x, a.z - s.z) + Math.sin(sim.time * 3 + a.id) * 0.5; a.facing = turnTo(a.facing, u, 9 * dt); a.wantX = dx(u) * speed * 0.8; a.wantZ = dz(u) * speed * 0.8; return; }
+  const tn = a.kind === 'monster' ? a.statuses.find((s) => s.def.cc === 'taunt') : undefined; const tt = tn && sim.byId.get(tn.src); if (tt && !tt.dead && tt.good !== a.good) ai.target = tt.id; else if (ai.target && a.kind === 'monster' && ai.t > (ai.mem.look ?? 0)) { ai.mem.look = ai.t + 0.8; const n = pickTarget(sim, a); if (n && n.flags.taunt) ai.target = n.id; }
   let t = sim.byId.get(ai.target); if (!t || t.dead || t.hidden) { const n = pickTarget(sim, a); ai.target = n?.id ?? 0; t = n; }
   const dist = t ? hyp(t.x - a.x, t.z - a.z) : 1e9;
+  // 召唤物：不离主人太远，无敌时跟随；掉队过远直接归位
+  if (a.kind === 'minion' && a.owner && !a.action && !a.dash && speed > 0) { const o = sim.byId.get(a.owner); if (o && !o.dead) { const od = hyp(o.x - a.x, o.z - a.z); if (od > 20) { const g = sim.map.grid.nearest(o.x + dx(a.id) * 2, o.z + dz(a.id) * 2, a.radius, 6); if (g) { a.teleport(g.x, g.z); ai.path = null; } return; } if (od > (t ? 14 : 3.2)) { let u = dirOf(o.x - a.x, o.z - a.z); if (!sim.map.grid.clear(a.x, a.z, o.x, o.z, a.radius * 0.9) && sim.flow.sample(a.x, a.z, F)) u = dirOf(F.x, F.z); u = steer(sim, a, u); a.facing = turnTo(a.facing, u, 9 * dt); const k = od > 6 ? 1.15 : 0.8; a.wantX = dx(u) * speed * k; a.wantZ = dz(u) * speed * k; return; } } }
   if (ai.mode === 'ambush') { if (t && dist < d.ambush!.radius) { a.hidden = false; sim.scaleToHero(a); a.spawnT = d.ambush!.time; ai.mode = 'chase'; sim.wake(a); sim.bus.emit('actor:spawn', { actor: a.id, kind: a.kind, def: a.defId, tier: a.tier, x: a.x, z: a.z }); } return; }
   if (ai.mode === 'idle') {
     if (t && dist < d.ai.aggro && (dist < 4 || sim.map.grid.clear(a.x, a.z, t.x, t.z, 0.1))) { sim.wake(a); return; }

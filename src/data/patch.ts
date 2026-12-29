@@ -8,7 +8,7 @@ function walk(l: readonly Effect[], f: (e: Effect) => void): void {
 /** 技能里（含嵌套、引导、蓄满）所有某类效果。 */
 export function effs<K extends EffectKind>(s: SkillDef, kind: K): Eff<K>[] {
   const out: Eff<K>[] = []; const f = (e: Effect): void => { if (e.kind === kind) out.push(e as Eff<K>); };
-  for (const g of s.stages) { for (const t of g.timeline) walk(t.do, f); walk(g.channel?.do ?? [], f); walk(g.charge?.full ?? [], f); } return out;
+  for (const g of s.recast ? [...s.stages, s.recast.action] : s.stages) { for (const t of g.timeline) walk(t.do, f); walk(g.channel?.do ?? [], f); walk(g.charge?.full ?? [], f); } return out;
 }
 /** 在每一段的首个出手点追加效果。 */
 export function append(s: SkillDef, ...e: Effect[]): void { for (const g of s.stages) g.timeline[0]?.do.push(...e); }

@@ -32,6 +32,10 @@ export interface SkillDef {
   stages: ActionDef[];
   /** 按住是否自动重复，缺省 true（大招/位移应 false）。 */
   repeat?: boolean;
+  /** 施放后 window 秒内可再放一次，用 action，不耗充能与资源。home=瞄准点改为初次施放处。 */
+  recast?: { window: number; action: ActionDef; home?: boolean };
+  /** 被控制时也能施放（解控技）。 */
+  unstoppable?: boolean;
   /** 允许在移动中瞬发（不占动作）。 */
   instant?: boolean;
   runes: RuneDef[];

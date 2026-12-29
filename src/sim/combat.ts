@@ -1,5 +1,5 @@
 import type { DamageSpec, Element, StatId } from '../data/types';
-import { TIER, WEIGHT, armorDR } from '../data/curves';
+import { FEEL, TIER, WEIGHT, armorDR } from '../data/curves';
 import { angDiff, clamp, dirOf, dx, dz, hyp } from '../core/math';
 import type { Actor, Ctx } from './actor';
 import type { Sim } from './sim';
@@ -16,7 +16,7 @@ export function offense(a: Actor, skill: string, tags: readonly string[], el: El
 /** 一次直接命中。返回实际伤害，0=未命中。 */
 export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?: number; z?: number; dir?: number; melee?: boolean; mult?: number } = {}): number {
   const a = ctx.src; if (t.dead || t.good === a.good || t.hidden) return 0;
-  const el = spec.element, w = spec.weight ?? 'medium', W = WEIGHT[w]; const byPlayer = a.kind === 'player' || (a.good && a.owner !== 0);
+  const el = spec.element, w = spec.weight ?? 'medium', W = WEIGHT[w]; const F = a.kind === 'player' ? FEEL[sim.hero.cls] : FEEL.sword; const byPlayer = a.kind === 'player' || (a.good && a.owner !== 0);
   if (t.invuln > 0 && !(spec.unavoidable && t.kind === 'player')) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: t.dash ? 'iframe' : 'immune' }); return 0; }
   if (!spec.unavoidable && t.stats.get('dodgeChance') > 0 && sim.rng.chance(Math.min(0.6, t.stats.get('dodgeChance')))) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: 'dodge' }); return 0; }
   const as = a.stats, ts = t.stats;
@@ -26,9 +26,10 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   if (t.elite) cond *= 1 + as.get('dmgVsElite'); if (t.stunned || t.frozen || t.slow > 0 || t.rooted) cond *= 1 + as.get('dmgVsCC');
   if (lp < 0.35) cond *= 1 + as.get('dmgVsLowLife'); if (lp > 0.8) cond *= 1 + as.get('dmgVsHealthy');
   cond *= 1 + (dist < 5 ? as.get('dmgClose') : as.get('dmgFar'));
-  if (spec.bonusVs) for (const b of spec.bonusVs) if (t.status(b.status)) cond *= b.mult;
+  if (spec.bonusVs) for (const b of spec.bonusVs) { const st = t.status(b.status); if (!st) continue; cond *= b.mult + (b.perStack ?? 0) * (st.stacks - 1); if (b.consume) sim.removeStatus(t, b.status); }
+  if (spec.far && dist > spec.far.dist) cond *= spec.far.mult; let cv = 0; if (spec.critVs) for (const k of spec.critVs) if ((!k.status || t.status(k.status)) && (k.lifeAbove === undefined || lp > k.lifeAbove)) cv += k.crit;
   dmg *= cond;
-  const crit = sim.rng.chance(as.get('critChance') + (spec.crit ?? 0)); if (crit) dmg *= 1 + as.get('critDamage') + (spec.critDamage ?? 0);
+  const crit = sim.rng.chance(as.get('critChance') + (spec.crit ?? 0) + cv); if (crit) dmg *= 1 + as.get('critDamage') + (spec.critDamage ?? 0);
   dmg *= sim.rng.range(0.92, 1.08);
   // 防御
   const dir = opt.dir ?? dirOf(t.x - (opt.x ?? a.x), t.z - (opt.z ?? a.z)); let blocked = false;
@@ -38,14 +39,14 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   const src = { skill: ctx.skill, crit, element: el, weight: w, dir, x: opt.x ?? t.x, z: opt.z ?? t.z, dot: false, blocked, combo: ctx.gained.n, byPlayer, depth: ctx.depth };
   ctx.gained.n++;
   // 顿帧：近战命中才顿自己
-  if (opt.melee && a.kind === 'player') a.hitstop = Math.max(a.hitstop, W.self + (crit ? 1 : 0));
-  t.hitstop = Math.max(t.hitstop, Math.round(W.target * (t.tier === 'boss' ? 0.3 : 1)));
+  if (opt.melee && a.kind === 'player') a.hitstop = Math.max(a.hitstop, Math.round(W.self * F.self) + (crit ? 1 : 0));
+  t.hitstop = Math.max(t.hitstop, Math.round(W.target * F.target * (t.tier === 'boss' ? 0.3 : 1)));
   // 资源
   const g = spec.gain ?? ctx.gain; if (g > 0 && a.kind === 'player') sim.addResource(a, g * (src.combo === 0 ? 1 : 0.25) * (1 + as.get('resourceGain')));
   if (crit && a.kind === 'player' && as.get('resourceOnCrit') > 0) sim.addResource(a, as.get('resourceOnCrit') * (src.combo === 0 ? 1 : 0.2));
   // 打断与击退（先于伤害，死亡击飞用得到）
   const heavyDeath = spec.knock ?? (w === 'light' ? 0.4 : w === 'medium' ? 0.8 : 1.6);
-  const kb = heavyDeath * (1 + as.get('knockback')) * TIER[t.tier].kb / Math.max(0.4, t.mass) * (blocked ? 0.3 : 1);
+  const kb = heavyDeath * F.knock * (1 + as.get('knockback')) * TIER[t.tier].kb / Math.max(0.4, t.mass) * (blocked ? 0.3 : 1);
   if (kb > 0.02 && t.mass < 100 && !(t.kind === 'player' && (t.action?.def.poise || !spec.knock))) push(t, dx(dir), dz(dir), kb);
   if (spec.up && t.mass < 3 && !t.elite && t.y <= 0) { t.vy = Math.sqrt(2 * 22 * spec.up); t.staggerT = Math.max(t.staggerT, 0.55); }
   damage(sim, a, t, dmg, src, heavyDeath * (crit ? 1.5 : 1) + (spec.up ?? 0) * 2);
@@ -83,7 +84,7 @@ export function damage(sim: Sim, a: Actor, t: Actor, amount: number, i: DmgInfo,
   if (i.byPlayer) { sim.hero.stats.damage += amount; if (amount > sim.hero.stats.maxHit) sim.hero.stats.maxHit = amount; }
   if (t.kind === 'player') {
     sim.bus.emit('player:hurt', { amount, pct: amount / t.maxLife, element: i.element, x: t.x, z: t.z, dir: i.dir });
-    fire(sim, t, 'hurt', { target: a, depth: i.depth }); if (before / t.maxLife > 0.3 && t.life / t.maxLife <= 0.3) fire(sim, t, 'lowLife', { target: a, depth: i.depth });
+    fire(sim, t, 'hurt', { target: a, depth: i.depth, amount: amount / t.maxLife }); if (before / t.maxLife > 0.3 && t.life / t.maxLife <= 0.3) fire(sim, t, 'lowLife', { target: a, depth: i.depth });
   } else if (t.ai) { sim.wake(t); if (t.triggers.length) fire(sim, t, 'hurt', { target: a, depth: i.depth }); }
   if (killed) sim.kill(t, a, i, force, amount / t.maxLife);
 }

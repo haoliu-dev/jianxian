@@ -10,6 +10,7 @@ export function addStatus(sim: Sim, src: Actor, t: Actor, id: string, duration?:
   const imm = t.def?.immune; if (imm && (imm.includes(id) || (def.cc && imm.includes('cc')))) return;
   let dur = (duration ?? def.duration) * (hostile ? 1 + src.stats.get('statusDuration') : 1);
   if (def.cc && hostile) {
+    if (t.stats.get('ccReduction') >= 1) return;
     dur *= Math.max(0.1, 1 - t.stats.get('ccReduction')); if (t.elite) dur *= t.tier === 'boss' ? 0 : t.tier === 'blue' ? 0.6 : 0.4;
     if (t.kind === 'player') dur = Math.min(dur, 1.8); if (dur < 0.08) return;
   }

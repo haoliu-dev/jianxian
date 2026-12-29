@@ -9,7 +9,7 @@ export interface Projectile {
   id: number; def: ProjectileEffect; ctx: Ctx; x: number; z: number; px: number; pz: number; y: number; py: number; dir: number; speed: number;
   dist: number; pierce: number; bounce: number; hits: Set<number>; back: boolean; t: number; sx: number; sz: number; trailD: number; dead: boolean; tx: number; tz: number; radius: number;
 }
-export interface Zone { id: number; def: ZoneEffect; ctx: Ctx; x: number; z: number; px: number; pz: number; dir: number; pdir: number; life: number; dur: number; t: number; acc: number; size: number; armed: boolean }
+export interface Zone { id: number; def: ZoneEffect; ctx: Ctx; x: number; z: number; px: number; pz: number; dir: number; pdir: number; life: number; dur: number; t: number; acc: number; size: number; armed: boolean; caged?: Set<number> }
 export interface Telegraph { id: number; shape: Shape; x: number; z: number; dir: number; t: number; time: number; src: Actor; skill: string; lethal: boolean; follow: boolean; forward: number; dead: boolean }
 
 export function createProjectile(id: number, def: ProjectileEffect, ctx: Ctx, shared?: Set<number>): Projectile {
@@ -35,6 +35,7 @@ export function tickProjectile(sim: Sim, p: Projectile, dt: number): void {
   if (sim.blocked(p)) { end(true); return; }
   if (d.damage || d.onHit) for (const t of sim.enemiesIn(src, p.x, p.z, p.radius + 1.6)) {
     if (p.hits.has(t.id) || t.y > 2.2) continue; const L = hyp(t.x - p.x, t.z - p.z); if (L > p.radius + t.radius + step * 0.5) continue; p.hits.add(t.id);
+    if (t.flags.reflect && t.shield > 0 && !src.good) { p.dead = true; sim.bus.emit('fx', { id: 'reflect', x: p.x, z: p.z, y: 1.1, dir: p.dir + Math.PI, scale: 1, actor: t.id }); sim.spawnProjectile({ ...d, onEnd: [], range: Math.max(10, d.range) }, { src: t, skill: 'mo_iron', tags: ['defensive'], x: p.x, z: p.z, dir: dirOf(src.x - p.x, src.z - p.z), aimX: src.x, aimZ: src.z, mult: 1.5, size: 1, depth: 1, gain: 0, gained: { n: 0 } }); return; }
     if (d.damage) strike(sim, p.ctx, t, d.damage, { x: p.x, z: p.z, dir: p.dir }); if (d.onHit) runEffects(sim, d.onHit, { ...p.ctx, x: t.x, z: t.z, dir: p.dir, target: t, aimX: t.x, aimZ: t.z });
     if (d.wall !== 'bounce' && p.bounce > 0) { const n = sim.nearestEnemy(src, t.x, t.z, d.bounceRadius ?? 7, p.hits); if (n) { p.bounce--; p.dir = dirOf(n.x - p.x, n.z - p.z); p.dist = Math.max(0, p.dist - 4); continue; } }
     if (p.pierce-- <= 0) { if (d.returns && !p.back) { p.back = true; p.hits.clear(); p.pierce = Infinity; break; } end(false); return; }
@@ -44,9 +45,11 @@ export function tickProjectile(sim: Sim, p: Projectile, dt: number): void {
 }
 function areaHit(sim: Sim, p: Projectile): void { for (const t of sim.enemiesIn(p.ctx.src, p.x, p.z, p.radius + 1.5)) if (hyp(t.x - p.x, t.z - p.z) < p.radius + t.radius) { strike(sim, p.ctx, t, p.def.damage!, { x: p.x, z: p.z }); if (p.def.onHit) runEffects(sim, p.def.onHit, { ...p.ctx, x: t.x, z: t.z, target: t }); } if (p.ctx.src.good) sim.hitObjects(p.x, p.z, (o) => hyp(o.x - p.x, o.z - p.z) < p.radius + o.radius, p.dir); }
 
+/** 圈内敌人出不去：越界即按回边缘。 */
+function cage(sim: Sim, z: Zone): void { if (z.def.shape.kind !== 'circle') return; const R = z.def.shape.r * z.size, S = (z.caged ??= new Set()); for (const t of sim.enemiesIn(z.ctx.src, z.x, z.z, R + 3)) { if (t.tier === 'boss' || t.mass > 100) continue; const L = hyp(t.x - z.x, t.z - z.z); if (L < R - 0.3) S.add(t.id); else if (S.has(t.id) && L > R - 0.2) { t.x = z.x + ((t.x - z.x) / L) * (R - 0.2); t.z = z.z + ((t.z - z.z) / L) * (R - 0.2); t.kx = t.kz = 0; } } }
 export function tickZone(sim: Sim, z: Zone, dt: number): void {
   const d = z.def, src = z.ctx.src; z.px = z.x; z.pz = z.z; z.pdir = z.dir; z.t += dt; z.life -= dt;
-  if (d.follow === 'self') { z.x = src.x; z.z = src.z; if (src.dead) z.life = 0; } if (d.move) { z.x += dx(z.ctx.dir) * d.move.speed * dt; z.z += dz(z.ctx.dir) * d.move.speed * dt; } if (d.spin) z.dir += d.spin * DEG * dt;
+  if (d.follow === 'self') { z.x = src.x; z.z = src.z; if (src.dead) z.life = 0; } if (d.follow === 'target' && z.ctx.target && !z.ctx.target.dead) { z.x = z.ctx.target.x; z.z = z.ctx.target.z; } if (d.cage) cage(sim, z); if (d.move) { z.x += dx(z.ctx.dir) * d.move.speed * dt; z.z += dz(z.ctx.dir) * d.move.speed * dt; } if (d.spin) z.dir += d.spin * DEG * dt;
   if (!z.armed) { if (z.t >= (d.arm ?? 0)) { z.armed = true; z.acc = d.interval; } else return; }
   if (d.pull) for (const t of sim.enemiesIn(src, z.x, z.z, shapeReach(d.shape) * z.size)) { if (t.mass > 100 || t.elite && t.tier !== 'blue') continue; const L = hyp(z.x - t.x, z.z - t.z); if (L > 0.6) { t.x += ((z.x - t.x) / L) * d.pull * dt / t.mass; t.z += ((z.z - t.z) / L) * d.pull * dt / t.mass; } }
   if (d.interval > 0) { z.acc += dt; if (z.acc >= d.interval) { z.acc -= d.interval; const c: Ctx = { ...z.ctx, x: z.x, z: z.z, dir: z.dir, gained: { n: 0 } }; sim.bus.emit('zone:tick', { id: z.id, visual: d.visual, x: z.x, z: z.z });

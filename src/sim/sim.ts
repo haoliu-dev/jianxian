@@ -95,6 +95,8 @@ export class Sim {
   despawn(a: Actor): void { a.dead = true; a.corpse = false; a.deadT = 1e9; a.expire = 0; this.director.release(a); }
   revive(b: Actor, pct: number, _by: Actor): void { if (!b.dead) return; b.dead = false; b.corpse = false; b.deadT = 0; b.life = b.maxLife * pct; b.statuses = []; b.stunned = b.frozen = b.rooted = b.feared = false; b.slow = 0; b.staggerT = 0; b.y = 0; b.vy = 0; b.noLoot = true; b.spawnT = 0.7; if (b.ai) { b.ai.mode = 'chase'; } this.bus.emit('actor:spawn', { actor: b.id, kind: b.kind, def: b.defId, tier: b.tier, x: b.x, z: b.z }); }
   /** 变身：form 写入 actor，配合状态 form:<id>（数据里定义数值与技能修改）。 */
+  /** 召唤物到时或被顶替：触发到时效果后消散。 */
+  expire(a: Actor): void { this.bus.emit('fx', { id: 'summon_end', x: a.x, z: a.z, y: 0, dir: 0, scale: a.scale, actor: a.id }); const x = a.onExpire; this.despawn(a); if (x) runEffects(this, x.do, { ...x.ctx, x: a.x, z: a.z, depth: 1, gained: { n: 0 }, gain: 0 }); }
   transform(a: Actor, form: string, duration: number): void { a.form = form; this.addStatus(a, a, 'form_' + form, duration); this.bus.emit('fx', { id: 'transform_' + form, x: a.x, z: a.z, y: 0, dir: a.facing, scale: 1, actor: a.id }); }
 
   // ═════ 查询 ═════
@@ -176,7 +178,7 @@ export class Sim {
     const list = this.actors; for (let i = 0; i < list.length; i++) { const a = list[i]!; if (a === P || !a.ai || this.debug.freezeAI) continue; if (!a.boss && a.kind === 'monster' && Math.abs(a.x - P.x) + Math.abs(a.z - P.z) > 60) { a.wantX = a.wantZ = 0; continue; } if (a.boss) tickBoss(this, a, dt); if (a.hitstop <= 0) tickAI(this, a, dt); }
     let fighting = false;
     for (let i = 0; i < list.length; i++) {
-      const a = list[i]!; if (a.dead) { this.tickCorpse(a, dt); continue; } if (this.time > a.expire) { this.bus.emit('fx', { id: 'summon_end', x: a.x, z: a.z, y: 0, dir: 0, scale: a.scale, actor: a.id }); this.despawn(a); continue; }
+      const a = list[i]!; if (a.dead) { this.tickCorpse(a, dt); continue; } if (this.time > a.expire) { this.expire(a); continue; }
       if (a.hitstop > 0) { a.hitstop--; continue; } if (a.ai && a.kind === 'monster' && a.ai.mode !== 'idle' && a.ai.mode !== 'ambush') fighting = true;
       a.hurtT += dt; if (a.spawnT > 0) a.spawnT -= dt; if (a.invuln > 0) a.invuln -= dt; if (a.staggerT > 0) a.staggerT -= dt; if (a.staggerAcc > 0) a.staggerAcc = Math.max(0, a.staggerAcc - dt * 14); if (a.comboT > 0 && !a.action) a.comboT -= dt; if (a.shield > 0 && (a.shieldT -= dt) <= 0) a.shield = 0;
       if (a.stunned && a.action) finish(this, a, true); tickAction(this, a, dt); tickDash(this, a, dt); if (a.action?.def.iframe) { const [f, t] = a.action.def.iframe; if (a.action.t >= f && a.action.t <= t) a.invuln = Math.max(a.invuln, 0.03); }

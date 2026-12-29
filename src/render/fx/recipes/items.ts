@@ -1,15 +1,5 @@
-import type { Fx, FxModule } from '../system';
-/** 折线电光：先折成大段再沿段密排光点，远看是一条连续的闪电。 */
-function bolt(f: Fx, a: [number, number, number], b: [number, number, number], jag: number, size: number, life: number): void {
-  const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), k = Math.max(2, Math.round(L / 0.9)); let p = a; for (let i = 1; i <= k; i++) { const u = i / k, w = i === k ? 0 : jag, r = (): number => (Math.random() - 0.5) * 2 * w, q: [number, number, number] = [a[0] + (b[0] - a[0]) * u + r(), a[1] + (b[1] - a[1]) * u + r() * 0.5, a[2] + (b[2] - a[2]) * u + r()]; const d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), n = Math.max(1, Math.ceil(d / (size * 0.75))); for (let j = 0; j < n; j++) { const v = j / n, x = p[0] + (q[0] - p[0]) * v, y = p[1] + (q[1] - p[1]) * v, z = p[2] + (q[2] - p[2]) * v; f.emit({ tex: 'glow', x, y, z, size: [size, size * 1.2], life: [life * 0.7, life], color: 0x9ab8ff, bright: 4 }); if (j % 3 === 0) f.emit({ tex: 'glow', x, y, z, size: [size * 3, size * 3.6], life: [life * 0.6, life], color: 0x3a60ff, bright: 0.7 }); } p = q; }
-}
-/** 一簇火舌：外焰橙红、芯子亮黄、偶尔飞火星。 */
-function flame(f: Fx, x: number, y: number, z: number, r: number): void {
-  const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d, k = 1 - 0.5 * d / Math.max(0.3, r);
-  f.emit({ tex: 'glow', x: px, y: y + 0.1, z: pz, up: [1.2 * k, 2.6 * k], size: [0.16, 0.3], grow: -0.35, life: [0.25, 0.5], color: 0xff6418, color2: 0xc01c04, bright: 1.3, stretch: 0.12 });
-  f.emit({ tex: 'glow', x: px, y: y + 0.08, z: pz, up: [0.8 * k, 1.6 * k], size: [0.07, 0.13], grow: -0.2, life: [0.15, 0.3], color: 0xffc060, bright: 3, stretch: 0.1 });
-  if (Math.random() < 0.12) f.emit({ tex: 'ember', x: px, y: y + 0.3, z: pz, up: [2, 4], size: [0.02, 0.05], life: [0.5, 1], color: 0xffa040, bright: 5 });
-}
+import type { FxModule } from '../system';
+import { bolt, flame } from '../kit';
 /** 仙器/套装/宝石专用特效。尺寸全部随 scale 或 zone.size，与判定圈一致。 */
 export const fx: FxModule = {
   recipes: {

@@ -32,6 +32,7 @@ export function testCond(sim: Sim, c: Cond, x: Ctx, el?: Element): boolean {
   if (c.element && el !== c.element) return false;
   if (c.distAbove !== undefined || c.distBelow !== undefined) { const d = t ? hyp(t.x - a.x, t.z - a.z) : hyp(x.aimX - a.x, x.aimZ - a.z); if (c.distAbove !== undefined && d <= c.distAbove) return false; if (c.distBelow !== undefined && d >= c.distBelow) return false; }
   if (c.enemiesNear && sim.countEnemies(a, a.x, a.z, c.enemiesNear.radius) < c.enemiesNear.count) return false;
+  if (c.hits !== undefined && x.gained.n < c.hits) return false; if (c.shielded !== undefined && a.shield > 0 !== c.shielded) return false;
   if (c.minions !== undefined && sim.minionsOf(a).length < c.minions) return false;
   return true;
 }
@@ -72,7 +73,7 @@ const EXEC: Exec = {
       const go = () => {
         const u = n > 1 ? i / (n - 1) - 0.5 : 0; const full = spread >= 359; const off = full ? (i / n) * 360 : u * spread; const dir = c.dir + (off + sim.rng.range(-1, 1) * (e.jitter ?? 0)) * DEG;
         const p = e.anchor ? anchorPos(c, e.anchor) : e.sky ? anchorPos(c, 'aim') : c.depth > 0 || c.force ? anchorPos(c, 'origin') : anchorPos(c, 'self'); let x = p.x, z = p.z;
-        if (e.parallel && n > 1) { const s = u * (n - 1) * e.parallel; x += dz(c.dir) * s; z -= dx(c.dir) * s; }
+        if (e.forward) { x += dx(c.dir) * e.forward; z += dz(c.dir) * e.forward; } if (e.parallel && n > 1) { const s = u * (n - 1) * e.parallel; x += dz(c.dir) * s; z -= dx(c.dir) * s; }
         sim.spawnProjectile(e, at(c, x, z, { dir }), shared);
       };
       if (e.stagger && i) sim.after(e.stagger * i, () => { if (!c.src.dead || c.force) go(); }); else go();
@@ -82,9 +83,9 @@ const EXEC: Exec = {
   dash(sim, e, c) {
     const a = c.src; const dir = e.back ? c.dir + Math.PI : c.dir; let dist = e.distance; if (e.toAim) dist = Math.min(dist, Math.max(0.5, hyp(c.aimX - a.x, c.aimZ - a.z)));
     if (e.toAim && c.target && !e.damage) dist = Math.max(0.2, dist - c.target.radius - a.radius);
-    const w = (e.width ?? 1.6) / 2; const hits = new Set<number>(); const sx = a.x, sz = a.z;
+    const w = (e.width ?? 1.6) / 2; const hits = new Set<number>(); const sx = a.x, sz = a.z; let lx = a.x, lz = a.z, far = 0, hit = false; const impact = (s: Actor, t?: Actor) => { if (hit || !e.onImpact) return; hit = true; if (s.dash) s.dash.stop = true; runEffects(sim, e.onImpact, at(c, s.x, s.z, { target: t })); };
     sim.startDash(a, { dist, time: e.time, dir, iframe: e.iframe ?? false, through: e.throughActors ?? true, visual: 'dash',
-      onTick: e.damage || e.onHit ? (s) => { for (const t of sim.enemiesIn(a, s.x, s.z, w + 1.2)) if (!hits.has(t.id) && hyp(t.x - s.x, t.z - s.z) < w + t.radius) { hits.add(t.id); if (e.damage) strike(sim, c, t, e.damage, { x: s.x, z: s.z, dir, melee: true }); if (e.drag && t.mass < 3) push(t, dx(dir), dz(dir), dist * 0.5); if (e.onHit) runEffects(sim, e.onHit, at(c, t.x, t.z, { target: t })); if (e.stopOnHit && s.dash) s.dash.stop = true; } if (a.good) sim.hitObjects(s.x, s.z, (o) => hyp(o.x - s.x, o.z - s.z) < w + o.radius, dir); } : undefined,
+      onTick: e.damage || e.onHit || e.trail || e.onImpact ? (s) => { if (e.trail) { far += hyp(s.x - lx, s.z - lz); if (far >= e.trail.every) { far = 0; runEffects(sim, e.trail.do, at(c, s.x, s.z)); } } if (e.onImpact && s.dash && s.dash.done > 0.12 && hyp(s.x - lx, s.z - lz) < 0.02 && s.dash.done < 0.95) impact(s); lx = s.x; lz = s.z; if (!e.damage && !e.onHit) return; for (const t of sim.enemiesIn(a, s.x, s.z, w + 1.2)) if (!hits.has(t.id) && hyp(t.x - s.x, t.z - s.z) < w + t.radius) { hits.add(t.id); if (e.damage) strike(sim, c, t, e.damage, { x: s.x, z: s.z, dir, melee: true }); if (e.drag && t.mass < 3) push(t, dx(dir), dz(dir), dist * 0.5); if (e.onHit) runEffects(sim, e.onHit, at(c, t.x, t.z, { target: t })); if (e.stopOnHit && s.dash) s.dash.stop = true; if (t.elite) impact(s, t); } if (a.good) sim.hitObjects(s.x, s.z, (o) => hyp(o.x - s.x, o.z - s.z) < w + o.radius, dir); } : undefined,
       onEnd: e.onEnd ? () => runEffects(sim, e.onEnd!, at(c, a.x, a.z, { dir: hyp(a.x - sx, a.z - sz) > 0.3 ? dirOf(a.x - sx, a.z - sz) : dir })) : undefined });
   },
   leap(sim, e, c) {
@@ -104,15 +105,16 @@ const EXEC: Exec = {
   knock(sim, e, c) { const p = anchorPos(c, e.anchor), x = p.x, z = p.z; for (const t of sim.enemiesIn(c.src, x, z, shapeReach(e.shape) + 1)) { if (!inShape(e.shape, x, z, c.dir, t.x, t.z, t.radius, c.size) || t.mass > 100) continue; const d = hyp(t.x - x, t.z - z) || 1; const k = (t.elite ? 0.4 : 1) / Math.max(0.5, t.mass); if (e.dir === 'toward') push(t, (x - t.x) / d, (z - t.z) / d, Math.min(d, e.dist) * k); else if (e.dir === 'away') push(t, (t.x - x) / d, (t.z - z) / d, e.dist * k); else push(t, dx(c.dir), dz(c.dir), e.dist * k); if (e.up && !t.elite) t.vy = Math.sqrt(44 * e.up); } },
   summon(sim, e, c) {
     const p = anchorPos(c, e.anchor), bx = p.x, bz = p.z; const own = sim.minionsOf(c.src).filter((m) => m.defId === e.unit);
-    for (let i = 0; i < e.count; i++) { if (e.max && own.length >= e.max) { if (c.src.kind !== 'player') return; const o = own.shift(); if (o) sim.despawn(o); } const a = (i / e.count) * 6.283 + c.dir, r = e.radius ?? 1.6; const g = sim.map.grid.nearest(bx + dx(a) * r, bz + dz(a) * r, 0.45, 5) ?? { x: bx, z: bz }; own.push(sim.summon(c.src, e, g.x, g.z)); }
+    for (let i = 0; i < e.count; i++) { if (e.max && own.length >= e.max) { if (c.src.kind !== 'player') return; const o = own.shift(); if (o) sim.expire(o); } const a = (i / e.count) * 6.283 + c.dir, r = e.radius ?? 1.6; const g = sim.map.grid.nearest(bx + dx(a) * r, bz + dz(a) * r, 0.45, 5) ?? { x: bx, z: bz }; const m = sim.summon(c.src, e, g.x, g.z); if (e.onExpire) m.onExpire = { do: e.onExpire, ctx: c }; own.push(m); }
   },
   chain(sim, e, c) {
+    if (e.forks && e.forks > 1) { const l = sim.enemiesIn(c.src, c.aimX, c.aimZ, 7).sort((a, b) => hyp(a.x - c.aimX, a.z - c.aimZ) - hyp(b.x - c.aimX, b.z - c.aimZ)); const { forks, ...one1 } = e; for (let i = 0; i < forks; i++) EXEC.chain(sim, one1, { ...c, target: l.length ? l[i % l.length] : undefined }); return; }
     const seen = new Set<number>(); let from = { x: c.x, z: c.z }; let cur = c.target && !c.target.dead ? c.target : undefined; if (!cur) cur = sim.nearestEnemy(c.src, c.aimX, c.aimZ, 4) ?? sim.nearestEnemy(c.src, c.src.x, c.src.z, e.range ?? 10);
     if (c.depth === 0) from = { x: c.src.x, z: c.src.z }; let mult = 1;
     const hop = (n: number) => {
       if (!cur || (c.src.dead && !c.force)) return; const t = cur; seen.add(t.id); sim.bus.emit('fx', { id: e.visual, x: from.x, z: from.z, y: 1.1, dir: 0, scale: 1, actor: t.id, params: { tx: t.x, tz: t.z, n } });
-      strike(sim, c, t, e.damage, { x: from.x, z: from.z, mult }); if (e.onHit) runEffects(sim, e.onHit, at(c, t.x, t.z, { target: t })); from = { x: t.x, z: t.z }; mult *= e.falloff ?? 1; if (n >= e.jumps) return;
-      const next = sim.enemiesIn(c.src, t.x, t.z, e.radius).filter((o) => (e.rehit ? o !== t : !seen.has(o.id))).sort((a, b) => hyp(a.x - t.x, a.z - t.z) - hyp(b.x - t.x, b.z - t.z))[0]; cur = next; if (next) sim.after(e.interval ?? 0.06, () => hop(n + 1));
+      strike(sim, c, t, e.damage, { x: from.x, z: from.z, mult }); if (e.onHit) runEffects(sim, e.onHit, at(c, t.x, t.z, { target: t })); from = { x: t.x, z: t.z }; mult *= e.falloff ?? 1; const last = () => { if (e.onLast) runEffects(sim, e.onLast, at(c, t.x, t.z, { target: t })); }; if (n >= e.jumps) { last(); return; }
+      const next = sim.enemiesIn(c.src, t.x, t.z, e.radius).filter((o) => (e.rehit ? o !== t : !seen.has(o.id))).sort((a, b) => hyp(a.x - t.x, a.z - t.z) - hyp(b.x - t.x, b.z - t.z))[0]; cur = next; if (next) sim.after(e.interval ?? 0.06, () => hop(n + 1)); else last();
     }; hop(0);
   },
   heal(sim, e, c) { const list = e.to === 'allies' ? sim.alliesIn(c.src, c.x, c.z, e.radius ?? 8) : [c.src]; for (const t of list) sim.heal(t, (e.pct ?? 0) * t.maxLife + (e.flat ?? 0), 'skill'); },
@@ -121,10 +123,10 @@ const EXEC: Exec = {
   cooldown(sim, e, c) { if (c.src.kind === 'player') sim.reduceCooldown(e.skill, e.reduce ?? 0, e.pct ?? 0, e.reset ?? false); },
   repeat(sim, e, c) { for (let i = 0; i < e.count; i++) { const cc = e.turnPer ? { ...c, dir: c.dir + e.turnPer * DEG * i } : c; if (i === 0) runEffects(sim, e.do, cc); else sim.after(e.interval * i, () => { if (!c.src.dead || c.force) runEffects(sim, e.do, cc); }); } },
   scatter(sim, e, c) {
-    const p = anchorPos(c, e.anchor, 0, 'aim'), bx = p.x, bz = p.z, R = e.radius * c.size * (1 + c.src.stats.get('areaSize')); const used = new Set<number>();
+    const p = anchorPos(c, e.anchor, 0, 'aim'); let bx = p.x, bz = p.z; const R = e.radius * c.size * (1 + c.src.stats.get('areaSize')); const used = new Set<number>();
     for (let i = 0; i < e.count; i++) {
       const go = () => {
-        if (c.src.dead && !c.force) return; let x = 0, z = 0, ok = false;
+        if (c.src.dead && !c.force) return; let x = 0, z = 0, ok = false; if (e.follow) { bx = c.src.x; bz = c.src.z; }
         if (e.seekEnemies && sim.rng.chance(e.seekEnemies)) { const l = sim.enemiesIn(c.src, bx, bz, R); if (l.length) { const f = l.filter((t) => !used.has(t.id)); if (!f.length) used.clear(); const t = sim.rng.pick(f.length ? f : l); used.add(t.id); x = t.x + sim.rng.range(-0.3, 0.3); z = t.z + sim.rng.range(-0.3, 0.3); ok = true; } }
         if (!ok) { const a = sim.rng.range(0, 6.2832), r = Math.sqrt(sim.rng.next()) * R; x = bx + dx(a) * r; z = bz + dz(a) * r; }
         runEffects(sim, e.do, at(c, x, z, { aimX: x, aimZ: z }));

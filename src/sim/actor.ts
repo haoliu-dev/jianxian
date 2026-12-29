@@ -21,6 +21,8 @@ export interface Ctx {
   /** 死亡触发等：来源已死仍执行 */
   force?: boolean | undefined;
   crit?: boolean | undefined; killed?: boolean | undefined;
+  /** 受击类触发：本次伤害占最大气血比例 */
+  amount?: number | undefined;
 }
 
 export interface ActionRun {
@@ -66,7 +68,7 @@ export class Actor {
   boss: { def: BossDef; phase: number; trans: number; started: boolean } | null = null;
   /** 命中闪白请求计数，render 比较变化 */
   flash = 0; flashCrit = false; spawnT = 0; hidden = false;
-  onDeath: Effect[] | null = null;
+  onDeath: Effect[] | null = null; onExpire: { do: Effect[]; ctx: Ctx } | null = null;
   noLoot = false; talk = '';
   constructor(readonly id: ActorId, readonly kind: ActorKind, readonly defId: string, readonly def: MonsterDef | null, public name: string, readonly good: boolean) {}
   get maxLife(): number { return this.stats.get('maxLife'); }

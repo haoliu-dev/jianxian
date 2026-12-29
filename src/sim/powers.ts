@@ -40,12 +40,12 @@ export function updatePowers(sim: Sim, a: Actor): void {
   }
   for (const u of a.auras) for (const t of u.to === 'enemies' ? sim.enemiesIn(a, a.x, a.z, u.radius) : sim.alliesIn(a, a.x, a.z, u.radius)) sim.addStatus(a, t, u.id, u.duration);
 }
-export interface FireArgs { x?: number; z?: number; dir?: number; target?: Actor | undefined; skill?: string; tags?: readonly SkillTag[]; crit?: boolean; killed?: boolean; element?: Element; depth?: number }
+export interface FireArgs { x?: number; z?: number; dir?: number; target?: Actor | undefined; skill?: string; tags?: readonly SkillTag[]; crit?: boolean; killed?: boolean; element?: Element; depth?: number; amount?: number }
 export function fire(sim: Sim, a: Actor, on: TriggerDef['on'], e: FireArgs = {}): void {
   if (!a.triggers.length) return; const depth = (e.depth ?? 0) + 1; if (depth > 3) return;
   for (const t of [...a.triggers]) {
     const d = t.def; if (d.on !== on || sim.time < t.ready) continue;
-    const ctx: Ctx = { src: a, skill: e.skill ?? t.key, tags: e.tags ?? [], x: e.x ?? a.x, z: e.z ?? a.z, dir: e.dir ?? a.facing, aimX: e.x ?? a.x, aimZ: e.z ?? a.z, target: e.target, mult: 1, size: 1, depth, gain: 0, gained: { n: 0 }, force: on === 'death', crit: e.crit, killed: e.killed };
+    const ctx: Ctx = { src: a, skill: e.skill ?? t.key, tags: e.tags ?? [], x: e.x ?? a.x, z: e.z ?? a.z, dir: e.dir ?? a.facing, aimX: e.x ?? a.x, aimZ: e.z ?? a.z, target: e.target, mult: 1, size: 1, depth, gain: 0, gained: { n: 0 }, force: on === 'death', crit: e.crit, killed: e.killed, amount: e.amount };
     if (d.if && !testCond(sim, d.if, ctx, e.element)) continue;
     if (d.chance !== undefined && !sim.rng.chance(d.chance)) continue;
     if (d.count && ++t.n < d.count) continue; t.n = 0;

@@ -31,7 +31,11 @@ export interface DamageSpec {
   stagger?: number;
   statuses?: StatusApply[];
   /** 对带指定状态目标的倍率。 */
-  bonusVs?: { status: string; mult: number }[];
+  bonusVs?: { status: string; mult: number; /** 每多一层再加 */ perStack?: number; /** 命中后移除该状态 */ consume?: boolean }[];
+  /** 条件暴击率：目标带状态 / 目标气血高于比例。 */
+  critVs?: { status?: string; lifeAbove?: number; crit: number }[];
+  /** 距施法者超过 dist 米时的倍率。 */
+  far?: { dist: number; mult: number };
   /** 不可闪避/必中（区域大招）。 */
   unavoidable?: boolean;
   /** 命中每个目标回多少资源（优先于 SkillDef.gain）。 */
@@ -53,6 +57,8 @@ export interface Cond {
   distAbove?: number; distBelow?: number;
   element?: Element;
   enemiesNear?: { radius: number; count: number };
+  hits?: number;                                          // 本次施放已命中至少 N 次
+  shielded?: boolean;                                     // 施法者有护盾
   minions?: number;                                       // 至少有 N 个召唤物
 }
 
@@ -90,7 +96,7 @@ export interface ProjectileEffect extends Base {
   lob?: { height: number; time: number };
   /** 从天而降到 anchor（剑雨）。time 为坠落时间。 */
   sky?: { height: number; time: number };
-  anchor?: Anchor;
+  anchor?: Anchor; forward?: number;
   wall?: 'stop' | 'pass' | 'bounce';
   hitsOnce?: boolean;                                     // 同批共享命中表，避免贴脸霰弹
   onHit?: Effect[]; onEnd?: Effect[];
@@ -102,7 +108,9 @@ export interface ZoneEffect extends Base {
   kind: 'zone'; visual: string;
   shape: Shape; duration: number; interval: number;       // interval<=0 则只有 onEnter/onEnd
   anchor?: Anchor; forward?: number;
-  follow?: 'self' | 'none';
+  follow?: 'self' | 'target' | 'none';
+  /** 困住：已在圈内的敌人走不出去（Boss 除外）。 */
+  cage?: boolean;
   arm?: number;                                           // 生效延迟
   move?: { speed: number };                               // 朝施放方向移动
   spin?: number;                                          // 线/扇形自转 度/秒
@@ -125,6 +133,10 @@ export interface DashEffect extends Base {
   drag?: boolean;                                         // 推着目标走
   onHit?: Effect[]; onEnd?: Effect[];
   stopOnHit?: boolean;
+  /** 撞上墙或精英时停下并触发一次。 */
+  onImpact?: Effect[];
+  /** 沿途每 every 米触发。 */
+  trail?: { every: number; do: Effect[] };
 }
 export interface LeapEffect extends Base { kind: 'leap'; time: number; height: number; maxRange?: number; iframe?: boolean; onLand?: Effect[] }
 export interface BlinkEffect extends Base { kind: 'blink'; range: number; to?: 'aim' | 'behindTarget' | 'random' | 'away'; onLeave?: Effect[]; onArrive?: Effect[] }
@@ -140,15 +152,17 @@ export interface SummonEffect extends Base {
   lifeMult?: number;
   /** 镜像：复制施法者外观/属性。 */
   mirror?: boolean;
+  /** 到时消散（或被新召唤顶替）时，以主人为来源触发。 */
+  onExpire?: Effect[];
 }
-export interface ChainEffect extends Base { kind: 'chain'; visual: string; damage: DamageSpec; jumps: number; radius: number; falloff?: number; range?: number; interval?: number; onHit?: Effect[]; rehit?: boolean }
+export interface ChainEffect extends Base { kind: 'chain'; visual: string; damage: DamageSpec; jumps: number; radius: number; falloff?: number; range?: number; interval?: number; onHit?: Effect[]; rehit?: boolean; /** 同时从 N 名不同敌人起链 */ forks?: number; /** 最后一跳触发 */ onLast?: Effect[] }
 export interface HealEffect extends Base { kind: 'heal'; to?: 'self' | 'allies'; pct?: number; flat?: number; radius?: number }
 export interface ResourceEffect extends Base { kind: 'resource'; amount: number }
 export interface ShieldEffect extends Base { kind: 'shield'; pct: number; duration: number }
 export interface CooldownEffect extends Base { kind: 'cooldown'; skill: string | 'all' | 'dodge' | 'potion'; reduce?: number; pct?: number; reset?: boolean }
 export interface RepeatEffect extends Base { kind: 'repeat'; count: number; interval: number; do: Effect[]; turnPer?: number }
 /** 在 anchor 周围随机撒点，每点以该点为 origin 执行 do。 */
-export interface ScatterEffect extends Base { kind: 'scatter'; count: number; radius: number; interval: number; anchor?: Anchor; do: Effect[]; seekEnemies?: number }
+export interface ScatterEffect extends Base { kind: 'scatter'; count: number; radius: number; interval: number; anchor?: Anchor; do: Effect[]; seekEnemies?: number; /** 中心随施法者移动 */ follow?: boolean }
 export interface RandomEffect extends Base { kind: 'random'; pick?: number; options: Effect[][] }
 /** 敌方地面预警，time 秒后在同一位置执行 do。do 中 anchor 用 origin。 */
 export interface TelegraphEffect extends Base { kind: 'telegraph'; shape: Shape; time: number; anchor?: Anchor; forward?: number; turn?: number; lethal?: boolean; lead?: number; do: Effect[] }

@@ -8,6 +8,7 @@ import type { Lights } from '../lights';
 import { GLSL_CLEAR, GLSL_HEIGHT, GLSL_NOISE, U } from '../globals';
 import { DEC, SPR, decalAtlas, spriteAtlas, type Dec, type Spr } from './atlas';
 import { fallbackGeometry } from '../fallback';
+import { SHAPES, type FxShape } from './shapes';
 
 export interface EmitOpts {
   tex: Spr; n?: number; x: number; y: number; z: number; spread?: number;               // 出生点抖动半径
@@ -130,13 +131,13 @@ export interface FxModule { recipes?: Record<string, Recipe>; projectiles?: Reco
 const mods = import.meta.glob<{ fx?: FxModule }>('./recipes/*.ts', { eager: true });
 
 export class Fx {
-  readonly group = new THREE.Group(); private particles: Particles; private dec: Decals; private shadows: Decals; private sh = new ShaderFx(); private tele = new Telegraphs(); readonly swords: InstancePool; map: AreaMap | null = null; density = 1; readonly ribbon = new Ribbon();
+  readonly group = new THREE.Group(); private particles: Particles; private dec: Decals; private shadows: Decals; private sh = new ShaderFx(); private tele = new Telegraphs(); readonly swords: InstancePool; private solids = new Map<FxShape, InstancePool>(); map: AreaMap | null = null; density = 1; readonly ribbon = new Ribbon();
   readonly recipes = new Map<string, Recipe>(); readonly projectiles = new Map<string, ProjectileVisual>(); readonly zones = new Map<string, ZoneVisual>(); readonly attach = new Map<string, AttachVisual>(); private missing = new Set<string>(); time = 0;
   constructor(readonly lights: Lights) {
-    const s = spriteAtlas(), d = decalAtlas(); this.particles = new Particles(4200, s); this.dec = new Decals(420, d, 4); this.shadows = new Decals(160, d, 3); const sm = new THREE.MeshBasicMaterial({ vertexColors: true }); this.swords = new InstancePool(fallbackGeometry('sword'), sm, 260); this.group.add(this.dec.mesh, this.shadows.mesh, this.tele.group, this.sh.group, this.swords.mesh, this.ribbon.mesh, this.particles.mesh);
+    const s = spriteAtlas(), d = decalAtlas(); this.particles = new Particles(4200, s); this.dec = new Decals(420, d, 4); this.shadows = new Decals(160, d, 3); const sm = new THREE.MeshBasicMaterial({ vertexColors: true }); this.swords = new InstancePool(fallbackGeometry('sword'), sm, 260); this.group.add(this.dec.mesh, this.shadows.mesh, this.tele.group, this.sh.group, this.swords.mesh, this.ribbon.mesh, this.particles.mesh); const solidMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); for (const k of Object.keys(SHAPES) as FxShape[]) { const q = new InstancePool(SHAPES[k](), solidMat, 160); this.solids.set(k, q); this.group.add(q.mesh); }
     for (const [f, m] of Object.entries(mods)) { if (!m.fx) throw new Error(`特效文件缺少导出 fx: ${f}`); const add = <T>(t: Map<string, T>, r?: Record<string, T>) => { for (const [k, v] of Object.entries(r ?? {})) { if (t.has(k)) throw new Error(`重复特效 id ${k}`); t.set(k, v); } }; add(this.recipes, m.fx.recipes); add(this.projectiles, m.fx.projectiles); add(this.zones, m.fx.zones); add(this.attach, m.fx.attach); }
   }
-  setMap(m: AreaMap): void { this.map = m; this.particles.map = m; this.sh.map = m; this.particles.clear(); this.dec.clear(); this.sh.clear(); const C: Record<string, [Dec, number, number]> = { leaves: ['leaves', 0x5a4326, 0.8], crack: ['crack', 0x0a0806, 0.75], stain: ['stain', 0x0c0a08, 0.8], scorch: ['scorch', 0x070605, 0.85] }; for (const p of m.decals.slice(0, 200)) { const k = C[p.id] ?? C.stain!; this.dec.add(k[0], p.x, p.z, p.scale, p.rot, k[1], k[2], 1e6); } }
+  setMap(m: AreaMap): void { this.map = m; this.lingers.length = 0; this.particles.map = m; this.sh.map = m; this.particles.clear(); this.dec.clear(); this.sh.clear(); const C: Record<string, [Dec, number, number]> = { leaves: ['leaves', 0x5a4326, 0.8], crack: ['crack', 0x0a0806, 0.75], stain: ['stain', 0x0c0a08, 0.8], scorch: ['scorch', 0x070605, 0.85] }; for (const p of m.decals.slice(0, 200)) { const k = C[p.id] ?? C.stain!; this.dec.add(k[0], p.x, p.z, p.scale, p.rot, k[1], k[2], 1e6); } }
   groundY(x: number, z: number): number { return this.map?.height(x, z) ?? 0; }
   emit(o: EmitOpts): void { this.particles.emit(o, this.density); }
   sprite(tex: Spr, x: number, y: number, z: number, size: number, color: number, alpha = 1, bright = 1, add = 1, rot = 0): void { this.particles.sprite(tex, x, y, z, size, color, alpha, bright, add, rot); }
@@ -147,16 +148,22 @@ export class Fx {
   shadow(x: number, z: number, r: number, a: number): void { this.shadows.put('shadow', x, z, r, 0, 0x000000, a); }
   light(x: number, y: number, z: number, color: number, intensity: number, radius: number, life = 0.25): void { this.lights.burst(x, y, z, color, intensity, radius, life); }
   sword(x: number, y: number, z: number, pitch: number, yaw: number, roll: number, scale: number, color = 0xbfe0ff, bright = 1.6): void { this.swords.put(x, y, z, pitch, yaw, roll, scale, color, bright); }
+  /** 立即模式实体：符纸/冰锥/大印/铜钱/法相臂，长轴 +Z，欧拉序 YXZ */
+  solid(k: FxShape, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, scale: number, color = 0xffffff, bright = 1): void { this.solids.get(k)!.put(x, y, z, pitch, yaw, roll, scale, color, bright); }
+  private lingers: { t: number; life: number; fn: (k: number, dt: number) => void }[] = [];
+  /** 事件特效需要逐帧画一小段时间时用；fn 收到 0..1 进度 */
+  linger(life: number, fn: (k: number, dt: number) => void): void { if (this.lingers.length < 60) this.lingers.push({ t: 0, life, fn }); }
   play(e: FxEvent): void { const r = this.recipes.get(e.id); if (r) r(this, e); else this.warn('recipe', e.id); }
   private warn(k: string, id: string): void { const q = k + ':' + id; if (this.missing.has(q)) return; this.missing.add(q); console.warn(`[fx] 未注册 ${q}`); }
-  begin(): void { this.swords.begin(); this.shadows.begin(); }
+  begin(): void { this.swords.begin(); for (const q of this.solids.values()) q.begin(); this.shadows.begin(); }
   /** 投射物/区域/预警的逐帧绘制 */
   frame(sim: Sim, al: number, dt: number): void {
     this.time += dt; for (const p of sim.projectiles) { const v = this.projectiles.get(p.def.visual); if (!v) { this.warn('projectile', p.def.visual); continue; } const x = p.px + (p.x - p.px) * al, z = p.pz + (p.z - p.pz) * al; v.draw?.(this, p, x, this.groundY(x, z) + p.py + (p.y - p.py) * al, z, dt); }
     for (const q of sim.zones) { const v = this.zones.get(q.def.visual); if (!v) { this.warn('zone', q.def.visual); continue; } const x = q.px + (q.x - q.px) * al, z = q.pz + (q.z - q.pz) * al; v.draw?.(this, q, x, this.groundY(x, z), z, dt); }
+    for (let i = this.lingers.length - 1; i >= 0; i--) { const q = this.lingers[i]!; q.t += dt; if (q.t >= q.life) this.lingers.splice(i, 1); else q.fn(q.t / q.life, dt); }
     this.tele.update(sim.telegraphs);
   }
-  end(dt: number): void { this.swords.end(); this.shadows.end(); this.sh.update(dt); this.particles.update(dt); }
+  end(dt: number): void { this.swords.end(); for (const q of this.solids.values()) q.end(); this.shadows.end(); this.sh.update(dt); this.particles.update(dt); }
   warm(): void { this.sh.warm(); }
   get particleCount(): number { return this.particles.count; }
 }

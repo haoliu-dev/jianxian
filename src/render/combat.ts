@@ -4,7 +4,7 @@ import type { Sim } from '../sim/sim';
 import type { Fx } from './fx/system';
 import type { CameraRig } from './camera';
 import { Numbers } from './numbers';
-import { WEIGHT } from '../data/curves';
+import { FEEL, WEIGHT } from '../data/curves';
 
 const EL: Record<Element, number> = { physical: 0xdff0ff, fire: 0xff8a30, lightning: 0x9fbcff, cold: 0x9fe0ff, poison: 0xa8e050, holy: 0xffe08a };
 const NUM: Record<Element, number> = { physical: 0xf4efe4, fire: 0xff9a4a, lightning: 0xa8c4ff, cold: 0x9fe4ff, poison: 0xb0e060, holy: 0xffe49a };
@@ -15,7 +15,7 @@ export function bindCombat(bus: EventBus, fx: Fx, cam: CameraRig, num: Numbers, 
   bus.on('hit', (e) => {
     const s = sim(); if (s.tick !== frame) { frame = s.tick; budget = 7; } const g = fx.groundY(e.x, e.z), H = top(e.target), y = g + H * 0.58; if (e.targetKind === 'player') { if (!e.dot) { fx.emit({ tex: 'ink', n: 5, x: e.x, y, z: e.z, dir: e.dir, cone: 1.4, speed: [1, 4], size: [0.15, 0.35], life: [0.15, 0.35], color: 0x3a0604, add: 0, alpha: 0.9 }); } num.add(e.x, g + H + 0.3, e.z, Numbers.fmt(e.amount), 0xff4a34, 0.026, { dir: e.dir }); return; }
     if (e.dot || e.weight === 'light' && !e.crit) num.tick(e.target, e.x, g + H + 0.25, e.z, e.amount, NUM[e.element]); else num.add(e.x, g + H + 0.2, e.z, Numbers.fmt(e.amount), e.crit ? 0xffc23a : NUM[e.element], SIZE[e.weight] * (e.crit ? 1.35 : 1), { crit: e.crit, dir: e.dir });
-    if (e.dot) return; if (e.byPlayer) { if (e.combo === 0 && e.weight !== 'light') cam.shake(WEIGHT[e.weight].shake * (e.crit ? 1.5 : 1), e.dir); } if (budget-- <= 0) return;
+    if (e.dot) return; if (e.byPlayer) { if (e.combo === 0 && e.weight !== 'light') cam.shake(WEIGHT[e.weight].shake * FEEL[sim().hero.cls].shake * (e.crit ? 1.5 : 1), e.dir); } if (budget-- <= 0) return;
     const big = e.weight === 'heavy' || e.weight === 'massive', c = EL[e.element], k = (big ? 1.5 : e.weight === 'light' ? 0.5 : 1) * (e.crit ? 1.4 : 1); const bx = e.x - Math.sin(e.dir) * 0.25, bz = e.z - Math.cos(e.dir) * 0.25;
     if (budget > 3) fx.emit({ tex: 'flare', n: 1, x: bx, y, z: bz, size: [0.36 * k, 0.52 * k], life: [0.06, 0.1], color: c, bright: 1.7, fadeIn: 0 }); // 群体命中只亮前几个，避免叠成白块
     fx.emit({ tex: 'spark', n: Math.round(5 * k), x: bx, y, z: bz, dir: e.dir, cone: 1.7, speed: [5, 13], up: [-1, 5], gravity: 14, drag: 2, size: [0.022, 0.05], life: [0.12, 0.34], color: c, color2: 0xffffff, bright: 3, stretch: 0.024 }); spray(fx, e.surface, e.x, y, e.z, e.dir, k); if (big || e.crit) fx.light(e.x, y + 0.3, e.z, c, 22 * k, 5, 0.13); if (e.surface === 'flesh' && Math.random() < 0.35 * k) fx.decal('blood2', e.x + Math.sin(e.dir) * 0.8, e.z + Math.cos(e.dir) * 0.8, 0.4 + Math.random() * 0.4, 0x2a0503, 0.8, 16, e.dir - 1.57);
