@@ -140,7 +140,7 @@ class M:
     def ntri(s): return len(s.F)
 def join(ms):
     """合并(保留各自 chart；共享 chart 的镜像件指向同一 chart)"""
-    ms = [m for m in ms if m is not None]; o = M(np.concatenate([m.P for m in ms]), np.zeros((0, 3), int)); fs = []; k = 0; c = 0; ch = []; dens = []; where = {}
+    ms = [m for q in ms for m in (q if isinstance(q, (list, tuple)) else [q]) if m is not None]; o = M(np.concatenate([m.P for m in ms]), np.zeros((0, 3), int)); fs = []; k = 0; c = 0; ch = []; dens = []; where = {}
     for m in ms:
         fs.append(m.F + k); k += len(m.P)
         if m.share is not None and id(m.share) in where: ch.append(m.chart + where[id(m.share)])
@@ -169,6 +169,7 @@ def finalize(m):
     o2 = M(P[vi[idx]], inv.reshape(-1, 3), m.uv[vi[idx]], m.u[vi[idx]], m.v[vi[idx]], m.mat[vi[idx]]); o2.N = N[idx]; o2.chart = m.chart[vi[idx]]; o2.dens = m.dens; o2.crease = cr
     for k, a in m.x.items(): o2.x[k] = a[vi[idx]]
     if m.W is not None: o2.W = m.W[vi[idx]]
+    if 'cn' in o2.x: q = o2.x['cn'] > .5; o2.N[q] = unit(np.stack([o2.x['cx'], o2.x['cy'], o2.x['cz']], 1))[q]   # 自定义法线(叶片)
     return o2
 
 def grid(Q, mat=0, dens=1.0, closed=False, flip=False, crease=70, tag=None, udim=None):

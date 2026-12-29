@@ -592,6 +592,614 @@
    ],
    "height": 2.1,
    "radius": 0.42
+  },
+  "act1_rock_big": {
+   "file": "models/env/act1_rock_big.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.199,
+   "radius": 0.85,
+   "bbox": [
+    [
+     -1.06,
+     -0.12,
+     -0.96
+    ],
+    [
+     1.09,
+     1.2,
+     1.01
+    ]
+   ]
+  },
+  "act1_bush": {
+   "file": "models/env/act1_bush.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.764,
+   "radius": 0.35,
+   "bbox": [
+    [
+     -0.58,
+     -0.04,
+     -0.64
+    ],
+    [
+     0.6,
+     0.76,
+     0.65
+    ]
+   ]
+  },
+  "act1_fern": {
+   "file": "models/env/act1_fern.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.167,
+   "radius": 0.3,
+   "bbox": [
+    [
+     -0.4,
+     -0.06,
+     -0.43
+    ],
+    [
+     0.39,
+     0.17,
+     0.4
+    ]
+   ]
+  },
+  "act1_jar": {
+   "file": "models/env/act1_jar.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.645,
+   "radius": 0.32,
+   "bbox": [
+    [
+     -0.29,
+     0.0,
+     -0.29
+    ],
+    [
+     0.29,
+     0.65,
+     0.3
+    ]
+   ]
+  },
+  "act1_pine": {
+   "file": "models/env/act1_pine.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 6.105,
+   "radius": 0.45,
+   "bbox": [
+    [
+     -3.32,
+     -0.19,
+     -2.74
+    ],
+    [
+     3.11,
+     6.1,
+     2.52
+    ]
+   ]
+  },
+  "act1_dead_tree": {
+   "file": "models/env/act1_dead_tree.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 4.405,
+   "radius": 0.4,
+   "bbox": [
+    [
+     -1.62,
+     -0.15,
+     -0.96
+    ],
+    [
+     2.15,
+     4.4,
+     0.9
+    ]
+   ]
+  },
+  "act1_rock_tall": {
+   "file": "models/env/act1_rock_tall.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.03,
+   "radius": 0.7,
+   "bbox": [
+    [
+     -0.78,
+     -0.12,
+     -0.54
+    ],
+    [
+     0.91,
+     2.03,
+     0.81
+    ]
+   ]
+  },
+  "act1_rock_small": {
+   "file": "models/env/act1_rock_small.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.193,
+   "radius": 0.3,
+   "bbox": [
+    [
+     -0.37,
+     -0.05,
+     -0.27
+    ],
+    [
+     0.31,
+     0.19,
+     0.27
+    ]
+   ]
+  },
+  "act1_grass": {
+   "file": "models/env/act1_grass.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.3,
+   "radius": 0.3,
+   "bbox": [
+    [
+     -0.33,
+     -0.05,
+     -0.35
+    ],
+    [
+     0.33,
+     0.3,
+     0.36
+    ]
+   ]
+  },
+  "act1_rice_stalks": {
+   "file": "models/env/act1_rice_stalks.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.665,
+   "radius": 0.35,
+   "bbox": [
+    [
+     -0.45,
+     -0.05,
+     -0.58
+    ],
+    [
+     0.64,
+     0.67,
+     0.61
+    ]
+   ]
+  },
+  "act1_grave": {
+   "file": "models/env/act1_grave.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.06,
+   "radius": 0.45,
+   "bbox": [
+    [
+     -0.9,
+     -0.08,
+     -1.78
+    ],
+    [
+     0.87,
+     1.06,
+     0.69
+    ]
+   ]
+  },
+  "act1_fence": {
+   "file": "models/env/act1_fence.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.152,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -1.3,
+     -0.11,
+     -0.18
+    ],
+    [
+     1.35,
+     1.15,
+     0.29
+    ]
+   ]
+  },
+  "act1_stump": {
+   "file": "models/env/act1_stump.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.499,
+   "radius": 0.46,
+   "bbox": [
+    [
+     -0.77,
+     -0.1,
+     -0.82
+    ],
+    [
+     0.79,
+     0.5,
+     0.7
+    ]
+   ]
+  },
+  "act1_paper_money": {
+   "file": "models/env/act1_paper_money.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.105,
+   "radius": 0.3,
+   "bbox": [
+    [
+     -0.58,
+     0.01,
+     -0.53
+    ],
+    [
+     0.64,
+     0.11,
+     0.69
+    ]
+   ]
+  },
+  "act1_crate": {
+   "file": "models/env/act1_crate.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.642,
+   "radius": 0.4,
+   "bbox": [
+    [
+     -0.38,
+     -0.0,
+     -0.39
+    ],
+    [
+     0.38,
+     0.64,
+     0.39
+    ]
+   ]
+  },
+  "act1_lantern": {
+   "file": "models/env/act1_lantern.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.521,
+   "radius": 0.28,
+   "bbox": [
+    [
+     -0.24,
+     -0.1,
+     -0.24
+    ],
+    [
+     0.74,
+     2.52,
+     0.23
+    ]
+   ]
+  },
+  "act1_gate": {
+   "file": "models/env/act1_gate.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 6.009,
+   "radius": 3.6,
+   "bbox": [
+    [
+     -4.61,
+     -0.1,
+     -1.02
+    ],
+    [
+     4.61,
+     6.01,
+     1.02
+    ]
+   ]
+  },
+  "act1_shrine": {
+   "file": "models/env/act1_shrine.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.809,
+   "radius": 1.3,
+   "bbox": [
+    [
+     -1.28,
+     -0.12,
+     -1.02
+    ],
+    [
+     1.09,
+     2.81,
+     1.18
+    ]
+   ]
+  },
+  "act1_well": {
+   "file": "models/env/act1_well.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.715,
+   "radius": 1.0,
+   "bbox": [
+    [
+     -1.23,
+     -0.05,
+     -0.96
+    ],
+    [
+     1.2,
+     1.71,
+     1.06
+    ]
+   ]
+  },
+  "act1_cart": {
+   "file": "models/env/act1_cart.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.162,
+   "radius": 1.1,
+   "bbox": [
+    [
+     -0.95,
+     -0.06,
+     -1.2
+    ],
+    [
+     1.5,
+     1.16,
+     1.5
+    ]
+   ]
+  },
+  "act1_stele": {
+   "file": "models/env/act1_stele.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.031,
+   "radius": 0.85,
+   "bbox": [
+    [
+     -0.99,
+     -0.05,
+     -1.2
+    ],
+    [
+     1.32,
+     2.03,
+     1.55
+    ]
+   ]
+  },
+  "act1_stone_lantern_lit": {
+   "file": "models/env/act1_stone_lantern_lit.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.222,
+   "radius": 0.4,
+   "bbox": [
+    [
+     -0.48,
+     -0.11,
+     -0.4
+    ],
+    [
+     0.53,
+     2.22,
+     0.44
+    ]
+   ]
+  },
+  "act1_stone_lantern_unlit": {
+   "file": "models/env/act1_stone_lantern_unlit.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.222,
+   "radius": 0.4,
+   "bbox": [
+    [
+     -0.48,
+     -0.11,
+     -0.4
+    ],
+    [
+     0.53,
+     2.22,
+     0.44
+    ]
+   ]
+  },
+  "act1_wall_broken": {
+   "file": "models/env/act1_wall_broken.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.23,
+   "radius": 1.7,
+   "bbox": [
+    [
+     -1.83,
+     -0.1,
+     -0.83
+    ],
+    [
+     2.05,
+     2.23,
+     0.7
+    ]
+   ]
+  },
+  "act1_house_ruin": {
+   "file": "models/env/act1_house_ruin.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.336,
+   "radius": 2.6,
+   "bbox": [
+    [
+     -2.99,
+     -0.15,
+     -2.24
+    ],
+    [
+     2.81,
+     3.34,
+     2.42
+    ]
+   ]
+  },
+  "act1_spirit_banner": {
+   "file": "models/env/act1_spirit_banner.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.629,
+   "radius": 0.2,
+   "bbox": [
+    [
+     -0.24,
+     -0.1,
+     -0.23
+    ],
+    [
+     0.87,
+     3.63,
+     0.36
+    ]
+   ]
+  },
+  "act1_chest": {
+   "file": "models/env/act1_chest.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.675,
+   "radius": 0.55,
+   "bbox": [
+    [
+     -0.55,
+     0.0,
+     -0.38
+    ],
+    [
+     0.55,
+     0.67,
+     0.41
+    ]
+   ]
+  },
+  "act1_steps": {
+   "file": "models/env/act1_steps.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.144,
+   "radius": 1.4,
+   "bbox": [
+    [
+     -1.7,
+     -0.1,
+     -0.99
+    ],
+    [
+     1.74,
+     1.14,
+     1.34
+    ]
+   ]
+  },
+  "act1_bridge": {
+   "file": "models/env/act1_bridge.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.242,
+   "radius": 2.4,
+   "bbox": [
+    [
+     -1.07,
+     -0.15,
+     -2.38
+    ],
+    [
+     1.05,
+     1.24,
+     2.36
+    ]
+   ]
+  },
+  "act1_waypoint": {
+   "file": "models/env/act1_waypoint.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.831,
+   "radius": 1.3,
+   "bbox": [
+    [
+     -1.42,
+     -0.1,
+     -1.42
+    ],
+    [
+     1.42,
+     1.83,
+     1.42
+    ]
+   ]
+  },
+  "act1_altar": {
+   "file": "models/env/act1_altar.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.359,
+   "radius": 1.1,
+   "bbox": [
+    [
+     -1.32,
+     -0.1,
+     -1.14
+    ],
+    [
+     1.23,
+     1.36,
+     1.37
+    ]
+   ]
+  },
+  "act1_coffin": {
+   "file": "models/env/act1_coffin.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.876,
+   "radius": 0.7,
+   "bbox": [
+    [
+     -0.69,
+     -0.05,
+     -1.2
+    ],
+    [
+     0.9,
+     0.88,
+     1.25
+    ]
+   ]
   }
  },
  "audio": {
@@ -2754,6 +3362,56 @@
    "bus": "sfx",
    "loop": false,
    "gain": 1
+  }
+ },
+ "textures": {
+  "ground_mud": {
+   "col": "textures/ground_mud_col.webp",
+   "nrm": "textures/ground_mud_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.85,
+   "normal": "opengl"
+  },
+  "ground_grass": {
+   "col": "textures/ground_grass_col.webp",
+   "nrm": "textures/ground_grass_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.92,
+   "normal": "opengl"
+  },
+  "ground_slab": {
+   "col": "textures/ground_slab_col.webp",
+   "nrm": "textures/ground_slab_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.8,
+   "normal": "opengl"
+  },
+  "ground_gravel": {
+   "col": "textures/ground_gravel_col.webp",
+   "nrm": "textures/ground_gravel_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.88,
+   "normal": "opengl"
+  },
+  "ground_leaves": {
+   "col": "textures/ground_leaves_col.webp",
+   "nrm": "textures/ground_leaves_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.9,
+   "normal": "opengl"
+  },
+  "ground_scorched": {
+   "col": "textures/ground_scorched_col.webp",
+   "nrm": "textures/ground_scorched_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.93,
+   "normal": "opengl"
   }
  }
 }

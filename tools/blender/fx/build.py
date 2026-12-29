@@ -33,12 +33,21 @@ def sculpt(f, lo, hi, res, tris, mat=0, dens=1.0, imp=None, detail=None, angle=6
     bpy.ops.object.modifier_apply(modifier='d'); m = unwrap(ob, mat, dens, angle, crease, island); 
     if detail is not None or f is not None: SDFS.append(detail or f); m.x['sdf'] = np.full(len(m.P), len(SDFS) - 1)
     return m
+SPLIT = False
 def unwrap(ob, mat=0, dens=1., angle=66, crease=180, island=.02):
     bpy.context.view_layer.objects.active = ob; bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=np.radians(angle), island_margin=island, area_weight=.3); bpy.ops.object.mode_set(mode='OBJECT')
     P, T, L = bl_get(ob); uv = np.zeros(len(ob.data.loops) * 2, F); ob.data.uv_layers.active.data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)[L.ravel()]; vi = T.ravel(); rm(ob)
     key = np.concatenate([vi[:, None], np.round(uv * 1e5).astype(int)], 1); _, ix, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1, 3); P2 = P[vi[ix]]; uv2 = uv[ix].astype(float)
     a3 = np.linalg.norm(np.cross(P2[inv[:, 1]] - P2[inv[:, 0]], P2[inv[:, 2]] - P2[inv[:, 0]]), axis=1).sum(); e1 = uv2[inv[:, 1]] - uv2[inv[:, 0]]; e2 = uv2[inv[:, 2]] - uv2[inv[:, 0]]; a2 = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum()
-    uv2 = (uv2 - uv2.min(0)) * np.sqrt(a3 / max(a2, 1e-12)); return M(P2, inv, uv2, mat=mat, dens=dens, crease=crease)
+    uv2 = (uv2 - uv2.min(0)) * np.sqrt(a3 / max(a2, 1e-12)); m = M(P2, inv, uv2, mat=mat, dens=dens, crease=crease)
+    if SPLIT:   # 每个 UV 岛独立成 chart，交给自己的打包器，填充率更高
+        lab = np.arange(len(P2))
+        for _ in range(400):
+            k = lab[inv].min(1); n2 = lab.copy(); np.minimum.at(n2, inv.ravel(), np.repeat(k, 3))
+            if (n2 == lab).all(): break
+            lab = n2
+        _, m.chart = np.unique(lab, return_inverse=True); m.chart = m.chart.reshape(-1); m.dens = [dens] * (m.chart.max() + 1)
+    return m
 def meshuv(m, mat=0, dens=1., angle=50, crease=None):
     """给任意网格重新做智能 UV"""
     w = weld(m.P); u, ix = np.unique(w, return_index=True); r = unwrap(bl_mesh('x', m.P[ix], w[m.F][(w[m.F][:, 0] != w[m.F][:, 1]) & (w[m.F][:, 1] != w[m.F][:, 2]) & (w[m.F][:, 0] != w[m.F][:, 2])]), mat, dens, angle, 60 if crease is None else crease); return r
@@ -101,12 +110,13 @@ class Atlas:
         for k in np.unique(C.sdf):
             if k > 0:
                 q = C.sdf == k; f = SDFS[k]; g = sgrad(f, C.P[q], .0012); ok = (g * C.N[q]).sum(1) > .35; Ns[q] = np.where(ok[:, None], g, C.N[q]); e = .008; C.cav[q] = np.clip(1 - (f(C.P[q] + g * e) - f(C.P[q])) / e, -1, 1)
-        C.Ns = Ns; col = np.full((n, 3), .5); rough = np.full(n, .8); metal = np.zeros(n); hh = np.zeros(n); emi = np.zeros((n, 3)); byid = {f.id: f for f in MATS.values()}
+        alpha = np.ones(n); C.Ns = Ns; col = np.full((n, 3), .5); rough = np.full(n, .8); metal = np.zeros(n); hh = np.zeros(n); emi = np.zeros((n, 3)); byid = {f.id: f for f in MATS.values()}
         for k in np.unique(Mi):
             q = Mi == k; c = Ctx(); c.n = int(q.sum())
             for a in ('P', 'N', 'Ns', 'u', 'v', 'uv', 'cv', 'cav', 'px'): setattr(c, a, getattr(C, a)[q])
             c.x = {a: b[q] for a, b in C.x.items()}; r = byid[int(k)](c); col[q] = r['col']; rough[q] = r.get('rough', .8); metal[q] = r.get('metal', 0); hh[q] = r.get('h', 0)
             if 'emi' in r: emi[q] = r['emi']
+            if 'a' in r: alpha[q] = r['a']
         # 高度 -> 法线
         Hm = np.full((S, S), np.nan, np.float64); Hm[yy, xx] = hh; Cm = np.full((S, S), -1); Cm[yy, xx] = chn * 1000 + Mi
         def diff(ax):
@@ -114,9 +124,9 @@ class Atlas:
         gx = diff(1) / C.px; gy = diff(0) / C.px; nx = (Ns * T).sum(1) - gx; ny = (Ns * B).sum(1) + gy; nz = np.maximum((Ns * C.N).sum(1), .15); ts = unit(np.stack([nx, ny, nz], 1))
         ao = s.bake_ao(A, AF, occ, aores, aodist, ground); ao = upsample(ao, S)[yy, xx]; lap = np.zeros(n)
         k = (1 - s.ao * (1 - ao ** 1.0)); col = np.clip(col * k[:, None], 0, 1); s.has_emi = emi.max() > .01
-        s.im = {}; fill = Filler(tri >= 0)
+        s.im = {}; fill = Filler(tri >= 0); s.alpha = alpha.min() < .5
         for nm, d in (('col', col), ('nrm', ts * .5 + .5), ('orm', np.stack([np.clip(ao, 0, 1), np.clip(rough, .05, 1), np.clip(metal, 0, 1)], 1))) + ((('emi', np.clip(emi, 0, 1)),) if s.has_emi else ()):
-            im = np.zeros((S, S, 3), F); im[yy, xx] = d; s.im[nm] = webp(fill(im), f'{s.name}_{nm}', s.q if nm != 'orm' else s.q - 8)
+            im = np.zeros((S, S, 3), F); im[yy, xx] = d; im = fill(im); s.im[nm] = webp(np.concatenate([im, fillA(yy, xx, alpha, S)], 2) if nm == 'col' and s.alpha else im, f'{s.name}_{nm}', s.q if nm != 'orm' else s.q - 8)
         print(f'[atlas] {s.name} {S}px px/m={sc:.0f} fill={(tri >= 0).mean():.2f} tris={len(AF)} KB={sum(len(x) for x in s.im.values()) // 1024} {time.time() - t0:.1f}s', flush=True); s.C = None
     def bake_ao(s, A, AF, occ, res, dist, ground):
         sce = bpy.context.scene; sce.render.engine = 'CYCLES'; sce.cycles.samples = 24; sce.cycles.device = 'CPU'
@@ -134,6 +144,7 @@ class Atlas:
         for o, h in hid: o.hide_render = h
         for _ in range(1): a = (a * 2 + np.roll(a, 1, 0) + np.roll(a, -1, 0) + np.roll(a, 1, 1) + np.roll(a, -1, 1)) / 6
         return a
+def fillA(yy, xx, a, S): A = np.zeros((S, S, 1), F); A[yy, xx, 0] = a; return A
 def curvature(p):
     w = weld(p.P); n = w.max() + 1; Q = np.zeros((n, 3)); Q[w] = p.P; N = np.zeros((n, 3)); np.add.at(N, w, p.N); N = unit(N); e = np.concatenate([p.F[:, [0, 1]], p.F[:, [1, 2]], p.F[:, [2, 0]]]); e = np.unique(np.sort(w[e], 1), axis=0); e = e[e[:, 0] != e[:, 1]]; d = Q[e[:, 0]] - Q[e[:, 1]]; l = np.maximum(np.linalg.norm(d, axis=1), 1e-5); c = np.zeros(n); k = np.zeros(n)
     np.add.at(c, e[:, 0], (N[e[:, 0]] * d).sum(1) / l); np.add.at(c, e[:, 1], -(N[e[:, 1]] * d).sum(1) / l); np.add.at(k, e.ravel(), 1); return (c / np.maximum(k, 1))[w]
@@ -149,7 +160,7 @@ class Filler:
         s.i = (iy, ix); s.m = m
     def __call__(s, im): o = im[s.i]; o[~s.m] = im[s.m].mean(0) if s.m.any() else 0; return o
 def save_png(im, path):
-    h, w = im.shape[:2]; I = bpy.data.images.new('t', w, h); a = np.ones((h, w, 4), F); a[..., :im.shape[2]] = im; I.colorspace_settings.name = 'Non-Color'; I.pixels.foreach_set(a[::-1].ravel()); I.filepath_raw = path; I.file_format = 'PNG'; I.save(); bpy.data.images.remove(I)
+    h, w = im.shape[:2]; I = bpy.data.images.new('t', w, h, alpha=im.shape[2] > 3); a = np.ones((h, w, 4), F); a[..., :im.shape[2]] = im; I.alpha_mode = 'CHANNEL_PACKED'; I.colorspace_settings.name = 'Non-Color'; I.pixels.foreach_set(a[::-1].ravel()); I.filepath_raw = path; I.file_format = 'PNG'; I.save(); bpy.data.images.remove(I)
 def webp(im, name, q=86):
     p = f'{TMP}/{name}.png'; save_png(im, p); subprocess.run(['cwebp', '-quiet', '-q', str(q), '-sharp_yuv', '-m', '5', p, '-o', p[:-4] + '.webp'], check=True); return open(p[:-4] + '.webp', 'rb').read()
 
@@ -172,6 +183,7 @@ class GLB:
         m = dict(name=name, pbrMetallicRoughness=dict(baseColorTexture=dict(index=s.image(im['col'])), metallicFactor=1.0, roughnessFactor=1.0)); o = s.image(im['orm']); m['pbrMetallicRoughness']['metallicRoughnessTexture'] = dict(index=o); m['occlusionTexture'] = dict(index=o); m['normalTexture'] = dict(index=s.image(im['nrm']))
         if 'emi' in im: m['emissiveTexture'] = dict(index=s.image(im['emi'])); m['emissiveFactor'] = [1, 1, 1]
         if double: m['doubleSided'] = True
+        if alpha: m['alphaMode'] = 'MASK'; m['alphaCutoff'] = alpha
         s.j.setdefault('materials', []).append(m); return len(s.j['materials']) - 1
     def mesh(s, name, p, mi):
         a = dict(POSITION=s.acc(p.P.astype(F), 'VEC3', 5126, 34962, True), NORMAL=s.acc(unit(p.N).astype(F), 'VEC3', 5126, 34962), TEXCOORD_0=s.acc(p.UV.astype(F), 'VEC2', 5126, 34962))
@@ -212,7 +224,7 @@ def export(id, atlases, sk=None, human=None, clips=(), height=1.8, radius=.4, su
     if sk: base = g.skeleton(sk)
     tris = {}
     for at, parts in atlases:
-        mi = g.material(at.name, at.im)
+        mi = g.material(at.name, at.im, alpha=.42 if at.alpha else None)
         for n, p in parts.items():
             nd = dict(name=n, mesh=g.mesh(n, p, mi)); tris[n] = len(p.F)
             if sk: nd['skin'] = 0
@@ -221,7 +233,7 @@ def export(id, atlases, sk=None, human=None, clips=(), height=1.8, radius=.4, su
         ts, q, t = human.bake(c); g.anim(c.name, ts, q, t, sk, base); d = dict(name=c.name, duration=round(float(c.dur), 4), loop=c.loop, events=c.ev)
         if c.speed: d['speed'] = c.speed
         info.append(d)
-    path = f'{MODELS}/{sub}{id}.glb'; g.write(path); e = dict(file=f'models/{sub}{id}.glb', clips=info, sockets=sockets or [], height=round(float(height), 3), radius=round(float(radius), 3)); e.update(meta or {}); manifest({sub + id if sub == '' else id: e}); print('  tris', tris, 'total', sum(tris.values()), flush=True); return path
+    path = f'{MODELS}/{sub}{id}.glb'; g.write(path); e = dict(file=f'models/{sub}{id}.glb', clips=info, sockets=sockets or [], height=round(float(height), 3), radius=round(float(radius), 3)); e.update(meta or {}); manifest({id: e}); print('  tris', tris, 'total', sum(tris.values()), flush=True); return path
 def manifest(models=None, drop=(), textures=None):
     """合并写入，不触碰 audio 等其他段"""
     d = {}
