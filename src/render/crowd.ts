@@ -29,7 +29,7 @@ export class Crowd {
   private iAnim!: THREE.InstancedBufferAttribute; private iFx!: THREE.InstancedBufferAttribute; private iTint!: THREE.InstancedBufferAttribute; private mat!: THREE.InstancedBufferAttribute; count = 0; private lined = false; readonly height: number;
   constructor(readonly model: Model, private cap = 80) { this.height = model.info.height ?? 1.8; this.bake(); }
   private bake(): void {
-    const root = this.model.scene; root.updateMatrixWorld(true); const skinned: THREE.SkinnedMesh[] = [], rigid: THREE.Mesh[] = []; root.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) skinned.push(m); else if ((o as THREE.Mesh).isMesh) rigid.push(o as THREE.Mesh); });
+    const root = this.model.scene; root.updateMatrixWorld(true); const skinned: THREE.SkinnedMesh[] = [], rigid: THREE.Mesh[] = []; root.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.visible) return; if (m.isSkinnedMesh) skinned.push(m); else if ((o as THREE.Mesh).isMesh) rigid.push(o as THREE.Mesh); });
     // 骨骼合表（多个 skin 可能各带一份同名骨骼）
     const bones: THREE.Object3D[] = [], inv: THREE.Matrix4[] = []; const maps = skinned.map((m) => m.skeleton.bones.map((b, i) => { const bi = new THREE.Matrix4().multiplyMatrices(m.skeleton.boneInverses[i]!, m.bindMatrix); let k = bones.findIndex((x, q) => x === b && inv[q]!.equals(bi)); if (k < 0) { k = bones.length; bones.push(b); inv.push(bi); } return k; }));
     const rid = rigid.map((m) => { bones.push(m); inv.push(new THREE.Matrix4()); return bones.length - 1; });
