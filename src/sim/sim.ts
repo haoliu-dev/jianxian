@@ -173,7 +173,7 @@ export class Sim {
   step(intent: Intent): void {
     const dt = DT; this.time += dt; this.tick++; this.hero.playTime += dt; for (const a of this.actors) { a.px = a.x; a.pz = a.z; a.py = a.y; a.pfacing = a.facing; }
     if (this.timers.length) { const due: (() => void)[] = []; this.timers = this.timers.filter((t) => (t.at <= this.time ? (due.push(t.fn), false) : true)); for (const f of due) f(); }
-    const P = this.player; if (P.dead) { P.wantX = P.wantZ = 0; if (this.respawnT > 0 && (this.respawnT -= dt) <= 0) this.respawn(); } else if (P.hitstop <= 0) this.control.tick(this, P, intent, dt);
+    const P = this.player; if (P.dead) { P.wantX = P.wantZ = 0; if (this.respawnT > 0 && (this.respawnT -= dt) <= 0) this.respawn(); } else if (P.hitstop <= 0) this.control.tick(this, P, intent, dt); else this.control.remember(this, intent);
     if ((this.flowT -= dt) <= 0) { this.flowT = 0.15; this.flow.compute(P.x, P.z); }
     const list = this.actors; for (let i = 0; i < list.length; i++) { const a = list[i]!; if (a === P || !a.ai || this.debug.freezeAI) continue; if (!a.boss && a.kind === 'monster' && Math.abs(a.x - P.x) + Math.abs(a.z - P.z) > 60) { a.wantX = a.wantZ = 0; continue; } if (a.boss) tickBoss(this, a, dt); if (a.hitstop <= 0) tickAI(this, a, dt); }
     let fighting = false;

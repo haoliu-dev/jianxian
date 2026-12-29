@@ -35,4 +35,12 @@ export const behaviors: Record<string, Behavior> = {
   zone_extend(sim, c, a) { for (const z of sim.zones) if (z.ctx.src === c.src && z.def.tag === a.tag && z.life > 0) { const add = Math.min(Number(a.sec), z.def.duration + Number(a.max) - z.dur); if (add > 0) { z.life += add; z.dur += add; } } },
   /** 阵中死者化剑：若死亡点在某类区域内，则在区域里掷剑 */
   zone_harvest(sim, c, a) { for (const z of sim.zones) if (z.ctx.src === c.src && z.def.tag === a.tag && z.life > 0 && z.def.shape.kind === 'circle' && hyp(z.x - c.x, z.z - c.z) < z.def.shape.r * z.size + 0.5) { runEffects(sim, [{ kind: 'projectile', visual: 'flying_sword', anchor: 'origin', count: 1, speed: 24, radius: 0.6, range: 9, pierce: -1, homing: 360, damage: { coef: Number(a.coef), element: 'physical', weight: 'medium', knock: 0.4 } }], { ...c, x: c.x, z: c.z, dir: dirOf(z.x - c.x, z.z - c.z) }); return; } },
+  /** 悬针：钉剑叠层，满层齐爆 */
+  sw_needle(sim, c, a) { const t = c.target; if (!t || t.dead) return; sim.addStatus(c.src, t, 'sw_needle'); if ((t.status('sw_needle')?.stacks ?? 0) < Number(a.n)) return; sim.removeStatus(t, 'sw_needle'); runEffects(sim, [{ kind: 'fx', id: 'needle_burst', anchor: 'origin', scale: Number(a.r) }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: Number(a.r) }, damage: { coef: Number(a.coef) * Number(a.n), element: 'physical', weight: 'heavy', knock: 0.6 } }], { ...c, x: t.x, z: t.z, gain: 0 }); },
+  /** 每次命中回资源，单次施放封顶 */
+  capped_gain(sim, c, a) { if (c.gained.n * Number(a.amount) > Number(a.max)) return; sim.addResource(c.src, Number(a.amount)); if (c.target) sim.bus.emit('fx', { id: 'mana_wisp', x: c.target.x, z: c.target.z, y: 0, dir: 0, scale: 1, actor: 0 }); },
+  /** 引星：一次施放命中数达标时缩短剑轮与剑阵冷却 */
+  sw_star(sim, c, a) { const g = c.gained as { n: number; star?: boolean }; if (g.star || g.n < Number(a.hits)) return; g.star = true; for (const id of ['sw_wheel', 'sw_array']) sim.reduceCooldown(id, Number(a.sec), 0, false); sim.bus.emit('fx', { id: 'star_fall', x: c.src.x, z: c.src.z, y: 0, dir: 0, scale: 1, actor: c.src.id }); },
+  /** 归鞘：击杀返还大招冷却，单次封顶 */
+  sw_return(sim, c, a) { const g = c.gained as { n: number; ret?: number }; if (!c.target?.dead || (g.ret ?? 0) >= Number(a.max)) return; g.ret = (g.ret ?? 0) + Number(a.sec); sim.reduceCooldown('sw_heaven', Number(a.sec), 0, false); },
 };

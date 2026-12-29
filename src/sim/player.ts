@@ -35,6 +35,8 @@ export class PlayerControl {
   recasts = new Map<string, { until: number; x: number; z: number }>();
   reset(): void { this.recasts.clear(); this.buf = null; this.lock = 0; this.mode = 'none'; this.path = []; this.goal = null; this.pending = null; }
 
+  /** 顿帧里只记输入不执行，免得重击的几帧吞掉按键 */
+  remember(sim: Sim, it: Intent): void { for (let i = 0; i < 6; i++) if (it.pressed[i] && sim.hero.slots[i]) this.buf = { slot: i, t: BUFFER }; if (it.dodge) this.dodgeBuf = 0.2; if (it.interact) this.pending = it.interact; }
   tick(sim: Sim, a: Actor, it: Intent, dt: number): void {
     a.wantX = a.wantZ = 0; if (a.dead) return; const h = sim.hero;
     if (this.buf && (this.buf.t -= dt) <= 0) this.buf = null; this.dodgeBuf -= dt;
@@ -53,7 +55,7 @@ export class PlayerControl {
     const r = a.action;
     if (r) {
       const slot = h.slots.findIndex((s) => s?.skill === r.id); r.held = (slot >= 0 && !!it.held[slot]) || (slot === 0 && it.smart);
-      if (!r.released || r.def.channel) { if (!r.target || r.def.channel) { r.aimX = it.aimX; r.aimZ = it.aimZ; } this.clampAim(a, r); }
+      if (!r.lockAim && (!r.released || r.def.channel)) { if (!r.target || r.def.channel) { r.aimX = it.aimX; r.aimZ = it.aimZ; } this.clampAim(a, r); }
       const cancel = r.def.cancelAt ?? r.def.duration, mc = r.def.moveCancelAt ?? cancel;
       if (r.released && r.t >= cancel && !(r.def.channel && r.held)) { if (this.next(sim, a, it)) return; if (r.t >= mc && (moving || (this.mode === 'move' && this.path.length))) finish(sim, a, false); }
       if (a.action && r.def.moveSpeed) this.walk(a, it, moving, r.def.moveSpeed, dt); else if (a.action) return;
@@ -96,7 +98,7 @@ export class PlayerControl {
   }
   private cast(sim: Sim, a: Actor, it: Intent, slot: number, explicit: boolean, forced?: Actor): boolean {
     const l = sim.hero.slots[slot]; if (!l) return false; const id = l.skill, d = skillDef(sim, id); const cd = cdOf(sim, id), cost = costOf(sim, id);
-    const rc = this.recasts.get(id); if (rc && d.recast && sim.time < rc.until && (explicit || cd.charges <= 0)) { this.recasts.delete(id); if (a.action) finish(sim, a, false); const h = d.recast.home; startAction(sim, a, d.recast.action, { id, stage: 9, skill: d, aimX: h ? rc.x : it.aimX, aimZ: h ? rc.z : it.aimZ }); sim.count('recast:' + id); return true; }
+    const rc = this.recasts.get(id); if (rc && d.recast && sim.time < rc.until && (explicit || cd.charges <= 0)) { this.recasts.delete(id); if (a.action) finish(sim, a, false); const h = d.recast.home ?? false; startAction(sim, a, d.recast.action, { id, stage: 9, skill: d, aimX: h ? rc.x : it.aimX, aimZ: h ? rc.z : it.aimZ }).lockAim = h; sim.count('recast:' + id); return true; }
     if (cd.charges <= 0) { if (explicit && it.pressed[slot]) sim.bus.emit('skill:denied', { skill: id, reason: 'cooldown' }); return false; }
     if (a.resource < cost) { if (explicit && it.pressed[slot]) sim.bus.emit('skill:denied', { skill: id, reason: 'resource' }); return false; }
     // ── 目标选择：显式悬停 > 软锁定 ──
@@ -104,6 +106,7 @@ export class PlayerControl {
     if (!t) t = this.soft(sim, a, d, ax, az, it.assist); if (t && (it.assist || d.targeting !== 'point')) { ax = t.x; az = t.z; }
     if (t && d.targeting === 'direction' && d.range < 4 && hyp(t.x - a.x, t.z - a.z) > d.range + 3) t = undefined;
     if (d.targeting === 'point') { const L = hyp(ax - a.x, az - a.z); if (L > d.range) { ax = a.x + ((ax - a.x) / L) * d.range; az = a.z + ((az - a.z) / L) * d.range; } }
+    if (d.unstoppable && !a.canAct) { for (const st of [...a.statuses]) if (st.def.cc) sim.removeStatus(a, st.def.id); a.staggerT = 0; }
     if (a.action) finish(sim, a, false);
     const stage = a.comboSkill === id && a.comboT > 0 ? a.comboStage % d.stages.length : 0; if (cost > 0) sim.addResource(a, -cost); if (d.gainOnCast) sim.addResource(a, d.gainOnCast);
     if (d.recast) this.recasts.set(id, { until: sim.time + d.recast.window, x: a.x, z: a.z });

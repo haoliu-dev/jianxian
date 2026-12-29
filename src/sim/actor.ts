@@ -28,6 +28,8 @@ export interface Ctx {
 export interface ActionRun {
   /** 每次施放唯一，视图据此重启动画 */
   uid: number;
+  /** 瞄准点不随鼠标更新（回原处的再次施放） */
+  lockAim?: boolean;
   def: ActionDef; skill: SkillDef | null; ms: MonsterSkillDef | null; id: string; stage: number;
   t: number; rate: number; idx: number; ctx: Ctx; released: boolean;
   aimX: number; aimZ: number; target: ActorId;

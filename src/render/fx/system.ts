@@ -145,6 +145,8 @@ export class Fx {
   decal(d: Dec, x: number, z: number, size: number, color: number, alpha = 0.8, life = 14, rot = Math.random() * 6.28, glow = 0, bright = 1): void { this.dec.add(d, x, z, size, rot, color, alpha, life, glow, bright); }
   /** 立即模式贴地环：每帧调用（主角脚下标识等） */
   footRing(x: number, z: number, r: number, color: number, a: number): void { this.shadows.put('ring', x, z, r, 0, color, a, 0.75); }
+  /** 立即模式贴花：会移动的区域用它画地面纹，不留残印 */
+  ground(d: Dec, x: number, z: number, r: number, rot: number, color: number, a: number, add = 1): void { this.shadows.put(d, x, z, r, rot, color, a, add); }
   shadow(x: number, z: number, r: number, a: number): void { this.shadows.put('shadow', x, z, r, 0, 0x000000, a); }
   light(x: number, y: number, z: number, color: number, intensity: number, radius: number, life = 0.25): void { this.lights.burst(x, y, z, color, intensity, radius, life); }
   sword(x: number, y: number, z: number, pitch: number, yaw: number, roll: number, scale: number, color = 0xbfe0ff, bright = 1.6): void { this.swords.put(x, y, z, pitch, yaw, roll, scale, color, bright); }
