@@ -6,5 +6,5 @@
     "noFallthroughCasesInSwitch": true, "skipLibCheck": true, "noEmit": true,
     "isolatedModules": true, "verbatimModuleSyntax": true, "resolveJsonModule": true, "useDefineForClassFields": true
   },
-  "include": ["src", "tests", "vite.config.ts"]
+  "include": ["src", "tests", "tools/sim", "vite.config.ts"]
 }

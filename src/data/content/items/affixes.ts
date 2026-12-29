@@ -21,18 +21,19 @@ const count: Record<string, number> = {};
 export default defineContent({
   affixes: [
     // ── 根骨 ──
-    A('main', '道基 +{v}', 'main', ALL, [3, 6], [90, 140], { ...F, w: 3 }),
-    A('vit', '体魄 +{v}', 'vit', [...ARMOR, ...JEWEL], [2, 4], [60, 95], { ...F, w: 2.4 }),
+    A('main', '道基 +{v}', 'main', ALL, [2, 4], [42, 68], { ...F, w: 3 }),
+    A('vit', '体魄 +{v}', 'vit', [...ARMOR, ...JEWEL], [1, 3], [22, 34], { ...F, w: 2.4 }),
     // ── 守御 ──
     A('life_pct', '气血上限 +{v}', 'maxLife', ['chest', 'belt', 'amulet'], [4, 6], [9, 14], { kind: 'inc', w: 0.9 }),
-    A('armor', '护甲 +{v}', 'armor', [...ARMOR, ...JEWEL], [6, 14], [220, 360], { ...F, w: 1.2 }),
+    A('armor', '护甲 +{v}', 'armor', [...ARMOR, ...JEWEL], [4, 9], [120, 200], { ...F, w: 1.2 }),
     A('armor_pct', '护甲提高 {v}', 'armor', ['chest', 'offhand'], [6, 9], [14, 20], { kind: 'inc', w: 0.6, from: 15 }),
     A('res_all', '全抗性 +{v}', 'resAll', ARMOR, [2, 3], [5, 8]),
-    A('regen', '每秒回复 {v} 气血', 'lifeRegen', ARMOR, [1, 3], [45, 80], { ...F, w: 0.8 }),
-    A('life_hit', '击中回复 {v} 气血', 'lifeOnHit', [...JEWEL, 'weapon', 'bracer'], [1, 2], [30, 52], F),
-    A('life_kill', '击杀回复 {v} 气血', 'lifeOnKill', [...ARMOR, 'weapon'], [2, 5], [90, 160], F),
-    A('life_spend', '每消耗 1 点职业资源回复 {v} 气血', 'lifePerResource', ['weapon', 'belt', 'offhand'], [0.1, 0.2], [3, 5], { ...F, w: 0.5, from: 15, dec: 1 }),
-    A('thorns', '近战攻击者受到 {v} 伤害', 'thorns', ['chest', 'belt', 'bracer'], [3, 8], [1400, 2400], { ...F, w: 0.8 }),
+    A('regen', '每秒回复 {v} 气血', 'lifeRegen', ARMOR, [1, 2], [18, 32], { ...F, w: 0.8 }),
+    A('life_hit', '击中回复 {v} 气血', 'lifeOnHit', [...JEWEL, 'weapon', 'bracer'], [1, 2], [12, 20], F),
+    A('life_kill', '击杀回复 {v} 气血', 'lifeOnKill', [...ARMOR, 'weapon'], [2, 4], [35, 60], F),
+    A('life_spend', '每消耗 1 点职业资源回复 {v} 气血', 'lifePerResource', ['weapon', 'belt', 'offhand'], [0.1, 0.2], [1.2, 2], { ...F, w: 0.5, from: 15, dec: 1 }),
+    /** 荆棘不吃武器成长，区间直接跟着同级兵刃的指数曲线走。 */
+    { ...A('thorns', '近战攻击者受到 {v} 伤害', 'thorns', ['chest', 'belt', 'bracer'], [3, 6], [1400, 2400], { ...F, w: 0.8 }), rolls: [[1, 3, 6], [10, 11, 19], [20, 34, 58], [30, 86, 148], [40, 215, 370], [50, 550, 940], [60, 1400, 2400]].map(([ilvl, min, max]) => ({ ilvl: ilvl!, min: min!, max: max! })) },
     A('block', '格挡率 +{v}', 'blockChance', ['offhand', 'bracer'], [4, 6], [9, 13], { w: 0.7, from: 8 }),
     A('dodge', '闪避率 +{v}', 'dodgeChance', ['boots', 'chest', 'ring'], [2, 3], [4, 6], { w: 0.7, from: 12 }),
     A('red_elite', '受到精英与首领的伤害降低 {v}', 'eliteReduction', ['chest', 'bracer', 'offhand'], [3, 5], [8, 12], { w: 0.7, from: 12 }),

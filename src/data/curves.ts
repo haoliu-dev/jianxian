@@ -8,9 +8,9 @@ export const armorBase = (lv: number) => 6 + lv * 3.4;
 /** 玩家裸装气血。 */
 export const heroLife = (lv: number) => 110 + (lv - 1) * 26;
 /** 怪物基准气血：杂兵 life≈1 时同级 1–2 击。 */
-export const monsterLife = (lv: number) => 15 * Math.pow(1.118, lv - 1) + (lv - 1) * 4;
+export const monsterLife = (lv: number) => 15 * Math.pow(1.137, lv - 1) + (lv - 1) * 4;
 /** 怪物基准单击伤害。 */
-export const monsterDamage = (lv: number) => 6 * Math.pow(1.062, lv - 1) + (lv - 1) * 1.7;
+export const monsterDamage = (lv: number) => 6 * Math.pow(1.07, lv - 1) + (lv - 1) * 2.3;
 export const monsterXp = (lv: number) => 9 * Math.pow(1.085, lv - 1) + lv;
 /** 升到下一级所需。前两级极快(首 60 秒升 2 级)。 */
 export const xpNeed = (lv: number) => Math.round((lv === 1 ? 60 : lv === 2 ? 150 : 230 + (lv - 2) * 130) * Math.pow(1.088, lv - 1));
@@ -33,3 +33,5 @@ export const WEIGHT = {
   heavy:   { self: 5, target: 8,  stagger: 26, shake: 0.28 },
   massive: { self: 8, target: 12, stagger: 60, shake: 0.55 },
 } as const;
+/** 精英(蓝/金/小头目)随等级追加的气血倍率：抵消中后期技能与装备的乘算，使 TTK 稳定在 8–15 秒。标定见 tools/sim/gear_curve.ts。 */
+export const eliteLife = (tier: Tier, lv: number) => tier === 'blue' || tier === 'gold' || tier === 'miniboss' ? 1 + 1.9 * Math.min(1, Math.max(0, (lv - 12) / 28)) : 1;

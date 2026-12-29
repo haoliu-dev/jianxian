@@ -8,7 +8,7 @@ export default defineContent({
     { id: 'it_lingquan', name: '灵泉倒灌', desc: '伤害提高', kind: 'buff', duration: 5, icon: 'spring', fx: 'buff_blue' },
     { id: 'it_wuxing', name: '五行轮转', desc: '每层伤害提高', kind: 'buff', duration: 6, maxStacks: 5, stacking: 'stack', icon: 'array' },
     { id: 'it_roarmark', name: '丧胆', desc: '受到的伤害提高 20%', kind: 'debuff', duration: 5, vulnerable: 0.2, fx: 'fear' },
-    { id: 'set_lingxiao', name: '凌霄剑域', desc: '飞剑技能伤害提高 80%', kind: 'buff', duration: 1.2, power: { mods: [{ stat: 'tag:flyingSword', value: 0.8 }] }, icon: 'flying' },
+    { id: 'set_lingxiao', name: '凌霄剑域', desc: '飞剑技能伤害提高 60%', kind: 'buff', duration: 1.2, power: { mods: [{ stat: 'tag:flyingSword', value: 0.6 }] }, icon: 'flying' },
     { id: 'set_duanyue', name: '断岳', desc: '近身技能伤害提高 100%', kind: 'buff', duration: 8, power: { mods: [{ stat: 'tag:melee', value: 1 }] }, icon: 'focus', fx: 'buff_gold' },
     { id: 'set_leiwei', name: '雷威', desc: '每层雷霆伤害提高 6%', kind: 'buff', duration: 6, maxStacks: 15, stacking: 'stack', power: { mods: [{ stat: 'dmg:lightning', value: 0.06 }] }, icon: 'wave' },
     { id: 'set_xiangmo', name: '降魔', desc: '每层核心技能伤害提高 25%', kind: 'buff', duration: 8, maxStacks: 6, stacking: 'stack', power: { mods: [{ stat: 'tag:core', value: 0.25 }] }, icon: 'guard', fx: 'buff_gold' },
