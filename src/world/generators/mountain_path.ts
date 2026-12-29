@@ -1,7 +1,8 @@
 import { Rng } from '../../core/rng';
 import { TAU, dirOf, hyp } from '../../core/math';
 import { AreaMap, type Generator } from '../map';
-import { addProp, carve, finishGrid, paintTerrain, placePacks, scatterProps, shapeTerrain, spline, type PathPoint } from '../build';
+import { clearVeg, dressValley, placeLandmark } from '../valley';
+import { addProp, carve, finishGrid, paintTerrain, placePacks, placeRewards, scatterProps, shapeTerrain, spline, type PathPoint } from '../build';
 
 /**
  * 蜿蜒山道：自南(起点)向北(终点)之字形上行，夹带空地与 3–5 条尽头有奖励的支路。
@@ -33,25 +34,22 @@ const gen: Generator = (def, seed) => {
     if (!best) continue; branches.push(best); for (const p of best) carve(map, p.x, p.z, p.w, ns); const e = best[best.length - 1]!; carve(map, e.x, e.z, rng.range(8, 11), ns + 2);
   }
   const s0 = main[0]!, e0 = main[main.length - 1]!; finishGrid(map, s0.x, s0.z); shapeTerrain(map, ns);
-  const paths = [main, ...branches]; paintTerrain(map, ns, paths); map.spine = main;
+  const paths = [main, ...branches]; paintTerrain(map, ns, paths); map.spine = main; const vale = def.theme.edge === 'vale'; if (vale) clearVeg(map);
   const dirAt = (i: number) => { const a = main[Math.max(0, i - 2)]!, b = main[Math.min(main.length - 1, i + 2)]!; return dirOf(b.x - a.x, b.z - a.z); };
   map.markers.push({ id: 'start', kind: 'start', x: s0.x, z: s0.z, dir: dirAt(2) }, { id: 'end', kind: 'end', x: e0.x, z: e0.z, dir: dirAt(main.length - 3) });
   const cp = main[Math.floor(main.length * 0.5)]!; map.markers.push({ id: 'cp1', kind: 'checkpoint', x: cp.x + 2.5, z: cp.z, dir: 0 });
   // 地标
   if (P.gate) { const d = dirAt(4); const q = main[4]!; addProp(map, String(P.gate), q.x, q.z, d, 1, false); const nx = Math.cos(d) * 3.3, nz = -Math.sin(d) * 3.3; map.grid.stampCircle(q.x + nx, q.z + nz, 0.5); map.grid.stampCircle(q.x - nx, q.z - nz, 0.5); }
   const lm = String(P.landmark ?? '').split(',').filter(Boolean);
-  clear.forEach((c, i) => { if (!lm.length) return; const a = rng.next() * TAU, q = c.w * 0.5; const p = map.grid.nearest(c.x + Math.sin(a) * q, c.z + Math.cos(a) * q, 2.5); if (p) { addProp(map, lm[i % lm.length]!, p.x, p.z, rng.range(-0.6, 0.6)); map.markers.push({ id: `lm${i}`, kind: 'landmark', x: p.x, z: p.z, dir: 0 }); } });
-  // 奖励点：支路尽头宝箱优先
-  const ends = branches.map((b) => b[b.length - 1]!); const spots = rng.shuffle([...ends]);
-  const free = (r: number) => { for (let t = 0; t < 200; t++) { const p = rng.pick(main); const a = rng.next() * TAU, q = rng.range(2, 9); const x = p.x + Math.sin(a) * q, z = p.z + Math.cos(a) * q; if (map.grid.dist(x, z) > r && hyp(x - s0.x, z - s0.z) > 24 && !map.markers.some((m) => hyp(m.x - x, m.z - z) < 12)) return { x, z }; } return null; };
-  for (let i = 0; i < def.chests; i++) { const p = spots.pop() ?? free(1.4); if (p) map.markers.push({ id: `chest${i}`, kind: 'chest', x: p.x, z: p.z, dir: rng.range(-0.5, 0.5), data: i === 0 ? 'rich' : 'common' }); }
-  for (let i = 0; i < def.shrines; i++) { const p = spots.pop() ?? free(1.6); if (p) map.markers.push({ id: `shrine${i}`, kind: 'shrine', x: p.x, z: p.z, dir: 0 }); }
-  (def.lore ?? []).forEach((id, i) => { const p = free(0.9); if (p) map.markers.push({ id: `lore${i}`, kind: 'lore', x: p.x, z: p.z, dir: rng.range(-0.5, 0.5), data: id }); });
-  for (let i = 0; i < (def.eventCount ?? 0); i++) { const p = free(3); if (p) map.markers.push({ id: `event${i}`, kind: 'event', x: p.x, z: p.z, dir: 0 }); }
+  clear.forEach((c, i) => { if (!lm.length) return; const a = rng.next() * TAU, q = c.w * 0.5; const p = map.grid.nearest(c.x + Math.sin(a) * q, c.z + Math.cos(a) * q, 2.5); if (p) { placeLandmark(map, lm[i % lm.length]!, p.x, p.z, rng.range(-0.6, 0.6)); map.markers.push({ id: `lm${i}`, kind: 'landmark', x: p.x, z: p.z, dir: 0 }); } });
+  ends0(branches).forEach((e, k) => map.markers.push({ id: `br${k}`, kind: 'branch', x: e.x, z: e.z, dir: 0 })); map.branches = branches; if (def.waypoint) { const w = map.grid.nearest(s0.x + 4.5, s0.z - 1, 1.5, 6) ?? s0; map.markers.push({ id: 'waypoint', kind: 'waypoint', x: w.x, z: w.z, dir: 0 }); }
+  if (vale) dressValley(map, main, clear, rng);
+  placeRewards(map, [main, ...branches], rng, ends0(branches));
   // 路灯：沿路交错，给夜路节奏
   if (P.lantern) { let acc = 0, side = 1; for (let i = 6; i < main.length - 4; i++) { acc += hyp(main[i]!.x - main[i - 1]!.x, main[i]!.z - main[i - 1]!.z); if (acc < 15) continue; const d = dirAt(i), p = main[i]!; const off = p.w * 0.62; const x = p.x + Math.cos(d) * off * side, z = p.z - Math.sin(d) * off * side; if (map.grid.dist(x, z) > 0.4 && !map.markers.some((m) => hyp(m.x - x, m.z - z) < 3)) { addProp(map, String(P.lantern), x, z, d + (side > 0 ? -1 : 1) * 1.57); acc = rng.range(-3, 3); side = -side; } } }
   scatterProps(map, def.props, rng); placePacks(map, paths, rng);
-  for (let i = 0; i < 130; i++) { const p = rng.pick(rng.pick(paths)); const a = rng.next() * TAU, q = rng.next() * p.w; map.decals.push({ id: rng.pick(['leaves', 'leaves', 'crack', 'stain', 'scorch']), x: p.x + Math.sin(a) * q, z: p.z + Math.cos(a) * q, rot: rng.next() * TAU, scale: rng.range(1, 2.8) }); }
+  for (let i = 0; i < (def.theme.sky ? 24 : 130); i++) { const p = rng.pick(rng.pick(paths)); const a = rng.next() * TAU, q = rng.next() * p.w; map.decals.push({ id: rng.pick(def.theme.sky ? ['stain'] : ['leaves', 'leaves', 'stain', 'scorch']), x: p.x + Math.sin(a) * q, z: p.z + Math.cos(a) * q, rot: rng.next() * TAU, scale: rng.range(1, 2.8) }); }
   return map;
 };
+const ends0 = (b: PathPoint[][]): PathPoint[] => b.map((l) => l[l.length - 1]!);
 export default gen;

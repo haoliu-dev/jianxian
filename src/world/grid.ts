@@ -40,6 +40,14 @@ export class NavGrid {
       if (d < this.sdf[k]!) this.sdf[k] = d;
     }
   }
+  /** 叠加旋转盒障碍；rot 与 three 的 rotation.y 同向。undo 记录可还原（活动门）。 */
+  stampBox(x: number, z: number, rot: number, hx: number, hz: number, undo?: Map<number, number>): void {
+    const reach = hyp(hx, hz) + 2; const c0 = Math.max(0, this.cx(x - reach)), c1 = Math.min(this.cols - 1, this.cx(x + reach)), r0 = Math.max(0, this.cz(z - reach)), r1 = Math.min(this.rows - 1, this.cz(z + reach)); const c = Math.cos(rot), s = Math.sin(rot);
+    for (let j = r0; j <= r1; j++) for (let i = c0; i <= c1; i++) {
+      const wx = this.wx(i) - x, wz = this.wz(j) - z; const qx = Math.abs(wx * c - wz * s) - hx, qz = Math.abs(wx * s + wz * c) - hz; const d = hyp(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0); const k = j * this.cols + i;
+      if (d < this.sdf[k]!) { if (undo && !undo.has(k)) undo.set(k, this.sdf[k]!); this.sdf[k] = d; }
+    }
+  }
   dist(x: number, z: number): number {
     const fx = (x - this.ox) / this.cell - 0.5, fz = (z - this.oz) / this.cell - 0.5;
     const i = Math.floor(fx), j = Math.floor(fz);

@@ -18,7 +18,7 @@ export interface Intent {
   held: boolean[]; pressed: boolean[];
   dodge: boolean; potion: boolean; stand: boolean;
   /** 点击/按键交互的对象 */
-  interact: { kind: 'object' | 'drop' | 'npc' | 'near'; id: number } | null;
+  interact: { kind: 'object' | 'npc' | 'near'; id: number } | null;
   /** 手柄：自动锁定 */
   assist: boolean;
 }
@@ -124,7 +124,7 @@ export class PlayerControl {
     while (this.path.length) { const p = this.path[0]!; const L = hyp(p.x - a.x, p.z - a.z); if (L < 0.18 + sp / 60) { this.path.shift(); continue; } a.wantX = ((p.x - a.x) / L) * sp; a.wantZ = ((p.z - a.z) / L) * sp; return; }
   }
   private tryInteract(sim: Sim, a: Actor, _it: Intent): void {
-    const p = this.pending; if (!p) return; if (p.kind === 'near') { this.pending = null; const o = sim.nearestInteract(a.x, a.z, 3); if (o) sim.interact(o.kind, o.id); return; }
-    const o = sim.interactPos(p.kind, p.id); if (!o) { this.pending = null; return; } if (hyp(o.x - a.x, o.z - a.z) < o.r + 1.1) { this.pending = null; this.path = []; this.mode = 'none'; a.facing = dirOf(o.x - a.x, o.z - a.z); sim.interact(p.kind, p.id); } else if (!this.path.length) { this.goTo(sim, a, o.x, o.z); if (!this.path.length) this.pending = null; }
+    const p = this.pending; if (!p) return; if (p.kind === 'near') { this.pending = null; const o = sim.nearestInteract(a.x, a.z, 3); if (o) sim.interact(o.id); return; }
+    const o = sim.interactPos(p.id); if (!o) { this.pending = null; return; } if (hyp(o.x - a.x, o.z - a.z) < o.r + 1.1) { this.pending = null; this.path = []; this.mode = 'none'; a.facing = dirOf(o.x - a.x, o.z - a.z); sim.interact(p.id); } else if (!this.path.length) { this.goTo(sim, a, o.x, o.z); if (!this.path.length) this.pending = null; }
   }
 }

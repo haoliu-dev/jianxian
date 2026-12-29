@@ -15,14 +15,25 @@ export interface AreaTheme {
   weather: Weather; weatherIntensity: number;
   wetness: number;                  // 0..1 地面湿润/水洼
   wind: number;
-  grass?: { density: number; color: number; color2: number; height: number };
-  /** 边界外：hill 山坡抬升；cliff 断崖；wall 墙；water 水；void 云海。 */
-  edge: 'hill' | 'cliff' | 'wall' | 'water' | 'void';
+  grass?: { density: number; color: number; color2: number; height: number; /** 主地面就是草地：除路面、岩壁、次地面外处处长草 */ main?: boolean };
+  /** 边界外：hill 山坡抬升；cliff 断崖；wall 墙(墙外全黑)；cave 洞壁；water 水；void 云海；vale 背靠崖壁、临云海；flat 平地。 */
+  edge: 'hill' | 'cliff' | 'wall' | 'cave' | 'water' | 'void' | 'vale' | 'flat';
+  /** 水面：高度(米)与颜色。低于此高度的地面被水盖住。 */
+  water?: { y: number; color: number; deep: number };
   /** 地面起伏幅度(米)。 */
   relief: number;
   backdrop?: 'mountains' | 'bamboo' | 'ruins' | 'palace' | 'none';
+  /** 天光环境：天顶/地平/日晕颜色与反射强度。给了 sky 即为「亮场景」：主光方位按 sun.azimuth 如实使用（不再强制逆光）。 */
+  sky?: { top: number; horizon: number; glow: number; intensity: number };
+  /** 流动云影强度 0..1；体积光束颜色与强度。 */
+  cloud?: number; shafts?: { color: number; strength: number };
+  /** 场景件整体增益与树叶染色（mix 0..1 向 color 靠拢）。 */
+  /** 灯火在本区的强度系数（白昼调低）。 */
+  lampK?: number;
+  propGain?: number; leaf?: { color: number; mix: number };
 }
 
+export interface PropLight { color: number; intensity: number; radius: number; y: number; flicker: number; x?: number; z?: number; flame?: boolean }
 /** 散布的场景件规则。 */
 export interface PropRule {
   prop: string;                     // PropDef id
@@ -41,8 +52,13 @@ export interface PropDef {
   radius: number;                   // 碰撞半径，0 不挡路
   tall?: boolean;                   // 会遮挡主角，参与淡出
   breakable?: { life: number; surface: import('./common').Surface; loot?: number; onBreak?: Effect[] };
-  light?: { color: number; intensity: number; radius: number; y: number; flicker: number };
+  /** x/z 为模型局部坐标，随 rot/scale 变换；flame=false 只打光不画火苗。 */
+  light?: PropLight; lights?: PropLight[];
+  /** 盒碰撞 [局部x, 局部z, 半宽x, 半宽z]；给了它就不再用 radius 圆。 */
+  colliders?: [number, number, number, number][];
   sway?: number;                    // 风动
+  /** 可踩上去的台面高度（米）；addDeck 会把脚下地面抬到这里。 */
+  walk?: number;
   scale?: number;
 }
 
@@ -66,14 +82,19 @@ export interface AreaDef {
   eventCount?: number;
   chests: number; shrines: number; lore?: string[];
   music: string; ambience: string;
-  exits: { to: string; at: 'start' | 'end' | string; label: string; needQuest?: string }[];
+  /** needQuest：须已完成；arrive：到达对面的哪个标记（缺省对面 start）。 */
+  exits: { to: string; at: 'start' | 'end' | string; label: string; needQuest?: string; arrive?: string }[];
+  /** 封门：at 为生成器给出的 gate 标记 id，任务 quest 推进到第 step 步(0 起)前关闭。 */
+  gates?: { at: string; quest: string; step: number; prop: string; hint: string }[];
+  /** Boss 在任务到达此步后才现身（之后每次进入都有）。 */
+  bossGate?: { quest: string; step: number };
   npcs?: { npc: string; at: string }[];
   waypoint?: boolean;
 }
 
 export interface NpcDef {
   id: string; name: string; title: string; model: string;
-  services?: ('smith' | 'alchemist' | 'merchant' | 'stash' | 'waypoint' | 'rift' | 'story' | 'bounty')[];
+  services?: ('smith' | 'waypoint' | 'rift' | 'story' | 'bounty')[];
   /** 闲话（近身气泡）。 */
   barks?: string[];
   /** 按当前幕覆盖 barks（4 = 主线完结后）。 */
@@ -189,7 +210,6 @@ export interface RealmDef {
   trial?: { duration: number; bolts: number; demonLevel: number };
 }
 export interface PotionDef { id: string; name: string; desc: string; heal: number; charges: number; killsPerCharge: number; unlockRealm: number; extra?: Effect[]; power?: PowerDef }
-export interface DifficultyDef { id: string; name: string; tier: number; life: number; damage: number; loot: number; xp: number; gold: number; legendary: number; minLevel?: number }
 export interface ParagonDef { id: string; name: string; group: 'offense' | 'defense' | 'utility' | 'resource'; stat: import('./stats').StatId; kind?: 'flat' | 'inc'; per: number; max: number; text: string }
 export interface AchievementDef { id: string; name: string; desc: string; points: number; hidden?: boolean; /** 累计统计项(sim.stats 键)与目标值 */ stat: string; goal: number }
 export interface RiftThemeDef { id: string; name: string; area: string; packs: string[]; guardians: string[] }

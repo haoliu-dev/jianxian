@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Model, ClipInfo } from './assets';
 import { GLSL_NOISE, U } from './globals';
+import { GLSL_LINE, LINE, SUN, toonify } from './toon';
 
 /**
  * 实例化骨骼动画：把所有剪辑按 30fps 烘成骨骼矩阵浮点纹理，每种怪每个图元 1 个 draw call。
@@ -26,8 +27,8 @@ export const FX_FRAG = /* glsl */ `
 
 export class Crowd {
   readonly clips = new Map<string, BakedClip>(); readonly group = new THREE.Group(); private prims: Prim[] = []; private boneTex!: THREE.DataTexture;
-  private iAnim!: THREE.InstancedBufferAttribute; private iFx!: THREE.InstancedBufferAttribute; private iTint!: THREE.InstancedBufferAttribute; private mat!: THREE.InstancedBufferAttribute; count = 0; private lined = false; readonly height: number;
-  constructor(readonly model: Model, private cap = 80) { this.height = model.info.height ?? 1.8; this.bake(); }
+  private iAnim!: THREE.InstancedBufferAttribute; private iFx!: THREE.InstancedBufferAttribute; private iTint!: THREE.InstancedBufferAttribute; private mat!: THREE.InstancedBufferAttribute; count = 0; private lined = false; readonly height: number; private toon: boolean;
+  constructor(readonly model: Model, private cap = 80) { this.height = model.info.height ?? 1.8; this.toon = model.info.shade === 'toon'; this.bake(); }
   private bake(): void {
     const root = this.model.scene; root.updateMatrixWorld(true); const skinned: THREE.SkinnedMesh[] = [], rigid: THREE.Mesh[] = []; root.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.visible) return; if (m.isSkinnedMesh) skinned.push(m); else if ((o as THREE.Mesh).isMesh) rigid.push(o as THREE.Mesh); });
     // 骨骼合表（多个 skin 可能各带一份同名骨骼）
@@ -44,13 +45,16 @@ export class Crowd {
     rigid.forEach((r, i) => add(r, (g) => { const c = g.attributes.position!.count, si = new Uint16Array(c * 4), sw = new Float32Array(c * 4); for (let k = 0; k < c; k++) { si[k * 4] = rid[i]!; sw[k * 4] = 1; } g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }));
   }
   private patch(src: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
-    const m = src.clone(); m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uBones: { value: this.boneTex }, uNoise: U.uNoise, uRim: U.uRim }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <skinnormal_vertex>', 'mat4 cp = crowdPose(); objectNormal = mat3(cp) * objectNormal;\n#ifdef USE_TANGENT\nobjectTangent = mat3(cp) * objectTangent;\n#endif').replace('#include <skinning_vertex>', 'vLocal = transformed; transformed = (cp * vec4(transformed, 1.)).xyz; vFx = iFx; vTint = vec4(iTint.rgb, mod(iTint.a, 2.));');
+    const m = src.clone(), toon = this.toon; m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { uBones: { value: this.boneTex }, uNoise: U.uNoise, uRim: U.uRim, uSun: SUN }); if (toon) s.fragmentShader = toonify(s.fragmentShader); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <skinnormal_vertex>', 'mat4 cp = crowdPose(); objectNormal = mat3(cp) * objectNormal;\n#ifdef USE_TANGENT\nobjectTangent = mat3(cp) * objectTangent;\n#endif').replace('#include <skinning_vertex>', 'vLocal = transformed; transformed = (cp * vec4(transformed, 1.)).xyz; vFx = iFx; vTint = vec4(iTint.rgb, mod(iTint.a, 2.));');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FX_FRAG_HEAD).replace('#include <map_fragment>', DISSOLVE + '\n#include <map_fragment>').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + FX_FRAG);
-    }; m.customProgramCacheKey = () => 'crowd'; return m;
+    }; m.customProgramCacheKey = () => 'crowd' + toon; return m;
   }
-  /** 描边：背面外扩，只画 iTint.a ≥ 2 的实例。 */
-  private outline(): THREE.ShaderMaterial { return new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uBones: { value: this.boneTex } }, vertexShader: `${HEAD} void main(){ if (iTint.a < 2.) { gl_Position = vec4(2., 2., 2., 1.); return; } mat4 cp = crowdPose(); vec4 p = modelViewMatrix * instanceMatrix * cp * vec4(position, 1.); vec3 n = normalize((modelViewMatrix * instanceMatrix * vec4(mat3(cp) * normal, 0.)).xyz); p.xy += n.xy * .034; p.z -= .05; gl_Position = projectionMatrix * p; }`, fragmentShader: 'void main(){ gl_FragColor = vec4(1.5, .42, .2, 1.); }' }); }
+  /** 描边：背面外扩。被指向的实例(iTint.a ≥ 2)画亮橙粗线；半卡通模型其余实例画墨色细轮廓。 */
+  private outline(): THREE.ShaderMaterial {
+    const cull = this.toon ? '' : 'if (iTint.a < 2.) { gl_Position = vec4(2., 2., 2., 1.); return; } ';
+    return new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uBones: { value: this.boneTex }, uNoise: U.uNoise, uLine: LINE }, vertexShader: `${HEAD} ${GLSL_LINE} varying float vHot; void main(){ ${cull}vHot = step(2., iTint.a); mat4 cp = crowdPose(); vLocal = position; vFx = iFx; vec3 p = (modelViewMatrix * instanceMatrix * cp * vec4(position, 1.)).xyz; vec3 n = normalize((modelViewMatrix * instanceMatrix * vec4(mat3(cp) * normal, 0.)).xyz); gl_Position = lineClip(p, n, 1. + vHot * 1.6, .10); }`, fragmentShader: `varying vec4 vFx; varying vec3 vLocal; varying float vHot; ${GLSL_NOISE} void main(){ ${DISSOLVE} gl_FragColor = vec4(mix(vec3(.010, .014, .034), vec3(1.5, .42, .2), vHot), 1.); }` });
+  }
   private depth(src: THREE.MeshStandardMaterial): THREE.MeshDepthMaterial {
     const m = new THREE.MeshDepthMaterial(); m.side = src.side; if (src.alphaTest > 0 && src.map) { m.map = src.map; m.alphaTest = src.alphaTest; }
     m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uBones: { value: this.boneTex }, uNoise: U.uNoise }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <skinning_vertex>', 'vLocal = transformed; transformed = (crowdPose() * vec4(transformed, 1.)).xyz; vFx = iFx; vTint = iTint;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vFx; varying vec4 vTint; varying vec3 vLocal;' + GLSL_NOISE).replace('#include <map_fragment>', DISSOLVE + '\n#include <map_fragment>'); }; m.customProgramCacheKey = () => 'crowdDepth'; return m;
@@ -61,7 +65,7 @@ export class Crowd {
   push(m: THREE.Matrix4, frame: number, old: number, blend: number, flash: number, dissolve: number, rim: number, seed: number, tint: THREE.Color | null, ta: number, outline = false): void {
     if (this.count >= this.cap) return; const i = this.count++; m.toArray(this.mat.array, i * 16); const a = this.iAnim.array, f = this.iFx.array, t = this.iTint.array, k = i * 4; a[k] = frame; a[k + 1] = Math.floor(frame) + 1; a[k + 2] = Math.floor(old); a[k + 3] = blend; f[k] = flash; f[k + 1] = dissolve; f[k + 2] = rim; f[k + 3] = seed; t[k] = tint?.r ?? 0; t[k + 1] = tint?.g ?? 0; t[k + 2] = tint?.b ?? 0; t[k + 3] = outline ? ta + 2 : ta; if (outline) this.lined = true;
   }
-  end(): void { for (const p of this.prims) { p.mesh.count = this.count; p.mesh.visible = this.count > 0; p.line.count = this.count; p.line.visible = this.lined; } for (const a of [this.mat, this.iAnim, this.iFx, this.iTint]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.count * a.itemSize); a.needsUpdate = true; } }
+  end(): void { for (const p of this.prims) { p.mesh.count = this.count; p.mesh.visible = this.count > 0; p.line.count = this.count; p.line.visible = this.count > 0 && (this.lined || this.toon); } for (const a of [this.mat, this.iAnim, this.iFx, this.iTint]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.count * a.itemSize); a.needsUpdate = true; } }
   get full(): boolean { return this.count >= this.cap; }
   dispose(): void { this.group.removeFromParent(); this.boneTex.dispose(); for (const p of this.prims) { p.mesh.geometry.dispose(); (p.mesh.material as THREE.Material).dispose(); p.mesh.customDepthMaterial?.dispose(); p.mesh.dispose(); (p.line.material as THREE.Material).dispose(); p.line.dispose(); } }
 }

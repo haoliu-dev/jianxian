@@ -17,6 +17,8 @@ export const U = {
   /** 主角屏幕胶囊：脚底 xy、头顶 xy（像素） */
   uHS: { value: new THREE.Vector4(-1e4, 0, -1e4, 100) },
   uFlashLight: { value: 0 },
+  /** 场景件增益；叶色 rgb + 靠拢程度 */
+  uPropK: { value: 1 }, uLeaf: { value: new THREE.Vector4(1, 1, 1, 0) },
 };
 /** 顶点着色器里按世界 xz 取地形高度，使贴地特效自动贴合起伏。 */
 export const GLSL_HEIGHT = /* glsl */ `

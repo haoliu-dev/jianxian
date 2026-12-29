@@ -1,22 +1,24 @@
 import { defineContent } from '../../types';
-/** 幕一第一区：青冥山道——雨夜山林与荒田。 */
+import { packsOf } from '../../packs';
+/** 幕一第一区：青冥山道——雨后初晴的清晨山道。 */
 export default defineContent({
   areas: [{
-    id: 'qingming_road', name: '青冥山道', subtitle: '夜雨 · 荒田 · 无主之坟', act: 1, kind: 'field', level: [1, 6],
+    id: 'qingming_road', name: '青冥山道', subtitle: '雨霁 · 茶田 · 无主之坟', act: 1, kind: 'field', level: [1, 9],
     theme: {
-      ground: ['litter', 'cobble', 'grass', 'rock'], sun: { color: 0x9db8dc, intensity: 1.9, azimuth: -0.75, elevation: 0.85 }, hemi: { sky: 0x4a6078, ground: 0x1e1a14, intensity: 0.85 }, heroLight: { color: 0xffc890, intensity: 30, radius: 14 },
-      fog: { color: 0x16222c, high: 0x2a3c4a, density: 0.02, height: 2.2, start: 12, mist: 0.55 }, grade: { tint: 0xd6e6f0, shadow: 0x0c1a24, saturation: 0.92, contrast: 1.08, exposure: 1.22, vignette: 0.42 },
-      weather: 'rain', weatherIntensity: 0.75, wetness: 0.8, wind: 0.8, grass: { density: 1, color: 0x36423a, color2: 0x6c684e, height: 0.62 }, edge: 'hill', relief: 0.45, backdrop: 'mountains',
+      // 雨后初晴的清晨：崖壁、茶田、溪瀑，坡外是云海奇峰；烬灾处焦黑冒烬
+      ground: ['meadow', 'warmslab', 'scorched', 'karst'], sun: { color: 0xffeed2, intensity: 2.7, azimuth: -1.0, elevation: 0.86 }, hemi: { sky: 0xaccbe8, ground: 0x66745a, intensity: 1.0 }, heroLight: { color: 0xffe8c8, intensity: 5, radius: 9 },
+      fog: { color: 0xa8cede, high: 0xeef6f6, density: 0.004, height: 1.4, start: 22, mist: 0.12 }, grade: { tint: 0xfffcf6, shadow: 0x10203a, saturation: 1.04, contrast: 1.06, exposure: 0.96, vignette: 0.1 },
+      weather: 'none', weatherIntensity: 0, wetness: 0.12, wind: 0.8, grass: { density: 1.5, color: 0x44702a, color2: 0x7c9c44, height: 0.42, main: true }, edge: 'vale', relief: 0.4, backdrop: 'mountains',
+      sky: { top: 0x5c9ee0, horizon: 0xe4f0f4, glow: 0xffe4b8, intensity: 0.38 }, cloud: 0.55, shafts: { color: 0xffecc8, strength: 0.04 }, lampK: 0.18, propGain: 1.35, leaf: { color: 0x5f8a34, mix: 0.6 },
     },
-    layout: { generator: 'mountain_path', size: [190, 230], params: { turns: 6, width: 7, clearings: 6, branches: 4, gate: 'gate', landmark: 'shrine_ruin,well,cart', lantern: 'lantern' } },
+    layout: { generator: 'mountain_path', size: [146, 184], params: { turns: 4, width: 6.4, road: 0.2, clearings: 4, branches: 3, gate: 'gate', landmark: 'vale_pavilion,shrine_ruin,well', lantern: 'lantern' } },
     props: [
-      { prop: 'pine', density: 1.5, where: 'outside', scale: [0.8, 1.35], minGap: 1 }, { prop: 'dead_tree', density: 0.42, where: 'outside', scale: [0.8, 1.2], minGap: 1 }, { prop: 'dead_tree', density: 0.16, where: 'edge', scale: [0.8, 1.1], minGap: 1 },
-      { prop: 'rock_big', density: 0.6, where: 'edge', scale: [0.7, 1.4] }, { prop: 'rock_big', density: 0.45, where: 'outside', scale: [0.8, 2] }, { prop: 'rock_small', density: 2.6, where: 'any', cluster: 4, scale: [0.5, 1.3] },
-      { prop: 'bush', density: 1.8, where: 'edge', cluster: 3 }, { prop: 'bush', density: 0.9, where: 'outside', cluster: 3 }, { prop: 'fern', density: 2.2, where: 'field', cluster: 4 }, { prop: 'grave', density: 0.3, where: 'field', cluster: 3, minGap: 0.8 }, { prop: 'fence', density: 0.16, where: 'field' },
-      { prop: 'jar', density: 0.28, where: 'field', cluster: 4 }, { prop: 'crate', density: 0.14, where: 'field', cluster: 3 }, { prop: 'paper_money', density: 0.8, where: 'path', cluster: 4 }, { prop: 'stump', density: 0.25, where: 'field' }, { prop: 'rice_stalks', density: 1.1, where: 'field', cluster: 7 },
+      { prop: 'vale_pine', density: 1.6, where: 'outside', scale: [0.8, 1.4], minGap: 0.8 }, { prop: 'vale_pine', density: 2.6, where: 'edge', scale: [0.75, 1.1], minGap: 1 }, { prop: 'vale_maple', density: 1.6, where: 'edge', scale: [0.8, 1.05], minGap: 1 }, { prop: 'vale_ginkgo_b', density: 1.6, where: 'edge', scale: [0.8, 1.1], minGap: 1 }, { prop: 'vale_ginkgo', density: 0.6, where: 'edge', scale: [0.8, 1], minGap: 1.5 },
+      { prop: 'vale_rock', density: 1, where: 'edge', scale: [0.55, 1] }, { prop: 'vale_rock', density: 0.3, where: 'field', scale: [0.3, 0.5] }, { prop: 'vale_bush', density: 2.4, where: 'edge', cluster: 2 }, { prop: 'vale_flowers', density: 1.6, where: 'field', cluster: 5 }, { prop: 'vale_grass', density: 3.6, where: 'field', cluster: 5 }, { prop: 'vale_crystal', density: 0.1, where: 'edge', scale: [0.6, 1] },
+      { prop: 'grave', density: 0.08, where: 'field', cluster: 3, minGap: 0.8 }, { prop: 'jar', density: 0.28, where: 'field', cluster: 4 }, { prop: 'crate', density: 0.14, where: 'field', cluster: 3 }, { prop: 'paper_money', density: 0.2, where: 'path', cluster: 4 },
     ],
-    packs: ['a1_corpses', 'a1_dolls', 'a1_ghosts', 'a1_monks', 'a1_rite'], density: 6.2, elites: { blue: 3, gold: 2 }, chests: 5, shrines: 3, lore: ['qm_1', 'qm_2', 'qm_3', 'qm_4'], music: 'act1_field', ambience: 'rain_forest',
-    exits: [{ to: 'huangci_village', at: 'end', label: '往 荒祠村' }], waypoint: true,
+    packs: packsOf('qingming_road'), density: 5.2, elites: { blue: 3, gold: 1 }, chests: 4, shrines: 2, events: ['ev_sealed', 'ev_altar', 'ev_vigil', 'ev_thief'], eventCount: 2, lore: ['qm_1', 'qm_2', 'qm_3', 'qm_4', 'qm_5'], music: 'act1_field', ambience: 'morning_forest',
+    exits: [{ to: 'qixia_town', at: 'end', label: '往 栖霞镇', arrive: 'gate_s' }], waypoint: true,
   }],
   props: [
     { id: 'pine', model: 'act1_pine', fallback: 'pine', radius: 0.45, tall: true, sway: 0.5 }, { id: 'dead_tree', model: 'act1_dead_tree', fallback: 'dead_tree', radius: 0.4, tall: true, sway: 0.12 },

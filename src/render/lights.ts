@@ -4,6 +4,7 @@ import { U } from './globals';
 
 interface Req { x: number; y: number; z: number; color: number; intensity: number; radius: number; score: number }
 interface Temp { x: number; y: number; z: number; color: number; intensity: number; radius: number; t: number; life: number }
+const STORM = new THREE.Color(0x8f94d8);
 /** 光照：投影主光 + 半球 + 主角随身光 + 固定数量点光池(按重要度分配，数量恒定避免重编译)。 */
 export class Lights {
   readonly sun = new THREE.DirectionalLight(0xffffff, 1); readonly hemi = new THREE.HemisphereLight(0xffffff, 0x222222, 1); readonly hero = new THREE.PointLight(0xffffff, 10, 12, 1.6); private pool: THREE.PointLight[] = []; private reqs: Req[] = []; private temps: Temp[] = []; readonly dir = new THREE.Vector3(); private baseSun = 1; flash = 0; private baseHemi = 1; private sunColor = new THREE.Color(); /** 0..1 乌云压顶：天劫等时刻把整片天光压暗转冷 */ gloom = 0;

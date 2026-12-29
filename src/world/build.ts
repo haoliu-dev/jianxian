@@ -50,10 +50,11 @@ export function shapeTerrain(map: AreaMap, seed: number): void {
       const north = smooth(-1.2, 1.2, gz);                       // 1 = 内侧在 +Z，即此处位于路的北侧(远离镜头)
       const rough = 0.7 + fbm2(x * 0.13, z * 0.13, seed + 9, 3) * 0.8;
       if (edge === 'hill') h += (Math.min(o, 14) * 0.95 * rough) * north - (Math.min(o, 9) * 0.75 * rough) * (1 - north);
+      else if (edge === 'vale') h += smooth(1.4, 3.4, o) * 5 * north * (0.75 + rough * 0.3) - smooth(0.8, 6, o) * 17 * (1 - north);
       else if (edge === 'cliff') h += Math.min(o, 3) * 0.7 * north * rough - Math.min(o * 2.2, 16) * (1 - north * 0.9);
       else if (edge === 'void') h -= Math.min(o * o * 1.5, 30);
       else if (edge === 'water') h -= Math.min(o * 0.45, 2.2);
-      else if (edge === 'wall') h += 0;
+      else if (edge === 'cave') h += (Math.min(o, 5) * 1.5 * rough) * north - Math.min(o * 0.8, 3) * (1 - north);
     }
     H[j * hc + i] = h;
   }
@@ -64,7 +65,7 @@ function blur(a: Float32Array, w: number, h: number): void {
   for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const k = j * w + i; a[k] = (t[k]! * 4 + (t[k - 1]! + t[k + 1]! + t[k - w]! + t[k + w]!) * 2 + t[k - w - 1]! + t[k - w + 1]! + t[k + w - 1]! + t[k + w + 1]!) / 16; }
 }
 /** 默认涂色：沿 spine 铺路，场地边缘次地面，坡面岩石，低洼积水。 */
-export function paintTerrain(map: AreaMap, seed: number, paths: PathPoint[][], roadW = 0.42): void {
+export function paintTerrain(map: AreaMap, seed: number, paths: PathPoint[][], roadW = Number(map.def.layout.params?.road ?? 0.42)): void {
   const { hc, hr, paint: P } = map; const road = new Float32Array(hc * hr);
   for (const path of paths) for (const p of path) {
     const R = Math.ceil(p.w * roadW + 3);
@@ -86,7 +87,31 @@ export function paintTerrain(map: AreaMap, seed: number, paths: PathPoint[][], r
 
 export function addProp(map: AreaMap, def: string, x: number, z: number, rot = 0, scale = 1, collide = true): void {
   const p = need(DB.props, def); map.props.push({ id: map.props.length + 1, def, x, z, rot, scale });
-  if (collide && p.radius > 0 && !p.breakable) map.grid.stampCircle(x, z, p.radius * scale);
+  if (!collide || p.breakable) return; const c = Math.cos(rot), s = Math.sin(rot);
+  if (p.colliders) for (const [bx, bz, hx, hz] of p.colliders) map.grid.stampBox(x + (bx * c + bz * s) * scale, z + (bz * c - bx * s) * scale, rot, hx * scale, hz * scale);
+  else if (p.radius > 0) map.grid.stampCircle(x, z, p.radius * scale);
+}
+/** 放一件可踩的台面：脚下地面抬到台面高，模型留在原地高度。r 为圆台半径，或 [半宽, 半深]。 */
+export function addDeck(map: AreaMap, def: string, x: number, z: number, rot: number, r: number | [number, number], collide = true, y = map.height(x, z)): void {
+  const p = need(DB.props, def), c = Math.cos(rot), s = Math.sin(rot); addProp(map, def, x, z, rot, 1, collide); map.props[map.props.length - 1]!.y = y; const h = y + (p.walk ?? 0) - 0.05;
+  for (let j = 0; j < map.hr; j++) for (let i = 0; i < map.hc; i++) { const wx = i - map.width / 2 - x, wz = j - map.depth / 2 - z; if (Math.abs(wx) + Math.abs(wz) > 14) continue; const lx = Math.abs(wx * c - wz * s), lz = Math.abs(wx * s + wz * c); if (typeof r === 'number' ? hyp(wx, wz) <= r : lx <= r[0] && lz <= r[1]) map.heights[j * map.hc + i] = h; }
+}
+/** 轴对齐矩形可走区；rough 为边缘参差(米)。 */
+export function carveBox(map: AreaMap, x0: number, z0: number, x1: number, z1: number, seed = 0, rough = 0): void {
+  const g = map.grid, c0 = Math.max(6, g.cx(Math.min(x0, x1) - rough)), c1 = Math.min(g.cols - 7, g.cx(Math.max(x0, x1) + rough)), r0 = Math.max(6, g.cz(Math.min(z0, z1) - rough)), r1 = Math.min(g.rows - 7, g.cz(Math.max(z0, z1) + rough)); const ax = Math.min(x0, x1), bx = Math.max(x0, x1), az = Math.min(z0, z1), bz = Math.max(z0, z1);
+  for (let j = r0; j <= r1; j++) for (let i = c0; i <= c1; i++) { const x = g.wx(i), z = g.wz(j); const n = rough ? (fbm2(x * 0.3, z * 0.3, seed, 2) - 0.5) * 2 * rough : 0; if (x > ax - n && x < bx + n && z > az - n && z < bz + n) g.walk[j * g.cols + i] = 1; }
+}
+/** 标记沿路可放物的空位：离障碍 r、离起点与其它标记有距离。 */
+export function freeSpot(map: AreaMap, paths: PathPoint[][], rng: Rng, r: number, gap = 12): { x: number; z: number } | null {
+  const s = map.marker('start'); for (let t = 0; t < 300; t++) { const p = rng.pick(rng.pick(paths)), a = rng.next() * TAU, q = rng.next() * p.w * 0.8, x = p.x + Math.sin(a) * q, z = p.z + Math.cos(a) * q; if (map.grid.dist(x, z) > r && (!s || hyp(x - s.x, z - s.z) > 20) && !map.markers.some((m) => m.kind !== 'landmark' && m.kind !== 'branch' && hyp(m.x - x, m.z - z) < gap)) return { x, z }; } return null;
+}
+/** 宝箱/供灯/残碑/事件点：支路尽头优先放箱，残碑按主路先后均布（谜底总在谜题之前）。 */
+export function placeRewards(map: AreaMap, paths: PathPoint[][], rng: Rng, ends: { x: number; z: number }[]): void {
+  const def = map.def, put = (id: string, kind: 'chest' | 'shrine' | 'event' | 'lore', p: { x: number; z: number } | null, data?: string): void => { if (p) map.markers.push({ id, kind, x: p.x, z: p.z, dir: rng.range(-0.4, 0.4), ...(data ? { data } : {}) }); };
+  const spots = rng.shuffle([...ends]).map((e) => map.grid.nearest(e.x + rng.range(-3.4, 3.4), e.z + rng.range(-3.4, 3.4), 1.2, 6) ?? e); const main = paths[0]!;
+  (def.lore ?? []).forEach((id, i, l) => { const t = (i + 0.35) / l.length, p = main[Math.floor(main.length * (0.05 + t * 0.9))]!; let q: { x: number; z: number } | null = null; for (let k = 0; k < 60 && !q; k++) { const a = rng.next() * TAU, r = rng.range(1.5, p.w * 0.85 + 1), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (map.grid.dist(x, z) > 0.8 && map.grid.dist(x, z) < 3 && !map.markers.some((m) => hyp(m.x - x, m.z - z) < 4)) q = { x, z }; } put(`lore${i}`, 'lore', q ?? map.grid.nearest(p.x + 2, p.z + 2, 0.8, 8), id); });
+  for (let i = 0; i < def.chests; i++) put(`chest${i}`, 'chest', spots.pop() ?? freeSpot(map, paths, rng, 1.3), i === 0 ? 'rich' : 'common'); for (let i = 0; i < def.shrines; i++) put(`shrine${i}`, 'shrine', spots.pop() ?? freeSpot(map, paths, rng, 1.6));
+  for (let i = 0; i < (def.eventCount ?? 0); i++) put(`event${i}`, 'event', freeSpot(map, paths, rng, 3.2, 20) ?? freeSpot(map, paths, rng, 2.4, 12));
 }
 /** 按规则散布场景件。先大后小，避开标记点与路心。 */
 export function scatterProps(map: AreaMap, rules: PropRule[], rng: Rng): void {
@@ -102,7 +127,7 @@ export function scatterProps(map: AreaMap, rules: PropRule[], rng: Rng): void {
       const x = rng.range(-map.width / 2 + 3, map.width / 2 - 3), z = rng.range(-map.depth / 2 + 3, map.depth / 2 - 3); const d = g.dist(x, z);
       const road = map.paintAt(x, z, 0); const w = rule.where;
       const ok = w === 'any' ? d > -9 : w === 'path' ? d > 0.8 && road > 0.4 : w === 'field' ? d > 0.7 && road < 0.35 : w === 'edge' ? d > -1.6 && d < 0.9 : d < -0.8 && d > -14;
-      if (!ok) continue; if (def.tall && w !== 'path' && rng.next() < 0.85 && (g.dist(x, z - 2.5) > 0.3 || g.dist(x, z - 5) > 0.3)) continue; // 高物少放在路南侧，免得挡住战斗
+      if (!ok || (rule.prop.startsWith('vale_') && map.paintAt(x, z, 1) > 0.4)) continue; if (def.tall && w !== 'path' && rng.next() < 0.85 && (g.dist(x, z - 2.5) > 0.3 || g.dist(x, z - 5) > 0.3)) continue; // 高物少放在路南侧，免得挡住战斗
       const cl = rule.cluster ? rng.int(Math.ceil(rule.cluster / 2), rule.cluster) : 1;
       for (let c = 0; c < cl; c++) {
         const a = rng.next() * TAU, q = c ? rng.range(0.4, 0.5 + cl * 0.34) : 0; const px = x + Math.sin(a) * q, pz = z + Math.cos(a) * q; const s = rng.range(s0, s1); const r = def.radius * s;

@@ -30,6 +30,8 @@ export const fx: FxModule = {
       const R = 13, t = f.time, k = Math.min(1, z.t * 0.8); for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU - t * 0.05; f.sprite('rune', x + s1(a) * R, y + 0.35, zz + c1(a) * R, 0.3, 0xa080ff, 0.75 * k, 1.8); }
       for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU + t * 0.06, r = R + 0.5 + s1(t * 0.7 + i * 2.1) * 0.35; f.sprite('ink', x + s1(a) * r, y + 0.7 + s1(t + i) * 0.2, zz + c1(a) * r, 1.15 + s1(i * 3.3) * 0.3, 0x10101c, 0.42 * k, 1, 0); }
       per(dt, 14, () => { const a = Math.random() * TAU, b = a + 0.4; bolt(f, [x + s1(a) * R, y + 0.7, zz + c1(a) * R], [x + s1(b) * R, y + 0.7, zz + c1(b) * R], 0.4, 0.06, 0.2, 'violet'); });
+      // 心魔裹着墨气走：与主角同貌，靠黑烟、紫圈和一对眼分辨
+      const m = f.demon; if (m) { const g = f.groundY(m.x, m.z), h = m.height, e = [s1(m.facing), c1(m.facing)] as const; per(dt, 34, () => f.emit({ tex: 'ink', x: m.x, y: g + 0.3 + Math.random() * h * 0.8, z: m.z, spread: 0.35, up: [0.8, 2], size: [0.18, 0.36], grow: 0.5, life: [0.35, 0.7], color: 0x0c0616, add: 0, alpha: 0.75, spin: 2 })); per(dt, 14, () => f.emit({ tex: 'ember', x: m.x, y: g + 0.4, z: m.z, spread: 0.5, up: [1, 2.6], size: [0.03, 0.06], life: [0.5, 0.9], color: 0xb060ff, bright: 3 })); f.footRing(m.x, m.z, 0.95, 0xa040ff, 0.75); for (const q of [-0.07, 0.07]) f.sprite('glow', m.x + e[0] * 0.2 + e[1] * q, g + h * 0.92, m.z + e[1] * 0.2 - e[0] * q, 0.07, 0xe060ff, 1, 4); }
       per(dt, 9, () => { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * R; f.emit({ tex: 'spark', x: x + s1(a) * r, y: y + 0.1, z: zz + c1(a) * r, up: [1, 3], size: [0.03, 0.06], life: [0.6, 1.1], color: 0xa890ff, bright: 2 }); });
     } },
   },

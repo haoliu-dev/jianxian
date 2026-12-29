@@ -2,6 +2,7 @@ import type { DialogueDef, NpcDef, QuestDef, RealmDef } from '../data/types';
 import { DB } from '../data/registry';
 import type { Result } from './crafting';
 import type { Sim } from './sim';
+import { startTrial } from './trial';
 
 /**
  * 剧情/任务/传送/秘境的「UI ←→ 世界」契约（语义见 docs/STORY.md §6）。
@@ -14,7 +15,7 @@ export interface QuestView { def: QuestDef; step: number; text: string; progress
 export interface EventView { id: string; name: string; text: string; progress: number; goal: number; timeLeft?: number }
 export interface Waypoint { area: string; name: string; subtitle: string; act: number; unlocked: boolean; current: boolean }
 export interface BountyView { quests: QuestView[]; done: number; claimable: boolean }
-export interface RiftView { unlocked: boolean; best: number; maxLayer: number; running: { greater: boolean; layer: number; progress: number; timeLeft?: number; name: string } | null }
+export interface RiftView { unlocked: boolean; best: number; maxLayer: number; running: { layer: number; progress: number; timeLeft?: number; name: string } | null }
 export interface WorldApi {
   act(): number;
   quests(): QuestView[];
@@ -30,8 +31,7 @@ export interface WorldApi {
   /** 传送回城 / 从城里回到原处。 */
   recall(): Result;
   bounties(): BountyView; rollBounties(): Result; claimBounties(): Result;
-  rift(): RiftView; startRift(greater: boolean, layer: number): Result;
-  setDifficulty(id: string): Result;
+  rift(): RiftView; startRift(layer: number): Result;
   /** 可挑战的下一境界；locked 为不可开始的原因。 */
   trial(): { realm: RealmDef; locked: string | null } | null; startTrial(): Result;
 }
@@ -57,14 +57,15 @@ export class BasicWorld implements WorldApi {
   bounties(): BountyView { const q = this.quests().filter((x) => x.def.kind === 'bounty'), done = q.filter((x) => x.done).length; return { quests: q, done, claimable: q.length > 0 && done === q.length }; }
   rollBounties(): Result { const h = this.sim.hero; if (this.bounties().quests.length) return no('手上的案子还没有办完'); const pool = [...DB.quests.values()].filter((q) => q.kind === 'bounty' && q.act <= Math.min(3, this.act())); for (let i = 0; i < 5 && pool.length; i++) { const q = pool.splice(this.sim.rng.int(0, pool.length - 1), 1)[0]!; h.quests[q.id] = { step: 0, progress: 0, done: false }; } return { ok: true }; }
   claimBounties(): Result { const h = this.sim.hero, b = this.bounties(); if (!b.claimable) return no('案子还没有办完'); for (const q of b.quests) delete h.quests[q.def.id]; return { ok: true }; }
-  rift(): RiftView { const best = this.sim.hero.stats.grift_best ?? 0; return { unlocked: this.act() >= 4, best, maxLayer: Math.max(1, best + 1), running: null }; }
-  startRift(_greater: boolean, _layer: number): Result { return no('烬渊还没有打开'); }
-  setDifficulty(id: string): Result { const d = DB.difficulties.get(id); if (!d) return no('没有这个难度'); if ((d.minLevel ?? 0) > this.sim.hero.level) return no(`需要 ${d.minLevel} 级`); if (d.tier > 0 && this.act() < 4) return no('主线完结后开放'); if (this.sim.combatT > 0) return no('敌人在侧，不能更改'); this.sim.hero.difficulty = id; this.sim.diff = d; return { ok: true }; }
+  rift(): RiftView { const best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: this.act() >= 4, best, maxLayer: Math.max(1, best + 1), running: null }; }
+  startRift(_layer: number): Result { return no('烬渊还没有打开'); }
   trial(): { realm: RealmDef; locked: string | null } | null { const r = [...DB.realms.values()].sort((a, b) => a.id - b.id).find((x) => x.id > this.sim.hero.realm); return r ? { realm: r, locked: this.sim.hero.level < r.level ? `需要 ${r.level} 级` : null } : null; }
-  startTrial(): Result { return no('劫云未聚'); }
+  startTrial(): Result { return startTrial(this.sim); }
 }
 const actOf = (id: string): number => (/town/.test(id) ? 0 : /qingming|huangci|zhenhun/.test(id) ? 1 : /xuezhu|chenshui|gumu/.test(id) ? 2 : 3);
 export const REALM_NAMES = ['炼气', '筑基', '金丹', '元婴', '化神', '渡劫', '大乘'] as const;
+/** 被动位：炼气 1 个，每破一境多 1 个，至多 4 个。 */
+export const passiveSlots = (realm: number): number => Math.min(4, 1 + realm);
 export const npcServices = (n: NpcDef): string[] => n.services ?? [];
 
 /** 成就：每秒由循环层调用一次；取最大值类的统计键在这里补齐。 */

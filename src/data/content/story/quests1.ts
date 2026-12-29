@@ -21,7 +21,7 @@ export default defineContent({
     { id: 'm1_3', name: '尸解', kind: 'main', act: 1, requires: ['m1_2'], auto: true, next: 'm2_1', desc: '灭门的是葛玄同。十年前就钉进了镇魂古墓，钉得不够牢。', rewards: { ...pay(17, 0.6, 40), item: 'legendary' }, steps: [
       { kind: 'talk', target: 'ouyecan', area: 'qixia_town', dialogue: 'q13_ouye', text: '向欧冶残打听镇魂墓' },
       { kind: 'reach', target: 'zhenhun_tomb', text: '进入镇魂古墓' },
-      { kind: 'puzzle', target: 'tomb_gate', area: 'zhenhun_tomb', at: 'landmark', label: '石门', order: ['死', '病', '老', '生'], hint: 'zh_1', text: '按次序推开四扇石门', onStart: { dialogue: 'q13_gate' }, fail: { text: '走错一步，从头再来。陶俑也从头来。', spawn: 'terracotta_guard:4' } },
+      { kind: 'kill', target: 'terracotta_guard', area: 'zhenhun_tomb', count: 12, text: '守门的陶俑不让路。打碎它们', onStart: { dialogue: 'q13_gate' } },
       { kind: 'survive', target: 'funeral', area: 'zhenhun_tomb', time: 60, text: '撑过这场出殡', waves: { spawn: 'paper_doll:10,terracotta_guard:2', every: 10 }, onStart: { dialogue: 'q13_funeral' } },
       { kind: 'chase', target: 'weasel_spirit', area: 'zhenhun_tomb', time: 50, at: 'branch', name: '叼钉的黄大仙', text: '追上偷走镇魂钉的黄鼠狼', onStart: { dialogue: 'q13_chase' }, onDone: { dialogue: 'q13_weasel' }, fail: { text: '它绕了一圈，又跑回原处，作了个揖。' } },
       { kind: 'boss', target: 'boss_corpse_immortal', area: 'zhenhun_tomb', text: '了结葛玄同' },
@@ -52,7 +52,7 @@ export default defineContent({
     scene('q12_burn', 'baizhi', ['#火舌舔到「天金」两个字，绿了一下。', '谢谢。不过我背得出来。']),
     scene('q12_rep', 'baizhi', ['该说的。', '她会写下来。写下来就不会越记越轻。']),
     scene('q13_ouye', 'ouyecan', ['镇魂墓？钉棺材的九枚钉，就是我打的！', '>钉的是谁？', '葛玄同。要学蝉，脱了壳成仙。壳脱了不少，仙没成。', '八枚足秤。第九枚……短了三分。那年料子贵。', '你进去，见着钉子就给我按回去。按不动就使劲！']),
-    scene('q13_gate', 'narrator', ['#四扇石门，刻着：生、老、病、死。墓门外的碑上写过该怎么走。']),
+    scene('q13_gate', 'narrator', ['#四扇石门，刻着：生、老、病、死。门前的陶俑齐刷刷转过头来。']),
     scene('q13_funeral', 'narrator', ['#唢呐响了。纸马走在前头，纸轿走在后头，没有人吹唢呐。', '#轿帘上写着你的生辰。']),
     scene('q13_chase', 'narrator', ['#一只黄鼠狼叼着第九枚钉，直起身子，朝你作了个揖。', '#然后扭头就跑。']),
     scene('q13_weasel', 'narrator', ['#它把钉子吐还给你，理了理胡子：「您看我像人，还是像仙？」', '>像贼。', '#它想了想，点点头。「也是个营生。」']),

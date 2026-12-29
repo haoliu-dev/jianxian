@@ -169,6 +169,7 @@ export class Fx {
   private lingers: { t: number; life: number; fn: (k: number, dt: number) => void }[] = [];
   /** 事件特效需要逐帧画一小段时间时用；fn 收到 0..1 进度 */
   linger(life: number, fn: (k: number, dt: number) => void): void { if (this.lingers.length < 60) this.lingers.push({ t: 0, life, fn }); }
+  get demon(): Actor | null { const d = this.sim?.trial?.demon; return d && !d.dead ? d : null; }
   /** 主角当前境界 */
   get realm(): number { return this.sim?.hero.realm ?? 0; }
   private sim: Sim | null = null;

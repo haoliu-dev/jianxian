@@ -2,24 +2,27 @@ import * as THREE from 'three';
 import { damp } from '../core/math';
 import { U } from './globals';
 
-const PITCH = (53 * Math.PI) / 180;
+const PITCH = (48.5 * Math.PI) / 180;
 /** 俯视镜头：跟随惯性 + 瞄准前瞻 + 创伤式震动。 */
 export class CameraRig {
   readonly cam = new THREE.PerspectiveCamera(32, 16 / 9, 2, 120);
-  dist = 17.6; wantDist = 17.6; shakeScale = 1;
+  dist = 14.4; wantDist = 14.4; shakeScale = 1;
   readonly focus = new THREE.Vector3(); private look = new THREE.Vector2(); private trauma = 0; private kick = new THREE.Vector2(); private t = 0; private punch = 0;
   private ray = new THREE.Raycaster(); private ndc = new THREE.Vector2();
+  /** 过场镜头：非空时缓移到该点并推近 */
+  cine: { x: number; z: number; dist: number } | null = null; private back = 1;
   /** 立即对准（传送/换区） */
   snap(x: number, y: number, z: number): void { this.focus.set(x, y, z); this.look.set(0, 0); this.apply(); }
   shake(strength: number, dir?: number): void { const s = strength * this.shakeScale; this.trauma = Math.min(1, this.trauma + s * 0.75); if (dir !== undefined) { this.kick.x += Math.sin(dir) * s * 0.35; this.kick.y += Math.cos(dir) * s * 0.35; } }
   /** 大招瞬间推近 */
   zoomPunch(k: number): void { this.punch = Math.max(this.punch, k); }
-  zoom(delta: number): void { this.wantDist = Math.min(21, Math.max(13, this.wantDist + delta)); }
+  zoom(delta: number): void { this.wantDist = Math.min(19, Math.max(11.5, this.wantDist + delta)); }
   update(x: number, y: number, z: number, aimX: number, aimZ: number, dt: number): void {
+    if (this.cine) { x = aimX = this.cine.x; z = aimZ = this.cine.z; this.back = 0; } else this.back = Math.min(1, this.back + dt * 0.9); const fk = this.cine ? 3.2 : 3.2 + 7.8 * this.back * this.back;
     this.t += dt; const lx = THREE.MathUtils.clamp((aimX - x) * 0.1, -1.1, 1.1), lz = THREE.MathUtils.clamp((aimZ - z) * 0.1, -0.9, 0.9);
     this.look.x = damp(this.look.x, lx, 3.5, dt); this.look.y = damp(this.look.y, lz, 3.5, dt);
-    this.focus.x = damp(this.focus.x, x + this.look.x, 11, dt); this.focus.z = damp(this.focus.z, z + this.look.y, 11, dt); this.focus.y = damp(this.focus.y, y, 6, dt);
-    this.trauma = Math.max(0, this.trauma - dt * 1.9); this.kick.multiplyScalar(Math.exp(-dt * 16)); this.punch = Math.max(0, this.punch - dt * 2.2); this.dist = damp(this.dist, this.wantDist, 8, dt); this.apply();
+    this.focus.x = damp(this.focus.x, x + this.look.x, fk, dt); this.focus.z = damp(this.focus.z, z + this.look.y, fk, dt); this.focus.y = damp(this.focus.y, y, 6, dt);
+    this.trauma = Math.max(0, this.trauma - dt * 1.9); this.kick.multiplyScalar(Math.exp(-dt * 16)); this.punch = Math.max(0, this.punch - dt * 2.2); this.dist = damp(this.dist, this.cine ? this.cine.dist : this.wantDist, this.cine || this.back < 1 ? 3 : 8, dt); this.apply();
   }
   private apply(): void {
     const d = this.dist * (1 - this.punch * 0.07), s = this.trauma * this.trauma, n = (k: number) => Math.sin(this.t * 47 + k * 13.1) * 0.6 + Math.sin(this.t * 31.7 + k * 5.7) * 0.4;

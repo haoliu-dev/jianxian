@@ -52,7 +52,7 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   damage(sim, a, t, dmg, src, heavyDeath * (crit ? 1.5 : 1) + (spec.up ?? 0) * 2);
   if (!t.dead) {
     applyStagger(sim, t, (spec.stagger ?? W.stagger) * (crit ? 1.4 : 1) * (blocked ? 0.35 : 1), w === 'heavy' || w === 'massive');
-    if (spec.statuses) for (const s of spec.statuses) if (sim.rng.chance((s.chance ?? 1) * (1 + as.get('statusChance')))) sim.addStatus(a, t, s.id, s.duration, s.stacks ?? 1);
+    if (spec.statuses) for (const s of spec.statuses) if (sim.rng.chance((s.chance ?? 1))) sim.addStatus(a, t, s.id, s.duration, s.stacks ?? 1);
   }
   if (as.get('lifeOnHit') > 0 && a.kind === 'player') sim.heal(a, as.get('lifeOnHit') * (src.combo === 0 ? 1 : 0.3), 'hit', true);
   if (as.get('lifeSteal') > 0) sim.heal(a, dmg * as.get('lifeSteal'), 'hit', true);
@@ -65,9 +65,9 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
 }
 export function mitigate(a: Actor, t: Actor, dmg: number, el: Element, melee: boolean): number {
   const ts = t.stats; dmg *= 1 - armorDR(Math.max(0, ts.get('armor')), a.level) ;
-  dmg *= 1 - clamp(ts.get('resAll') + ts.get(R_STAT[el]) - a.stats.get('resPen'), -0.75, 0.8);
+  dmg *= 1 - clamp(ts.get('resAll') + ts.get(R_STAT[el]), -0.75, 0.8);
   dmg *= Math.max(0.1, 1 - ts.get('damageReduction')); if (a.elite) dmg *= Math.max(0.2, 1 - ts.get('eliteReduction'));
-  dmg *= Math.max(0.2, 1 - (melee ? ts.get('meleeReduction') : ts.get('rangedReduction')));
+  if (melee) dmg *= Math.max(0.2, 1 - ts.get('meleeReduction'));
   return dmg * (1 + t.vulnerable);
 }
 export interface DmgInfo { skill: string; crit: boolean; element: Element; weight: 'light' | 'medium' | 'heavy' | 'massive'; dir: number; x: number; z: number; dot: boolean; blocked: boolean; combo: number; byPlayer: boolean; depth: number }
