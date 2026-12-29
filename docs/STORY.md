@@ -6,14 +6,20 @@
 - 它顶替了天庭百官。天帝在朝会上问百官乳名，无人记得，于是命**司火仙官**由外向内点灯，烧掉整座天庭，末一盏是他自己（第三千六百零一盏）。
 - 落入人间的碎片是**烬**（民间叫天金）。烬热，无相睡；烬凉，无相醒。以水浸烬（沉水城）、以烬入药（荒祠村）、以烬点睛（小满）都是后果。
 - **无目即司火仙官**。他答应天帝不闭眼，看着火烧完，眼烫瞎了。天帝的心火由他保管，某年冬天放进山门外一个弃婴的篮子里，那就是主角。葛玄同循火而来灭门，无目认为是自己的错。
+- 草木禽兽、旧衣旧镜沾了烬便成精，所以妖怪多有来历，也多半可怜或可笑。
 - 天帝本名阿昭，小时候放羊。
 
 ## 2. 时间
 300 年前天庭塌；30 年前河改道、沉水城沉没；10 年前葛玄同被钉入古墓；3 个月前荒祠村死绝；昨夜灭门。幕二含冬至前一天。
 
 ## 3. 三派与主角
-三派同在青冥山。葛玄同把有根骨的人拟成名录，一个个“送上天”。主角各有一件心虚事，由心魔说破：剑修洗剑时听见了喊声；符修退朱砂时多逛了一个时辰；体修躲在灶膛里没有应名。
+三派同在青冥山。葛玄同把有根骨的人拟成名录，一个个「送上天」。主角各有一件心虚事，由心魔说破：剑修洗剑时听见了喊声；符修退朱砂时多逛了一个时辰；体修躲在灶膛里没有应名。
 人数：凌霄剑宗 310，太乙门 204，金刚寺 96（主角不在册）。荒祠村 121 口，死 113，哑婆带走 7 人。
+
+荒祠村的病人死在床上；纸扎匠裘三拿药方折成纸人，替死者「留下来」。
+**葛玄同学蝉**：一层层蜕壳求仙，旧壳会自己站起来。
+**基调**：山河明亮可恋，人照常过日子；烬是侵蚀。悲伤写在好天气里。
+剑修是女剑仙：镇民称「姑娘」「女侠」，小满叫「姐姐」。符修、体修的称谓不涉性别。
 
 ## 4. 栖霞镇七人
 | 人 | 口吻 | 自己的故事 |
@@ -57,23 +63,18 @@
 **NPC**：xiaoman 可复用 paper_doll 缩小。asheng 仅在 asheng_saved 且幕≥3 时在镇上。last_guard 用 heaven_remnant。
 **残碑**：按 `lore.area` 投放，区域作者把对应 id 填进 `AreaDef.lore`。zh_1、cs_1、dt_1、tg_2 是谜底，须放在谜题之前的主路上。
 
-### 事件脚本 params
+### 事件脚本 params（先只启用这四种，不合格的不加）
 | script | 参数 |
 |---|---|
-| ev_escort | npc, distance 米, life（×杂兵血）, wave, every |
 | ev_defend | object, radius, life, wave, every |
 | ev_cursed_chest | waves, wave, every, bonusKills（达到则加开一箱） |
 | ev_altar | cost 气血比例, buff（random_shrine）, duration, elite 招来精英数 |
-| ev_merchant | items, quality, priceMul |
-| ev_hostage | guards, captive, failOnLife（主角血低于此比例仍有守卫时人质遇害） |
-| ev_hunt | tier, affixes, radius, guards |
 | ev_thief | model, speed, life, dropEvery（每失此比例血漏一次钱）, portalAt 秒 |
-| ev_lamps | count, rounds, penalty |
-| ev_duel | monster, tier, ring 半径, affixes |
-| ev_ambush | waves, wave, finale |
-| ev_ritual | casters, fill 秒, summon, guard |
-| ev_ember | radius, hold 秒, burn 每秒失血比例, wave, every |
-| ev_dice | stake（×goldDrop）, win 倍数, chance, rounds, loseSpawn |
+
+### 怪物 id（GDD §12 的中文名 ↔ 剧情所用 id）
+幕一：见 GDD。幕二：bamboo_fiend 竹妖、snake_archer 青蛇女、gold_toad 金蟾、crab_general 蟹将军、moth_spirit 灯蛾妖、koi_spirit 锦鲤妖。
+幕三：snow_ape 雪猿、crane_swordsman 白鹤剑客、heaven_remnant 天兵空甲、mirror_spirit 铜镜妖、fallen_immortal 坠仙、heaven_colossus 天将巨灵。
+幕一小头目台词：mb_bandit 大当家·过山响、mb_papermaker 纸扎匠·裘三、mb_terracotta 陶俑将军。
 
 ## 7. 成就统计键
 已有：kills elites chests breaks shrines gold legendary deaths kill:<怪>。
