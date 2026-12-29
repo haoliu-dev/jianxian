@@ -110,6 +110,16 @@ export interface EventMap {
   'thunder': { x: number; z: number; delay: number; intensity: number };
   /** 音乐：track = 区域曲目 id；intensity 0 探索..1 激战；mode boss 时播 boss 曲。 */
   'music:state': { track: string; ambience: string; mode: 'title' | 'explore' | 'combat' | 'boss' | 'trial' | 'silence'; intensity: number };
+  /** 世界层请求 UI 打开面板。panel: 'dialogue'(arg=对白 id) 'npc'(arg=NPC id) 或任意面板 id。 */
+  'ui:open': { panel: string; arg?: string };
+  /** 字幕台词：Boss/小头目/心魔/事件旁白。time 缺省按字数算。 */
+  'voice': { id: string; name: string; text: string; time?: number };
+  /** NPC 闲话气泡（世界坐标）。 */
+  'bark': { x: number; z: number; text: string };
+  /** 播放字幕演出（CinematicDef id）；UI 播完或被跳过后发 end。 */
+  'cinematic': { id: string; phase: 'start' | 'end' };
+  'achievement': { id: string };
+  'game:save': { slot: number; ok: boolean };
   'notice': { text: string; tone: 'info' | 'good' | 'bad' | 'epic' };
 
   // ───── UI / 系统（UI 层发出） ─────

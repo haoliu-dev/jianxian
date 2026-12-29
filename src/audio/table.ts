@@ -303,6 +303,12 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
     ? [e.delay > 0.5 && at('trib_warn', e, 0.9), { ...at('trib_strike', e), delay: Math.max(0, e.delay) }]
     : { id: e.intensity > 0.6 ? 'thunder_near' : 'thunder_far', gain: 0.5 + e.intensity * 0.5, delay: Math.max(0, e.delay) + (1 - e.intensity) * 1.2 }),
   'music:state': null,                                  // 由 music.ts 处理
+  'ui:open': null,
+  'voice': null,
+  'bark': null,
+  'cinematic': null,
+  'achievement': () => 'ui_quest_done',
+  'game:save': null,
   'notice': (e) => ({ info: 'ui_notice', good: 'ui_notice', bad: 'ui_notice_bad', epic: 'ui_notice_epic' })[e.tone],
 
   'ui:sound': (e) => `ui_${e.id}`,

@@ -19,6 +19,7 @@ import { newAI, tickAI } from './ai';
 import { dropFor, dropItem, rollQuality, spawnDrop, type Drop } from './loot';
 import { itemScore } from './items';
 import { tickBoss } from './boss';
+import { BasicWorld, type WorldApi } from './world_api';
 
 export const DT = 1 / 60;
 /** 场景里可交互/可破坏的东西。 */
@@ -30,6 +31,8 @@ export class Sim {
   actors: Actor[] = []; readonly byId = new Map<ActorId, Actor>(); goods: Actor[] = []; player!: Actor; hero = new Hero();
   projectiles: Projectile[] = []; zones: Zone[] = []; telegraphs: Telegraph[] = []; drops: Drop[] = []; objects: WorldObject[] = [];
   readonly control = new PlayerControl(); readonly director = new Director(); diff: DifficultyDef;
+  /** 剧情/传送/秘境运行时；UI 只经由它读写世界状态。 */
+  world: WorldApi = new BasicWorld(this);
   debug: SimDebug = { god: false, freezeAI: false, noSpawn: false };
   private ids = 1; private timers: { at: number; fn: () => void }[] = []; private packs = 0; private slowT = 0; private slowK = 1;
   private hash = new Map<number, Actor[]>(); respawnT = 0; checkpoint = { x: 0, z: 0 }; combatT = 0; intensity = 0; private musicT = 0; private lowLife = false; private full = false; private cheatT = 0;

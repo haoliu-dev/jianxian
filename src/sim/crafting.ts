@@ -7,6 +7,7 @@ import { DB, need } from '../data/registry';
 import { GAMBLE, MATERIAL_NAME, SOCKET_CAP, gemUpgradeChance } from '../data/loot_tables';
 import { ANCIENT, affixPool, ancientChance, legendaryPool, rollAffix, rollItem } from './itemgen';
 import { refreshHero } from './hero';
+import { spawnDrop } from './loot';
 import type { Sim } from './sim';
 
 export type ItemRef = { at: 'bag' | 'stash'; i: number } | { at: 'equip'; slot: SlotId };
@@ -74,7 +75,7 @@ export function socket(sim: Sim, r: ItemRef, index: number, gem: string, tier = 
   const it = getItem(sim, r); if (!it?.sockets || index < 0 || index >= it.sockets.length) return no('没有这个孔'); const h = sim.hero, slot = slotOf(it), leg = DB.legendaryGems.has(gem); let g: GemInstance;
   if (leg) { if (slot !== 'amulet' && slot !== 'ring') return no('传说宝石只能嵌入项坠与戒指'); const lv = legendaryGemLevel(sim, gem); if (lv === null) return no('没有这颗宝石'); g = { gem, tier: lv, legendary: true }; delete h.gems['L:' + gem]; }
   else { const d = DB.gems.get(gem); if (!d || gemCount(sim, gem, tier) < 1) return no('没有这颗宝石'); if (!d.effects.some((e) => e.slots.includes(slot))) return no('此宝石不能嵌入该部位'); g = { gem, tier }; const k = gemKey(gem, tier); if (--h.gems[k]! <= 0) delete h.gems[k]; }
-  const old = it.sockets[index]; if (old) stow(sim, old); it.sockets[index] = g; changed(sim, r); sim.bus.emit('item:craft', { kind: 'socket', quality: it.quality }); return { ok: true };
+  const old = it.sockets[index]; if (old) stow(sim, old); it.sockets[index] = g; changed(sim, r); sim.count('sockets'); sim.bus.emit('item:craft', { kind: 'socket', quality: it.quality }); return { ok: true };
 }
 export function unsocket(sim: Sim, r: ItemRef, index: number): Result { const it = getItem(sim, r), g = it?.sockets?.[index]; if (!it || !g) return no('孔中没有宝石'); stow(sim, g); it.sockets![index] = null; changed(sim, r); return { ok: true }; }
 export const combineCost = (tier: number): Cost => ({ gold: Math.round(150 * Math.pow(2.6, tier)), ...(tier >= 5 ? { essence: (tier - 4) * 4 } : {}) });
@@ -91,7 +92,7 @@ export function upgradeLegendaryGem(sim: Sim, id: string, layer: number): Result
 export const CODEX_SLOTS = [{ name: '兵器', slots: ['weapon', 'offhand'] }, { name: '防具', slots: ['head', 'chest', 'bracer', 'belt', 'boots'] }, { name: '佩饰', slots: ['amulet', 'ring'] }] as const satisfies readonly { name: string; slots: readonly ItemSlot[] }[];
 export const extractCost = (lv: number): Cost => ({ gold: Math.round(400 * lvK(lv) ** 2), essence: 6, ember: 2 });
 /** 销毁物品，录下其能力；已录过的只在 roll 更高时才可再录。 */
-export function extract(sim: Sim, r: ItemRef): Result<{ id: string; roll: number }> { const it = getItem(sim, r); if (!it?.legendary) return no('只有仙器可以提取'); if (it.locked) return no('物品已上锁'); if (r.at === 'equip') return no('请先卸下'); const h = sim.hero, id = it.legendary, roll = it.roll ?? 0; if (id in h.codex && h.codex[id]! >= roll) return no('万宝录中已有更好的一份'); const c = extractCost(it.ilvl), lack = lacking(sim, c); if (lack) return no(lack); pay(sim, c); popGems(sim, it); setItem(sim, r, null); h.codex[id] = roll; if (h.codexActive.includes(id)) refreshHero(sim); sim.count('extract'); sim.bus.emit('item:craft', { kind: 'extract', quality: 'legendary' }); return { ok: true, id, roll }; }
+export function extract(sim: Sim, r: ItemRef): Result<{ id: string; roll: number }> { const it = getItem(sim, r); if (!it?.legendary) return no('只有仙器可以提取'); if (it.locked) return no('物品已上锁'); if (r.at === 'equip') return no('请先卸下'); const h = sim.hero, id = it.legendary, roll = it.roll ?? 0; if (id in h.codex && h.codex[id]! >= roll) return no('万宝录中已有更好的一份'); const c = extractCost(it.ilvl), lack = lacking(sim, c); if (lack) return no(lack); pay(sim, c); popGems(sim, it); setItem(sim, r, null); h.codex[id] = roll; if (h.codexActive.includes(id)) refreshHero(sim); sim.count('extracts'); sim.bus.emit('item:craft', { kind: 'extract', quality: 'legendary' }); return { ok: true, id, roll }; }
 export function setCodex(sim: Sim, slot: number, id: string | null): Result { const h = sim.hero, s = CODEX_SLOTS[slot]; if (!s) return no('没有这个位置'); if (id !== null) { const l = DB.legendaries.get(id); if (!l || !(id in h.codex)) return no('尚未录入'); if ((l.cls && l.cls !== h.cls) || l.notFor?.includes(h.cls)) return no('非本门之物'); if (!(s.slots as readonly ItemSlot[]).includes(need(DB.itemBases, l.base).slot)) return no(`此位只容${s.name}`); } h.codexActive[slot] = id; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'equip' }); return { ok: true }; }
 
 // ───── 赌装（钱半仙） ─────
@@ -99,7 +100,7 @@ export const gamblePrice = (slot: ItemSlot, lv: number): number => Math.round(GA
 export function gamble(sim: Sim, slot: ItemSlot): Result<{ item: ItemInstance }> {
   const h = sim.hero, gold = gamblePrice(slot, h.level); if (!h.bag.includes(null)) return no('行囊已满'); if (h.gold < gold) return no('灵石不足'); h.gold -= gold;
   let q = sim.rng.weighted(ORDER, (k) => GAMBLE.quality[k] * (k === 'legendary' || k === 'set' ? 1 + sim.player.stats.get('luck') : 1) * (k === 'set' && h.level < 20 ? 0 : 1)); if (q === 'legendary' && !legendaryPool(h.cls, h.level, slot).length) q = 'rare';
-  const item = rollItem(sim, h.level, { quality: q, slot }); if (item.legendary) h.seen['leg:' + item.legendary] = true; sim.addToBag(item); sim.count('gamble'); sim.bus.emit('item:craft', { kind: 'gamble', quality: item.quality }); return { ok: true, item };
+  const item = rollItem(sim, h.level, { quality: q, slot }); if (item.legendary) h.seen['leg:' + item.legendary] = true; sim.addToBag(item); sim.count('gambles'); sim.bus.emit('item:craft', { kind: 'gamble', quality: item.quality }); return { ok: true, item };
 }
 
 // ───── 丹房（白芷） ─────
@@ -118,3 +119,14 @@ export const PARAGON_GROUPS: readonly ParagonDef['group'][] = ['offense', 'defen
 export function paragonPoints(sim: Sim, g: ParagonDef['group']): { total: number; free: number } { const h = sim.hero, i = PARAGON_GROUPS.indexOf(g), total = Math.floor((h.paragonLevel + 3 - i) / 4); let used = 0; for (const p of DB.paragon.values()) if (p.group === g) used += h.paragon[p.id] ?? 0; return { total, free: total - used }; }
 export function spendParagon(sim: Sim, id: string, n = 1): Result<{ added: number }> { const p = DB.paragon.get(id); if (!p) return no('没有这条道行'); const h = sim.hero, cur = h.paragon[id] ?? 0, add = Math.min(n, paragonPoints(sim, p.group).free, p.max - cur); if (add <= 0) return no(cur >= p.max ? '已至圆满' : '道行点不足'); h.paragon[id] = cur + add; refreshHero(sim); return { ok: true, added: add }; }
 export function resetParagon(sim: Sim, g?: ParagonDef['group']): void { for (const p of DB.paragon.values()) if (!g || p.group === g) delete sim.hero.paragon[p.id]; refreshHero(sim); }
+
+// ───── 行囊整理（UI 命令） ─────
+const SLOT_ORDER: ItemSlot[] = ['weapon', 'offhand', 'head', 'chest', 'bracer', 'belt', 'boots', 'amulet', 'ring'];
+/** 按品质→部位→物等排序；range 用于仓库单页。 */
+export function sortItems(sim: Sim, at: 'bag' | 'stash', from = 0, to = sim.hero[at].length): void { const l = sim.hero[at], part = l.slice(from, to).filter((x): x is ItemInstance => !!x).sort((a, b) => ORDER.indexOf(b.quality) - ORDER.indexOf(a.quality) || Number(!!b.ancient) - Number(!!a.ancient) || SLOT_ORDER.indexOf(slotOf(a)) - SLOT_ORDER.indexOf(slotOf(b)) || b.ilvl - a.ilvl || a.uid - b.uid); for (let i = from; i < to; i++) l[i] = part[i - from] ?? null; }
+/** 两处互换（行囊/仓库/已穿戴）。放进装备位时校验部位与门派。 */
+export function moveItem(sim: Sim, a: ItemRef, b: ItemRef): Result { const x = getItem(sim, a), y = getItem(sim, b); if (!x) return no('没有物品'); const fits = (it: ItemInstance | null, r: ItemRef): string | null => { if (!it || r.at !== 'equip') return null; const d = need(DB.itemBases, it.base); if (d.cls && d.cls !== sim.hero.cls) return '非本门之物'; return (r.slot.startsWith('ring') ? 'ring' : r.slot) === d.slot ? null : '部位不符'; }; const bad = fits(x, b) ?? fits(y, a); if (bad) return no(bad); x.isNew = false; setItem(sim, a, y); setItem(sim, b, x); if (b.at === 'equip') sim.bus.emit('item:equip', { slot: b.slot, quality: x.quality }); return { ok: true }; }
+/** 存取：放进目标处第一个空格（仓库可限定页）。 */
+export function sendItem(sim: Sim, r: ItemRef, to: 'bag' | 'stash', from = 0, end = sim.hero[to].length): Result { const it = getItem(sim, r); if (!it) return no('没有物品'); let i = sim.hero[to].indexOf(null, from); if (i >= end) i = -1; if (i < 0) i = sim.hero[to].indexOf(null); if (i < 0) return no(to === 'bag' ? '行囊已满' : '仓库已满'); it.isNew = false; setItem(sim, r, null); sim.hero[to][i] = it; return { ok: true }; }
+/** 丢到脚边。 */
+export function discard(sim: Sim, r: ItemRef): Result { const it = getItem(sim, r); if (!it) return no('没有物品'); if (it.locked) return no('物品已上锁'); const p = sim.player; setItem(sim, r, null); spawnDrop(sim, { kind: 'item', item: it, quality: it.quality, name: it.name }, p.x, p.z + 0.6, 0); return { ok: true }; }
