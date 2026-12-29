@@ -11,6 +11,7 @@ import type { Behavior } from './index';
 
 /** 怪物喊话（头顶气泡）。同一句式全场隔一阵才说一次，免得吵。 */
 export const BARK: Record<string, string[]> = {
+  paper_shield: ['替我挡一挡。纸的，不疼。', '还有几张，都站起来。'],
   gang_rally: ['弟兄们，肥羊！', '并肩子上！', '大哥看着呢，都卖点力！'],
   gang_rout: ['大哥没了！风紧，扯呼——', '跑啊！账还没分呢！', '我上有老下有小！'],
   chief_whirl: ['都让开！我自己也停不住！', '看斧！——哪个是前头？'],
@@ -39,6 +40,9 @@ export const behaviors: Record<string, Behavior> = {
   /** 不分敌我的爆炸：主角按倍率受伤，怪按最大气血比例受伤（记在主角名下） */
   bomb(sim, c, a) { const r = Number(a.r), el = String(a.el ?? 'poison') as Element; runEffects(sim, [{ kind: 'fx', id: String(a.fx ?? 'mob_burst'), anchor: 'origin', scale: r, params: { el, ...EL[el] } }, { kind: 'strike', anchor: 'origin', shape: circle(r), damage: dmg(Number(a.coef), el, { knock: 2.2 }) }, { kind: 'shake', strength: 0.3 }], c); for (const o of sim.alliesIn(c.src, c.x, c.z, r + 0.6)) if (o !== c.src && !o.boss && o.kind === 'monster') damage(sim, sim.player, o, o.maxLife * Number(a.pct) * (o.elite ? 0.2 : 1), { skill: 'bomb', crit: false, element: el, weight: 'heavy', dir: dirOf(o.x - c.x, o.z - c.z), x: o.x, z: o.z, dot: false, blocked: false, combo: 2, byPlayer: true, depth: 2 }, 2.4); },
   /** 场上同类召唤物不超过 max，才召 count 个到 r 处 */
+  /** 小头目换气：气血每过一道坎(66%/33%)就喊人挡刀，喽啰死光他就露出破绽。一波爆发跳不过这道坎 */
+  mob_gate(sim, c, a) { const s = c.src, m = s.ai!.mem, g = m.gate ?? 0, at = g ? 0.33 : 0.66; if (g > 1 || s.dead || s.life / s.maxLife > at) return; m.gate = g + 1; s.life = Math.max(s.life, s.maxLife * at); sim.cancelAction(s, true); bark(sim, s, String(a.key), 2); sim.bus.emit('fx', { id: 'shout', x: s.x, z: s.z, y: 0, dir: 0, scale: 5, actor: s.id, params: { color: 0xffc040 } }); behaviors.summon_cap!(sim, c, { unit: String(a.unit), n: Number(a.n), max: Number(a.n) + 2, r: 2.4 }); sim.addStatus(s, s, 'mob_shield'); },
+  mob_shield_check(sim, c) { const s = c.src; if (sim.actors.some((o) => !o.dead && o.owner === s.id && hyp(o.x - s.x, o.z - s.z) < 14)) return; sim.removeStatus(s, 'mob_shield'); sim.addStatus(s, s, 'exposed', 2.4); },
   summon_cap(sim, c, a) { const have = sim.actors.filter((o) => !o.dead && o.owner === c.src.id && o.defId === String(a.unit)).length; const n = Math.min(Number(a.n), Number(a.max) - have); if (n > 0) runEffects(sim, [{ kind: 'summon', unit: String(a.unit), count: n, radius: Number(a.r ?? 2), anchor: a.at === 'origin' ? 'origin' : 'self' }], c); },
   /** 自尽（自爆前摇走完） */
   suicide(sim, c) { const s = c.src; if (!s.dead) { s.shield = 0; sim.kill(s, s, { skill: 'suicide', crit: false, element: 'poison', weight: 'heavy', dir: s.facing, x: s.x, z: s.z, dot: false, blocked: false, combo: 0, byPlayer: false, depth: 3 }, 1, 1); } },

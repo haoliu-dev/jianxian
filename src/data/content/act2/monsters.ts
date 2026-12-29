@@ -33,7 +33,7 @@ export default defineContent({
       ai: { brain: 'brute', aggro: 13 }, lore: '吐钱给人花是积德，它也确实吐。只是从不说钱是哪儿来的。',
       skills: [
         { id: 'toad_tongue_grab', range: [1.2, 7.5], cooldown: 8, initialCooldown: 0.3, weight: 2, if: { notSelfStatus: 'belly_full' }, lockBefore: 0.3, telegraph: { shape: line(8.5, 1.1), heavy: true }, windup: [fx('toad_gape', 1, { time: 0.95 }, { attach: true })], action: move('attack1', 0.95, 1.1, [fx('toad_tongue', 1, { len: 8.5 }), { kind: 'strike', shape: line(8.5, 1.1), damage: dmg(0.5, 'physical', { knock: 0 }), onHit: [call('toad_swallow', { time: 3.2 })] }], { poise: true }) },
-        { id: 'toad_coin_rain', range: [2, 12], cooldown: 14, initialCooldown: 3, if: { notSelfStatus: 'belly_full' }, action: move('special', 0.6, 1.4, [rain(1.6, 3, 2.6, 0.22, 0.9, dmg(0.9, 'poison'), { seek: 0.35, heavy: true, also: [fx('coin_drop', 1, undefined, { anchor: 'origin' }), { kind: 'zone', visual: 'toad_pool', anchor: 'origin', shape: circle(1.25), duration: 2.8, interval: 0.5, arm: 0.25, damage: dmg(0.22, 'poison', { stagger: 0 }) }] })]) },
+        { id: 'toad_coin_rain', range: [2, 12], share: 6, cooldown: 14, initialCooldown: 3, if: { notSelfStatus: 'belly_full' }, action: move('special', 0.6, 1.4, [rain(1.6, 3, 2.6, 0.22, 0.9, dmg(0.9, 'poison'), { seek: 0.35, heavy: true, also: [fx('coin_drop', 1, undefined, { anchor: 'origin' }), { kind: 'zone', visual: 'toad_pool', anchor: 'origin', shape: circle(1.25), duration: 2.8, interval: 0.5, arm: 0.25, damage: dmg(0.22, 'poison', { stagger: 0 }) }] })]) },
         { id: 'toad_stomp', range: [0, 2.2], cooldown: 3.6, if: { notSelfStatus: 'belly_full' }, telegraph: { shape: circle(2.8), heavy: true }, action: move('attack2', 0.75, 0.8, [hitSelf(circle(2.8), dmg(1.2, 'physical', { knock: 2 })), fx('ground_slam', 2.8), shake(0.3)], { poise: true }) },
       ],
       onDeath: [call('toad_spit', { dead: true })],
@@ -43,7 +43,7 @@ export default defineContent({
       shield: { arc: 170, reduce: 0.8, guard: 62, broken: 'flipped' }, ai: { brain: 'sidle', aggro: 12 }, lore: '龙宫没了，军衔还在。自己给自己升过三回，没有人反对。',
       skills: [
         { id: 'crab_pinch', range: [0, 1.9], cooldown: 2.8, telegraph: { shape: arc(2.9, 100) }, action: move('attack1', 0.7, 0.8, [...swing(2.9, 100, dmg(1.35, 'physical', { knock: 1.6 }), 0xffa080), { kind: 'status', to: 'self', id: 'shield_down', duration: 0.7 }]) },
-        { id: 'crab_scuttle_charge', range: [3, 8], cooldown: 10, initialCooldown: 2, telegraph: { shape: line(8, 1.7), heavy: true }, action: move('special', 0.8, 0.8, [{ kind: 'dash', distance: 8, time: 0.5, width: 1.7, damage: dmg(1.3, 'physical', { knock: 2.4 }), trail: { every: 1.2, do: [fx('dust_puff', 1, undefined, { anchor: 'origin' })] } }], { poise: true }) },
+        { id: 'crab_scuttle_charge', range: [3, 8], share: 3.5, cooldown: 10, initialCooldown: 2, telegraph: { shape: line(8, 1.7), heavy: true }, action: move('special', 0.8, 0.8, [{ kind: 'dash', distance: 8, time: 0.5, width: 1.7, damage: dmg(1.3, 'physical', { knock: 2.4 }), trail: { every: 1.2, do: [fx('dust_puff', 1, undefined, { anchor: 'origin' })] } }], { poise: true }) },
       ],
     },
     { // 蜂群：见亮就扑。死了自己也烧成一团亮——剩下的又扑上来

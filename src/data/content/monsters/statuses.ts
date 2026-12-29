@@ -12,6 +12,7 @@ export default defineContent({
     { id: 'stone_open', name: '露心', desc: '石皮张开，受到的伤害大增', kind: 'debuff', duration: 1.6, vulnerable: 0.45, power: { mods: [{ stat: 'damageReduction', value: -0.45 }] }, fx: 'stone_open' },
     // ── 个性时刻 ──
     { id: 'gang_leader', name: '头目', desc: '他一倒，剩下的就散了', kind: 'buff', duration: 1e6, fx: 'gang_leader', hidden: true },
+    { id: 'mob_shield', name: '有人挡刀', desc: '身边的喽啰替他挡着，受到的伤害降低 80%。先清喽啰', kind: 'buff', duration: 7, power: { mods: [{ stat: 'damageReduction', value: 0.8 }], triggers: [{ on: 'interval', every: 0.2, do: [call('mob_shield_check')] }] }, fx: 'mob_shield' },
     { id: 'gang_spirit', name: '壮胆', desc: '移动与出手加快', kind: 'buff', duration: 6, power: { mods: [{ stat: 'moveSpeed', kind: 'inc', value: 0.25 }, { stat: 'attackSpeed', kind: 'inc', value: 0.2 }] } },
     { id: 'rout', name: '溃逃', desc: '扭头就跑，受到的伤害提高 40%', kind: 'cc', cc: 'fear', duration: 4, vulnerable: 0.4, power: { mods: [{ stat: 'moveSpeed', kind: 'inc', value: 0.35 }] }, fx: 'rout' },
     { id: 'begging', name: '讨封', desc: '作揖求你一句话。别打它', kind: 'buff', duration: 2.8, power: { triggers: [{ on: 'hurt', do: [call('weasel_spurn')] }] }, fx: 'begging' },

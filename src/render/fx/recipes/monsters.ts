@@ -86,6 +86,8 @@ export const fx: FxModule = {
   attach: {
     /** 头目：头顶一面小红旗般的火光 */
     gang_leader(f, _a, x, y, z, h) { const b = Math.sin(f.time * 4) * 0.04; f.sprite('flare', x, y + h + 0.42 + b, z, 0.34, 0xff5028, 1, 2.6); f.sprite('petal', x, y + h + 0.28 + b, z, 0.3, 0xe02818, 1, 1.4, 0, 3.14); f.ground('ring', x, z, 0.75, f.time, 0xff5028, 0.5); },
+    /** 有人挡刀：脚下两道金圈对转，喽啰一清就灭 */
+    mob_shield(f, a, x, y, z, h) { const r = a.radius * a.scale * 1.7; f.ground('ring', x, z, r, f.time, 0xffc040, 0.95); f.ground('ring', x, z, r * 1.2, -f.time * 1.4, 0xffe8a0, 0.6); for (let i = 0; i < 4; i++) { const u = f.time * 1.6 + i * 1.571; f.sprite('rune', x + Math.sin(u) * r * 0.7, y + h * 0.5, z + Math.cos(u) * r * 0.7, 0.4, 0xffd060, 0.9, 1.6); } },
     rout(f, a, x, y, z, h, dt) { per(dt, 12, () => f.emit({ tex: 'drop', x, y: y + h * 0.95, z, dir: a.facing + 3.14, cone: 1.4, speed: [1, 2.5], up: [1, 2.4], gravity: 9, size: [0.05, 0.09], life: [0.3, 0.5], color: 0xc8e8ff, bright: 1.6 })); per(dt, 8, () => dust(f, x, y, z, 1, 0.5)); },
     /** 讨封：三炷香似的暖光托着它——和攻击预警明显不同 */
     begging(f, a, x, y, z, h, dt) { f.ground('circle', x, z, 1.25, f.time * 0.6, 0xffd070, 0.75); f.sprite('glow', x, y + h * 0.7, z, 1.1, 0xffc050, 0.35, 1.2); for (const s of [-0.22, 0, 0.22]) f.sprite('ember', x + Math.sin(a.facing) * 0.55 + Math.cos(a.facing) * s, y + h * 0.85, z + Math.cos(a.facing) * 0.55 - Math.sin(a.facing) * s, 0.09, 0xff7030, 1, 5); per(dt, 14, () => f.emit({ tex: 'smoke', x, y: y + h, z, spread: 0.25, up: [0.6, 1.4], size: [0.1, 0.24], life: [0.7, 1.3], color: 0xfff0d0, add: 0.5, alpha: 0.4 })); },

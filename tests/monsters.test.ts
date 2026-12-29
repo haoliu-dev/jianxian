@@ -89,3 +89,9 @@ describe('预警分级', () => {
   it('重手照画，致命另有颜色', () => { expect(rings('boar_brute', 'boar_charge', 'trash')).toMatchObject({ n: 1, lethal: false }); expect(rings('stone_guardian', 'guardian_slam', 'trash')).toMatchObject({ n: 1, lethal: true }); });
   it('山贼突刺脚下没有长条，精英也没有', () => { for (const t of ['trash', 'blue'] as Tier[]) expect(rings('bandit_blade', 'bandit_lunge', t).n).toBe(0); });
 });
+it('小头目过坎喊人挡刀：爆发跳不过两道坎，喽啰一清就露破绽', () => {
+  const { sim } = make(); const a = put(sim, 'mb_bandit', 6, { tier: 'miniboss' }); const pals = () => sim.actors.filter((o) => o.owner === a.id && !o.dead); a.ai!.cds.fill(99);
+  hurt(sim, a, a.maxLife * 0.6); expect(a.life / a.maxLife).toBeCloseTo(0.66, 2); expect(pals().length).toBe(4); expect(a.status('mob_shield')).toBeTruthy(); run(sim, 0.5); expect(a.status('mob_shield')).toBeTruthy();
+  for (const o of pals()) kill(sim, o); run(sim, 0.4); expect(a.status('mob_shield')).toBeFalsy(); expect(a.status('exposed')).toBeTruthy(); hurt(sim, a, a.maxLife * 0.45); expect(a.status('mob_shield')).toBeTruthy(); expect(a.dead).toBe(false);
+});
+it('山菇同族轮流投孢，天上同时只有一颗', () => { const { sim, bus } = make(); let n = 0; bus.on('telegraph', (e) => { if (e.skill === 'mushroom_spore_lob') n++; }); sim.debug.god = true; for (let i = 0; i < 5; i++) put(sim, 'mushroom_spirit', 6 + i * 0.5); run(sim, 8); expect(n).toBeGreaterThan(0); expect(n).toBeLessThanOrEqual(3); });

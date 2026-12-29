@@ -15,6 +15,8 @@ export interface MonsterSkillDef {
   weight?: number;
   /** 占用攻击令牌类型。melee/ranged 各有全局上限；none 不占（自爆、受限招式）。 */
   token?: 'melee' | 'ranged' | 'none';
+  /** 同族轮流：一只出了这招，其余同类小怪 share 秒内不出，地上不会一次铺满圈。精英不受限 */
+  share?: number;
   /** 前摇期间的地面预警（从动作开始到第一条 timeline）。 */
   telegraph?: { shape: Shape; forward?: number; anchor?: 'self' | 'aim'; /** 一下能要近半条命：血红圈与专属警声 */ lethal?: boolean; /** 小怪的重手，照样画圈；缺省小怪不画 */ heavy?: boolean };
   if?: Cond;
