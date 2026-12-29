@@ -14,11 +14,18 @@ export class Bot {
     const it = emptyIntent(), p = sim.player, h = sim.hero; this.t++; if (p.dead) return it; const foe = this.foe(sim);
     if (this.autoEquip && this.t % 60 === 0) { equipBest(sim); temperAll(sim); }
     if (this.dodge && h.dodge.charges > 0) for (const g of sim.telegraphs) if (!g.src.good && g.time - g.t < 0.25 && hyp(g.x - p.x, g.z - p.z) < 3.2) { it.dodge = true; it.aimX = p.x + (p.x - g.x) * 5; it.aimZ = p.z + (p.z - g.z) * 5 + 0.5; return it; }
+    if (this.dodge && this.sidestep(sim, it)) return it;
     if (p.life / p.maxLife < 0.4 && h.potions > 0) it.potion = true;
     if (foe) { it.aimX = foe.x; it.aimZ = foe.z; it.hover = foe.id; it.smart = true; if (!sim.control.lock || sim.byId.get(sim.control.lock)?.dead !== false) it.smartPressed = true; if (this.useSkills && this.t % 8 === 0) this.fight(sim, it, foe); return it; }
     const sp = sim.map.spine; if (!sp.length) return it; if (this.way >= sp.length) this.way = 0; for (let i = this.way; i < Math.min(sp.length, this.way + 40); i++) if (hyp(sp[i]!.x - p.x, sp[i]!.z - p.z) < 6) this.way = i; while (this.way < sp.length - 1 && hyp(sp[this.way]!.x - p.x, sp[this.way]!.z - p.z) < 3.5) this.way++; const g = sp[this.way]!; it.smart = true; it.aimX = g.x; it.aimZ = g.z; it.smartPressed = this.t % 30 === 0;
     if (this.t % 60 === 0) { if (hyp(p.x - this.lx, p.z - this.lz) < 0.6) { if (++this.stuck > 3) { this.way = Math.min(sp.length - 1, this.way + 3); this.stuck = 0; } } else this.stuck = 0; this.lx = p.x; this.lz = p.z; }
     return it;
+  }
+  /** 没有身法可用时，像人一样走出脚下的圆形预警。只管招式之间的空当，不打断自己。 */
+  private sidestep(sim: Sim, it: Intent): boolean {
+    const p = sim.player, bad = sim.telegraphs.filter((g) => !g.src.good && !g.dead && g.shape.kind === 'circle' && hyp(g.x - p.x, g.z - p.z) < g.shape.r + 4), hit = (x: number, z: number): number => bad.reduce((n, g) => n + (g.shape.kind === 'circle' && hyp(g.x - x, g.z - z) < g.shape.r + p.radius + 0.2 ? 1 : 0), 0); if (p.action || !hit(p.x, p.z)) return false;
+    let best = 99, bx = 0, bz = 0; for (const d of [1.6, 2.8, 4]) for (let i = 0; i < 12; i++) { const a = i * 0.5236, c = Math.cos(a), q = Math.sin(a), x = p.x + c * d, z = p.z + q * d; if (!sim.map.grid.clear(p.x, p.z, x, z, p.radius)) continue; const v = hit(x, z) * 10 + d; if (v < best) { best = v; bx = c; bz = q; } }
+    if (best > 98) return false; it.moveX = bx; it.moveZ = bz; if (p.life / p.maxLife < 0.4 && sim.hero.potions > 0) it.potion = true; return true;
   }
   /** 三派共用的出招判断：按标签选时机，符修会拉开距离，体修、剑修用位移贴上去。 */
   private fight(sim: Sim, it: Intent, foe: Actor): void {

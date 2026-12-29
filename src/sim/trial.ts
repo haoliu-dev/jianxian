@@ -11,14 +11,16 @@ import type { Sim } from './sim';
 
 export const TRIAL_R = 13;
 /** 劫雷对主角的伤害：气血上限比例。打在心魔身上是一次大破绽，引雷是本场的核心玩法。 */
-const BOLT = { hero: 0.24, demon: 0.07, stun: 1.6 };
+const BOLT = { hero: 0.24, demon: 0.07, stun: 1.8, gap: 7 };
+/** 心魔不吃主角自己的控制，只怕天雷。 */
+const HARD = 0.75;
 
 /**
  * 天劫 90 秒：0–14 秒独对落雷 → 心魔现身，雷追着主角落（引过去劈它）→ 末 14 秒万雷齐下。
  * 心魔死则直接进入末段；熬到头即破境。倒下只是失败，不算死亡，可立刻重来。
  */
 export class Trial {
-  t = 0; demon: Actor | null = null; private next = 2; private wave = 0; private taunt = 0; private fin = 0; readonly sky: Actor; readonly x: number; readonly z: number; readonly T: number; private spawned = false; readonly old: number;
+  t = 0; demon: Actor | null = null; private next = 2; private wave = 0; private taunt = 0; private fin = 0; readonly sky: Actor; readonly x: number; readonly z: number; readonly T: number; private spawned = false; private idle = 0; private broke = -9; readonly old: number;
   constructor(private sim: Sim, readonly realm: RealmDef) {
     const P = sim.player; this.x = P.x; this.z = P.z; this.T = realm.trial?.duration ?? 90; this.old = P.life; const s = (this.sky = new Actor(-77, 'monster', 'heaven_thunder', null, '天雷', false)); s.teleport(P.x, P.z);
     for (const a of [...sim.actors]) if (!a.good && !a.boss && hyp(a.x - P.x, a.z - P.z) < TRIAL_R + 6) sim.despawn(a);
@@ -30,12 +32,25 @@ export class Trial {
 
   tick(dt: number): void {
     const s = this.sim, P = s.player; this.t += dt; s.combatT = Math.max(s.combatT, 1);
-    for (const a of [P, this.demon]) if (a && !a.dead) { const d = hyp(a.x - this.x, a.z - this.z); if (d > TRIAL_R) { a.x = this.x + ((a.x - this.x) / d) * TRIAL_R; a.z = this.z + ((a.z - this.z) / d) * TRIAL_R; } }
+    for (const a of [P, this.demon]) if (a && !a.dead) { const d = hyp(a.x - this.x, a.z - this.z); if (d > TRIAL_R) { const x = this.x + ((a.x - this.x) / d) * TRIAL_R, z = this.z + ((a.z - this.z) / d) * TRIAL_R, g = s.map.grid.clear(x, z, x, z, a.radius * 0.8) ? { x, z } : s.map.grid.nearest(x, z, a.radius, 3); if (g) { a.x = g.x; a.z = g.z; } } }
+    this.haunt(dt);
     if (!this.spawned && this.t >= 14) this.summon();
     if (this.demon?.dead && !this.fin) { this.fin = 1; this.say('heart_' + s.hero.cls, 'end'); this.t = Math.max(this.t, this.T - 14); this.next = 2.5; }
     if (this.demon && !this.demon.dead && (this.taunt -= dt) <= 0) { this.taunt = 16; if (this.t > 24) this.say('heart_' + s.hero.cls, 'taunts'); }
     if ((this.next -= dt) <= 0) this.bolts();
     if (this.t >= this.T) this.finish(true);
+  }
+  /** 主角周围看得见、走得到的一处：心魔绝不能隔着崖壁干站。 */
+  private beside(want: number): { x: number; z: number } {
+    const s = this.sim, P = s.player, g = s.map.grid, a0 = s.rng.range(0, 6.283);
+    for (const d of [want, want * 0.7, want * 0.45]) for (let i = 0; i < 12; i++) { const a = a0 + i * 0.5236, x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; if (hyp(x - this.x, z - this.z) < TRIAL_R - 0.5 && g.clear(P.x, P.z, x, z, 0.6)) return { x, z }; }
+    return { x: P.x, z: P.z };
+  }
+  /** 心魔如影随形：离得太远、被地形隔开过久，就化墨闪到近前。硬直中不闪，免得赖掉引雷的破绽。 */
+  private haunt(dt: number): void {
+    const s = this.sim, P = s.player, d = this.demon; if (!d || d.dead || P.dead || d.action || d.dash || d.statuses.some((q) => q.def.cc)) return;
+    const far = hyp(d.x - P.x, d.z - P.z), cut = !s.map.grid.clear(d.x, d.z, P.x, P.z, 0.3); this.idle = far > 9 || (cut && far > 2.5) ? this.idle + dt : 0; if (this.idle < 1.6) return;
+    this.idle = 0; const q = this.beside(4.5); s.bus.emit('fx', { id: 'trib_heart', x: d.x, z: d.z, y: 0, dir: 0, scale: 1.4, actor: 0 }); d.teleport(q.x, q.z); s.bus.emit('fx', { id: 'trib_heart', x: q.x, z: q.z, y: 0, dir: 0, scale: 2, actor: 0 });
   }
   /** 一轮落雷。阵式随时间加码，但永远留得出一条路。 */
   private bolts(): void {
@@ -56,15 +71,15 @@ export class Trial {
         if (a.dead || a.kind === 'npc' || hyp(a.x - x, a.z - z) > r + a.radius * 0.5 || a.invuln > 0) continue; const me = a === s.player, dem = a === this.demon; if (a.good && !me) continue;
         const v = me ? a.maxLife * BOLT.hero * (1 - Math.min(0.5, a.stats.get('resAll') * 0.5)) * Math.max(0.4, 1 - a.stats.get('damageReduction') * 0.6) : dem ? a.maxLife * BOLT.demon : a.maxLife;
         damage(s, this.sky, a, v, { skill: 'trial_bolt', crit: dem, element: 'lightning', weight: 'heavy', dir: dirOf(a.x - x, a.z - z), x: a.x, z: a.z, dot: false, blocked: false, combo: 0, byPlayer: false, depth: 3 }, 2);
-        if (dem && !a.dead) { s.cancelAction(a, true); s.addStatus(this.sky, a, 'stun', BOLT.stun); s.count('demon_bolt'); s.bus.emit('notice', { text: '引雷！心魔露出破绽', tone: 'good' }); } else if (me) push(a, a.x - x || 0.1, a.z - z, 1.2);
+        if (dem && !a.dead) { if (this.t - this.broke < BOLT.gap) continue; this.broke = this.t; s.cancelAction(a, true); s.addStatus(this.sky, a, 'stun', BOLT.stun); s.count('demon_bolt'); s.bus.emit('notice', { text: '引雷！心魔露出破绽', tone: 'good' }); } else if (me) push(a, a.x - x || 0.1, a.z - z, 1.2);
       }
     });
   }
   private summon(): void {
-    const s = this.sim, P = s.player, cls = s.hero.cls; this.spawned = true; const q = s.map.grid.nearest(this.x + (this.x - P.x) * 0.6 + 0.1, this.z + (this.z - P.z) * 0.6 - 5, 0.6, 8) ?? { x: this.x, z: this.z };
+    const s = this.sim, P = s.player, cls = s.hero.cls; this.spawned = true; const q = this.beside(5.5);
     const d = (this.demon = s.spawnMonster('heart_' + cls, q.x, q.z, { level: s.hero.level, tier: 'trash' })); (d as { def: MonsterDef }).def = { ...need(DB.monsters, 'heart_' + cls), skills: mirror(s) }; d.ai = newAI(s, d); d.noLoot = true; d.name = '心魔·' + s.hero.name; d.form = 'heart:' + cls;
     // 气血按主角的实际输出给：同境界穿戴下，不引雷约 45 秒，引雷更快
-    const ps = P.stats, dps = ps.get('weaponDamage') * (1 + ps.get('main') * 0.002) * (1 + ps.get('damage')) * (1 + Math.min(1, ps.get('critChance')) * ps.get('critDamage')) * ps.get('attackSpeed') * 2.4; d.stats.setBase('maxLife', Math.max(d.stats.get('maxLife'), dps * 130)); d.life = d.maxLife;
+    const ps = P.stats, dps = ps.get('weaponDamage') * (1 + ps.get('main') * 0.002) * (1 + ps.get('damage')) * (1 + Math.min(1, ps.get('critChance')) * ps.get('critDamage')) * ps.get('attackSpeed') * 2.4; d.stats.setBase('maxLife', Math.max(d.stats.get('maxLife'), dps * 130)); d.life = d.maxLife; d.stats.setBase('ccReduction', HARD);
     s.wake(d); s.bus.emit('fx', { id: 'trib_heart', x: q.x, z: q.z, y: 0, dir: 0, scale: 3, actor: 0 }); this.say('heart_' + cls, 'intro'); this.taunt = 12; this.next = Math.max(this.next, 2.5);
   }
   /** 主角受到致命伤：败而不死。 */

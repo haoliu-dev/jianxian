@@ -3,7 +3,7 @@ import { defineContent, type MonsterDef, type RealmDef } from '../types';
 const R = (id: number, name: string, desc: string, color: number, intensity: number, bolts: number, power: RealmDef['power']): RealmDef => ({ id, name, level: id * 10, desc, power, aura: { color, intensity }, trial: { duration: 90, bolts, demonLevel: id * 10 } });
 /** 心魔：外形与招式在渡劫时取自主角本人（src/sim/trial.ts），这里只有底子。 */
 const heart = (cls: string, name: string, brain: string, prefer: number): MonsterDef => ({
-  id: 'heart_' + cls, name, model: 'hero_' + cls, act: 0, role: 'boss', surface: 'flesh', life: 7, damage: 1, xp: 0, speed: 5.4, radius: 0.42, height: 1.8, mass: 2.6, poise: 90, tint: 0x3a2a4a, dropMult: 0, corpse: false, deathStyle: 'ash',
+  id: 'heart_' + cls, name, model: 'hero_' + cls, act: 0, role: 'boss', surface: 'flesh', life: 7, damage: 1, xp: 0, speed: 5.4, radius: 0.42, height: 1.8, mass: 6, poise: 360, tint: 0x3a2a4a, dropMult: 0, corpse: false, deathStyle: 'ash',
   ai: { brain, aggro: 60, prefer, flee: prefer > 4 ? 3.5 : 0, strafe: 0.6 }, lore: '它会你会的一切，只是不肯停。', skills: [],
 });
 
