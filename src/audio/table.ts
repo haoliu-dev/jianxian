@@ -34,6 +34,7 @@ export const SKILLS: Record<string, SkillSfx> = {
   sw_array: { cast: 'sword_wave_cast', release: 'sword_array_place' },
   sw_focus: { cast: 'sword_charge', release: 'sword_burst' },
   sw_heaven: { cast: 'sword_ult_rise' },
+  mo_drag: { cast: 'dragon_grab' },
 };
 /** 按职业前缀 + 关键词推断（GDD 技能名的英文/拼音写法）。 */
 export const SKILL_RULES: readonly (readonly [RegExp, SkillSfx])[] = [
@@ -71,6 +72,7 @@ export function skillSfx(id: string): SkillSfx | null {
 // ───────── 视觉 id（projectile / zone / fx）→ 声音 ─────────
 /** 投射物发射。玩家技能的发射声已由 release 负责，因此飞剑/符火这里为 null。 */
 export const PROJECTILE_SPAWN: Rules = [
+  [/^(ice_spike|fire_rain|fire_meteor|star_sword|mountain_seal|palm_surge|paper_coin)/, null],     // 三派技能：发射声由 cast/release 负责
   [/(flying|rain|planted|giant)_?sword|sword_wave|whirl|firebolt|lihuo|talisman/, null],
   [/foxfire|ghostfire|wisp|soul|skull/, 'mob_ghostfire'],
   [/arrow|bolt_wood|needle|dart|spine|thorn/, 'mob_arrow'],
@@ -82,6 +84,7 @@ export const PROJECTILE_SPAWN: Rules = [
   [/rock|stone|boulder|spear|halberd|blade|axe/, 'mob_spear'],
 ];
 export const PROJECTILE_HIT: Rules = [
+  [/^fire_talisman/, 'fire_hit'],
   [/rain_sword|planted_sword/, 'sword_rain_hit'], [/giant_sword/, 'sword_ult_impact'], [/sword|blade/, 'sword_fly_hit'],
   [/meteor|firerain/, 'meteor_hit'], [/seal|mount/, 'seal_impact'],
   [/foxfire|ghostfire|wisp|soul/, 'mob_ghostfire_hit'], [/fire|flame|ember|lihuo/, 'fire_hit'],
@@ -95,11 +98,16 @@ export const ZONE_SPAWN: Rules = [
   [/void|vortex|pull|black/, 'affix_vortex'], [/shrine|holy|gold/, 'shrine'],
 ];
 export const ZONE_TICK: Rules = [
+  [/^bolt_scar/, 'elem_lightning'],
   [/sword_wheel/, 'sword_wheel_tick'], [/sword_array/, 'sword_array_tick'], [/thunder|storm|pool_lightning/, 'storm_strike'],
   [/rain|meteor/, 'meteor_hit'], [/ember|fire|flame|burn/, 'elem_fire'], [/poison|venom|toxic|miasma/, null], [/ice|frost|snow/, 'elem_cold'],
 ];
 /** 'fx' cue：多数是纯视觉，只有命中这些规则的才出声。 */
 export const FX: Rules = [
+  // 三派技能：主声已由 cast/release 发出，这里只给二次爆发补声，避免被下面的怪物规则误配
+  [/^(frost_(seal|ring)|seal_mark|thunder_cast|bolt_strike(_pull)?$|fist_slam|quake_(line|gather|blood)|lion_roar)/, null],
+  [/^quake_after/, 'fissure'], [/^bell_toll|^gold_nova/, 'hit_massive'], [/^bolt_strike|^thunder_net/, 'bolt'], [/^thunder_strike|^heaven_bolt/, 'storm_strike'],
+  [/^paper_burst/, 'doll_poof'], [/^inferno/, 'meteor_hit'], [/^burn_spread/, 'elem_fire'],
   [/^(dash|dodge|afterimage)$/, null],
   [/^leap/, 'mob_swing_heavy'], [/charge_full/, 'sword_intent'], [/transform_/, 'giant_on'], [/cheat_death/, 'realm_ready'], [/summon_end/, 'doll_poof'],
   [/blink_out/, 'blink'], [/blink_in/, null], [/rain_sword|sword_rain/, 'sword_rain_hit'], [/giant_sword|heaven_(land|impact|slam)|sword_fall/, 'sword_ult_impact'],

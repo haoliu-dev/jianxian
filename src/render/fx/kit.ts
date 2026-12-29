@@ -11,7 +11,7 @@ export function bolt(f: Fx, a: P3, b: P3, jag: number, size: number, life: numbe
   for (let i = 1; i <= k; i++) {
     const u = i / k, w = i === k ? 0 : jag, r = (): number => (Math.random() - 0.5) * 2 * w; const q: P3 = [a[0] + (b[0] - a[0]) * u + r(), a[1] + (b[1] - a[1]) * u + r() * 0.5, a[2] + (b[2] - a[2]) * u + r()];
     const d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), n = Math.max(1, Math.ceil(d / (size * 0.75)));
-    for (let j = 0; j < n; j++) { const v = j / n, x = p[0] + (q[0] - p[0]) * v, y = p[1] + (q[1] - p[1]) * v, z = p[2] + (q[2] - p[2]) * v; f.emit({ tex: 'glow', x, y, z, size: [size, size * 1.2], life: [life * 0.7, life], color: core, bright: 4 }); if (j % 3 === 0) f.emit({ tex: 'glow', x, y, z, size: [size * 3, size * 3.6], life: [life * 0.6, life], color: halo, bright: 0.7 }); }
+    for (let j = 0; j < n; j++) { const v = j / n, x = p[0] + (q[0] - p[0]) * v, y = p[1] + (q[1] - p[1]) * v, z = p[2] + (q[2] - p[2]) * v; f.emit({ tex: 'glow', x, y, z, size: [size, size * 1.2], life: [life * 0.7, life], color: core, bright: 4 }); if (j % 3 === 0) f.emit({ tex: 'glow', x, y, z, size: [size * 2.3, size * 2.9], life: [life * 0.6, life], color: halo, bright: 0.7, alpha: 0.6 }); }
     p = q;
   }
 }

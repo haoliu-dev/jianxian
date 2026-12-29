@@ -37,7 +37,6 @@ export default defineContent({
         { id: 'sw_flying_a', name: '三才', desc: '改为扇形掷出 3 柄飞剑，每柄造成 55% 伤害。', unlock: 9, apply: (s) => { for (const g of s.stages) for (const e of g.timeline[0]!.do) if (e.kind === 'projectile') { e.count = 3; e.spread = 24; e.damage!.coef = 0.55; } } },
         { id: 'sw_flying_b', name: '回锋', desc: '飞剑贯穿所有敌人，飞到尽头后折返，回程再次造成伤害。', unlock: 13, apply: (s) => { for (const g of s.stages) for (const e of g.timeline[0]!.do) if (e.kind === 'projectile') { e.returns = true; e.pierce = -1; e.range = 10; e.damage!.coef *= 0.8; } } },
         { id: 'sw_flying_c', name: '悬针', desc: '飞剑钉在敌人身上，第 5 柄命中时齐爆，对 1.8 米内造成 450% 伤害。', unlock: 18, apply: (s) => { for (const e of effs(s, 'projectile')) if (e.visual === 'flying_sword') { e.pierce = 0; (e.onHit ??= []).push({ kind: 'call', fn: 'sw_needle', args: { n: 5, coef: 0.9, r: 1.8 } }); } note(s, '飞剑钉住目标，满 5 柄齐爆，造成 450% 伤害。'); } },
-        { id: 'sw_flying_d', name: '同心', desc: '命中获得的剑意提高 60%；连续命中同一目标，伤害逐次提高 8%，至多 5 次。', unlock: 25, apply: (s) => { s.gain = Math.round((s.gain ?? 0) * 1.6 * 10) / 10; for (const e of effs(s, 'projectile')) if (e.damage) { (e.damage.bonusVs ??= []).push({ status: 'sw_heart', mult: 1.08, perStack: 0.08 }); (e.damage.statuses ??= []).push({ id: 'sw_heart' }); } } },
       ],
     },
     {
@@ -70,7 +69,6 @@ export default defineContent({
         { id: 'sw_dash_a', name: '残影', desc: '起点留下残影，0.5 秒后自爆，对 3 米内敌人造成 180% 伤害。', unlock: 7, apply: (s) => { s.stages[0]!.timeline[0]!.do.unshift({ kind: 'zone', visual: 'afterimage', anchor: 'self', shape: { kind: 'circle', r: 3 }, duration: 0.5, interval: 0, onEnd: [{ kind: 'fx', id: 'ink_burst', anchor: 'origin', scale: 3 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 3 }, damage: { coef: 1.8, element: 'physical', weight: 'heavy', knock: 1.5 } }] }); } },
         { id: 'sw_dash_b', name: '踏血', desc: '突进每命中一名敌人回复 6 点剑意，并使本技能冷却缩短 0.6 秒。', unlock: 11, apply: (s) => { const d = find(s, 'dash') as Extract<import('../../types').Effect, { kind: 'dash' }>; d.onHit = [{ kind: 'resource', amount: 6 }, { kind: 'cooldown', skill: 'sw_dash', reduce: 0.6 }]; } },
         { id: 'sw_dash_c', name: '折返', desc: '2 秒内可再次施放斩回原处，同样伤敌，不耗充能。', unlock: 18, apply: (s) => { const g = s.stages[0]!; s.recast = { window: 2, home: true, action: { ...g, timeline: g.timeline.map((t) => ({ at: t.at, do: t.do.map((e) => (e.kind === 'dash' ? { ...e, distance: 14, toAim: true } : e)) })) } }; } },
-        { id: 'sw_dash_d', name: '无痕', desc: '穿过敌人后 2 秒内暴击率提高 15%。', unlock: 23, apply: (s) => { for (const d of effs(s, 'dash')) (d.onHit ??= []).push({ kind: 'status', to: 'self', id: 'sw_trace' }); } },
       ],
     },
     {
