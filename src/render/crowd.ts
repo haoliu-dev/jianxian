@@ -21,8 +21,8 @@ export const GLSL_RIM_UNIFORMS = /* glsl */ `uniform vec4 vFx; uniform vec4 vTin
 export const DISSOLVE = /* glsl */ `float dn = nz(vLocal.xy * .55 + vLocal.zy * .4 + vFx.w); if (vFx.y > 0. && dn < vFx.y * 1.05) discard;`;
 export const FX_FRAG = /* glsl */ `
 { float edge = vFx.y > 0. ? 1. - smoothstep(0., .1, dn - vFx.y * 1.05) : 0.; vec3 vd = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normal, vd), 0., 1.), 2.6); float up = clamp(normal.y * .6 + .55, 0., 1.);
- totalEmissiveRadiance += uRim * fr * up * vFx.z; totalEmissiveRadiance += vTint.rgb * vTint.a * (.12 + fr * 1.5); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (vTint.rgb * 1.6 + .25), min(vTint.a, .75));
- totalEmissiveRadiance += vec3(1.0, .93, .82) * vFx.x * (.55 + fr * 1.6); totalEmissiveRadiance += vec3(1.6, .5, .12) * edge * 2.2; }`;
+ totalEmissiveRadiance += uRim * fr * up * vFx.z; totalEmissiveRadiance += vTint.rgb * vTint.a * (.05 + fr * 2.4); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (vTint.rgb * 1.6 + .25), min(vTint.a, .6) * .55);
+ totalEmissiveRadiance += vec3(1.0, .93, .82) * vFx.x * (.22 + fr * 1.9); totalEmissiveRadiance += vec3(1.6, .5, .12) * edge * 2.2; }`;
 
 export class Crowd {
   readonly clips = new Map<string, BakedClip>(); readonly group = new THREE.Group(); private prims: Prim[] = []; private boneTex!: THREE.DataTexture;

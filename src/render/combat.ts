@@ -8,7 +8,7 @@ import { WEIGHT } from '../data/curves';
 
 const EL: Record<Element, number> = { physical: 0xdff0ff, fire: 0xff8a30, lightning: 0x9fbcff, cold: 0x9fe0ff, poison: 0xa8e050, holy: 0xffe08a };
 const NUM: Record<Element, number> = { physical: 0xf4efe4, fire: 0xff9a4a, lightning: 0xa8c4ff, cold: 0x9fe4ff, poison: 0xb0e060, holy: 0xffe49a };
-const SIZE: Record<HitWeight, number> = { light: 0.021, medium: 0.026, heavy: 0.033, massive: 0.041 };
+const SIZE: Record<HitWeight, number> = { light: 0.026, medium: 0.032, heavy: 0.04, massive: 0.05 };
 /** 事件 → 打击表现：火花、碎屑、血迹、死亡、飘字、震屏、灯光。纯订阅，不回写 sim。 */
 export function bindCombat(bus: EventBus, fx: Fx, cam: CameraRig, num: Numbers, sim: () => Sim, hurt: (k: number) => void): void {
   const top = (id: number, d = 1.7): number => (sim().byId.get(id)?.height ?? d); let budget = 0, frame = -1;
@@ -17,7 +17,7 @@ export function bindCombat(bus: EventBus, fx: Fx, cam: CameraRig, num: Numbers, 
     if (e.dot || e.weight === 'light' && !e.crit) num.tick(e.target, e.x, g + H + 0.25, e.z, e.amount, NUM[e.element]); else num.add(e.x, g + H + 0.2, e.z, Numbers.fmt(e.amount), e.crit ? 0xffc23a : NUM[e.element], SIZE[e.weight] * (e.crit ? 1.35 : 1), { crit: e.crit, dir: e.dir });
     if (e.dot) return; if (e.byPlayer) { if (e.combo === 0 && e.weight !== 'light') cam.shake(WEIGHT[e.weight].shake * (e.crit ? 1.5 : 1), e.dir); } if (budget-- <= 0) return;
     const big = e.weight === 'heavy' || e.weight === 'massive', c = EL[e.element], k = (big ? 1.5 : e.weight === 'light' ? 0.5 : 1) * (e.crit ? 1.4 : 1); const bx = e.x - Math.sin(e.dir) * 0.25, bz = e.z - Math.cos(e.dir) * 0.25;
-    fx.emit({ tex: 'flare', n: 1, x: bx, y, z: bz, size: [0.55 * k, 0.75 * k], life: [0.07, 0.11], color: c, bright: 4.5, fadeIn: 0 }); fx.emit({ tex: 'spark', n: Math.round(5 * k), x: bx, y, z: bz, dir: e.dir, cone: 1.7, speed: [5, 13], up: [-1, 5], gravity: 14, drag: 2, size: [0.022, 0.05], life: [0.12, 0.34], color: c, color2: 0xffffff, bright: 5, stretch: 0.045 }); spray(fx, e.surface, e.x, y, e.z, e.dir, k); if (big || e.crit) fx.light(e.x, y + 0.3, e.z, c, 22 * k, 5, 0.13); if (e.surface === 'flesh' && Math.random() < 0.35 * k) fx.decal('blood2', e.x + Math.sin(e.dir) * 0.8, e.z + Math.cos(e.dir) * 0.8, 0.4 + Math.random() * 0.4, 0x2a0503, 0.8, 16, e.dir - 1.57);
+    fx.emit({ tex: 'flare', n: 1, x: bx, y, z: bz, size: [0.42 * k, 0.6 * k], life: [0.06, 0.1], color: c, bright: 2.4, fadeIn: 0 }); fx.emit({ tex: 'spark', n: Math.round(5 * k), x: bx, y, z: bz, dir: e.dir, cone: 1.7, speed: [5, 13], up: [-1, 5], gravity: 14, drag: 2, size: [0.022, 0.05], life: [0.12, 0.34], color: c, color2: 0xffffff, bright: 5, stretch: 0.045 }); spray(fx, e.surface, e.x, y, e.z, e.dir, k); if (big || e.crit) fx.light(e.x, y + 0.3, e.z, c, 22 * k, 5, 0.13); if (e.surface === 'flesh' && Math.random() < 0.35 * k) fx.decal('blood2', e.x + Math.sin(e.dir) * 0.8, e.z + Math.cos(e.dir) * 0.8, 0.4 + Math.random() * 0.4, 0x2a0503, 0.8, 16, e.dir - 1.57);
   });
   bus.on('miss', (e) => { const a = sim().byId.get(e.target); if (a) num.add(e.x, fx.groundY(e.x, e.z) + a.height + 0.3, e.z, e.reason === 'immune' ? '免疫' : '闪避', 0xc8c4b8, 0.022); });
   bus.on('heal', (e) => { if (e.source === 'potion' || e.source === 'orb') { num.add(e.x, fx.groundY(e.x, e.z) + 2.1, e.z, '+' + Numbers.fmt(e.amount), 0x7ee08a, 0.026); fx.play({ id: 'heal', x: e.x, z: e.z, y: 0, dir: 0, scale: 1, actor: e.target }); } });

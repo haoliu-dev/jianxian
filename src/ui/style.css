@@ -1,4 +1,4 @@
-:root{--gold:#c9a35a;--gold2:#e8cf94;--red:#c8321e;--jade:#5fb8a0;--u:calc(min(100vw/1600,100vh/900)*1px);--song:"Songti SC","STSong","Noto Serif SC","SimSun",serif;--brush:"Xingkai SC","STXingkai","Kaiti SC","STKaiti","KaiTi",var(--song)}
+:root{--gold:#c9a35a;--gold2:#e8cf94;--red:#c8321e;--jade:#5fb8a0;--u:min(100vw/1600,100vh/900);--song:"Songti SC","STSong","Noto Serif SC","SimSun",serif;--brush:"Xingkai SC","STXingkai","Kaiti SC","STKaiti","KaiTi",var(--song)}
 @property --k{syntax:"<number>";inherits:true;initial-value:0}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden;background:#06080a;color:#d8cfba;font-family:var(--song);user-select:none;-webkit-user-select:none}
