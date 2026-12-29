@@ -12,7 +12,7 @@ export default defineContent({
       { kind: 'interact', target: 'drain_mouth', area: 'xuezhu_sea', count: 1, at: 'end', label: '干涸的河口', text: '下到地底的河道里去' },
     ] },
     { id: 'm2_2', name: '四十一号', kind: 'main', act: 2, requires: ['m2_1'], auto: true, next: 'm2_3', desc: '沉水城泡了三十年，城里还有灯。莲花开得很好。', rewards: { ...pay(29, 0.5, 35), item: 'rare' }, steps: [
-      { kind: 'puzzle', target: 'sluice', area: 'chenshui_city', at: 'landmark', label: '水闸', order: ['下闸', '中闸', '上闸'], hint: 'cs_1', text: '依次开三道水闸', fail: { text: '水自头顶来。鱼也自头顶来。', spawn: 'koi_spirit:5' } },
+      { kind: 'interact', target: 'water_bell', area: 'chenshui_city', count: 3, at: 'path', label: '镇水钟', prop: 'sunk_bell', text: '敲响三口镇水钟，把水里的东西震上来' },
       { kind: 'collect', target: 'boat_tag', area: 'chenshui_city', count: 8, label: '船牌', drop: { from: 'koi_spirit', chance: 0.4 }, text: '锦鲤吞了船牌。掏出来', onDone: { dialogue: 'q22_tag' } },
       { kind: 'escort', target: 'river_lamp', area: 'chenshui_city', at: 'end', label: '河灯', text: '护着河灯漂到城心', waves: { spawn: 'moth_spirit:7,crab_general:1', every: 16 }, onStart: { dialogue: 'q22_lamp' }, onDone: { dialogue: 'q22_lamp_end' }, fail: { text: '灯灭了。上游又漂下来一盏，是同一只手点的。' } },
       { kind: 'kill', target: 'snake_archer', area: 'chenshui_city', count: 1, tier: 'miniboss', name: '城守夫人·柳氏', voice: 'mb_liu', at: 'end', text: '城守府还在宴客。去一趟' },

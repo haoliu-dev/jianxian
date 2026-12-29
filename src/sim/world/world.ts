@@ -153,7 +153,10 @@ export class World extends BasicWorld {
   // ═════ Sim 钩子 ═════
   onKill(a: Actor): void { this.rf.kill(a); this.q.kill(a); this.ev.kill(a); if (a.id === this.bossId && a.id) { this.rewardChest('boss', a.x, a.z); const s = this.sim, k = s.map.marker('boss')!, g = s.map.grid.nearest(k.x + 4, k.z + 2, 1, 6) ?? k; this.homeGate(g.x, g.z); } }
   /** 下一步在镇上：就地开门，免走回头路。 */
-  homeGate(x: number, z: number): void { const s = this.sim, k = s.map.def.kind; if (k === 'town' || k === 'rift' || s.objects.some((o) => o.data === 'town' && !o.used)) return; addObject(s, { kind: 'exit', def: 'portal', x, z, radius: 1, label: '回 栖霞镇', data: 'town' }); s.bus.emit('sfx', { id: 'quest_touch', x, z }); }
+  homeGate(x: number, z: number): void { const s = this.sim, k = s.map.def.kind; if (k === 'town' || k === 'rift' || s.objects.some((o) => o.data === 'town' && !o.used)) return;
+    // 别和宝箱叠在一处
+    for (let i = 0; i < 12 && s.objects.some((o) => o.kind !== 'breakable' && hyp(o.x - x, o.z - z) < 3); i++) { const q = s.map.grid.nearest(x + Math.sin(i * 2.4) * (2 + i * 0.5), z + Math.cos(i * 2.4) * (2 + i * 0.5), 0.9, 3); if (q) { x = q.x; z = q.z; } }
+    addObject(s, { kind: 'exit', def: 'portal', x, z, radius: 1, label: '回 栖霞镇', data: 'town' }); s.bus.emit('sfx', { id: 'quest_touch', x, z }); }
   onHeroDeath(): void { this.chan = null; this.q.heroDied(); this.ev.heroDied(); }
   questDone(q: QuestDef): void {
     const s = this.sim, cine = q.id === 'm1_3' ? 'interlude_1' : q.id === 'm2_3' ? 'interlude_2' : q.id === 'm3_3' ? 'ending_' + (['fire', 'names', 'crown'].find((k) => s.hero.seen['flag:ending_' + k]) ?? 'fire') : null; if (cine) { s.hero.seen['cine:' + cine] = true; s.bus.emit('cinematic', { id: cine, phase: 'start' }); } if (s.map.def.kind === 'town') for (const k of s.map.markersOf('npc')) if (k.data && this.present(k.data) && !s.objects.some((o) => o.kind === 'npc' && o.def === k.data)) this.addNpc(k.data, k.x, k.z, k.dir);

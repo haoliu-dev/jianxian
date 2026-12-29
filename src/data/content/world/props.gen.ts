@@ -72,7 +72,7 @@ export default defineContent({
     { id: 'hive_pier_low', model: 'hive_pier_low', fallback: 'crate', radius: 0, colliders: [[0, 0, 0.5, 0.5]] }, // 近侧矮墙接点
     { id: 'hive_pool', model: 'hive_pool', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.6, z: 0, color: 0x8dff7a, intensity: 11, radius: 5, flicker: 0.22 }] }, // 毒潭 R1.7(地面危险区，逼走位)
     { id: 'hive_shrooms', model: 'hive_shrooms', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.7, z: 0.2, color: 0xc77dff, intensity: 5, radius: 3.5, flicker: 0.22 }] }, // 小菌簇(铺路边，可实例化)
-    { id: 'hive_wall', model: 'hive_wall', fallback: 'lantern', radius: 0, colliders: [[0, 0, 2, 0.5]], tall: true, lights: [{ x: 0, y: 1.6, z: 1.1, color: 0x8dff7a, intensity: 5, radius: 4, flicker: 0.22 }] }, // 巢壁 4m 模块，双面可看，正面 +Z；与 dun 套件同网格
+    { id: 'hive_wall', model: 'hive_wall', fallback: 'lantern', radius: 0, colliders: [[0, 0, 2, 0.5]], tall: true }, // 巢壁 4m 模块，双面可看，正面 +Z；与 dun 套件同网格
     { id: 'hive_wall_low', model: 'hive_wall_low', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.42]] }, // 巢壁·近侧矮段(屏幕下方)
     { id: 'sunk_bell', model: 'sunk_bell', fallback: 'lantern', radius: 0, colliders: [[0, 0, 1.75, 1]], tall: true, lights: [{ x: 0, y: 1.5, z: 1.4, color: 0x7ff0e0, intensity: 9, radius: 5, flicker: 0.22 }] }, // 镇水铜钟(可敲：震慑/开水道)，正面与撞木 +Z
     { id: 'sunk_bridge', model: 'sunk_bridge', fallback: 'crate', radius: 0, colliders: [[0,-1.45,2,0.14],[0,1.47,2,0.12]], walk: 0.3 }, // 石桥 4m 模块(沿 X 首尾相接)，净宽 2.8，面高 .30；远侧 -Z 有栏，近侧矮缘
@@ -80,7 +80,7 @@ export default defineContent({
     { id: 'sunk_dais', model: 'sunk_dais', fallback: 'crate', radius: 0, walk: 0.3, lights: [{ x: 0, y: 0.9, z: 0, color: 0x7ff0e0, intensity: 12, radius: 6, flicker: 0.22 }] }, // 发光莲台 R2，台面 .30，与石桥同高(桥与桥的转折落脚点/机关/复苏)
     { id: 'sunk_gate', model: 'sunk_gate', fallback: 'lantern', radius: 0, colliders: [[-2.1,0,0.46,0.5],[2.1,0,0.46,0.5]], tall: true, lights: [{ x: 0, y: 2, z: 0.7, color: 0xffb060, intensity: 10, radius: 6, flicker: 0.22 }] }, // 幽都石坊(区域入口)，净宽 3.6，匾朝 +Z
     { id: 'sunk_lamp', model: 'sunk_lamp', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.5, z: 0.2, color: 0xffa050, intensity: 8, radius: 4, flicker: 0.22 }] }, // 莲灯浮·三盏(y=水面，宜随波轻晃)
-    { id: 'sunk_lotus', model: 'sunk_lotus', fallback: 'crate', radius: 0, lights: [{ x: 0.2, y: 0.9, z: 0.2, color: 0xffb8e0, intensity: 6, radius: 4, flicker: 0.22 }] }, // 夜莲(发光)，y=水面
+    { id: 'sunk_lotus', model: 'sunk_lotus', fallback: 'crate', radius: 0 }, // 夜莲(发光)，y=水面
     { id: 'sunk_moonwall', model: 'sunk_moonwall', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.26]], tall: true }, // 月窗墙 4m 模块(沿 X)，隔断视线与路线
     { id: 'sunk_tower', model: 'sunk_tower', fallback: 'lantern', radius: 0, colliders: [[0, 0, 3.5, 2.6]], tall: true, lights: [{ x: 0, y: 1.2, z: 3.2, color: 0xffb060, intensity: 14, radius: 7, flicker: 0.22 }, { x: 0, y: 3.2, z: 2.6, color: 0xffb060, intensity: 6, radius: 5, flicker: 0.22 }] }, // 半淹楼阁(地标/阻挡)，水面约 y=0，正面 +Z
     { id: 'town_apothecary', model: 'town_apothecary', fallback: 'lantern', radius: 0, colliders: [[0, 0, 3.1, 2.2]], tall: true, lights: [{ x: 0.6, y: 2, z: 2.6, color: 0xffa455, intensity: 18, radius: 7, flicker: 0.22 }] }, // 药铺(白芷)，药柜在左开间，NPC 站 (-1.8,0,2.9)

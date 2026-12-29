@@ -47,7 +47,7 @@ export class Quests {
   /** at → 具体坐标。同一地标的多个物体排成弧，朝向主路。 */
   spotsFor(at: QuestStep['at'], n: number, salt: string, track = false): Pt[] {
     const m = this.sim.map, g = m.grid, rng = new Rng(`${m.def.id}:${m.seed}:${salt}`), out: Pt[] = []; const near = (x: number, z: number, r = 0.9): Pt => g.nearest(x, z, r, 14) ?? { x, z };
-    if (at === 'path' || at === undefined && n > 3) { const sp = m.spine, [lo, hi] = track ? [0.06, 0.46] : [0.14, 0.86]; for (let i = 0; i < n; i++) { const p = sp[Math.floor(sp.length * (lo + ((hi - lo) * (i + 0.5)) / n))]!; const a = rng.range(0, 6.28); out.push(near(p.x + dx(a) * p.w * 0.4, p.z + dz(a) * p.w * 0.4)); } return out; }
+    if (at === 'path' || at === undefined && n > 3) { const sp = m.spine, [lo, hi] = track ? [0.06, 0.46] : [0.14, 0.86]; const near = (x: number, z: number): Pt => g.nearest(x, z, 1.9, 9) ?? g.nearest(x, z, 0.9, 14) ?? { x, z }; for (let i = 0; i < n; i++) { const p = sp[Math.floor(sp.length * (lo + ((hi - lo) * (i + 0.5)) / n))]!; const a = rng.range(0, 6.28); out.push(near(p.x + dx(a) * p.w * 0.4, p.z + dz(a) * p.w * 0.4)); } return out; }
     let marks = at === 'branch' ? rng.shuffle([...m.markersOf('branch')]) : at === 'start' ? m.markersOf('start') : at === 'end' ? m.markersOf('end') : m.markersOf('landmark'); if (at === 'branch' && n < marks.length) marks = marks.slice(0, n);
     if (!marks.length) { const p = m.spine[Math.floor(m.spine.length * (at === 'end' ? 0.94 : at === 'start' ? 0.06 : 0.55))]!; marks = [{ id: '', kind: 'landmark', x: p.x, z: p.z, dir: 0 }]; }
     // 地标取主路中段那一个，多出来的物体围着它
@@ -64,15 +64,19 @@ export class Quests {
       case 'puzzle': { S.progress = 0; const names = st.order!, l = spot(names.length); const rng = new Rng(s.map.seed + q.id); let mix = names; for (let i = 0; i < 9 && mix.every((x, k) => x === names[k]); i++) mix = rng.shuffle([...names]); l.forEach((p, i) => this.object(r, p, `${st.label ?? ''}·${mix[i]}`, mix[i])); break; }
       case 'talk': case 'choice': { if (!s.actors.some((a) => a.kind === 'npc' && a.defId === st.target && !a.dead)) { const p = spot(1)[0]!; this.w.addNpc(st.target, p.x, p.z, 0); } break; }
       case 'kill': if (st.tier && st.target !== 'any') this.named(r, spot(1)[0]!, st.tier); break;
-      case 'chase': r.home = spot(1)[0]!; this.runner(r); break;
+      case 'chase': r.home = spot(1)[0]!; this.runner(r); this.ambush(r.home); break;
       case 'boss': { this.w.spawnBoss();
-        // 去见 Boss 的路上别空着：每隔二十来步伏一队守墓的
-        const b = s.map.marker('boss'), P = s.player, path = b && s.map.grid.findPath(P.x, P.z, b.x, b.z, 0.5, 80000); if (!path) break; let run = 0, px = P.x, pz = P.z; for (const k of path) { run += hyp(k.x - px, k.z - pz); px = k.x; pz = k.z; if (run < 24 || hyp(b.x - k.x, b.z - k.z) < 24) continue; run = 0; spawnWave(s, 'any:7', k.x, k.z, { r0: 0.5, r1: 4, idle: true }); }
+        const b = s.map.marker('boss'); if (b) this.ambush(b);
         break; }
-      case 'defend': { r.home = spot(1)[0]!; const o = this.object(r, r.home, st.label ?? st.text); o.radius = 1; break; }
-      case 'escort': this.escortee(r); break;
+      case 'defend': { r.home = spot(1)[0]!; const o = this.object(r, r.home, st.label ?? st.text); o.radius = 1; this.ambush(r.home); break; }
+      case 'escort': this.escortee(r); if (r.unit) this.ambush(r.unit); break;
       default: break;
     }
+  }
+  /** 去下一处的路上别空着：每隔二十来步，没怪的地方伏一队。 */
+  private ambush(b: Pt): void {
+    const s = this.sim, P = s.player, path = s.map.grid.findPath(P.x, P.z, b.x, b.z, 0.5, 80000); if (!path) return; let run = 0, px = P.x, pz = P.z;
+    for (const k of path) { const L = hyp(k.x - px, k.z - pz), n = Math.max(1, Math.ceil(L / 4)); for (let i = 1; i <= n; i++) { const x = px + ((k.x - px) * i) / n, z = pz + ((k.z - pz) * i) / n; run += L / n; if (run < 24 || hyp(b.x - x, b.z - z) < 24) continue; if (s.enemiesIn(P, x, z, 13).length > 2) { run = 6; continue; } run = 0; spawnWave(s, 'any:7', x, z, { r0: 0.5, r1: 4, idle: true }); } px = k.x; pz = k.z; }
   }
   private alongSpine(p: Pt): number { let b = 0, bd = 1e9; this.sim.map.spine.forEach((q, i) => { const d = hyp(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; b = i; } }); return b; }
   private named(r: Run, p: Pt, tier: 'gold' | 'miniboss'): void {
@@ -111,7 +115,7 @@ export class Quests {
   /** 主角触碰任务物体。返回 true 表示已处理。 */
   use(o: WorldObject): boolean {
     if (!o.data.startsWith('q:')) return false; const [, id = '', key = ''] = o.data.split(':'); const r = this.runs.get(id); if (!r) return true; const s = this.sim, st = r.step, S = this.state(id)!; if (key === 'follow') return true;
-    if (st.kind === 'interact') { o.used = true; if (st.time && !r.on) { r.on = true; r.t = 0; } s.bus.emit('sfx', { id: 'quest_touch', x: o.x, z: o.z }); this.progress(r.quest); }
+    if (st.kind === 'interact') { o.used = true; if (st.time && !r.on) { r.on = true; r.t = 0; } s.bus.emit('sfx', { id: 'quest_touch', x: o.x, z: o.z }); this.progress(r.quest); const t = r.objs.some((k) => !k.used) && this.target(id); if (t) this.ambush(t); }
     else if (st.kind === 'track') { removeObjects(s, [o]); r.objs = []; const next = r.spots[S.progress + 1]; if (next) this.object(r, next, st.label ?? st.text); this.progress(r.quest); }
     else if (st.kind === 'puzzle') { if (key === st.order![S.progress]) { o.used = true; s.bus.emit('sfx', { id: 'quest_touch', x: o.x, z: o.z }); this.progress(r.quest); } else { for (const q of r.objs) q.used = false; S.progress = 0; if (st.fail) { s.bus.emit('voice', { id: 'narrator', name: '', text: st.fail.text }); if (st.fail.spawn) spawnWave(s, st.fail.spawn, o.x, o.z, { r0: 5, r1: 9 }); } this.emit(r.quest, 'progress'); } }
     else if (st.kind === 'defend' && !r.on) { r.on = true; r.t = 0; r.waveT = 3; o.used = true; r.unit = spawnUnit(s, { id: st.target, name: st.label ?? '', x: o.x, z: o.z, hits: 90, radius: 0.9, fixed: true }); r.units.add(r.unit.id); if (st.onStart?.dialogue) this.w.say(st.onStart.dialogue); this.emit(r.quest, 'progress'); }

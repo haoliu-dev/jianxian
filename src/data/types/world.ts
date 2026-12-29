@@ -19,7 +19,7 @@ export interface AreaTheme {
   /** 边界外：hill 山坡抬升；cliff 断崖；wall 墙(墙外全黑)；cave 洞壁；water 水；void 云海；vale 背靠崖壁、临云海；flat 平地。 */
   edge: 'hill' | 'cliff' | 'wall' | 'cave' | 'water' | 'void' | 'vale' | 'flat';
   /** 水面：高度(米)与颜色。低于此高度的地面被水盖住。 */
-  water?: { y: number; color: number; deep: number };
+  water?: { y: number; color: number; deep: number; /** 静水：不起沫，只映天光。 */ still?: boolean };
   /** 地面起伏幅度(米)。 */
   relief: number;
   backdrop?: 'mountains' | 'bamboo' | 'ruins' | 'palace' | 'none';

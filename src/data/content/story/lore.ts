@@ -24,7 +24,7 @@ export default defineContent({
     { id: 'xz_3', kind: 'letter', area: 'xuezhu_sea', title: '巫蛊师的价目', text: '活人，换汤一碗。死人，换汤半碗。\n自己走着来的，加一块姜。' },
     { id: 'xz_4', kind: 'letter', area: 'xuezhu_sea', title: '系红线的人', text: '哥，我三十步系一根，你顺着线来。\n哥，线不够了，我拆了袖子。\n哥，我听见你在前头叫我。你怎么走到我前头去了。' },
     // 沉水幽都
-    { id: 'cs_1', kind: 'stele', area: 'chenshui_city', title: '水闸铭', text: '放水：先下闸，次中闸，末上闸。先开上闸者，水自头顶来。\n（底下刻着三个名字，都是先开上闸的。）' },
+    { id: 'cs_1', kind: 'stele', area: 'chenshui_city', title: '镇水钟铭', text: '钟一响，水里的东西便站不住。敲三口，水退三尺。\n（底下另有一行小字：敲完就走，别数第四声。）' },
     { id: 'cs_2', kind: 'letter', area: 'chenshui_city', title: '城守告示', text: '天金入水则凉，凉则无害。着各户将家中天金投入城心井，违者罚米三斗。\n另：井水即日起勿饮。' },
     { id: 'cs_3', kind: 'letter', area: 'chenshui_city', title: '乳娘的领条', text: '今领婴孩九名，均不足岁。府里说每名含一块凉金，含到会说话便取出。\n我问取出以后孩子怎样。书办说，领条上没有这一栏。\n具领人：阿蘅' },
     { id: 'cs_4', kind: 'letter', area: 'chenshui_city', title: '灶台上的字条', text: '老魏：粥在灶上，别等我，先喝。\n今晚水大，你撑船时数人要数准。数不准也不要紧，我在岸上替你再数一遍。' },
