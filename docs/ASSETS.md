@@ -21,7 +21,7 @@
 | ★town_house_a | 7.3×5.3×5.8 | ±3.3×±2.3 | 民居·青瓦三开间，亮窗，门朝+Z；带光 |
 | ★town_house_b | 7.3×7.7×6.1 | ±3×±2.4 | 民居·二层木楼(酒旗)，门朝+Z；带光 |
 | ★town_house_c | 7.1×4.5×5.1 | ±2.6×±2 | 民居·茅顶土屋，右侧柴棚；带光 |
-| ★town_prayer_tree | 7.3×6.5×6.3 | r2.7 | 镇中心地标·祈福枯槐，香炉朝 +Z；带光 |
+| ★town_prayer_tree | 8.7×8.2×6.4 | r2.7 | 镇中心地标·祈福古银杏，香炉朝 +Z；带光 |
 | ★town_rift_altar | 4.3×2.7×4.3 | 无 | 秘境祭坛，中央悬浮烬核 y=1.45，正面 +Z；walk 0.42；带光 |
 | ★town_smithy | 6.6×5.5×5.0 | ±3×±2 | 铁匠铺(欧冶残)，NPC 站于砧右前 (1.2,0,2.6)；带光 |
 | ★town_stall | 4.1×2.5×1.9 | ±1.6×±0.9 | 杂货摊(钱半仙)，NPC 站摊后 (0,0,-.5)；带光 |
@@ -78,10 +78,38 @@
 | burnt_paper_frame | 1.1×1.7×0.7 | 无 | 半糊的纸人竹骨，眼未点 |
 | burnt_tree_b | 2.8×4.3×2.2 | 无 | 焦树·断 |
 
+### 明亮山水件（`vale_*`，青冥山道与镇外通用）
+- `vale_cliff`：8m 模块。当背墙放 y=0；当崖边放 y=-5（顶面齐地，正面朝外）。崖外放 `vale_peak_*`（下沉，让峰顶在视线内）+ 云海平面，不留黑边。
+- `vale_bridge` 字段 `arch`=[半跨, 拱高]：桥面高 y=1.1·cos(πx/8)^1.15。`vale_terraces`/`vale_peak_*` 是背景件，不可走。
+- 草、花、芦苇用实例化大量撒，每丛 ≤80 三角；水面由引擎水材质画，瀑布件只含水帘与溅沫。
+
+| 件 | 尺寸 宽×高×深 m | 碰撞 | 用途 |
+|---|---|---|---|
+| ★vale_bridge | 8.0×2.8×4.1 | 见 colliders | 石拱桥，沿 X 跨 8m，净宽 2.4；桥面高 y=1.1·cos(πx/8)^1.15 |
+| ★vale_cliff | 8.0×5.4×3.8 | ±4×±1.4 | 崖壁 8m 模块，正面 +Z，顶高 5 |
+| ★vale_flowers | 1.2×0.4×1.1 | 无 | 野花丛 |
+| ★vale_ginkgo | 6.8×7.8×6.2 | r0.5 | 古银杏·大(高 7，冠径 6) |
+| ★vale_ginkgo_b | 4.1×5.4×4.0 | r0.3 | 银杏·小(高 5) |
+| ★vale_grass | 1.1×0.4×1.0 | 无 | 嫩草丛(大量实例化) |
+| ★vale_maple | 6.1×5.3×4.8 | r0.4 | 红枫(高 5，冠径 5) |
+| ★vale_pavilion | 6.1×6.1×7.0 | 见 colliders | 六角观景亭，开口朝 ±Z 附近两面，台面高 .4；带光 |
+| ★vale_pine | 6.7×5.7×4.2 | r0.4 | 迎客松(高 5) |
+| ★vale_rock | 2.8×1.8×1.9 | r1.15 | 暖色山石(顶青苔) |
+| ★vale_tea_row | 3.8×1.0×1.3 | ±1.5×±0.4 | 茶垄 3m 模块，沿 X(可作矮挡) |
+| ★vale_waterfall | 6.8×5.4×5.3 | ±3.2×±1.6 | 溪瀑(高 4.5)，潭口朝 +Z |
+| vale_bush | 2.0×1.2×1.4 | r0.6 | 圆灌木 |
+| vale_crystal | 1.9×1.9×1.6 | r0.75 | 玉晶矿(可破坏/点缀)；带光 |
+| vale_lotus | 2.3×1.0×2.2 | 无 | 荷花荷叶(y=水面) |
+| vale_peak_a | 14.0×27.2×10.5 | 无 | 远景奇峰·高(高 26)，原点在底，沉入云海 |
+| vale_peak_b | 15.8×18.5×14.7 | 无 | 远景奇峰·叠(高 17) |
+| vale_reeds | 1.4×1.5×1.5 | 无 | 芦苇丛(水边，高 1.6) |
+| vale_terraces | 11.1×3.6×10.1 | ±5.5×±2.6 | 三叠茶梯田，背景件，正面 +Z，顶高 2.7 |
+
 ### 地表（`textures/ground_<名>_col.webp` RGB+高度 alpha、`_nrm.webp`，4m 一铺）
 - 幕一：grass mud gravel leaves slab scorched；镇 cobble；古墓 tomb（石砖）tombdirt（墓土）；荒祠村 ash（灰烬）
-- 幕二：bamboo（竹叶泥）swamp（毒沼）silt（淤泥）drowned（沉城石板）flesh（菌毯）；幕三：snow snowrock ice jade heavenash
-- 生成：`tools/blender/run_env.sh`/`go.sh` 跑 env_town.py、env_dungeon.py、env_burnt.py、ground2.py；布景小样 `go.sh sheet_scene.py <out.jpg> town|gate|tomb|burnt`。
+- 明亮户外：meadow（青草地）warmslab（暖石板）teasoil（茶田土）shoal（溪滩卵石）
+- 幕二幕三旧暗色地表（bamboo swamp silt drowned flesh / snow snowrock ice jade heavenash）待按明亮基调重估，先别用。
+- 生成：`tools/blender/run_env.sh`/`go.sh` 跑 env_town.py、env_dungeon.py、env_burnt.py、ground2.py、env_vale.py、ground3.py；布景小样 `go.sh sheet_scene.py <out.jpg> vale|sunset|gate|tomb|burnt`。
 
 ## 怪物 id 更新（2026-12-29）
 以 docs/GDD.md §12 为准。废弃：walking_corpse, hungry_ghost, foxfire_monk, bloat_corpse, soul_caller, yin_spearman, tomb_beast, 及其他未列入 §12 的旧 id；替换落地后删除旧模型与数据。

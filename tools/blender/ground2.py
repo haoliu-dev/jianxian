@@ -6,7 +6,7 @@ def grid_tiles(rows, seed, ncol, jit=.25, wv=.006):
     """错缝铺石：返回 边距e, 块随机id, 倾斜"""
     r = np.random.RandomState(seed); rows = np.cumsum([0] + list(rows)); rows = rows / rows[-1]; w = wp(6, wv, seed).reshape(S, S, 3); x = (X + w[..., 0]) % 1; y = (Y + w[..., 1]) % 1; e = np.full((S, S), 9.); idx = np.zeros((S, S)); tl = np.zeros((S, S)); lu = np.zeros((S, S)); lv = np.zeros((S, S))
     for i in range(len(rows) - 1):
-        n = ncol[i % len(ncol)]; cut = np.sort((np.arange(n) + (i % 2) * .5 + r.uniform(-jit, jit, n)) / n)
+        n = ncol[i % len(ncol)]; cut = np.sort((np.arange(n) + (i % 2) * .5 + r.uniform(-jit, jit, n)) / n % 1)
         for j in range(n):
             a, b = cut[j], cut[(j + 1) % n] + (1 if j == n - 1 else 0); xw = np.where(x < a, x + 1, x); q = (y >= rows[i]) & (y < rows[i + 1]) & (xw >= a) & (xw < b); d = np.minimum(np.minimum(xw - a, b - xw), np.minimum(y - rows[i], rows[i + 1] - y)); e[q] = d[q]; idx[q] = r.rand(); t = r.uniform(-1, 1, 2); u = (xw - (a + b) / 2); v = (y - (rows[i] + rows[i + 1]) / 2); tl[q] = (u * t[0] + v * t[1])[q] * .5; lu[q] = (u / (b - a) + .5)[q]; lv[q] = (v / (rows[i + 1] - rows[i]) + .5)[q]
     return e, idx, tl, lu, lv

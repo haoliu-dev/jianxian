@@ -2,10 +2,30 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
 from env_b import *
 import env_b as _EB, time
+# ---------- 明亮基调：把旧材质重映射到干净的目标色(保留 keep 比例的明暗细节)，加大笔触色块 ----------
+TONES = {}; BRIGHT = [False]
+def _tone(nm):
+    if not BRIGHT[0] or nm.startswith('lf_') or '#' in nm: return
+    t = TONES.get(nm, 'lift')
+    if t is None: return
+    f0 = MATS[nm]
+    def f(c):
+        o = dict(f0(c)); col = np.broadcast_to(o['col'], (c.n, 3)).astype(float); W3 = np.array([.3, .59, .11]); P = c.P; b = .6 * fbm(P, .9, 2, 77) + .4 * fbm(P, 2.6, 2, 78); b = (np.round(b * 7) / 7 * .6 + b * .4)
+        if t == 'lift': l = col @ W3; o['col'] = np.clip((l[:, None] + (col - l[:, None]) * 1.25), 0, 1) ** .74 * (1 + .10 * b)[:, None]
+        else:
+            tg = np.array(t[0], float); keep = t[1] if len(t) > 1 else .4; l = col @ W3; lm = np.median(l) + 1e-4; mc = np.median(col, 0); L = np.clip(l / lm, .3, 1.9); D = col / (l[:, None] + 1e-4) - mc / lm; warm = np.array([1.04, 1., .93]) if True else 1
+            o['col'] = np.clip(tg * (1 + keep * (L - 1))[:, None] + D * keep * .8 * (tg @ W3) + tg * (.13 * b)[:, None] * np.where(b > 0, 1, .8)[:, None] * warm, 0, 1)
+            if len(t) > 2 and 'emi' in o: o['emi'] = o['emi'] * t[2]
+        o['h'] = np.broadcast_to(o.get('h', 0.), c.n) * .7; o['rough'] = np.clip(np.broadcast_to(o.get('rough', .8), c.n) + .05, 0, 1); return o
+    f.id = f0.id; f.__name__ = nm; MATS[nm] = f
+def bright(d):
+    TONES.update(d); BRIGHT[0] = True
+    for k in list(MATS): _tone(k)
+TOWN = dict(tio=((.30, .43, .47), .45), ti=((.30, .43, .47), .45), plw=((.90, .84, .72), .28), plg=((.80, .71, .57), .32), pl=((.88, .82, .70), .3), pl2=((.80, .72, .58), .3), wd1=((.60, .42, .26), .45), wd2=((.64, .49, .32), .45), wr=((.64, .20, .12), .42), wb=((.19, .28, .30), .4), stb=((.70, .67, .60), .4), stbd=((.60, .58, .53), .4), st1=((.66, .64, .58), .4), st2=((.70, .66, .58), .4), st3=((.40, .49, .50), .4), thk=((.76, .61, .34), .5), thatch=((.76, .61, .34), .5), wick=((.72, .54, .30), .6), bam=((.70, .66, .30), .5), redc=((.78, .14, .09), .4), ccloth=((.78, .15, .09), .4), indigo=((.17, .33, .50), .4), linen=((.88, .80, .64), .35), citybrick=((.64, .60, .53), .45), hull=((.46, .30, .19), .5), bk3=((.50, .36, .25), .5), bk3e=None, sack=((.72, .57, .36), .5), stashw=((.52, .29, .16), .45), rope=((.70, .55, .34), .5), lan0d=((.80, .22, .12), .4), gatedoor=None, win_lit=((.90, .78, .56), .7, .30), win_lit2=((.90, .78, .56), .7, .30), door_lit=((.86, .72, .50), .7, .30), win_dark=((.74, .66, .50), .7), lamp_lit=((.92, .30, .14), .5, .75), lamp_word=((.92, .30, .14), .5, .75), clay=((.68, .37, .22), .5), tali=((.90, .72, .32), .6))
 _mid = [1000]
 def _reg(name, f):
     if name in MATS: MATS[f'{name}#{MATS[name].id}'] = MATS[name]     # 旧网格仍引用旧 id
-    f.__name__ = name; MATS[name] = f; _mid[0] += 1; f.id = _mid[0]; return f.id     # 同名重注册也给新 id
+    f.__name__ = name; MATS[name] = f; _mid[0] += 1; f.id = _mid[0]; _tone(name); return f.id     # 同名重注册也给新 id
 MT.reg = _reg
 def stepped(xs, tops, unit_=.23, seed=1, jag=.06):
     """把平滑残墙轮廓变成砖石阶梯状：返回加密后的 xs,tops(含重复 x 的竖直断口)"""
@@ -172,7 +192,7 @@ def rubble(rs, n, lo, hi, s, mat, tris, seed, y=.03, flat=.6, res=.035, dens=.8)
 def basket(c, r, h, mat, nu=10, fill=None, dens=1.): m = [lathe([(0, 0), (r * .75, 0), (r, h), (r * .93, h), (r * .72, h * .25 if fill is None else h * .8), (0, h * .25 if fill is None else h * .8)], nu, mat, dens).tf(None, c)]; return m + ([lathe([(r * .95, h * .82), (r * .6, h * 1.05), (0, h * 1.16)], nu, fill, dens).tf(None, c)] if fill else [])
 def out(name, parts, size=512, radius=.5, q=80, aodist=.5, ao=.6, light=None, col=None, use='', tall=False, sway=0., ground=None, **meta):
     """导出；light=[x,y,z,'#rrggbb',强度,半径] 建议点光；col 建议碰撞(半径或 [半宽x,半宽z])"""
-    t0 = time.time(); m = finalize(join(list(flat_(parts)))); a = Atlas(name, size, q=q, ao=ao); a.half = ('orm', 'emi'); a.parts = [m]; bb = [[round(float(x), 2) for x in m.P.min(0)], [round(float(x), 2) for x in m.P.max(0)]]; R = float(np.abs(np.array(bb))[:, [0, 2]].max()); a.bake(aodist=aodist, ground=ground or max(3., R * 1.3)); mm = dict(bbox=bb, use=use); mm.update(meta)
+    t0 = time.time(); m = finalize(join(list(flat_(parts)))); a = Atlas(name, size, q=q, ao=ao * (.62 if BRIGHT[0] else 1)); a.half = ('orm', 'emi'); a.parts = [m]; bb = [[round(float(x), 2) for x in m.P.min(0)], [round(float(x), 2) for x in m.P.max(0)]]; R = float(np.abs(np.array(bb))[:, [0, 2]].max()); a.bake(aodist=aodist, ground=ground or max(3., R * 1.3)); mm = dict(bbox=bb, use=use); mm.update(meta)
     if light: mm['light'] = light if isinstance(light[0], (list, tuple)) else [light]
     if col is not None: mm['box'] = col
     if tall: mm['tall'] = True
