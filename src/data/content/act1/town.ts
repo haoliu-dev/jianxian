@@ -14,7 +14,7 @@ export default defineContent({
     packs: [], density: 0, elites: { blue: 0, gold: 0 }, chests: 0, shrines: 0, lore: ['qx_1'], music: 'town', ambience: 'town_day', waypoint: true,
     exits: [
       { to: 'qingming_road', at: 'gate_s', label: '往 青冥山道', arrive: 'end' }, { to: 'huangci_village', at: 'gate_w', label: '往 荒祠村', needQuest: 'm1_1', arrive: 'start' },
-      { to: 'xuezhu_sea', at: 'dock', label: '登船 · 血竹海', needQuest: 'm1_3', arrive: 'start' },
+      { to: 'xuezhu_sea', at: 'dock', label: '登船 · 血竹海', needQuest: 'm1_3', arrive: 'start' }, { to: 'duantian_ridge', at: 'gate_n', label: '上 断天雪岭', needQuest: 'm2_3', arrive: 'start' },
     ],
   }],
 });

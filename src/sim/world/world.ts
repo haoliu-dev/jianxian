@@ -79,6 +79,7 @@ export class World extends BasicWorld {
   private townsfolk(): void { const s = this.sim; for (const k of s.map.markersOf('npc')) if (k.data && this.present(k.data)) this.addNpc(k.data, k.x, k.z, k.dir); }
   // 闲逛镇民：只走动，不搭话。镇子有人气，灯才值得守
   readonly field: Field;
+  struck(f: (o: WorldObject) => boolean): void { this.field.perils.struck(f); }
   broken(o: WorldObject, dir: number): void { this.field.broken(o, dir); if (/lamp|lantern/.test(o.def)) spill(this.sim, o.x, o.z); }
   private folk: { a: Actor; nav: { path: { x: number; z: number }[] | null }; to: Marker | null; wait: number }[] = [];
   private stroll(dt: number): void {
@@ -159,7 +160,7 @@ export class World extends BasicWorld {
   }
   maybeBoss(): void { const d = this.sim.map?.def; if (!d?.boss || this.bossId || this.sim.debug.noSpawn) return; if (d.bossGate && !this.q.reached(d.bossGate.quest, d.bossGate.step)) return; this.spawnBoss(); }
   spawnBoss(): void {
-    const s = this.sim, d = s.map.def, k = s.map.marker('boss'); if (!d.boss || !k || this.bossId) return; const real = DB.monsters.has(d.boss); const a = s.spawnMonster(monsterOf(d.boss), k.x, k.z, { tier: real ? 'boss' : 'miniboss', affixes: real ? [] : s.rollAffixes(2, 'gold'), pack: 80000 }); if (!real) { a.name = DB.bestiary.get(d.boss)?.name ?? a.name; s.toughen(a, 2.5); } this.bossId = a.id;
+    const s = this.sim, d = s.map.def, k = s.map.marker('boss'); if (!d.boss || !k || this.bossId) return; const real = DB.monsters.has(d.boss); const a = s.spawnMonster(monsterOf(d.boss), k.x, k.z, { tier: real ? 'boss' : 'miniboss', affixes: real ? [] : s.rollAffixes(2, 'gold'), pack: 80000 }); if (!real) { a.name = DB.bestiary.get(d.boss)?.name ?? a.name; s.toughen(a, 2.5 / (a.def?.life ?? 1)); } this.bossId = a.id;
   }
 
   // ═════ Sim 钩子 ═════

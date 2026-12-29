@@ -22,6 +22,7 @@ import { compareEquip } from './itemeval';
 import { bossDeath, tickBoss, tickMiniboss } from './boss';
 import { reveal } from './ai';
 import { World } from './world/world';
+import { monsterOf } from './world/spawn';
 
 export const DT = 1 / 60;
 /** 场景里可交互/可破坏的东西。 */
@@ -68,6 +69,7 @@ export class Sim {
 
   // ═════ 生成 ═════
   spawnMonster(id: string, x: number, z: number, o: { level?: number; tier?: Tier; affixes?: string[]; pack?: number; good?: boolean; owner?: number; kind?: ActorKind } = {}): Actor {
+    id = monsterOf(id);
     let d: MonsterDef = need(DB.monsters, id); if (d.base) { id = d.base; o = { tier: 'miniboss', ...o }; } else if (o.tier === 'miniboss') { let v: MonsterDef | undefined; for (const m of DB.monsters.values()) if (m.base === id && (!v || m.area === this.map.def.id)) v = m; d = v ?? d; } const kind = o.kind ?? 'monster'; const a = new Actor(this.nextId(), kind, id, d, d.name, o.good ?? false); a.tier = o.tier ?? (DB.bosses.has(id) ? 'boss' : 'trash'); const T = TIER[a.tier]; a.fixedLevel = o.level !== undefined;
     a.surface = d.surface; a.scale = (d.scale ?? 1) * T.scale; a.radius = d.radius * T.scale; a.height = d.height * a.scale; a.mass = d.mass; a.pack = o.pack ?? 0; a.owner = o.owner ?? 0; const s = a.stats;
     this.setMonsterLevel(a, o.level ?? this.monsterLevel()); s.setBase('moveSpeed', d.speed); s.setBase('attackSpeed', 1); s.setBase('critDamage', 0.5);
@@ -169,7 +171,7 @@ export class Sim {
   }
   /** 由 game 层注入：切换区域。 */
   onExit: ((area: string, at?: string) => void) | null = null;
-  hitObjects(_x: number, _z: number, f: (o: WorldObject) => boolean, _dir: number): void { for (const o of this.objects) if (o.kind === 'breakable' && !o.used && Math.abs(o.x - _x) < 14 && Math.abs(o.z - _z) < 14 && f(o)) { if (--o.life > 0) continue; o.used = true; const d: PropDef = need(DB.props, o.def); const s: Surface = d.breakable!.surface; this.bus.emit('object:break', { id: o.id, def: o.def, surface: s, x: o.x, z: o.z }); this.count('breaks'); const k = d.breakable!.loot ?? 0.25; if (this.rng.chance(k)) spawnDrop(this, { kind: 'gold', amount: this.rng.int(2, 5 + this.hero.level * 2), name: '灵石' }, o.x, o.z); if (this.rng.chance(k * 0.3)) dropEmber(this, this.monsterLevel(), 0.5, 1, o.x, o.z, 1); if (d.breakable!.onBreak) runEffects(this, d.breakable!.onBreak, { src: this.player, skill: 'object', tags: [], x: o.x, z: o.z, dir: 0, aimX: o.x, aimZ: o.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }); this.world.broken(o, _dir); } }
+  hitObjects(_x: number, _z: number, f: (o: WorldObject) => boolean, _dir: number): void { this.world.struck(f); for (const o of this.objects) if (o.kind === 'breakable' && !o.used && Math.abs(o.x - _x) < 14 && Math.abs(o.z - _z) < 14 && f(o)) { if (--o.life > 0) continue; o.used = true; const d: PropDef = need(DB.props, o.def); const s: Surface = d.breakable!.surface; this.bus.emit('object:break', { id: o.id, def: o.def, surface: s, x: o.x, z: o.z }); this.count('breaks'); const k = d.breakable!.loot ?? 0.25; if (this.rng.chance(k)) spawnDrop(this, { kind: 'gold', amount: this.rng.int(2, 5 + this.hero.level * 2), name: '灵石' }, o.x, o.z); if (this.rng.chance(k * 0.3)) dropEmber(this, this.monsterLevel(), 0.5, 1, o.x, o.z, 1); if (d.breakable!.onBreak) runEffects(this, d.breakable!.onBreak, { src: this.player, skill: 'object', tags: [], x: o.x, z: o.z, dir: 0, aimX: o.x, aimZ: o.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }); this.world.broken(o, _dir); } }
   /** 穿上行囊第 i 格的物品；返回是否成功。 */
   equipFromBag(i: number, to?: SlotId): boolean { const h = this.hero, it = h.bag[i]; if (!it) return false; const b = need(DB.itemBases, it.base); if (b.cls && b.cls !== h.cls) return false; const slot: SlotId = b.slot === 'ring' ? (to === 'ring1' || to === 'ring2' ? to : compareEquip(this, it).slot) : b.slot; const old = h.equip[slot] ?? null; it.isNew = false; h.equip[slot] = it; h.bag[i] = old && old.uid !== 0 ? old : null; refreshHero(this); this.bus.emit('item:equip', { slot, quality: it.quality }); this.bus.emit('player:loadout', { reason: 'equip' }); return true; }
   unequip(slot: SlotId): boolean { const h = this.hero, it = h.equip[slot]; if (!it) return false; const i = h.bag.indexOf(null); if (i < 0) return false; h.bag[i] = it; delete h.equip[slot]; refreshHero(this); this.bus.emit('player:loadout', { reason: 'equip' }); return true; }

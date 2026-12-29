@@ -20,6 +20,8 @@ export interface AreaTheme {
   edge: 'hill' | 'cliff' | 'wall' | 'cave' | 'water' | 'void' | 'vale' | 'flat';
   /** 水面：高度(米)与颜色。低于此高度的地面被水盖住。 */
   water?: { y: number; color: number; deep: number; /** 静水：不起沫，只映天光。 */ still?: boolean };
+  /** 云海：不画地形，只在 y 处垫一层云（场景件自带台面）。 */
+  cloudsea?: { y: number; color: number };
   /** 地面起伏幅度(米)。 */
   relief: number;
   backdrop?: 'mountains' | 'bamboo' | 'ruins' | 'palace' | 'none';

@@ -96,9 +96,11 @@ export class NavGrid {
 
   // ───── A*（玩家点地、召唤物、护送） ─────
   private aG: Float32Array | null = null; private aP!: Int32Array; private aS!: Uint32Array; private stamp = 0;
+  /** 靠不住的格子(坠台)：自动寻路宁可绕远，除非只此一条。 */
+  risk: Uint8Array | null = null;
   findPath(x0: number, z0: number, x1: number, z1: number, radius: number, maxExpand = 24000): { x: number; z: number }[] | null {
     const goal = this.nearest(x1, z1, radius); if (!goal) return null;
-    if (this.clear(x0, z0, goal.x, goal.z, radius)) return [goal];
+    if (!this.risk && this.clear(x0, z0, goal.x, goal.z, radius)) return [goal];
     const { cols, rows } = this; const n = cols * rows;
     if (!this.aG) { this.aG = new Float32Array(n); this.aP = new Int32Array(n); this.aS = new Uint32Array(n); }
     const G = this.aG, P = this.aP, S = this.aS; const st = (this.stamp += 2); // st=open, st+1=closed
@@ -119,7 +121,7 @@ export class NavGrid {
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
         if (!i && !j) continue; const nc = c + i, nr = r + j; if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
         const nk = nr * cols + nc; if (S[nk] === st + 1) continue; const d = this.sdf[nk]!; if (d < radius * 0.92) continue;
-        const g = G[k]! + (i && j ? 1.414 : 1) * (d < radius + 0.5 ? 1.6 : 1);
+        const g = G[k]! + (i && j ? 1.414 : 1) * (d < radius + 0.5 ? 1.6 : 1) * (this.risk?.[nk] ? 9 : 1);
         if (S[nk] === st && G[nk]! <= g) continue;
         G[nk] = g; P[nk] = k; S[nk] = st; push(nk, g + H(nk));
       }

@@ -11,7 +11,7 @@ interface Look { model?: string; scale?: number; /** 未触碰时的符光颜色
 /** 任务/事件物件外观。未列者按 PropDef 同名件画；两处都没有则只画地上的符印。 */
 const LOOK: Record<string, Look> = {
   quest_mark: { mark: 0xffc46a }, lantern: { model: 'act1_lantern', mark: 0xffc46a, fire: [2.1, 0xff8a3c, 0.8] }, village_bell: { model: 'burnt_bell', mark: 0xffc46a }, gate: { model: 'dun_lever', mark: 0x5fe0b0 },
-  ev_incense: { model: 'act1_altar', mark: 0xffc46a, fire: [1.3, 0xffa040, 0.7] }, chest_cursed: { model: 'act1_chest', scale: 1.5, mark: 0xff4030 }, altar_blood: { model: 'act1_altar', scale: 1.1, mark: 0xd02018, fire: [1.35, 0xff2a18, 1.2] }, event_mark: { mark: 0xffc46a }, rift_altar: {},
+  ev_incense: { model: 'act1_altar', mark: 0xffc46a, fire: [1.3, 0xffa040, 0.7] }, chest_cursed: { model: 'act1_chest', scale: 1.5, mark: 0xff4030 }, altar_blood: { model: 'act1_altar', scale: 1.1, mark: 0xd02018, fire: [1.35, 0xff2a18, 1.2] }, event_mark: { mark: 0xffc46a }, rift_altar: {}, fate_lamp: { fire: [2.3, 0xffa850, 0.8] },
 };
 class Pool {
   readonly group = new THREE.Group(); private meshes: THREE.InstancedMesh[] = []; private n = 0; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private U = new THREE.Vector3(0, 1, 0); private c = new THREE.Color();
@@ -38,6 +38,11 @@ export class Customs {
       const L = LOOK[o.def] ?? {}, pd = DB.props.get(o.def), model = L.model ?? pd?.model; if (model) this.pool(model).put(o.x, y - 0.03, o.z, o.dir, (L.scale ?? 1) * o.scale, o.used && L.mark ? 0x8a8680 : 0xffffff); if (o.def === 'dun_tomb_door') { if (Math.random() < dt * 2) fx.emit({ tex: 'glow', x: o.x, y: y + 1.6, z: o.z, spread: 1.2, up: [0.1, 0.5], size: [0.08, 0.16], life: [0.6, 1.2], color: 0x5fd8a0, bright: 1.4 }); fx.lights.add(o.x, y + 2, o.z + 1.4, 0x4fd89a, 14, 6); }
       if (L.fire && !(o.used && o.def === 'altar_blood')) { fire(fx, o.x, y + L.fire[0], o.z, L.fire[1], dt, L.fire[2]); fx.lights.add(o.x, y + L.fire[0] + 0.4, o.z, L.fire[1], 24, 8); }
       if (L.mark !== undefined || !model) { if (o.used) continue; const col = L.mark ?? 0xffc46a; fx.footRing(o.x, o.z, 1.05 + Math.sin(t * 2.4) * 0.05, col, 0.5); fx.sprite('rune', o.x, y + 0.9 + (model ? 1 : 0) + Math.sin(t * 2 + o.id) * 0.07, o.z, 0.42, col, 0.85, 2.2); fx.sprite('glow', o.x, y + 0.5, o.z, 0.9, col, 0.25, 1); if (Math.random() < dt * 8) fx.emit({ tex: 'ember', x: o.x, y: y + 0.1, z: o.z, spread: 0.7, up: [0.6, 1.8], size: [0.02, 0.05], life: [0.6, 1.3], color: col, bright: 4 }); if (!model) fx.lights.add(o.x, y + 1.2, o.z, col, 14, 6); }
+    }
+    // 冰面与坠台：三态同位替换；坠台先抖后落，复原时从云里浮上来
+    for (const h of sim.map.hazards) {
+      if (far(h.x, h.z)) continue; const y = fx.groundY(h.x, h.z), k = h.st === 1 ? Math.sin(t * 60) * 0.03 : 0; if (h.kind === 'ice') { this.pool(h.st === 2 ? 'snow_ice_hole' : h.st === 1 || h.load > 0.5 ? 'snow_ice_crack' : 'snow_ice', 24).put(h.x + k, y - 0.02, h.z, h.rot, h.r / 2.1, 0xffffff); continue; }
+      const dy = h.st === 2 ? (h.t > 3.3 ? -Math.pow((4 - h.t) / 0.7, 2) * 3 : -9 * h.t * h.t) : h.st === 1 ? k - 0.06 : 0; if (dy < -14) continue; this.pool('sky_lift_fall', 24).put(h.x + k, y + 0.02 + dy, h.z, h.rot, h.r / 1.6, 0xffffff); if (h.st < 2) fx.lights.add(h.x, y + 0.5, h.z, 0xff9a40, 9, 5);
     }
     for (const g of sim.world.traps) {
       if (far(g.x, g.z)) continue; const y = fx.groundY(g.x, g.z); if (g.kind === 'spikes') { this.pool('dun_trap_plate', 24).put(g.x, y + 0.01, g.z, g.dir, 1, g.up > 0 && g.up < 0.4 ? 0xffb0a0 : 0xffffff); if (g.up > 0) this.pool('dun_trap_spikes', 24).put(g.x + (g.up < 0.4 ? Math.sin(t * 70) * 0.02 : 0), y - 0.8 * (1 - g.up), g.z, g.dir, 1, 0xffffff); continue; }

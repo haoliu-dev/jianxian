@@ -64,16 +64,50 @@ export default defineContent({
     { id: 'dun_wall_door', model: 'dun_wall_door', fallback: 'crate', radius: 0, colliders: [[-1.55,0,0.5,0.45],[1.55,0,0.5,0.45]], tall: true }, // 门洞段 4m，净宽 2.0
     { id: 'dun_wall_low', model: 'dun_wall_low', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.45]] }, // 近侧(屏幕下方)矮墙 4m，不挡视线
     { id: 'dun_wall_mural', model: 'dun_wall_mural', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.45]], tall: true }, // 壁画墙 4m，双面同画
+    { id: 'fate_chain', model: 'fate_chain', fallback: 'lantern', radius: 1, tall: true, sway: 0.01, breakable: { life: 1, surface: 'armor', loot: 0.35 }, lights: [{ x: 0, y: 1.4, z: 0.6, color: 0xffa040, intensity: 8, radius: 5, flicker: 0.22 }] }, // 垂天金锁·整(可击破：断一条，天倾一分/Boss 失一重护)，高 9.5
+    { id: 'fate_chain_cut', model: 'fate_chain_cut', fallback: 'crate', radius: 0.95 }, // 垂天金锁·断(同位替换，余锁委地)
+    { id: 'fate_column', model: 'fate_column', fallback: 'lantern', radius: 0.85, tall: true }, // 盘龙墨柱(高 6.9)，龙首朝 +Z
+    { id: 'fate_dial', model: 'fate_dial', fallback: 'crate', radius: 0, walk: 0.12, lights: [{ x: 0, y: 1, z: 0, color: 0xff9a40, intensity: 8, radius: 7, flicker: 0.22 }] }, // 命簿星盘 R6.2(Boss 场中央，可走，高 .12)；45° 一瓣八重对称，可缓慢自转
+    { id: 'fate_eclipse', model: 'fate_eclipse', fallback: 'lantern', radius: 0, tall: true, lights: [{ x: 0, y: 0, z: 2, color: 0xff8a30, intensity: 20, radius: 14, flicker: 0.22 }] }, // 日蚀(直径 12 面片，中心为原点，黑日 R2.4；俯视战斗镜头看不到，供 Boss 登场/标题低机位)
+    { id: 'fate_lamp', model: 'fate_lamp', fallback: 'crate', radius: 0.4, tall: true, lights: [{ x: 0, y: 2.3, z: 0.2, color: 0xffa850, intensity: 13, radius: 7, flicker: 0.22 }] }, // 连枝长明灯·燃(九盏；三千六百盏由外向内点)
+    { id: 'fate_lamp_off', model: 'fate_lamp_off', fallback: 'crate', radius: 0.4, tall: true }, // 连枝长明灯·熄(同位替换：点灯/灭灯机制)
+    { id: 'fate_shelf', model: 'fate_shelf', fallback: 'lantern', radius: 0, colliders: [[0, 0, 2, 0.42]], tall: true }, // 命簿架墙 4m 模块(4m 网格，正面 +Z)，泛金光者命未尽
+    { id: 'fate_shelf_low', model: 'fate_shelf_low', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.34]] }, // 近侧矮阶栏 4m(屏幕下方)
+    { id: 'fate_throne', model: 'fate_throne', fallback: 'lantern', radius: 0, colliders: [[0, 0, 3.6, 2.4]], tall: true, lights: [{ x: -2.6, y: 1.9, z: 1.2, color: 0xffa050, intensity: 9, radius: 5, flicker: 0.22 }, { x: 2.6, y: 1.9, z: 1.2, color: 0xffa050, intensity: 9, radius: 5, flicker: 0.22 }, { x: 0, y: 3.9, z: 0.3, color: 0xffb060, intensity: 8, radius: 6, flicker: 0.22 }] }, // 天帝空座(场北地标，高 6)，座上倚一根牧羊鞭；正面 +Z
+    { id: 'fate_well', model: 'fate_well', fallback: 'crate', radius: 1.7, lights: [{ x: 0, y: 1.6, z: 0.2, color: 0xb8d4ff, intensity: 12, radius: 6, flicker: 0.22 }] }, // 斩相井(召唤点/机关/剧情物)：白面从井中浮起
+    { id: 'hive_altar', model: 'hive_altar', fallback: 'crate', radius: 0, walk: 0.1, lights: [{ x: 2.6, y: 1, z: 0, color: 0x5fc8ff, intensity: 8, radius: 6, flicker: 0.22 }, { x: -2.6, y: 1, z: 0, color: 0xff8a3a, intensity: 8, radius: 6, flicker: 0.22 }] }, // 九首祭池 R5.6(九婴场中央，可走，几乎平)：中央巢座 R1.7；颈井在 R3.7、方位 i×40°，水/毒/火三色与九首一一对应
     { id: 'hive_arch', model: 'hive_arch', fallback: 'lantern', radius: 0, colliders: [[-1.72,0,0.5,0.55],[1.72,0,0.5,0.55]], tall: true, lights: [{ x: 0, y: 2.4, z: 0.5, color: 0x8dff7a, intensity: 9, radius: 5, flicker: 0.22 }] }, // 巢门(4m 格)，净宽 2.4，垂挂荧卵
+    { id: 'hive_cradle', model: 'hive_cradle', fallback: 'lantern', radius: 0, colliders: [[0, 0, 4.4, 1.2]], tall: true, lights: [{ x: -2, y: 2.4, z: 1.8, color: 0xffb060, intensity: 30, radius: 9, flicker: 0.22 }, { x: 2, y: 2.4, z: 1.8, color: 0xffb060, intensity: 30, radius: 9, flicker: 0.22 }] }, // 九摇篮母巢(九婴场北侧背景，宽 10 高 6)，正面 +Z
     { id: 'hive_eggs', model: 'hive_eggs', fallback: 'crate', radius: 1, breakable: { life: 1, surface: 'flesh', loot: 0.35 }, hatch: 'moth_spirit:3', lights: [{ x: 0, y: 1, z: 0.6, color: 0x8dff7a, intensity: 10, radius: 4.5, flicker: 0.22 }] }, // 卵囊簇·整(可击破/到时孵化)
     { id: 'hive_eggs_burst', model: 'hive_eggs_burst', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.5, z: 0.6, color: 0x8dff7a, intensity: 5, radius: 3.5, flicker: 0.22 }] }, // 卵囊簇·破(同位替换，可走)
     { id: 'hive_mushroom', model: 'hive_mushroom', fallback: 'lantern', radius: 0.62, tall: true, sway: 0.02, lights: [{ x: 0.1, y: 2, z: 0.6, color: 0x7dff9a, intensity: 16, radius: 7, flicker: 0.22 }] }, // 巨菌伞(主光源，高 3.2)
     { id: 'hive_pier', model: 'hive_pier', fallback: 'lantern', radius: 0, colliders: [[0, 0, 0.5, 0.5]], tall: true }, // 巢柱：墙角/丁字接点(4m 网格顶点)，也可独立立柱
     { id: 'hive_pier_low', model: 'hive_pier_low', fallback: 'crate', radius: 0, colliders: [[0, 0, 0.5, 0.5]] }, // 近侧矮墙接点
-    { id: 'hive_pool', model: 'hive_pool', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.6, z: 0, color: 0x8dff7a, intensity: 11, radius: 5, flicker: 0.22 }] }, // 毒潭 R1.7(地面危险区，逼走位)
+    { id: 'hive_pool', model: 'hive_pool', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.6, z: 0, color: 0x8dff7a, intensity: 9, radius: 5, flicker: 0.22 }] }, // 毒潭 R1.7(地面危险区，逼走位)
     { id: 'hive_shrooms', model: 'hive_shrooms', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.7, z: 0.2, color: 0xc77dff, intensity: 5, radius: 3.5, flicker: 0.22 }] }, // 小菌簇(铺路边，可实例化)
     { id: 'hive_wall', model: 'hive_wall', fallback: 'lantern', radius: 0, colliders: [[0, 0, 2, 0.5]], tall: true }, // 巢壁 4m 模块，双面可看，正面 +Z；与 dun 套件同网格
     { id: 'hive_wall_low', model: 'hive_wall_low', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.42]] }, // 巢壁·近侧矮段(屏幕下方)
+    { id: 'sky_cloud', model: 'sky_cloud', fallback: 'crate', radius: 0, sway: 0.02 }, // 祥云团(平台边缘/遮接缝，宜缓慢浮动)
+    { id: 'sky_deck', model: 'sky_deck', fallback: 'crate', radius: 0, walk: 0.001 }, // 飞桥 4m 模块(沿 X 首尾相接)，面 y=0，净宽 2.8
+    { id: 'sky_gate', model: 'sky_gate', fallback: 'lantern', radius: 0, colliders: [[-2.65,0,0.5,0.5],[-4.35,0,0.5,0.5],[2.65,0,0.5,0.5],[4.35,0,0.5,0.5]], tall: true }, // 南天门(区域入口/关底门)，中间净宽 4.2，匾朝 +Z
+    { id: 'sky_hall', model: 'sky_hall', fallback: 'lantern', radius: 0, colliders: [[0, 0, 3.9, 2.9]], tall: true, lights: [{ x: 0, y: 1.9, z: 3, color: 0xffc070, intensity: 12, radius: 6, flicker: 0.22 }] }, // 琉璃金殿(地标/阻挡，高 7.7)，正面 +Z
+    { id: 'sky_isle', model: 'sky_isle', fallback: 'crate', radius: 0, walk: 0.001 }, // 浮空玉台 R5(台面 y=0，战斗平台；底部岩锥下探 5m)
+    { id: 'sky_lift', model: 'sky_lift', fallback: 'crate', radius: 0, walk: 0.001, lights: [{ x: 0, y: 0.5, z: 0, color: 0x6fdcff, intensity: 9, radius: 5, flicker: 0.22 }] }, // 踏台·稳 R1.6(青光=会升降/可久站)，面 y=0；引擎上下移动
+    { id: 'sky_lift_fall', model: 'sky_lift_fall', fallback: 'crate', radius: 0, walk: 0.001, lights: [{ x: 0, y: 0.5, z: 0, color: 0xff9a40, intensity: 9, radius: 5, flicker: 0.22 }] }, // 踏台·将坠 R1.6(橙光碎裂=踩上即抖、随后坠落)，与 sky_lift 同位
+    { id: 'sky_peach', model: 'sky_peach', fallback: 'lantern', radius: 0.4, tall: true, sway: 0.05 }, // 蟠桃花树(高 5，落英)
+    { id: 'sky_pillar', model: 'sky_pillar', fallback: 'lantern', radius: 0.62, tall: true, lights: [{ x: 0, y: 5.9, z: 0.4, color: 0xffc070, intensity: 8, radius: 6, flicker: 0.22 }] }, // 盘云玉柱(高 6.3，顶上长明火)
+    { id: 'sky_rail', model: 'sky_rail', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.12]] }, // 玉栏 4m 模块(沿 X，高 1.3)
+    { id: 'snow_cliff', model: 'snow_cliff', fallback: 'lantern', radius: 0, colliders: [[0, 0, 4, 1.2]], tall: true }, // 雪崖 8m 模块(沿 X，边界)，正面 +Z
+    { id: 'snow_hand', model: 'snow_hand', fallback: 'lantern', radius: 1.3, tall: true }, // 仙人石像之手(高 5.3，地标/绕柱挡路)，掌心朝 +Z
+    { id: 'snow_head', model: 'snow_head', fallback: 'lantern', radius: 1.95, tall: true }, // 坠落的仙人石首(高 4，地标)，面朝 +Z
+    { id: 'snow_ice', model: 'snow_ice', fallback: 'crate', radius: 0, walk: 0.05 }, // 裂冰面·整 R2.1(可走；踩过/重击后换 snow_ice_crack，再换 snow_ice_hole)
+    { id: 'snow_ice_crack', model: 'snow_ice_crack', fallback: 'crate', radius: 0, walk: 0.05 }, // 裂冰面·将破(同位替换，白裂满布=警示)
+    { id: 'snow_ice_hole', model: 'snow_ice_hole', fallback: 'crate', radius: 0 }, // 裂冰面·破(露出寒潭，同位替换；掉落/冻伤区)
+    { id: 'snow_palace', model: 'snow_palace', fallback: 'lantern', radius: 0, colliders: [[0, 0, 3.2, 2.2]], tall: true }, // 坠落仙宫残骸(金顶斜插雪中，地标/挡路)，正面 +Z
+    { id: 'snow_pillar', model: 'snow_pillar', fallback: 'crate', radius: 0, colliders: [[0,0,0.6,0.6],[2.45,0.8,1.65,0.5]] }, // 断玉柱(残桩+倒伏柱身，矮掩体，可绕打)
+    { id: 'snow_pine', model: 'snow_pine', fallback: 'lantern', radius: 0.5, tall: true, sway: 0.03 }, // 雪松·大(高 6.8)
+    { id: 'snow_pine_b', model: 'snow_pine_b', fallback: 'lantern', radius: 0.35, tall: true, sway: 0.04 }, // 雪松·小(高 4)
+    { id: 'snow_rock', model: 'snow_rock', fallback: 'crate', radius: 0.9 }, // 雪石(高 1.4)
     { id: 'sunk_bell', model: 'sunk_bell', fallback: 'lantern', radius: 0, colliders: [[0, 0, 1.75, 1]], tall: true, lights: [{ x: 0, y: 1.5, z: 1.4, color: 0x7ff0e0, intensity: 9, radius: 5, flicker: 0.22 }] }, // 镇水铜钟(可敲：震慑/开水道)，正面与撞木 +Z
     { id: 'sunk_bridge', model: 'sunk_bridge', fallback: 'crate', radius: 0, colliders: [[0,-1.45,2,0.14],[0,1.47,2,0.12]], walk: 0.3 }, // 石桥 4m 模块(沿 X 首尾相接)，净宽 2.8，面高 .30；远侧 -Z 有栏，近侧矮缘
     { id: 'sunk_bridge_end', model: 'sunk_bridge_end', fallback: 'crate', radius: 0, walk: 0.3 }, // 断桥端头，断口朝 +X(死路/跳台/宝箱位)

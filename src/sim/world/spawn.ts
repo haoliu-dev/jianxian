@@ -5,8 +5,9 @@ import { monsterDamage } from '../../data/curves';
 import { Actor } from '../actor';
 import type { Sim, WorldObject } from '../sim';
 
-/** 数据引用的怪缺席时（内容还在补）用本局第一种杂兵顶上，不让任务卡死。 */
-export const monsterOf = (id: string): string => (DB.monsters.has(id) ? id : DB.monsters.has('paper_doll') ? 'paper_doll' : [...DB.monsters.keys()][0]!);
+/** 数据引用的怪缺席时（内容还在补）先用身板相近的旧怪顶上，正主一登记就自动换回；再没有就用第一种杂兵，不让任务卡死。 */
+export const STAND: Record<string, string> = { snow_ape: 'boar_brute', crane_swordsman: 'bandit_blade', heaven_remnant: 'terracotta_guard', mirror_spirit: 'lantern_spirit', fallen_immortal: 'snake_archer', heaven_colossus: 'stone_guardian', boss_wuxiang: 'stone_guardian' };
+export const monsterOf = (id: string): string => (DB.monsters.has(id) ? id : DB.monsters.has(STAND[id] ?? '') ? STAND[id]! : DB.monsters.has('paper_doll') ? 'paper_doll' : [...DB.monsters.keys()][0]!);
 
 /** 找一处能走到主角身边的落点：环带内、与 (x,z) 连通。 */
 export function ringSpot(sim: Sim, x: number, z: number, r0: number, r1: number, radius = 0.6): { x: number; z: number } {

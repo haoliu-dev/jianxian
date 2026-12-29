@@ -32,6 +32,18 @@ const T: Record<string, Row[]> = {
     ['cloud', 'moth_spirit:14-18', 1.4, { formation: 'ring' }], ['lamps', 'moth_spirit:10-13 lantern_spirit:3', 1.3], ['toads', 'gold_toad:2 moth_spirit:6-8', 1, { formation: 'front_back' }], ['wardens', 'crab_general:3 moth_spirit:7-9', 0.9, { formation: 'front_back' }],
     ['archers', 'snake_archer:3 bamboo_fiend:6-8', 0.8, { formation: 'front_back' }], ['roots', 'bamboo_fiend:8-10 snake_archer:1-2', 0.8, { formation: 'ring', ambush: 5 }], ['dolls', 'paper_doll:10-12 moth_spirit:6-8', 0.8],
   ],
+  // 雪岭：雪猿成群压冰，剑客踏雪，空甲守门——都怕脚下一空
+  duantian_ridge: [
+    ['apes', 'snow_ape:2 crane_swordsman:4-5', 1.3], ['patrol', 'heaven_remnant:6-8', 1.2, { formation: 'front_back' }], ['cranes', 'crane_swordsman:7-9', 1, { formation: 'ring' }], ['watch', 'heaven_remnant:4-5 snow_ape:1', 1], ['ambush', 'crane_swordsman:7-9', 0.7, { formation: 'ring', ambush: 5 }],
+  ],
+  // 天宫：站在沿上的都是靶子
+  tiangong_ruin: [
+    ['guards', 'heaven_remnant:6-8 fallen_immortal:1', 1.3, { formation: 'front_back' }], ['court', 'fallen_immortal:2 crane_swordsman:5-6', 1.1, { formation: 'front_back' }], ['wing', 'crane_swordsman:8-10', 1, { formation: 'ring' }], ['colossus', 'heaven_colossus:1 heaven_remnant:4-5', 0.8],
+  ],
+  // 司命殿：镜子照人，空甲开路
+  siming_hall: [
+    ['mirrors', 'mirror_spirit:3 heaven_remnant:5-6', 1.4, { formation: 'front_back' }], ['clerks', 'fallen_immortal:2 mirror_spirit:2 heaven_remnant:3', 1.1, { formation: 'front_back' }], ['honor', 'heaven_remnant:8-10', 1, { formation: 'front_back' }], ['judges', 'heaven_colossus:1 crane_swordsman:5-6', 0.8], ['ambush', 'crane_swordsman:6-8 mirror_spirit:1', 0.6, { formation: 'ring', ambush: 5 }],
+  ],
 };
 const parse = (s: string): PackDef['members'] => s.split(' ').map((m) => { const [monster, n] = m.split(':') as [string, string]; const [a, b] = n.split('-').map(Number) as [number, number?]; return { monster, count: [a, b ?? a] }; });
 export const PACKS: PackDef[] = Object.entries(T).flatMap(([area, rows]) => rows.map(([id, m, weight, o]) => ({ id: `${area}_${id}`, area, weight, members: parse(m), elite: true, ...o })));

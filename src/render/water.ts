@@ -22,3 +22,9 @@ export class Water {
   }
   dispose(): void { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
+/** 云海的底：只负责给雾一个深度，云的明暗由后处理的深处雾画。 */
+export class CloudSea {
+  readonly mesh: THREE.Mesh;
+  constructor(map: AreaMap, c: NonNullable<AreaTheme['cloudsea']>) { const g = new THREE.PlaneGeometry(map.width + 160, map.depth + 160); g.rotateX(-Math.PI / 2); this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c.color })); this.mesh.position.y = c.y; this.mesh.frustumCulled = false; }
+  dispose(): void { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}

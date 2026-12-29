@@ -6,8 +6,10 @@ import { NavGrid } from './grid';
 export interface PropInstance { id: number; def: string; x: number; z: number; rot: number; scale: number; y?: number }
 export interface PackSpawn { pack: string; x: number; z: number; rank: 'normal' | 'blue' | 'gold' | 'miniboss' | 'boss'; monster?: string }
 /** branch 支路尽头；landmark 主路上的开阔地标；boss Boss 场中心；gate 可封的门洞；trap 机关(data=spikes|fire)。 */
-export type MarkerKind = 'start' | 'end' | 'chest' | 'shrine' | 'event' | 'checkpoint' | 'lore' | 'npc' | 'waypoint' | 'exit' | 'landmark' | 'branch' | 'boss' | 'gate' | 'trap' | 'stroll';
+export type MarkerKind = 'start' | 'end' | 'chest' | 'shrine' | 'event' | 'checkpoint' | 'lore' | 'npc' | 'waypoint' | 'exit' | 'landmark' | 'branch' | 'boss' | 'gate' | 'trap' | 'stroll' | 'lamp';
 export interface Marker { id: string; kind: MarkerKind; x: number; z: number; dir: number; data?: string }
+/** 靠不住的落脚处：ice 冰面 / lift 会坠的踏台。st 0 完好 1 示警 2 已塌；随地图保留。 */
+export interface Hazard { id: number; kind: 'ice' | 'lift'; x: number; z: number; r: number; rot: number; st: 0 | 1 | 2; t: number; load: number }
 export interface DecalSpot { id: string; x: number; z: number; rot: number; scale: number }
 
 /** 生成器的产物；sim 用 grid/packs/markers，render 用 height/paint/props/decals。 */
@@ -34,6 +36,9 @@ export class AreaMap {
   shallow: Uint8Array | null = null; pads: { id: number; x: number; z: number }[] = [];
   /** 还立着的竹障压出的通行图改动，随地图保留。 */
   walls: Map<number, Map<number, number>> | null = null;
+  hazards: Hazard[] = [];
+  /** 台外是虚空：打飞出沿的就掉下去。 */
+  abyss = false;
   walkableArea = 0;
   /** 支路折线；怪包与 bot 用。 */
   branches: { x: number; z: number; w: number }[][] = [];

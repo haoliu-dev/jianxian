@@ -8,6 +8,8 @@ export default defineContent({
   ],
   statuses: [
     { id: 'wading', name: '蹚水', desc: '水拖着脚，移动速度降低 20%', kind: 'debuff', duration: 0.35, power: { mods: [{ stat: 'moveSpeed', kind: 'inc', value: -0.2 }] }, hidden: true },
+    { id: 'cloud_step', name: '踏云', desc: '青光托着脚，移动速度提高 30%', kind: 'buff', duration: 4, power: { mods: [{ stat: 'moveSpeed', kind: 'inc', value: 0.3 }] }, tint: 0x9fe8ff },
+    { id: 'lamp_fire', name: '长明', desc: '每点一盏灯，伤害提高 4%', kind: 'buff', duration: 1800, maxStacks: 9, stacking: 'stack', power: { mods: [{ stat: 'damage', kind: 'inc', value: 0.04 }] }, tint: 0xffc060 },
     { id: 'lotus_step', name: '踏水', desc: '莲叶托着脚：不被水拖，移动速度提高 30%', kind: 'buff', duration: 5, power: { mods: [{ stat: 'moveSpeed', kind: 'inc', value: 0.3 }] }, tint: 0x9ff0e0 },
   ],
   npcs: [{ id: 'peddler', name: '鬼市货郎', title: '路过的', model: 'npc_qianbanxian', barks: ['看货，别看我。', '不讲价，赶路。'] }],

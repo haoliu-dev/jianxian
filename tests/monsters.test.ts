@@ -5,6 +5,7 @@ import type { Tier } from '../src/core/events';
 import { packsOf } from '../src/data/packs';
 import { Sim } from '../src/sim/sim';
 import { emptyIntent } from '../src/sim/player';
+import { STAND } from '../src/sim/world/spawn';
 import { castMonster } from '../src/sim/ai';
 import { damage, type DmgInfo } from '../src/sim/combat';
 import type { Actor } from '../src/sim/actor';
@@ -47,7 +48,7 @@ describe('幕二敌人', () => {
 
 describe('幕一敌人', () => {
   it('怪包/小头目/秘境引用齐全，小头目有台词', () => {
-    for (const p of DB.packs.values()) for (const m of p.members) expect(DB.monsters.has(m.monster), `${p.id} ${m.monster}`).toBe(true);
+    for (const p of DB.packs.values()) for (const m of p.members) expect(DB.monsters.has(m.monster) || m.monster in STAND, `${p.id} ${m.monster}`).toBe(true);
     for (const a of ['qingming_road', 'huangci_village', 'zhenhun_tomb']) { expect(packsOf(a).length).toBeGreaterThan(5); for (const i of packsOf(a)) expect(DB.packs.has(i)).toBe(true); const b = [...DB.monsters.values()].find((m) => m.base && m.area === a); expect(b, a).toBeTruthy(); expect(DB.voices.has(b!.id), b!.id).toBe(true); }
     for (const t of DB.riftThemes.values()) { for (const i of t.packs) expect(DB.packs.has(i), i).toBe(true); for (const g of t.guardians) expect(DB.bosses.has(g), g).toBe(true); }
   });

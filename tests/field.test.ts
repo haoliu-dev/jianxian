@@ -20,6 +20,20 @@ describe('场地特色', () => {
     p.x = w![0]; p.z = w![1]; run(sim, 5.6); expect(p.status('wading')).toBeTruthy(); expect(p.status('lotus_step')).toBeFalsy();
   });
   it('蛊母巢：打翻油灯泼出一地火', () => { const sim = make('gumu_nest'), o = sim.objects.find((k) => k.def === 'oil_lantern')!; sim.player.x = o.x + 2; sim.player.z = o.z; const n = sim.zones.length; smash(sim, o); run(sim, 0.1); expect(sim.zones.length).toBeGreaterThan(n); });
+  it('断天雪岭：重招三下砸裂冰面，妖怪落水去大半血并冻住；自己站上头只掉一截血回到岸上', () => {
+    const sim = make('duantian_ridge', true), h = sim.map.hazards.find((k) => k.kind === 'ice')!, p = sim.player; expect(h).toBeTruthy(); p.x = h.x + h.r + 1.2; p.z = h.z; run(sim, 0.3);
+    const foe = sim.spawnMonster('bandit_blade', h.x, h.z, { level: 33, tier: 'trash' }), life = foe.life; for (let i = 0; i < 3; i++) { sim.hitObjects(h.x, h.z, () => true, 0); run(sim, 0.2); } expect(h.st).toBe(1); sim.addStatus(foe, foe, 'dizzy', 3); foe.x = h.x; foe.z = h.z; run(sim, 1.2); expect(h.st).toBe(2); expect(foe.life).toBeLessThan(life * 0.4);
+    sim.debug.god = false; p.invuln = 0; p.x = h.x; p.z = h.z; const hp = p.life; run(sim, 0.2); expect(p.dead).toBe(false); expect(p.life).toBeLessThan(hp); expect(p.life).toBeGreaterThan(hp * 0.8); expect(Math.hypot(p.x - h.x, p.z - h.z)).toBeGreaterThan(h.r * 0.9); sim.debug.god = true; foe.life = 0; foe.dead = true; run(sim, 9.2); expect(h.st).toBe(0);
+  });
+  it('崩坏天宫：橙台踩上就坠，掉下去扣血回台、绝不判死；没栏杆的台沿把小怪打飞就没了', () => {
+    const sim = make('tiangong_ruin', true), h = sim.map.hazards.find((k) => k.kind === 'lift')!, p = sim.player; sim.debug.god = false; p.life = 5; p.x = h.x; p.z = h.z; run(sim, 0.4); expect(h.st).toBe(1); p.x = h.x; p.z = h.z; run(sim, 0.8); expect(p.dead).toBe(false); expect(p.life).toBeGreaterThanOrEqual(1); expect(Math.hypot(p.x - h.x, p.z - h.z)).toBeGreaterThan(1.4);
+    const m = sim.map, d = m.decks[0]!; let a = 0; for (; a < 6.28; a += 0.1) if (m.height(d.x + Math.sin(a) * (d.hx + 1.6), d.z + Math.cos(a) * (d.hx + 1.6)) < -3) break; p.x = d.x; p.z = d.z; const at = (tier: 'trash' | 'blue') => { const f = sim.spawnMonster('bandit_blade', d.x + Math.sin(a) * (d.hx - 1), d.z + Math.cos(a) * (d.hx - 1), { level: 38, tier }); f.kx = Math.sin(a) * 11; f.kz = Math.cos(a) * 11; run(sim, 0.4); return f; };
+    expect(at('trash').dead).toBe(true); const e = at('blue'); expect(e.dead).toBe(false); expect(e.life).toBeLessThan(e.maxLife); expect(m.grid.dist(e.x, e.z)).toBeGreaterThan(0);
+  });
+  it('司命殿：走近熄灯就点亮，越点越强；斩断垂天金锁砸翻底下的', () => {
+    const sim = make('siming_hall', true), p = sim.player, L = sim.objects.filter((o) => o.def === 'fate_lamp_off'); expect(L.length).toBeGreaterThanOrEqual(9); p.life = p.maxLife * 0.5; for (const o of L.slice(0, 2)) { p.x = o.x; p.z = o.z + 2; run(sim, 0.3); expect(o.def).toBe('fate_lamp'); } expect(p.status('lamp_fire')?.stacks).toBe(2); expect(p.life).toBeGreaterThan(p.maxLife * 0.7);
+    const c = sim.objects.find((o) => o.def === 'fate_chain')!; p.x = c.x; p.z = c.z + 3; const foe = sim.spawnMonster('bandit_blade', c.x + 1.5, c.z, { level: 44, tier: 'trash' }), life = foe.life; smash(sim, c); run(sim, 0.6); expect(foe.life).toBeLessThan(life * 0.6);
+  });
 });
 describe('左键走路', () => {
   const walk = (hold: number): number => { const sim = make('qixia_town'), p = sim.player; for (let i = 0; i < hold * 60; i++) sim.step({ ...emptyIntent(), smart: true, smartPressed: i === 0, aimX: p.x, aimZ: p.z - 6 }); run(sim, 0.1); const x = p.x, z = p.z; run(sim, 1.5); return Math.hypot(p.x - x, p.z - z); };
