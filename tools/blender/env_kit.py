@@ -148,7 +148,7 @@ def blades(rs, n=16, asp=.7, w=.016, spread=.5, seedhead=0.):
 def card(c, r, up, w, h, mat, nv=2, bend=0., share=None, N=None, dens=1., nu=2):
     """c 根部中心; r 右向; up 生长向; bend 末端下垂"""
     r, up = unit(r), unit(up); t = np.linspace(0, 1, nv); x = np.linspace(-.5, .5, nu); Q = np.array([[np.asarray(c) + up * h * a * (1 - .25 * abs(bend) * a) + V(0, -bend * h * a * a, 0) + r * w * b for b in x] for a in t]); m = grid(Q, mat, dens)
-    if share is not None: m.share = share; m.uv = share.uv.copy(); m.chart[:] = 0
+    if share is not None: m.share = share; m.uv = share.uv[:len(m.P)].copy(); m.chart[:] = 0
     return m
 def roof(w, d, y0, rise, mat, matin, x0=0., z0=0., side=1, nu=17, nv=7, up=.22, curve=.35, th=.07, dens=.6, sag=None):
     """单坡瓦面：脊在 z0，向 side*z 方向下坡；翼角起翘"""

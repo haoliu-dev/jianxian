@@ -105,11 +105,48 @@
 | vale_reeds | 1.4×1.5×1.5 | 无 | 芦苇丛(水边，高 1.6) |
 | vale_terraces | 11.1×3.6×10.1 | ±5.5×±2.6 | 三叠茶梯田，背景件，正面 +Z，顶高 2.7 |
 
+### 幕二件（血竹海 `bam_*` / 沉水幽都 `sunk_*` / 蛊母巢 `hive_*`）
+- 同位替换：`bam_cut`→`bam_cut_broken`（斩断开路）、`hive_eggs`→`hive_eggs_burst`（击破）、`bam_grove`↔`bam_red`（净化/侵蚀）。约定：**红竹障可斩，碧竹不可斩**，靠颜色一眼可辨。
+- 幽都水路：`sunk_bridge` 沿 X 每 4m 一段，面高 .30，与 `sunk_dais` 台面同高，桥转弯用莲台接；水面建议 y≈-.12（莲、灯放水面，灯随波轻晃）。
+- 巢用 4m 网格，`hive_wall/_low/pier/pier_low/arch` 与 dun 套件同名同尺寸。`hive_pool` 带 `trap:poison`。
+
+| 件 | 尺寸 宽×高×深 m | 碰撞 | 用途 |
+|---|---|---|---|
+| ★bam_cut | 4.9×3.4×3.3 | ±1.65×±0.35 | 可斩竹障·整(宽 3.2，沿 X 挡路)；斩断后换 bam_cut_broken |
+| ★bam_cut_broken | 5.0×0.8×4.7 | 无 | 可斩竹障·断(可通行，与 bam_cut 同位) |
+| ★bam_grove | 4.8×6.7×4.3 | r0.75 | 碧竹丛·大(5 竿，高 6.5) |
+| ★bam_lodge | 6.6×4.9×5.1 | 见 colliders | 竹寮·歇脚敞棚(NPC/宝箱/事件点)，台面 .36，正面 +Z；带光 |
+| ★bam_red | 4.8×6.3×3.7 | r0.75 | 赤竹丛(烬蚀)，与 bam_grove 同位替换 |
+| ★bam_root | 5.3×5.3×5.2 | r1.45 | 赤竹母根·烬心(可击破的侵蚀源/刷怪点)，正面 +Z；带光 |
+| bam_fence | 4.1×1.4×0.9 | ±2×±0.16 | 竹篱 4m 模块(沿 X)，矮挡 |
+| bam_pair | 3.5×6.0×3.1 | r0.35 | 碧竹·双竿斜(疏处/路边) |
+| bam_shoots | 3.0×1.1×2.1 | r0.45 | 竹笋与苔石(路边点缀/可采) |
+| ★sunk_bell | 4.9×5.9×3.5 | ±1.75×±1 | 镇水铜钟(可敲：震慑/开水道)，正面与撞木 +Z；带光 |
+| ★sunk_bridge | 4.1×2.7×3.2 | 见 colliders | 石桥 4m 模块(沿 X 首尾相接)，净宽 2.8，面高 .30；远侧 -Z 有栏，近侧矮缘 |
+| ★sunk_dais | 5.3×1.7×5.4 | 无 | 发光莲台 R2，台面 .30，与石桥同高(桥与桥的转折落脚点/机关/复苏)；带光 |
+| ★sunk_lamp | 1.7×0.4×1.1 | 无 | 莲灯浮·三盏(y=水面，宜随波轻晃)；带光 |
+| ★sunk_lotus | 3.6×1.0×3.3 | 无 | 夜莲(发光)，y=水面；带光 |
+| ★sunk_tower | 7.5×7.9×5.8 | ±3.5×±2.6 | 半淹楼阁(地标/阻挡)，水面约 y=0，正面 +Z；带光 |
+| sunk_bridge_end | 4.2×2.7×3.2 | 无 | 断桥端头，断口朝 +X(死路/跳台/宝箱位) |
+| sunk_gate | 6.4×6.7×2.0 | 见 colliders | 幽都石坊(区域入口)，净宽 3.6，匾朝 +Z；带光 |
+| sunk_moonwall | 4.1×3.7×1.0 | ±2×±0.26 | 月窗墙 4m 模块(沿 X)，隔断视线与路线 |
+| ★hive_arch | 4.7×4.0×1.6 | 见 colliders | 巢门(4m 格)，净宽 2.4，垂挂荧卵；带光 |
+| ★hive_eggs | 2.8×1.3×2.5 | r0.95 | 卵囊簇·整(可击破/到时孵化)；带光 |
+| ★hive_eggs_burst | 2.8×0.7×3.0 | 无 | 卵囊簇·破(同位替换，可走)；带光 |
+| ★hive_mushroom | 3.3×3.4×3.0 | r0.62 | 巨菌伞(主光源，高 3.2)；带光 |
+| ★hive_pier | 1.7×3.7×1.7 | ±0.5×±0.5 | 巢柱：墙角/丁字接点(4m 网格顶点)，也可独立立柱 |
+| ★hive_pool | 4.3×0.3×3.8 | 无 | 毒潭 R1.7(地面危险区，逼走位)；带光 |
+| ★hive_wall | 4.0×3.5×1.4 | ±2×±0.5 | 巢壁 4m 模块，双面可看，正面 +Z；与 dun 套件同网格；带光 |
+| ★hive_wall_low | 4.0×0.9×1.4 | ±2×±0.42 | 巢壁·近侧矮段(屏幕下方) |
+| hive_pier_low | 1.7×1.2×1.8 | ±0.5×±0.5 | 近侧矮墙接点 |
+| hive_shrooms | 1.2×0.8×1.0 | 无 | 小菌簇(铺路边，可实例化)；带光 |
+
 ### 地表（`textures/ground_<名>_col.webp` RGB+高度 alpha、`_nrm.webp`，4m 一铺）
 - 幕一：grass mud gravel leaves slab scorched；镇 cobble；古墓 tomb（石砖）tombdirt（墓土）；荒祠村 ash（灰烬）
 - 明亮户外：meadow（青草地）warmslab（暖石板）teasoil（茶田土）shoal（溪滩卵石）
-- 幕二幕三旧暗色地表（bamboo swamp silt drowned flesh / snow snowrock ice jade heavenash）待按明亮基调重估，先别用。
-- 生成：`tools/blender/run_env.sh`/`go.sh` 跑 env_town.py、env_dungeon.py、env_burnt.py、ground2.py、env_vale.py、ground3.py；布景小样 `go.sh sheet_scene.py <out.jpg> vale|sunset|gate|tomb|burnt`。
+- 幕二：bamfloor（碧竹苔地）redleaf（赤叶蚀土）moonslab（月白莲纹石板）mycel（菌毯，发光脉仅为颜色）。
+- 旧暗色地表（bamboo swamp silt drowned flesh / snow snowrock ice jade heavenash）为旧基调，优先用新的。
+- 生成：`tools/blender/run_env.sh`/`go.sh` 跑 env_town.py、env_dungeon.py、env_burnt.py、ground2.py、env_vale.py、ground3.py、env_act2.py、ground4.py；布景小样 `go.sh sheet_scene.py <out.jpg> vale|sunset|bamboo|sunken|hive|gate|tomb|burnt`。
 
 ## 怪物 id 更新（2026-12-29）
 以 docs/GDD.md §12 为准。废弃：walking_corpse, hungry_ghost, foxfire_monk, bloat_corpse, soul_caller, yin_spearman, tomb_beast, 及其他未列入 §12 的旧 id；替换落地后删除旧模型与数据。

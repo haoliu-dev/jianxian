@@ -6103,6 +6103,857 @@
    "height": 1.76,
    "radius": 0.42,
    "shade": "toon"
+  },
+  "bam_grove": {
+   "file": "models/env/bam_grove.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 6.531,
+   "radius": 0.75,
+   "bbox": [
+    [
+     -2.35,
+     -0.13,
+     -2.35
+    ],
+    [
+     2.43,
+     6.53,
+     1.94
+    ]
+   ],
+   "use": "碧竹丛·大(5 竿，高 6.5)",
+   "box": 0.75,
+   "tall": true,
+   "sway": 0.1
+  },
+  "bam_pair": {
+   "file": "models/env/bam_pair.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 5.839,
+   "radius": 0.35,
+   "bbox": [
+    [
+     -1.42,
+     -0.13,
+     -1.16
+    ],
+    [
+     2.06,
+     5.84,
+     1.94
+    ]
+   ],
+   "use": "碧竹·双竿斜(疏处/路边)",
+   "box": 0.35,
+   "tall": true,
+   "sway": 0.1
+  },
+  "bam_red": {
+   "file": "models/env/bam_red.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 6.22,
+   "radius": 0.75,
+   "bbox": [
+    [
+     -2.41,
+     -0.13,
+     -2.19
+    ],
+    [
+     2.43,
+     6.22,
+     1.51
+    ]
+   ],
+   "use": "赤竹丛(烬蚀)，与 bam_grove 同位替换",
+   "box": 0.75,
+   "tall": true,
+   "sway": 0.1
+  },
+  "bam_cut": {
+   "file": "models/env/bam_cut.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.317,
+   "radius": 1.7,
+   "bbox": [
+    [
+     -2.45,
+     -0.13,
+     -2.13
+    ],
+    [
+     2.44,
+     3.32,
+     1.15
+    ]
+   ],
+   "use": "可斩竹障·整(宽 3.2，沿 X 挡路)；斩断后换 bam_cut_broken",
+   "box": [
+    1.65,
+    0.35
+   ],
+   "sway": 0.05
+  },
+  "bam_cut_broken": {
+   "file": "models/env/bam_cut_broken.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.566,
+   "radius": 1.7,
+   "bbox": [
+    [
+     -2.29,
+     -0.2,
+     -2.44
+    ],
+    [
+     2.75,
+     0.57,
+     2.21
+    ]
+   ],
+   "use": "可斩竹障·断(可通行，与 bam_cut 同位)"
+  },
+  "bam_shoots": {
+   "file": "models/env/bam_shoots.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.951,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -1.35,
+     -0.1,
+     -0.82
+    ],
+    [
+     1.65,
+     0.95,
+     1.24
+    ]
+   ],
+   "use": "竹笋与苔石(路边点缀/可采)",
+   "box": 0.45
+  },
+  "bam_fence": {
+   "file": "models/env/bam_fence.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.25,
+   "radius": 2.0,
+   "bbox": [
+    [
+     -2.04,
+     -0.12,
+     -0.45
+    ],
+    [
+     2.04,
+     1.25,
+     0.44
+    ]
+   ],
+   "use": "竹篱 4m 模块(沿 X)，矮挡",
+   "box": [
+    2.0,
+    0.16
+   ]
+  },
+  "bam_root": {
+   "file": "models/env/bam_root.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 5.14,
+   "radius": 1.7,
+   "bbox": [
+    [
+     -2.76,
+     -0.15,
+     -3.29
+    ],
+    [
+     2.54,
+     5.14,
+     1.92
+    ]
+   ],
+   "use": "赤竹母根·烬心(可击破的侵蚀源/刷怪点)，正面 +Z",
+   "light": [
+    [
+     0,
+     1.1,
+     1.0,
+     "#ff6a2a",
+     14,
+     6
+    ]
+   ],
+   "box": 1.45,
+   "tall": true
+  },
+  "bam_lodge": {
+   "file": "models/env/bam_lodge.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 4.568,
+   "radius": 2.9,
+   "bbox": [
+    [
+     -3.29,
+     -0.3,
+     -2.55
+    ],
+    [
+     3.29,
+     4.57,
+     2.55
+    ]
+   ],
+   "use": "竹寮·歇脚敞棚(NPC/宝箱/事件点)，台面 .36，正面 +Z",
+   "colliders": [
+    [
+     0,
+     -1.7,
+     2.55,
+     0.15
+    ],
+    [
+     -1.1,
+     -0.3,
+     0.62,
+     0.4
+    ],
+    [
+     -2.5,
+     1.7,
+     0.12,
+     0.12
+    ],
+    [
+     2.5,
+     1.7,
+     0.12,
+     0.12
+    ]
+   ],
+   "walk": 0.36,
+   "light": [
+    [
+     0,
+     2.1,
+     0.9,
+     "#ffb060",
+     9,
+     5
+    ]
+   ],
+   "tall": true
+  },
+  "sunk_lotus": {
+   "file": "models/env/sunk_lotus.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.822,
+   "radius": 1.4,
+   "bbox": [
+    [
+     -1.76,
+     -0.2,
+     -1.55
+    ],
+    [
+     1.87,
+     0.82,
+     1.77
+    ]
+   ],
+   "use": "夜莲(发光)，y=水面",
+   "light": [
+    [
+     0.2,
+     0.9,
+     0.2,
+     "#ffb8e0",
+     6,
+     4
+    ]
+   ]
+  },
+  "sunk_lamp": {
+   "file": "models/env/sunk_lamp.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.36,
+   "radius": 0.8,
+   "bbox": [
+    [
+     -0.8,
+     0.0,
+     -0.36
+    ],
+    [
+     0.86,
+     0.36,
+     0.74
+    ]
+   ],
+   "use": "莲灯浮·三盏(y=水面，宜随波轻晃)",
+   "light": [
+    [
+     0,
+     0.5,
+     0.2,
+     "#ffa050",
+     8,
+     4
+    ]
+   ]
+  },
+  "sunk_dais": {
+   "file": "models/env/sunk_dais.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.301,
+   "radius": 2.0,
+   "bbox": [
+    [
+     -2.63,
+     -1.4,
+     -2.69
+    ],
+    [
+     2.63,
+     0.3,
+     2.69
+    ]
+   ],
+   "use": "发光莲台 R2，台面 .30，与石桥同高(桥与桥的转折落脚点/机关/复苏)",
+   "walk": 0.3,
+   "light": [
+    [
+     0,
+     0.9,
+     0,
+     "#7ff0e0",
+     12,
+     6
+    ]
+   ]
+  },
+  "sunk_bridge": {
+   "file": "models/env/sunk_bridge.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.16,
+   "radius": 2.2,
+   "bbox": [
+    [
+     -2.06,
+     -1.5,
+     -1.6
+    ],
+    [
+     2.0,
+     1.16,
+     1.6
+    ]
+   ],
+   "use": "石桥 4m 模块(沿 X 首尾相接)，净宽 2.8，面高 .30；远侧 -Z 有栏，近侧矮缘",
+   "walk": 0.3,
+   "colliders": [
+    [
+     0,
+     -1.45,
+     2.0,
+     0.14
+    ],
+    [
+     0,
+     1.47,
+     2.0,
+     0.12
+    ]
+   ]
+  },
+  "sunk_bridge_end": {
+   "file": "models/env/sunk_bridge_end.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.16,
+   "radius": 2.2,
+   "bbox": [
+    [
+     -2.06,
+     -1.5,
+     -1.6
+    ],
+    [
+     2.18,
+     1.16,
+     1.6
+    ]
+   ],
+   "use": "断桥端头，断口朝 +X(死路/跳台/宝箱位)",
+   "walk": 0.3
+  },
+  "sunk_bell": {
+   "file": "models/env/sunk_bell.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 4.638,
+   "radius": 1.9,
+   "bbox": [
+    [
+     -2.46,
+     -1.3,
+     -1.2
+    ],
+    [
+     2.46,
+     4.64,
+     2.35
+    ]
+   ],
+   "use": "镇水铜钟(可敲：震慑/开水道)，正面与撞木 +Z",
+   "light": [
+    [
+     0,
+     1.5,
+     1.4,
+     "#7ff0e0",
+     9,
+     5
+    ]
+   ],
+   "box": [
+    1.75,
+    1.0
+   ],
+   "tall": true
+  },
+  "sunk_tower": {
+   "file": "models/env/sunk_tower.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 6.48,
+   "radius": 3.8,
+   "bbox": [
+    [
+     -3.79,
+     -1.45,
+     -2.88
+    ],
+    [
+     3.68,
+     6.48,
+     2.97
+    ]
+   ],
+   "use": "半淹楼阁(地标/阻挡)，水面约 y=0，正面 +Z",
+   "light": [
+    [
+     0,
+     1.2,
+     3.2,
+     "#ffb060",
+     14,
+     7
+    ],
+    [
+     0,
+     3.2,
+     2.6,
+     "#ffb060",
+     6,
+     5
+    ]
+   ],
+   "box": [
+    3.5,
+    2.6
+   ],
+   "tall": true
+  },
+  "sunk_gate": {
+   "file": "models/env/sunk_gate.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 5.246,
+   "radius": 2.8,
+   "bbox": [
+    [
+     -3.22,
+     -1.4,
+     -0.98
+    ],
+    [
+     3.22,
+     5.25,
+     0.98
+    ]
+   ],
+   "use": "幽都石坊(区域入口)，净宽 3.6，匾朝 +Z",
+   "colliders": [
+    [
+     -2.1,
+     0,
+     0.46,
+     0.5
+    ],
+    [
+     2.1,
+     0,
+     0.46,
+     0.5
+    ]
+   ],
+   "light": [
+    [
+     0,
+     2.0,
+     0.7,
+     "#ffb060",
+     10,
+     6
+    ]
+   ],
+   "tall": true
+  },
+  "sunk_moonwall": {
+   "file": "models/env/sunk_moonwall.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.67,
+   "radius": 2.2,
+   "bbox": [
+    [
+     -2.06,
+     -1.0,
+     -0.45
+    ],
+    [
+     2.06,
+     2.67,
+     0.57
+    ]
+   ],
+   "use": "月窗墙 4m 模块(沿 X)，隔断视线与路线",
+   "box": [
+    2.0,
+    0.26
+   ]
+  },
+  "hive_mushroom": {
+   "file": "models/env/hive_mushroom.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.231,
+   "radius": 0.9,
+   "bbox": [
+    [
+     -1.43,
+     -0.12,
+     -1.24
+    ],
+    [
+     1.88,
+     3.23,
+     1.78
+    ]
+   ],
+   "use": "巨菌伞(主光源，高 3.2)",
+   "light": [
+    [
+     0.1,
+     2.0,
+     0.6,
+     "#7dff9a",
+     16,
+     7
+    ]
+   ],
+   "box": 0.62,
+   "tall": true,
+   "sway": 0.02
+  },
+  "hive_shrooms": {
+   "file": "models/env/hive_shrooms.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.72,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -0.55,
+     -0.1,
+     -0.47
+    ],
+    [
+     0.66,
+     0.72,
+     0.57
+    ]
+   ],
+   "use": "小菌簇(铺路边，可实例化)",
+   "light": [
+    [
+     0,
+     0.7,
+     0.2,
+     "#c77dff",
+     5,
+     3.5
+    ]
+   ]
+  },
+  "hive_eggs": {
+   "file": "models/env/hive_eggs.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.247,
+   "radius": 1.0,
+   "bbox": [
+    [
+     -1.42,
+     -0.07,
+     -1.28
+    ],
+    [
+     1.36,
+     1.25,
+     1.22
+    ]
+   ],
+   "use": "卵囊簇·整(可击破/到时孵化)",
+   "light": [
+    [
+     0,
+     1.0,
+     0.6,
+     "#8dff7a",
+     10,
+     4.5
+    ]
+   ],
+   "box": 0.95
+  },
+  "hive_eggs_burst": {
+   "file": "models/env/hive_eggs_burst.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.61,
+   "radius": 1.0,
+   "bbox": [
+    [
+     -1.42,
+     -0.07,
+     -1.28
+    ],
+    [
+     1.36,
+     0.61,
+     1.77
+    ]
+   ],
+   "use": "卵囊簇·破(同位替换，可走)",
+   "light": [
+    [
+     0,
+     0.5,
+     0.6,
+     "#8dff7a",
+     5,
+     3.5
+    ]
+   ]
+  },
+  "hive_pool": {
+   "file": "models/env/hive_pool.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.214,
+   "radius": 1.8,
+   "bbox": [
+    [
+     -2.14,
+     -0.05,
+     -2.0
+    ],
+    [
+     2.18,
+     0.21,
+     1.82
+    ]
+   ],
+   "use": "毒潭 R1.7(地面危险区，逼走位)",
+   "trap": "poison",
+   "light": [
+    [
+     0,
+     0.6,
+     0,
+     "#8dff7a",
+     11,
+     5
+    ]
+   ]
+  },
+  "hive_wall": {
+   "file": "models/env/hive_wall.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.435,
+   "radius": 2.1,
+   "bbox": [
+    [
+     -2.0,
+     -0.05,
+     -0.45
+    ],
+    [
+     2.0,
+     3.44,
+     0.96
+    ]
+   ],
+   "use": "巢壁 4m 模块，双面可看，正面 +Z；与 dun 套件同网格",
+   "light": [
+    [
+     0,
+     1.6,
+     1.1,
+     "#8dff7a",
+     5,
+     4
+    ]
+   ],
+   "box": [
+    2.0,
+    0.5
+   ],
+   "tall": true
+  },
+  "hive_wall_low": {
+   "file": "models/env/hive_wall_low.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.85,
+   "radius": 2.1,
+   "bbox": [
+    [
+     -2.0,
+     -0.1,
+     -0.53
+    ],
+    [
+     2.0,
+     0.85,
+     0.84
+    ]
+   ],
+   "use": "巢壁·近侧矮段(屏幕下方)",
+   "box": [
+    2.0,
+    0.42
+   ]
+  },
+  "hive_pier": {
+   "file": "models/env/hive_pier.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.677,
+   "radius": 0.7,
+   "bbox": [
+    [
+     -0.77,
+     -0.05,
+     -0.87
+    ],
+    [
+     0.89,
+     3.68,
+     0.87
+    ]
+   ],
+   "use": "巢柱：墙角/丁字接点(4m 网格顶点)，也可独立立柱",
+   "box": [
+    0.5,
+    0.5
+   ],
+   "tall": true
+  },
+  "hive_pier_low": {
+   "file": "models/env/hive_pier_low.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.158,
+   "radius": 0.7,
+   "bbox": [
+    [
+     -0.78,
+     -0.05,
+     -0.87
+    ],
+    [
+     0.91,
+     1.16,
+     0.88
+    ]
+   ],
+   "use": "近侧矮墙接点",
+   "box": [
+    0.5,
+    0.5
+   ]
+  },
+  "hive_arch": {
+   "file": "models/env/hive_arch.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.906,
+   "radius": 2.2,
+   "bbox": [
+    [
+     -2.37,
+     -0.05,
+     -0.8
+    ],
+    [
+     2.37,
+     3.91,
+     0.81
+    ]
+   ],
+   "use": "巢门(4m 格)，净宽 2.4，垂挂荧卵",
+   "colliders": [
+    [
+     -1.72,
+     0,
+     0.5,
+     0.55
+    ],
+    [
+     1.72,
+     0,
+     0.5,
+     0.55
+    ]
+   ],
+   "light": [
+    [
+     0,
+     2.4,
+     0.5,
+     "#8dff7a",
+     9,
+     5
+    ]
+   ],
+   "tall": true
   }
  },
  "audio": {
@@ -8284,6 +9135,38 @@
    "height": "col.a",
    "tile": 4.0,
    "rough": 0.8,
+   "normal": "opengl"
+  },
+  "ground_bamfloor": {
+   "col": "textures/ground_bamfloor_col.webp",
+   "nrm": "textures/ground_bamfloor_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.95,
+   "normal": "opengl"
+  },
+  "ground_redleaf": {
+   "col": "textures/ground_redleaf_col.webp",
+   "nrm": "textures/ground_redleaf_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.95,
+   "normal": "opengl"
+  },
+  "ground_moonslab": {
+   "col": "textures/ground_moonslab_col.webp",
+   "nrm": "textures/ground_moonslab_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.55,
+   "normal": "opengl"
+  },
+  "ground_mycel": {
+   "col": "textures/ground_mycel_col.webp",
+   "nrm": "textures/ground_mycel_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.7,
    "normal": "opengl"
   }
  }

@@ -15,7 +15,7 @@ def pt(x, y, z, c, e, r=.12): d = bpy.data.lights.new('p', 'POINT'); d.energy = 
 # 地面：两种地表按噪声+路径混合
 def ground():
     n = 220; R = S.get('gsize', 34.); x = np.linspace(-R / 2, R / 2, n); X, Z = np.meshgrid(x, x); P = np.stack([X, 0 * X, Z], -1).reshape(-1, 3); m = np.clip(S['mask'](P[:, 0], P[:, 2], fbm(P, .45, 5, 7)), 0, 1); H = S['height'](P[:, 0], P[:, 2], fbm(P, .3, 4, 9)) if 'height' in S else fbm(P, .3, 4, 9) * .06 - .03; me = bpy.data.meshes.new('g'); i = np.arange(n * n).reshape(n, n); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
-    me.vertices.add(n * n); me.vertices.foreach_set('co', np.stack([P[:, 0], -P[:, 2], H], 1).ravel()); me.loops.add(len(q) * 4); me.loops.foreach_set('vertex_index', q.ravel()); me.polygons.add(len(q)); me.polygons.foreach_set('loop_start', np.arange(len(q)) * 4); me.polygons.foreach_set('use_smooth', np.ones(len(q), bool)); uv = me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv', (np.stack([P[:, 0], -P[:, 2]], 1) / 4)[q.ravel()].ravel()); ca = me.color_attributes.new('m', 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', np.stack([m, m, m, m * 0 + 1], 1).ravel()); me.update(); me.validate(); g = bpy.data.objects.new('g', me); s.collection.objects.link(g)
+    me.vertices.add(n * n); me.vertices.foreach_set('co', np.stack([P[:, 0], -P[:, 2], H], 1).ravel()); me.loops.add(len(q) * 4); me.loops.foreach_set('vertex_index', q.ravel()); me.polygons.add(len(q)); me.polygons.foreach_set('loop_start', np.arange(len(q)) * 4); me.polygons.foreach_set('use_smooth', np.ones(len(q), bool)); uv = me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv', (np.stack([P[:, 0], -P[:, 2]], 1) / 4)[q.ravel()].ravel()); ca = me.color_attributes.new('m', 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', np.stack([m, m, np.clip(S['mask2'](P[:, 0], P[:, 2], fbm(P, .45, 5, 7)), 0, 1) if 'mask2' in S else m, m * 0 + 1], 1).ravel()); me.update(); me.validate(); g = bpy.data.objects.new('g', me); s.collection.objects.link(g)
     mt = bpy.data.materials.new('g'); mt.use_nodes = True; nt = mt.node_tree; b = nt.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = S.get('rough', .85); L = nt.links.new; N = nt.nodes.new; va = N('ShaderNodeVertexColor'); va.layer_name = 'm'; cs = []
     for k in S['ground']:
         k, br = k if isinstance(k, tuple) else (k, 1.); t = []
@@ -29,6 +29,12 @@ def ground():
         mx = N('ShaderNodeMix'); mx.data_type = 'RGBA'; L(mr.outputs[0], mx.inputs[0]); L(cs[0][j], mx.inputs[6]); L(cs[1][j], mx.inputs[7])
         if inp: L(mx.outputs[2], b.inputs[inp])
         else: nn = N('ShaderNodeNormalMap'); L(mx.outputs[2], nn.inputs['Color']); L(nn.outputs[0], b.inputs['Normal'])
+    if len(cs) > 2:     # 第三种地表(道路)：顶点色 B 通道
+        sp = N('ShaderNodeSeparateColor'); L(va.outputs[0], sp.inputs[0]); L(sp.outputs[0], m2.inputs[2])
+        for j, inp in ((0, 'Base Color'), (1, 'Normal')):
+            o = b.inputs[inp].links[0].from_socket; o = o.node.inputs['Color'].links[0].from_socket if j else o; mx = N('ShaderNodeMix'); mx.data_type = 'RGBA'; L(sp.outputs[2], mx.inputs[0]); L(o, mx.inputs[6]); L(cs[2][j], mx.inputs[7])
+            if j: nn = N('ShaderNodeNormalMap'); L(mx.outputs[2], nn.inputs['Color']); L(nn.outputs[0], b.inputs[inp])
+            else: L(mx.outputs[2], b.inputs[inp])
     g.data.materials.append(mt)
 if S.get('ground'): ground()
 if 'water' in S:
