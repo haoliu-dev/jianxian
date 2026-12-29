@@ -83,7 +83,7 @@ def pack(rects, size, pad=5):
     assert best, 'pack failed'; return best
 class Ctx: pass
 class Atlas:
-    def __init__(s, name, size=1024, q=86, ao=.42, wet=0.): s.name = name; s.size = size; s.parts = []; s.q = q; s.ao = ao
+    def __init__(s, name, size=1024, q=86, ao=.42, wet=0.): s.name = name; s.size = size; s.parts = []; s.q = q; s.ao = ao; s.half = ()
     def bake(s, occ=(), aores=512, aodist=.35, ground=True):
         t0 = time.time(); S = s.size; ch = []; info = []
         for p in s.parts:
@@ -126,7 +126,7 @@ class Atlas:
         k = (1 - s.ao * (1 - ao ** 1.0)); col = np.clip(col * k[:, None], 0, 1); s.has_emi = emi.max() > .01
         s.im = {}; fill = Filler(tri >= 0); s.alpha = alpha.min() < .5
         for nm, d in (('col', col), ('nrm', ts * .5 + .5), ('orm', np.stack([np.clip(ao, 0, 1), np.clip(rough, .05, 1), np.clip(metal, 0, 1)], 1))) + ((('emi', np.clip(emi, 0, 1)),) if s.has_emi else ()):
-            im = np.zeros((S, S, 3), F); im[yy, xx] = d; im = fill(im); s.im[nm] = webp(np.concatenate([im, fillA(yy, xx, alpha, S)], 2) if nm == 'col' and s.alpha else im, f'{s.name}_{nm}', s.q if nm != 'orm' else s.q - 8)
+            im = np.zeros((S, S, 3), F); im[yy, xx] = d; im = fill(im); im = im.reshape(S // 2, 2, S // 2, 2, 3).mean((1, 3)) if nm in s.half else im; s.im[nm] = webp(np.concatenate([im, fillA(yy, xx, alpha, S)], 2) if nm == 'col' and s.alpha else im, f'{s.name}_{nm}', s.q if nm != 'orm' else s.q - 8)
         print(f'[atlas] {s.name} {S}px px/m={sc:.0f} fill={(tri >= 0).mean():.2f} tris={len(AF)} KB={sum(len(x) for x in s.im.values()) // 1024} {time.time() - t0:.1f}s', flush=True); s.C = None
     def bake_ao(s, A, AF, occ, res, dist, ground):
         sce = bpy.context.scene; sce.render.engine = 'CYCLES'; sce.cycles.samples = 24; sce.cycles.device = 'CPU'
@@ -136,7 +136,7 @@ class Atlas:
         # 共享 UV 的镜像件只烘第一份
         c = np.concatenate([p.achart for p in s.parts]); obs = [bl_mesh('ao', A['P'], AF, uv)]; img = bpy.data.images.new('ao', res, res, float_buffer=True); m = bpy.data.materials.new('ao'); m.use_nodes = True; nd = m.node_tree.nodes.new('ShaderNodeTexImage'); nd.image = img; m.node_tree.nodes.active = nd; obs[0].data.materials.append(m)
         for o in occ: obs.append(bl_mesh('occ', o.P, o.F))
-        if ground: obs.append(bl_mesh('gr', np.array([[-3, -.002, -3], [3, -.002, -3], [3, -.002, 3], [-3, -.002, 3.]]), np.array([[0, 3, 2, 1]])))
+        if ground: obs.append(bl_mesh('gr', max(1., ground / 3.) * np.array([[-3, -.002, -3], [3, -.002, -3], [3, -.002, 3], [-3, -.002, 3.]]), np.array([[0, 3, 2, 1]])))
         bpy.ops.object.select_all(action='DESELECT'); obs[0].select_set(True); bpy.context.view_layer.objects.active = obs[0]; sce.render.bake.margin = 6; sce.render.bake.use_clear = True; bpy.ops.object.bake(type='AO')
         px = np.zeros(res * res * 4, F); img.pixels.foreach_get(px); a = px.reshape(res, res, 4)[::-1, :, 0].copy(); bpy.data.images.remove(img)
         for o in obs: rm(o)

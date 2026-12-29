@@ -74,20 +74,20 @@ def hair(name, col=(.055, .05, .055), tip=(.12, .09, .08), seed=31, ax=None, fre
 def flat(name, col, rough=.7, metal=0., seed=41, var=.2, emi=None):
     def f(c): n = fbm(c.P, 40., 3, seed); b = np.broadcast_to(np.array(col, float), (c.n, 3)) * (1 + var * n)[:, None]; o = dict(col=b, rough=np.full(c.n, rough), metal=np.full(c.n, metal), h=n * .0004); o.update(dict(emi=np.broadcast_to(np.array(emi, float), (c.n, 3))) if emi is not None else {}); return o
     return reg(name, f)
-def face(name, center, scale=1., tone=(.74, .55, .43), brow=(.07, .055, .05), iris=(.16, .10, .06), lip=(.58, .30, .26), eyeglow=None, sallow=0., paint=None, old=0., seed=51, stubble=.25, browang=.18):
+def face(name, center, scale=1., tone=(.74, .55, .43), brow=(.07, .055, .05), iris=(.16, .10, .06), lip=(.58, .30, .26), eyeglow=None, sallow=0., paint=None, old=0., seed=51, stubble=.25, browang=.18, lid=0., browk=1., liner=1., smile=0., cavk=1.):
     """皮肤+五官彩绘(颅心局部坐标)，也用于手(离头远处自动只剩皮肤)"""
     ce = np.array(center, float); tone = np.array(tone, float)
     def f(c):
         q = (c.P - ce) / scale; ax = np.abs(q[:, 0]); y = q[:, 1]; z = q[:, 2]; hd = (np.linalg.norm(q, axis=1) < .2); n = fbm(c.P, 45., 4, seed); n2 = fbm(c.P, 14., 3, seed + 1); w = worley(c.P, 520., seed)[0]
         b = np.broadcast_to(tone, (c.n, 3)) * (1 + .10 * n + .06 * n2)[:, None]; red = np.exp(-((ax - .042) ** 2 / .0005 + (y + .035) ** 2 / .0005)) * .5 + np.exp(-(ax ** 2 / .0001 + (y + .036) ** 2 / .0002)) * .5 + ss(.07, .08, ax) * .5; b = mix(b, tone * np.array([1.0, .62, .55]), np.clip(red * hd, 0, 1) * .55)
-        b = mix(b, tone * np.array([.42, .30, .30]), np.clip(-c.cv * 1.2 + np.clip(c.cav, 0, 1) * .9, 0, 1) * .75); b = mix(b, np.minimum(tone * 1.22, 1), np.clip(c.cv, 0, 1) * .5); r = .56 + .08 * n; h = (w - .4) * .00018 + n * .00015
+        b = mix(b, tone * np.array([.42, .30, .30]), np.clip(-c.cv * 1.2 + np.clip(c.cav, 0, 1) * .9, 0, 1) * .75 * cavk); b = mix(b, np.minimum(tone * 1.22, 1), np.clip(c.cv, 0, 1) * .5); r = .56 + .08 * n; h = (w - .4) * .00018 + n * .00015
         if old: cr = fbm(c.P, (90, 40, 90), 3, seed + 2, ridge=True); q2 = ss(.3, .8, cr) * old; b = b * (1 - .4 * q2)[:, None]; h -= q2 * .0012
         fr = hd & (z > .03)
-        bl = ss(.0072, .0035, np.abs(y - .0185 - (.055 - np.abs(ax - .055)) * browang * .9 + .004)) * ss(.008, .014, ax) * (1 - ss(.050, .060, ax)) * fr; b = mix(b, brow, bl * (.75 + .25 * noise(c.P, 900., seed)))
-        e = np.hypot((ax - .0315), (y + .003)); rr = np.linalg.norm(np.stack([ax - .0315, y + .003, z - .0725], 1), axis=1); eye = fr & (rr < .0155) & (y < .0022 + .16 * (ax - .031)) & (y > -.0090 + .12 * (ax - .031)) & (np.abs(ax - .0315) < .0135)
+        bl = ss(.0072 * browk, .0035 * browk, np.abs(y - .0185 - (.055 - np.abs(ax - .055)) * browang * .9 + .004)) * ss(.008, .014, ax) * (1 - ss(.050, .060, ax)) * fr; b = mix(b, brow, bl * (.75 + .25 * noise(c.P, 900., seed)))
+        e = np.hypot((ax - .0315), (y + .003)); rr = np.linalg.norm(np.stack([ax - .0315, y + .003, z - .0725], 1), axis=1); eye = fr & (rr < .0155) & (y < .0022 - lid + .16 * (ax - .031)) & (y > -.0090 + lid * .8 + .12 * (ax - .031)) & (np.abs(ax - .0315) < .0135)
         b = np.where(eye[:, None], np.array([.80, .77, .72]), b); ir = eye * (1 - ss(.0058, .0066, e)); b = mix(b, iris, ir); b = mix(b, (.02, .015, .015), eye * (1 - ss(.0024, .0032, e))); r = np.where(eye, .15, r); h = np.where(eye, 0, h)
-        ln = fr * ss(.0026, .0008, np.abs(y - .0030 + .12 * np.abs(ax - .031) - .16 * (ax - .031))) * (np.abs(ax - .0315) < .0165); b = mix(b, (.05, .035, .03), ln * .9)
-        lp = fr * np.exp(-(np.maximum(ax - .012, 0) ** 2 / .00008 + (y + .0725) ** 2 / .00005)) * (z > .07); b = mix(b, lip, np.clip(lp * 1.1, 0, 1) * .8); mt = fr * ss(.0016, .0005, np.abs(y + .0715 + ax * .05)) * (ax < .022) * (z > .07); b = mix(b, np.array(lip) * .25, mt * .85)
+        ln = fr * ss(.0026 * liner, .0008, np.abs(y - .0030 + lid + .12 * np.abs(ax - .031) - .16 * (ax - .031))) * (np.abs(ax - .0315) < .0165); b = mix(b, (.05, .035, .03), ln * .9)
+        lp = fr * np.exp(-(np.maximum(ax - .012, 0) ** 2 / .00008 + (y + .0725) ** 2 / .00005)) * (z > .07); b = mix(b, lip, np.clip(lp * 1.1, 0, 1) * .8); mt = fr * ss(.0016, .0005, np.abs(y + .0715 + ax * .05 - smile * (ax / .02) ** 2)) * (ax < .022) * (z > .07); b = mix(b, np.array(lip) * .25, mt * .85)
         if stubble: s = hd * ss(-.05, -.075, y) * (1 - ss(.055, .065, ax)) * (1 - np.clip(lp, 0, 1)) * (z > -.01); b = mix(b, tone * np.array([.62, .60, .62]), s * stubble)
         if sallow: b = mix(b, (.45, .48, .36), sallow)
         if paint: b = paint(c, q, b)

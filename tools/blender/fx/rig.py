@@ -134,6 +134,7 @@ class Human:
             if np.linalg.norm(pr) > .2 and sd == 'r':
                 ang = np.degrees(np.arctan2(np.cross(G[:, 2], pr) @ ax, G[:, 2] @ pr)); ang = np.sign(ang) * min(38, max(0, abs(ang) - 12)) * float(o['slip']); H = rot(ax, ang) @ G
             Dw = H @ Bb.T; Dw = free @ qpow(free.T @ Dw, hw); rel = free.T @ Dw; q = m2q(rel); q = q if q[3] >= 0 else -q; bax = unit(b2); tws = 2 * np.degrees(np.arctan2(q[:3] @ bax, q[3])); tws = (tws + 180) % 360 - 180
+            bn = np.degrees(np.arccos(np.clip(unit(c2) @ (Dw @ Fb), -1, 1))); Dw = rot(np.cross(Dw @ Fb, unit(c2)), (bn - 72) * .9 * hw) @ Dw if bn > 72 else Dw   # 手腕弯折上限
             D2f = free @ rot(bax, np.clip(tws * .55, -75, 75)); fk('foarm_' + sd, D2f, K); fk('wrist_' + sd, Dw, Ep); bend = np.degrees(np.arccos(np.clip(unit(c2) @ (Dw @ Fb), -1, 1))); s.warn['wrist_' + sd] = max(s.warn.get('wrist_' + sd, 0), bend * hw)
             if 'hand_' + sd in sk.names:
                 hi = I('hand_' + sd); fk('hand_' + sd, (Dw @ qpow(Dw.T @ (G @ Bb.T), hw)) if sd == 'r' else Dw)
