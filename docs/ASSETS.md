@@ -85,3 +85,4 @@
 
 ## 怪物 id 更新（2026-12-29）
 以 docs/GDD.md §12 为准。废弃：walking_corpse, hungry_ghost, foxfire_monk, bloat_corpse, soul_caller, yin_spearman, tomb_beast, 及其他未列入 §12 的旧 id；替换落地后删除旧模型与数据。
+新增幕二三 id：gold_toad, crab_general, moth_spirit, koi_spirit, crane_swordsman, mirror_spirit；沿用 bamboo_fiend, snake_archer, snow_ape, heaven_remnant, fallen_immortal, heaven_colossus。小头目 id：mb_bandit, mb_papermaker, mb_terracotta。
