@@ -1,0 +1,100 @@
+import type { DamageSpec, Element, StatId } from '../data/types';
+import { TIER, WEIGHT, armorDR } from '../data/curves';
+import { angDiff, clamp, dirOf, dx, dz, hyp } from '../core/math';
+import type { Actor, Ctx } from './actor';
+import type { Sim } from './sim';
+import { fire } from './powers';
+
+const D_STAT = { physical: 'dmg:physical', fire: 'dmg:fire', lightning: 'dmg:lightning', cold: 'dmg:cold', poison: 'dmg:poison', holy: 'dmg:holy' } as const satisfies Record<Element, StatId>;
+const R_STAT = { physical: 'res:physical', fire: 'res:fire', lightning: 'res:lightning', cold: 'res:cold', poison: 'res:poison', holy: 'res:holy' } as const satisfies Record<Element, StatId>;
+
+/** 进攻方乘区（不含暴击、不含目标条件）。UI 的技能伤害显示也用它。 */
+export function offense(a: Actor, skill: string, tags: readonly string[], el: Element): number {
+  const s = a.stats; let tag = 0; for (const t of tags) tag += s.get(`tag:${t}` as StatId);
+  return s.get('weaponDamage') * (1 + s.get('main') * 0.002) * (1 + s.get('damage')) * (1 + s.get(D_STAT[el])) * (1 + tag + s.get(`skill:${skill}` as StatId));
+}
+/** 一次直接命中。返回实际伤害，0=未命中。 */
+export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?: number; z?: number; dir?: number; melee?: boolean; mult?: number } = {}): number {
+  const a = ctx.src; if (t.dead || t.good === a.good || t.hidden) return 0;
+  const el = spec.element, w = spec.weight ?? 'medium', W = WEIGHT[w]; const byPlayer = a.kind === 'player' || (a.good && a.owner !== 0);
+  if (t.invuln > 0 && !(spec.unavoidable && t.kind === 'player')) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: t.dash ? 'iframe' : 'immune' }); return 0; }
+  if (!spec.unavoidable && t.stats.get('dodgeChance') > 0 && sim.rng.chance(Math.min(0.6, t.stats.get('dodgeChance')))) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: 'dodge' }); return 0; }
+  const as = a.stats, ts = t.stats;
+  let dmg = offense(a, ctx.skill, ctx.tags, el) * spec.coef * ctx.mult * (opt.mult ?? 1);
+  // 条件桶
+  let cond = 1; const dist = hyp(t.x - a.x, t.z - a.z), lp = t.life / t.maxLife;
+  if (t.elite) cond *= 1 + as.get('dmgVsElite'); if (t.stunned || t.frozen || t.slow > 0 || t.rooted) cond *= 1 + as.get('dmgVsCC');
+  if (lp < 0.35) cond *= 1 + as.get('dmgVsLowLife'); if (lp > 0.8) cond *= 1 + as.get('dmgVsHealthy');
+  cond *= 1 + (dist < 5 ? as.get('dmgClose') : as.get('dmgFar'));
+  if (spec.bonusVs) for (const b of spec.bonusVs) if (t.status(b.status)) cond *= b.mult;
+  dmg *= cond;
+  const crit = sim.rng.chance(as.get('critChance') + (spec.crit ?? 0)); if (crit) dmg *= 1 + as.get('critDamage') + (spec.critDamage ?? 0);
+  dmg *= sim.rng.range(0.92, 1.08);
+  // 防御
+  const dir = opt.dir ?? dirOf(t.x - (opt.x ?? a.x), t.z - (opt.z ?? a.z)); let blocked = false;
+  if (t.def?.shield && !t.stunned && t.staggerT <= 0 && Math.abs(angDiff(t.facing, dir + Math.PI)) < (t.def.shield.arc * Math.PI) / 360 && w !== 'massive') { dmg *= 1 - t.def.shield.reduce; blocked = true; }
+  if (ts.get('blockChance') > 0 && sim.rng.chance(Math.min(0.75, ts.get('blockChance')))) { dmg = Math.max(dmg * 0.2, dmg - ts.get('blockAmount')); blocked = true; }
+  dmg = mitigate(a, t, dmg, el, opt.melee ?? false);
+  const src = { skill: ctx.skill, crit, element: el, weight: w, dir, x: opt.x ?? t.x, z: opt.z ?? t.z, dot: false, blocked, combo: ctx.gained.n, byPlayer, depth: ctx.depth };
+  ctx.gained.n++;
+  // 顿帧：近战命中才顿自己
+  if (opt.melee && a.kind === 'player') a.hitstop = Math.max(a.hitstop, W.self + (crit ? 1 : 0));
+  t.hitstop = Math.max(t.hitstop, Math.round(W.target * (t.tier === 'boss' ? 0.3 : 1)));
+  // 资源
+  const g = spec.gain ?? ctx.gain; if (g > 0 && a.kind === 'player') sim.addResource(a, g * (src.combo === 0 ? 1 : 0.25) * (1 + as.get('resourceGain')));
+  if (crit && a.kind === 'player' && as.get('resourceOnCrit') > 0) sim.addResource(a, as.get('resourceOnCrit') * (src.combo === 0 ? 1 : 0.2));
+  // 打断与击退（先于伤害，死亡击飞用得到）
+  const heavyDeath = spec.knock ?? (w === 'light' ? 0.4 : w === 'medium' ? 0.8 : 1.6);
+  const kb = heavyDeath * (1 + as.get('knockback')) * TIER[t.tier].kb / Math.max(0.4, t.mass) * (blocked ? 0.3 : 1);
+  if (kb > 0.02 && t.mass < 100 && !(t.kind === 'player' && (t.action?.def.poise || !spec.knock))) push(t, dx(dir), dz(dir), kb);
+  if (spec.up && t.mass < 3 && !t.elite && t.y <= 0) { t.vy = Math.sqrt(2 * 22 * spec.up); t.staggerT = Math.max(t.staggerT, 0.55); }
+  damage(sim, a, t, dmg, src, heavyDeath * (crit ? 1.5 : 1) + (spec.up ?? 0) * 2);
+  if (!t.dead) {
+    applyStagger(sim, t, (spec.stagger ?? W.stagger) * (crit ? 1.4 : 1) * (blocked ? 0.35 : 1), w === 'heavy' || w === 'massive');
+    if (spec.statuses) for (const s of spec.statuses) if (sim.rng.chance((s.chance ?? 1) * (1 + as.get('statusChance')))) sim.addStatus(a, t, s.id, s.duration, s.stacks ?? 1);
+  }
+  if (as.get('lifeOnHit') > 0 && a.kind === 'player') sim.heal(a, as.get('lifeOnHit') * (src.combo === 0 ? 1 : 0.3), 'hit', true);
+  if (as.get('lifeSteal') > 0) sim.heal(a, dmg * as.get('lifeSteal'), 'hit', true);
+  if (ctx.depth === 0) {
+    const f = { x: t.x, z: t.z, dir, target: t, skill: ctx.skill, tags: ctx.tags, crit, killed: t.dead, element: el, depth: 0 };
+    fire(sim, a, 'hit', f); if (crit) fire(sim, a, 'crit', f);
+  }
+  if (t.stats.get('thorns') > 0 && opt.melee && !a.dead) damage(sim, t, a, t.stats.get('thorns'), { skill: 'thorns', crit: false, element: 'physical', weight: 'light', dir: dir + Math.PI, x: a.x, z: a.z, dot: true, blocked: false, combo: 0, byPlayer: t.kind === 'player', depth: 2 }, 0);
+  return dmg;
+}
+export function mitigate(a: Actor, t: Actor, dmg: number, el: Element, melee: boolean): number {
+  const ts = t.stats; dmg *= 1 - armorDR(Math.max(0, ts.get('armor')), a.level) ;
+  dmg *= 1 - clamp(ts.get('resAll') + ts.get(R_STAT[el]) - a.stats.get('resPen'), -0.75, 0.8);
+  dmg *= Math.max(0.1, 1 - ts.get('damageReduction')); if (a.elite) dmg *= Math.max(0.2, 1 - ts.get('eliteReduction'));
+  dmg *= Math.max(0.2, 1 - (melee ? ts.get('meleeReduction') : ts.get('rangedReduction')));
+  return dmg * (1 + t.vulnerable);
+}
+export interface DmgInfo { skill: string; crit: boolean; element: Element; weight: 'light' | 'medium' | 'heavy' | 'massive'; dir: number; x: number; z: number; dot: boolean; blocked: boolean; combo: number; byPlayer: boolean; depth: number }
+export function damage(sim: Sim, a: Actor, t: Actor, amount: number, i: DmgInfo, force: number): void {
+  if (t.dead || amount <= 0) return; if (t.kind === 'player' && sim.debug.god) amount = 0;
+  let left = amount;
+  if (t.shield > 0) { const s = Math.min(t.shield, left); t.shield -= s; left -= s; if (t.shield <= 0) { sim.bus.emit('shield:break', { target: t.id, x: t.x, z: t.z }); fire(sim, t, 'shieldBreak', { target: a, depth: i.depth }); } }
+  const before = t.life; t.life -= left; if (!i.dot) { t.hurtT = 0; t.flash++; t.flashCrit = i.crit; }
+  if (t.kind === 'player' && t.life <= 0 && sim.cheatDeath(t)) t.life = 1;
+  // Boss 锁阶段血线
+  if (t.boss) { const ph = t.boss.def.phases[t.boss.phase + 1]; if (ph && t.life < ph.at * t.maxLife) t.life = Math.max(1, ph.at * t.maxLife); }
+  const killed = t.life <= 0;
+  sim.bus.emit('hit', { source: a.id, target: t.id, targetKind: t.kind, targetDef: t.defId, skill: i.skill, amount, crit: i.crit, element: i.element, weight: i.weight, surface: t.surface, x: i.x, z: i.z, dir: i.dir, dot: i.dot, killed, blocked: i.blocked, combo: i.combo, byPlayer: i.byPlayer });
+  if (i.byPlayer) { sim.hero.stats.damage += amount; if (amount > sim.hero.stats.maxHit) sim.hero.stats.maxHit = amount; }
+  if (t.kind === 'player') {
+    sim.bus.emit('player:hurt', { amount, pct: amount / t.maxLife, element: i.element, x: t.x, z: t.z, dir: i.dir });
+    fire(sim, t, 'hurt', { target: a, depth: i.depth }); if (before / t.maxLife > 0.3 && t.life / t.maxLife <= 0.3) fire(sim, t, 'lowLife', { target: a, depth: i.depth });
+  } else if (t.ai) { sim.wake(t); if (t.triggers.length) fire(sim, t, 'hurt', { target: a, depth: i.depth }); }
+  if (killed) sim.kill(t, a, i, force, amount / t.maxLife);
+}
+/** 瞬时击退：总位移 dist 米，指数衰减。 */
+export function push(t: Actor, ux: number, uz: number, dist: number): void {
+  const v = dist * KNOCK_K; const cur = hyp(t.kx, t.kz); if (v > cur * 0.6) { t.kx = t.kx * 0.35 + ux * v; t.kz = t.kz * 0.35 + uz * v; }
+}
+export const KNOCK_K = 9;
+export function applyStagger(sim: Sim, t: Actor, amount: number, heavy: boolean): void {
+  if (t.kind === 'player' ? !heavy : t.boss) return; if (t.action?.def.poise && !heavy) return;
+  t.staggerAcc += amount; const poise = (t.def?.poise ?? 40) * TIER[t.tier].poise; if (t.staggerAcc < poise) return;
+  t.staggerAcc = 0; const T = heavy ? 0.5 : 0.28; t.staggerT = Math.max(t.staggerT, t.kind === 'player' ? 0.3 : T); t.staggerHeavy = heavy;
+  sim.cancelAction(t, true); sim.bus.emit('stagger', { actor: t.id, def: t.defId, x: t.x, z: t.z, heavy });
+}

@@ -1,0 +1,76 @@
+import type { ActorId, ActorKind, Tier } from '../core/events';
+import type { ActionDef, BossDef, Effect, MonsterDef, MonsterSkillDef, PowerDef, SkillDef, SkillTag, StatusDef, Surface, TriggerDef } from '../data/types';
+import { StatSheet } from './stats';
+
+export interface StatusInst { def: StatusDef; stacks: number; t: number; dur: number; src: ActorId; dps: number; acc: number; good: boolean }
+export interface TriggerRun { def: TriggerDef; key: string; ready: number; n: number; acc: number }
+
+/** 效果执行上下文。 */
+export interface Ctx {
+  src: Actor; skill: string; tags: readonly SkillTag[];
+  /** 原点与朝向 */
+  x: number; z: number; dir: number;
+  aimX: number; aimZ: number;
+  target?: Actor | undefined;
+  mult: number;               // 伤害倍率(蓄力/召唤继承)
+  size: number;               // 范围倍率
+  depth: number;              // 触发深度，0=直接施放
+  gain: number;               // 每次命中资源
+  gained: { n: number };      // 本次施放已命中数(共享)
+  hitset?: Set<ActorId> | undefined;
+  /** 死亡触发等：来源已死仍执行 */
+  force?: boolean | undefined;
+  crit?: boolean | undefined; killed?: boolean | undefined;
+}
+
+export interface ActionRun {
+  def: ActionDef; skill: SkillDef | null; ms: MonsterSkillDef | null; id: string; stage: number;
+  t: number; rate: number; idx: number; ctx: Ctx; released: boolean;
+  aimX: number; aimZ: number; target: ActorId;
+  /** 引导/蓄力 */
+  held: boolean; chanT: number; chanAcc: number; charging: boolean; charge: number;
+  lunged: number; stopped: boolean; token: 'melee' | 'ranged' | null;
+}
+export interface DashRun { t: number; time: number; dist: number; ux: number; uz: number; done: number; height: number; iframe: boolean; hit: Set<ActorId>; width: number; through: boolean; onTick?: ((a: Actor) => void) | undefined; onEnd?: (() => void) | undefined; stop: boolean; visual: 'dash' | 'leap' | 'dodge' }
+
+export interface AIState {
+  mode: 'idle' | 'ambush' | 'alert' | 'chase' | 'circle' | 'recover' | 'flee';
+  t: number; think: number; homeX: number; homeZ: number; side: number;
+  cds: number[]; goalX: number; goalZ: number; wander: number; path: { x: number; z: number }[] | null; pathT: number;
+  target: ActorId; mem: Record<string, number>;
+}
+
+export class Actor {
+  x = 0; z = 0; px = 0; pz = 0; y = 0; py = 0; vy = 0;
+  facing = 0; pfacing = 0;
+  vx = 0; vz = 0;                  // 自主移动速度
+  kx = 0; kz = 0;                  // 击退速度(指数衰减)
+  wantX = 0; wantZ = 0;            // 本 tick 期望速度
+  radius = 0.45; height = 1.8; mass = 1; scale = 1;
+  life = 1; shield = 0; shieldT = 0; resource = 0;
+  readonly stats = new StatSheet();
+  statuses: StatusInst[] = [];
+  powers = new Map<string, { power: PowerDef; n: number }>();
+  triggers: TriggerRun[] = []; flags: Record<string, number> = {};
+  hasDynamic = false; auras: { key: string; radius: number; to: 'enemies' | 'allies'; id: string; duration: number }[] = [];
+  action: ActionRun | null = null; dash: DashRun | null = null;
+  comboSkill = ''; comboStage = 0; comboT = 0;
+  hitstop = 0; staggerT = 0; staggerAcc = 0; staggerHeavy = false; invuln = 0; hurtT = 9; slow = 0; vulnerable = 0;
+  stunned = false; rooted = false; silenced = false; feared = false; frozen = false;
+  dead = false; deadT = 0; corpse = false; deathStyle: 'normal' | 'launch' | 'shatter' | 'burst' | 'ash' = 'normal'; deathDir = 0;
+  tier: Tier = 'trash'; level = 1; affixes: string[] = []; pack = 0;
+  owner: ActorId = 0; expire = Infinity; surface: Surface = 'flesh'; form = '';
+  ai: AIState | null = null;
+  boss: { def: BossDef; phase: number; trans: number; started: boolean } | null = null;
+  /** 命中闪白请求计数，render 比较变化 */
+  flash = 0; flashCrit = false; spawnT = 0; hidden = false;
+  onDeath: Effect[] | null = null;
+  noLoot = false; talk = '';
+  constructor(readonly id: ActorId, readonly kind: ActorKind, readonly defId: string, readonly def: MonsterDef | null, public name: string, readonly good: boolean) {}
+  get maxLife(): number { return this.stats.get('maxLife'); }
+  get busy(): boolean { return this.action !== null || this.dash !== null; }
+  get canAct(): boolean { return !this.dead && !this.stunned && this.staggerT <= 0 && !this.feared; }
+  get elite(): boolean { return this.tier !== 'trash' && this.tier !== 'minion_of_gold'; }
+  status(id: string): StatusInst | undefined { for (const s of this.statuses) if (s.def.id === id) return s; return undefined; }
+  teleport(x: number, z: number): void { this.x = this.px = x; this.z = this.pz = z; }
+}

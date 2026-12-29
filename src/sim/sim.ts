@@ -1,0 +1,210 @@
+import type { ActorId, ActorKind, Tier, EventBus } from '../core/events';
+import type { ClassId, DifficultyDef, EliteAffixDef, ItemInstance, MonsterDef, PackDef, ProjectileEffect, PropDef, SlotId, SummonEffect, ZoneEffect, Surface } from '../data/types';
+import { DB, need } from '../data/registry';
+import { TIER, monsterDamage, monsterLife, monsterXp } from '../data/curves';
+import { Rng } from '../core/rng';
+import { clamp, dirOf, dx, dz, hyp, turnTo } from '../core/math';
+import { AreaMap, FlowField, generateArea, type Marker, type PackSpawn } from '../world';
+import { Actor, type Ctx } from './actor';
+import { KNOCK_K, type DmgInfo } from './combat';
+import { beginDash, finish, tickAction, tickDash, type DashOpt } from './actions';
+import { runEffects } from './effects';
+import { fire, setPower, tickIntervals, updatePowers } from './powers';
+import { addStatus, removeStatus, tickStatuses } from './statuses';
+import { createProjectile, tickProjectile, tickZone, type Projectile, type Telegraph, type Zone } from './projectiles';
+import { Hero, autoSlot, cdOf, cooldownOf, grantXp, refreshHero, resourceInfo } from './hero';
+import { PlayerControl, type Intent } from './player';
+import { Director } from './ai/director';
+import { newAI, tickAI } from './ai';
+import { dropFor, dropItem, rollQuality, spawnDrop, type Drop } from './loot';
+import { itemScore } from './items';
+import { tickBoss } from './boss';
+
+export const DT = 1 / 60;
+/** 场景里可交互/可破坏的东西。 */
+export interface WorldObject { id: number; kind: 'breakable' | 'chest' | 'shrine' | 'lore' | 'checkpoint' | 'exit' | 'npc' | 'waypoint' | 'custom'; def: string; x: number; z: number; dir: number; radius: number; used: boolean; life: number; label: string; data: string; prop: number; scale: number }
+export interface SimDebug { god: boolean; freezeAI: boolean; noSpawn: boolean }
+
+export class Sim {
+  time = 0; tick = 0; readonly rng: Rng; map!: AreaMap; flow!: FlowField; private flowT = 0; areaSeed = 1;
+  actors: Actor[] = []; readonly byId = new Map<ActorId, Actor>(); goods: Actor[] = []; player!: Actor; hero = new Hero();
+  projectiles: Projectile[] = []; zones: Zone[] = []; telegraphs: Telegraph[] = []; drops: Drop[] = []; objects: WorldObject[] = [];
+  readonly control = new PlayerControl(); readonly director = new Director(); diff: DifficultyDef;
+  debug: SimDebug = { god: false, freezeAI: false, noSpawn: false };
+  private ids = 1; private timers: { at: number; fn: () => void }[] = []; private packs = 0; private slowT = 0; private slowK = 1;
+  private hash = new Map<number, Actor[]>(); respawnT = 0; checkpoint = { x: 0, z: 0 }; combatT = 0; intensity = 0; private musicT = 0; private lowLife = false; private full = false; private cheatT = 0;
+
+  constructor(readonly bus: EventBus, seed: number | string = 1) { this.rng = new Rng(`sim:${seed}`); this.diff = DB.difficulties.get('mortal') ?? { id: 'mortal', name: '凡尘', tier: 0, life: 1, damage: 1, loot: 1, xp: 1, gold: 1, legendary: 1 }; }
+  nextId(): number { return this.ids++; }
+
+  // ═════ 生命周期 ═════
+  newHero(cls: ClassId, name = '无名'): void { this.hero = new Hero(); this.hero.cls = cls; this.hero.name = name; autoSlot(this, [...DB.skills.values()].filter((s) => s.cls === cls && s.unlock <= 1).map((s) => s.id)); const w = [...DB.itemBases.values()].filter((b) => b.slot === 'weapon' && b.cls === cls).sort((a, b) => a.minLevel - b.minLevel)[0]; if (w) this.hero.equip.weapon = { uid: 0, base: w.id, quality: 'common', ilvl: 1, name: w.name, damage: [7, 11], affixes: [] }; }
+  enterArea(id: string, seed: number): void {
+    const def = need(DB.areas, id); if (this.map) this.bus.emit('area:leave', { area: this.map.def.id }); this.areaSeed = seed; this.map = generateArea(def, seed); this.flow = new FlowField(this.map.grid);
+    this.actors = []; this.byId.clear(); this.projectiles = []; this.zones = []; this.telegraphs = []; this.drops = []; this.objects = []; this.timers = []; this.director.clear(); this.control.reset(); this.respawnT = 0; this.combatT = 0; this.intensity = 0;
+    this.diff = DB.difficulties.get(this.hero.difficulty) ?? this.diff;
+    const old = this.player as Actor | undefined; const p = new Actor(this.nextId(), 'player', this.hero.cls, null, this.hero.name, true); p.surface = 'flesh'; p.mass = 1.6; p.radius = 0.42; this.player = p; this.add(p); refreshHero(this); p.life = old && !old.dead ? Math.min(p.maxLife, (old.life / old.maxLife) * p.maxLife) : p.maxLife; p.resource = resourceInfo(this.hero.cls).start; this.hero.potions = Math.round(p.stats.get('potionCharges'));
+    const s = this.map.marker('start') ?? { x: 0, z: 0, dir: 0 }; p.teleport(s.x, s.z); p.facing = p.pfacing = s.dir; this.checkpoint = { x: s.x, z: s.z }; this.buildObjects(); if (!this.debug.noSpawn) for (const k of this.map.packs) this.spawnPack(k);
+    this.flow.compute(p.x, p.z); this.refreshLists(); const first = !this.hero.seen['area:' + id]; this.hero.seen['area:' + id] = true; this.hero.area = id; this.bus.emit('area:enter', { area: id, name: def.name, first });
+  }
+  private buildObjects(): void {
+    for (const pr of this.map.props) { const d = need(DB.props, pr.def); if (d.breakable) this.objects.push({ id: this.nextId(), kind: 'breakable', def: pr.def, x: pr.x, z: pr.z, dir: pr.rot, radius: d.radius * pr.scale, used: false, life: d.breakable.life, label: '', data: '', prop: pr.id, scale: pr.scale }); }
+    const mk = (m: Marker, kind: WorldObject['kind'], def: string, radius: number, label: string): void => { this.objects.push({ id: this.nextId(), kind, def, x: m.x, z: m.z, dir: m.dir, radius, used: false, life: 1, label, data: m.data ?? '', prop: 0, scale: 1 }); };
+    const shrines = [...DB.shrines.values()];
+    for (const m of this.map.markers) { if (m.kind === 'chest') mk(m, 'chest', m.data === 'rich' ? 'chest_rich' : 'chest', 0.7, m.data === 'rich' ? '描金箱' : '木箱'); else if (m.kind === 'shrine' && shrines.length) { const s = this.rng.pick(shrines); mk({ ...m, data: s.id }, 'shrine', 'shrine', 0.7, s.name); } else if (m.kind === 'lore' && m.data && DB.lore.has(m.data)) mk(m, 'lore', 'stele', 0.5, DB.lore.get(m.data)!.title); else if (m.kind === 'checkpoint') mk(m, 'checkpoint', 'checkpoint', 0.6, '引魂灯'); else if (m.kind === 'npc' && m.data) { const n = DB.npcs.get(m.data); if (n) mk(m, 'npc', n.id, 0.5, n.name); } }
+    this.map.def.exits.forEach((e, i) => { const m = this.map.markers.find((k) => k.kind === e.at || k.id === e.at); if (m && DB.areas.has(e.to)) mk({ ...m, data: e.to, id: 'exit' + i }, 'exit', 'exit', 1.2, e.label); });
+  }
+  private add(a: Actor): void { this.actors.push(a); this.byId.set(a.id, a); }
+  private refreshLists(): void {
+    this.goods = this.actors.filter((a) => a.good && !a.dead); this.hash.clear(); for (const a of this.actors) { if (a.dead) continue; const k = key(a.x, a.z); const l = this.hash.get(k); if (l) l.push(a); else this.hash.set(k, [a]); }
+  }
+
+  // ═════ 生成 ═════
+  spawnMonster(id: string, x: number, z: number, o: { level?: number; tier?: Tier; affixes?: string[]; pack?: number; good?: boolean; owner?: number; kind?: ActorKind } = {}): Actor {
+    const d: MonsterDef = need(DB.monsters, id); const kind = o.kind ?? 'monster'; const a = new Actor(this.nextId(), kind, id, d, d.name, o.good ?? false); a.tier = o.tier ?? (DB.bosses.has(id) ? 'boss' : 'trash'); const T = TIER[a.tier], lv = (a.level = o.level ?? this.monsterLevel());
+    a.surface = d.surface; a.scale = (d.scale ?? 1) * T.scale; a.radius = d.radius * T.scale; a.height = d.height * a.scale; a.mass = d.mass; a.pack = o.pack ?? 0; a.owner = o.owner ?? 0; const s = a.stats;
+    s.setBase('maxLife', monsterLife(lv) * d.life * T.life * this.diff.life); s.setBase('weaponDamage', monsterDamage(lv) * d.damage * T.damage * this.diff.damage); s.setBase('moveSpeed', d.speed); s.setBase('attackSpeed', 1); s.setBase('armor', (d.armor ?? 0.15) * 50 * lv); s.setBase('critDamage', 0.5);
+    for (const [e, v] of Object.entries(d.resist ?? {})) s.setBase(`res:${e}` as 'res:fire', v); if (d.power) setPower(a, 'def', d.power); if (d.onDeath) a.onDeath = d.onDeath;
+    for (const af of o.affixes ?? []) { a.affixes.push(af); setPower(a, 'affix:' + af, need(DB.eliteAffixes, af).power); } if (a.tier === 'blue' || a.tier === 'gold') a.name = this.eliteName(a);
+    a.life = a.maxLife; a.teleport(x, z); a.facing = a.pfacing = this.rng.range(-3.1, 3.1); a.ai = newAI(this, a); if (d.ambush && kind === 'monster') a.hidden = true; const b = DB.bosses.get(id); if (b) a.boss = { def: b, phase: 0, trans: 0, started: false }; this.add(a); return a;
+  }
+  monsterLevel(): number { const [lo, hi] = this.map.def.level; return this.hero.level >= 60 ? 60 : clamp(this.hero.level, lo, hi); }
+  private eliteName(a: Actor): string { const X = ['裂喉', '噬灯', '无舌', '拾骨', '夜啼', '蚀月', '哭丧', '啮魂', '断指', '烬瞳']; return a.affixes.map((f) => DB.eliteAffixes.get(f)?.name ?? '').slice(0, 2).join('·') + ' ' + (a.tier === 'gold' ? this.rng.pick(X) + '·' : '') + a.def!.name; }
+  rollAffixes(n: number, kind: 'blue' | 'gold'): string[] { const pool = [...DB.eliteAffixes.values()].filter((a) => (a.minLevel ?? 0) <= this.hero.level && (!a.kinds || a.kinds.includes(kind))); const out: EliteAffixDef[] = []; while (out.length < n) { const c = pool.filter((p) => !out.includes(p) && !out.some((o) => o.excludes?.includes(p.id) || p.excludes?.includes(o.id))); if (!c.length) break; out.push(this.rng.pick(c)); } return out.map((o) => o.id); }
+  /** 按怪包定义刷一群。返回成员。 */
+  spawnPack(p: PackSpawn): Actor[] {
+    const pack: PackDef = need(DB.packs, p.pack); const id = ++this.packs, rng = this.rng, out: Actor[] = []; const place = (i: number, n: number, back: boolean) => { const a = rng.range(0, 6.28), f = pack.formation ?? 'cluster'; let r = Math.sqrt(rng.next()) * (1.6 + Math.sqrt(n) * 0.85), x = p.x + dx(a) * r, z = p.z + dz(a) * r; if (f === 'ring') { const q = (i / n) * 6.28; r = 2.5 + n * 0.15; x = p.x + dx(q) * r; z = p.z + dz(q) * r; } else if (f === 'line') { x = p.x + (i - n / 2) * 1.2; z = p.z + rng.range(-0.5, 0.5); } else if (f === 'front_back') z += back ? -3 : 2; return this.map.grid.nearest(x, z, 0.6, 8) ?? { x: p.x, z: p.z }; };
+    const list = pack.members.flatMap((m, mi) => new Array<{ id: string; back: boolean }>(rng.int(m.count[0], m.count[1])).fill({ id: m.monster, back: mi > 0 }));
+    if (p.rank === 'blue') { const lead = pack.members[0]!.monster; const af = this.rollAffixes(this.hero.level >= 12 ? 2 : 1, 'blue'); const n = rng.int(2, 3); for (let i = 0; i < n; i++) { const q = place(i, n, false); out.push(this.spawnMonster(lead, q.x, q.z, { tier: 'blue', affixes: af, pack: id })); } list.length = Math.ceil(list.length * 0.55); }
+    else if (p.rank === 'gold') { const lead = pack.members[0]!.monster; const af = this.rollAffixes(this.hero.level >= 25 ? 4 : this.hero.level >= 10 ? 3 : 2, 'gold'); const q = place(0, 1, false); out.push(this.spawnMonster(p.monster ?? lead, q.x, q.z, { tier: 'gold', affixes: af, pack: id })); for (let i = 0; i < 4; i++) { const w = place(i, 4, false); out.push(this.spawnMonster(lead, w.x, w.z, { tier: 'minion_of_gold', pack: id })); } list.length = Math.ceil(list.length * 0.4); }
+    else if ((p.rank === 'boss' || p.rank === 'miniboss') && p.monster) out.push(this.spawnMonster(p.monster, p.x, p.z, { tier: p.rank, pack: id }));
+    list.forEach((m, i) => { const q = place(i, list.length, m.back); out.push(this.spawnMonster(m.id, q.x, q.z, { pack: id })); }); return out;
+  }
+  summon(src: Actor, e: SummonEffect, x: number, z: number): Actor { const m = this.spawnMonster(e.unit, x, z, { level: src.level, good: src.good, owner: src.id, kind: src.good ? 'minion' : 'monster', pack: src.pack }); m.noLoot = true; if (e.duration) m.expire = this.time + e.duration; if (e.inheritDamage) { m.stats.setBase('weaponDamage', src.stats.get('weaponDamage') * e.inheritDamage * (1 + src.stats.get('minionDamage')) * (1 + src.stats.get('main') * 0.002)); m.stats.setBase('critChance', src.stats.get('critChance')); m.stats.setBase('critDamage', src.stats.get('critDamage')); } if (e.lifeMult) m.stats.setBase('maxLife', src.maxLife * e.lifeMult * (1 + src.stats.get('minionLife'))); if (e.mirror) m.form = 'mirror:' + src.defId; m.life = m.maxLife; m.hidden = false; m.spawnT = 0.35; m.ai!.mode = 'chase'; this.bus.emit('actor:spawn', { actor: m.id, kind: m.kind, def: m.defId, tier: m.tier, x, z }); return m; }
+  wake(a: Actor): void {
+    if (!a.ai || a.ai.mode !== 'idle' && a.ai.mode !== 'ambush') return; const first = !this.actors.some((o) => o.pack === a.pack && a.pack && !o.dead && o.ai && o.ai.mode !== 'idle' && o.ai.mode !== 'ambush' && o !== a);
+    for (const o of this.actors) if (o.ai && !o.dead && (o === a || (a.pack && o.pack === a.pack)) && o.ai.mode === 'idle') { o.ai.mode = 'alert'; o.ai.t = 0; o.ai.mem.react = o === a ? 0.18 : this.rng.range(0.15, 0.55); } if (first) this.bus.emit('actor:aggro', { actor: a.id, def: a.defId, tier: a.tier, pack: a.pack, x: a.x, z: a.z });
+  }
+  despawn(a: Actor): void { a.dead = true; a.corpse = false; a.deadT = 1e9; a.expire = 0; this.director.release(a); }
+  revive(b: Actor, pct: number, _by: Actor): void { if (!b.dead) return; b.dead = false; b.corpse = false; b.deadT = 0; b.life = b.maxLife * pct; b.statuses = []; b.stunned = b.frozen = b.rooted = b.feared = false; b.slow = 0; b.staggerT = 0; b.y = 0; b.vy = 0; b.noLoot = true; b.spawnT = 0.7; if (b.ai) { b.ai.mode = 'chase'; } this.bus.emit('actor:spawn', { actor: b.id, kind: b.kind, def: b.defId, tier: b.tier, x: b.x, z: b.z }); }
+  /** 变身：form 写入 actor，配合状态 form:<id>（数据里定义数值与技能修改）。 */
+  transform(a: Actor, form: string, duration: number): void { a.form = form; this.addStatus(a, a, 'form_' + form, duration); this.bus.emit('fx', { id: 'transform_' + form, x: a.x, z: a.z, y: 0, dir: a.facing, scale: 1, actor: a.id }); }
+
+  // ═════ 查询 ═════
+  /** 以 a 的立场，圆内敌人（含体积前的中心判定，调用者自行加半径）。返回新数组。 */
+  enemiesIn(a: Actor, x: number, z: number, r: number): Actor[] { return this.query(x, z, r, (o) => o.good !== a.good && !o.hidden && o.kind !== 'npc'); }
+  alliesIn(a: Actor, x: number, z: number, r: number): Actor[] { return this.query(x, z, r, (o) => o.good === a.good && o.kind !== 'npc'); }
+  countEnemies(a: Actor, x: number, z: number, r: number): number { return this.enemiesIn(a, x, z, r).length; }
+  private query(x: number, z: number, r: number, f: (o: Actor) => boolean): Actor[] { const out: Actor[] = []; const c0 = Math.floor((x - r) / H), c1 = Math.floor((x + r) / H), r0 = Math.floor((z - r) / H), r1 = Math.floor((z + r) / H); for (let j = r0; j <= r1; j++) for (let i = c0; i <= c1; i++) { const l = this.hash.get(i * 4096 + j); if (l) for (const o of l) if (!o.dead && hyp(o.x - x, o.z - z) <= r && f(o)) out.push(o); } return out; }
+  nearestEnemy(a: Actor, x: number, z: number, r: number, skip?: Set<number>): Actor | undefined { let best: Actor | undefined, bd = r; for (const o of this.enemiesIn(a, x, z, r)) { if (skip?.has(o.id)) continue; const d = hyp(o.x - x, o.z - z); if (d < bd) { bd = d; best = o; } } return best; }
+  minionsOf(a: Actor): Actor[] { return this.actors.filter((o) => o.owner === a.id && !o.dead); }
+  corpsesIn(x: number, z: number, r: number): Actor[] { return this.actors.filter((o) => o.dead && o.corpse && !o.good && hyp(o.x - x, o.z - z) < r).sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z)); }
+
+  // ═════ 效果接口（effects/behaviors 调用） ═════
+  after(sec: number, fn: () => void): void { this.timers.push({ at: this.time + sec, fn }); }
+  spawnProjectile(def: ProjectileEffect, ctx: Ctx, shared?: Set<number>): Projectile { const p = createProjectile(this.nextId(), def, ctx, shared); this.projectiles.push(p); this.bus.emit('projectile:spawn', { id: p.id, visual: def.visual, owner: ctx.src.id, x: p.x, z: p.z }); return p; }
+  spawnZone(def: ZoneEffect, ctx: Ctx): Zone { if (def.maxActive) { const mine = this.zones.filter((z) => z.ctx.src === ctx.src && z.def.visual === def.visual && z.life > 0); while (mine.length >= def.maxActive) mine.shift()!.life = 0; } const st = ctx.src.stats; const z: Zone = { id: this.nextId(), def, ctx: { ...ctx, tags: ctx.tags.includes('zone') ? ctx.tags : [...ctx.tags, 'zone'] }, x: ctx.x, z: ctx.z, px: ctx.x, pz: ctx.z, dir: ctx.dir, pdir: ctx.dir, life: def.duration + (def.arm ?? 0), dur: def.duration, t: 0, acc: 0, size: ctx.size * (1 + st.get('areaSize')), armed: false }; this.zones.push(z); this.bus.emit('zone:spawn', { id: z.id, visual: def.visual, x: z.x, z: z.z, radius: (def.shape.kind === 'line' ? def.shape.len : def.shape.r) * z.size, duration: def.duration }); return z; }
+  addTelegraph(t: Omit<Telegraph, 'id' | 't' | 'dead' | 'forward'> & { forward?: number }): Telegraph { const g: Telegraph = { forward: 0, ...t, id: this.nextId(), t: 0, dead: false }; this.telegraphs.push(g); this.bus.emit('telegraph', { actor: g.src.id, def: g.src.defId, skill: g.skill, x: g.x, z: g.z, time: g.time, lethal: g.lethal }); return g; }
+  addStatus(src: Actor, t: Actor, id: string, duration?: number, stacks = 1): void { addStatus(this, src, t, id, duration, stacks); }
+  removeStatus(t: Actor, id: string): void { removeStatus(this, t, id); }
+  cancelAction(a: Actor, interrupted: boolean): void { if (a.action) finish(this, a, interrupted); if (a.dash && !a.dash.iframe) { a.dash = null; a.y = 0; } for (const g of this.telegraphs) if (g.follow && g.src === a) g.dead = true; }
+  startDash(a: Actor, o: DashOpt): void { beginDash(a, o); }
+  heal(a: Actor, v: number, source: 'potion' | 'orb' | 'hit' | 'skill' | 'regen', quiet = false): void { if (a.dead || v <= 0) return; v *= 1 + a.stats.get('healingReceived'); const b = a.life; a.life = Math.min(a.maxLife, a.life + v); if (!quiet && a.life - b > 0) this.bus.emit('heal', { target: a.id, amount: a.life - b, x: a.x, z: a.z, source }); }
+  addResource(a: Actor, v: number): void { if (a.kind !== 'player') return; const m = a.stats.get('maxResource'); if (v < 0 && a.stats.get('lifePerResource') > 0) this.heal(a, -v * a.stats.get('lifePerResource'), 'hit', true); a.resource = clamp(a.resource + v, 0, m); const f = a.resource >= m - 0.01; if (f !== this.full) { this.full = f; this.bus.emit('player:resourceFull', { on: f }); if (f) fire(this, a, 'resourceFull'); } }
+  reduceCooldown(skill: string, sec: number, pct: number, reset: boolean): void { const h = this.hero; const red = (c: { charges: number; t: number; max: number }) => { if (c.charges >= c.max) return; c.t = reset ? 0.001 : c.t - sec - c.t * pct; if (c.t <= 0) c.t = 0.001; }; if (skill === 'dodge') red(h.dodge); else if (skill === 'potion') h.potions = Math.min(h.potions + 1, this.player.stats.get('potionCharges')); else if (skill === 'all') h.cds.forEach(red); else red(cdOf(this, skill)); }
+  slowmo(k: number, t: number): void { this.slowK = k; this.slowT = t; this.bus.emit('slowmo', { scale: k, duration: t }); }
+  /** 循环层用：当前时间流速。 */
+  get timeScale(): number { return this.slowT > 0 ? this.slowK : 1; }
+  tickSlow(real: number): void { if (this.slowT > 0) this.slowT -= real; }
+  count(stat: string, n = 1): void { this.hero.stats[stat] = (this.hero.stats[stat] ?? 0) + n; }
+  cheatDeath(a: Actor): boolean { if (!(a.flags.cheatDeath && this.time > this.cheatT)) return false; this.cheatT = this.time + a.flags.cheatDeath; a.invuln = Math.max(a.invuln, 1.5); this.bus.emit('fx', { id: 'cheat_death', x: a.x, z: a.z, y: 0, dir: 0, scale: 1, actor: a.id }); return true; }
+  /** 敌方投射物是否被己方区域挡下。 */
+  blocked(p: Projectile): boolean { if (p.ctx.src.good) return false; for (const z of this.zones) if (z.def.blocksProjectiles && z.ctx.src.good && z.armed && z.def.shape.kind === 'circle' && hyp(p.x - z.x, p.z - z.z) < z.def.shape.r * z.size) return true; return false; }
+
+  kill(t: Actor, by: Actor, i: DmgInfo, force: number, over: number): void {
+    t.life = 0; t.dead = true; t.deadT = 0; t.deathDir = i.dir; this.director.release(t); if (t.action) t.action = null; t.dash = null; for (const g of this.telegraphs) if (g.follow && g.src === t) g.dead = true;
+    let style: Actor['deathStyle'] = t.frozen ? 'shatter' : t.def?.deathStyle ?? 'normal'; if (style === 'normal') { if (i.element === 'fire' && i.dot) style = 'ash'; else if (!t.elite && t.mass < 2.5 && (force > 1.7 || over > 1.4)) style = 'launch'; } t.deathStyle = style; t.corpse = t.kind === 'monster' && t.def?.corpse !== false && style !== 'shatter' && style !== 'burst' && style !== 'ash';
+    if (t.kind !== 'player' && t.mass < 100) { const k = clamp(force * 1.25 + over * 0.7, 0.3, 5) / Math.max(0.7, t.mass) * (t.elite ? 0.35 : 1); t.kx = dx(i.dir) * k * KNOCK_K * 0.75; t.kz = dz(i.dir) * k * KNOCK_K * 0.75; if (style === 'launch') t.vy = clamp(3.2 + force * 0.9, 3, 7.5); }
+    this.bus.emit('actor:death', { actor: t.id, kind: t.kind, def: t.defId, tier: t.tier, x: t.x, z: t.z, dir: i.dir, force, style, element: i.element, surface: t.surface, overkill: over });
+    const c: Ctx = { src: t, skill: 'death', tags: [], x: t.x, z: t.z, dir: t.facing, aimX: t.x, aimZ: t.z, target: by.dead ? undefined : by, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 }, force: true }; if (t.onDeath && !(t.owner && t.good)) runEffects(this, t.onDeath, c); fire(this, t, 'death', { target: by, x: t.x, z: t.z, depth: 1 });
+    if (t.kind === 'player') { this.hero.stats.deaths++; this.respawnT = 3.2; this.bus.emit('player:death', { x: t.x, z: t.z, by: by.name }); return; }
+    const own = this.byId.get(t.owner); if (own) fire(this, own, 'summonDeath', { x: t.x, z: t.z }); if (t.good) return;
+    const h = this.hero; h.stats.kills++; this.count('kill:' + t.defId); if (t.elite) this.count('elites'); if (t.noLoot) return;
+    h.streak++; h.streakT = 3; h.bestStreak = Math.max(h.bestStreak, h.streak); if (h.streak >= 5) this.bus.emit('player:streak', { count: h.streak, best: h.bestStreak, bonusXp: 0 });
+    grantXp(this, monsterXp(t.level) * (t.def?.xp ?? 1) * TIER[t.tier].xp * this.diff.xp); const P = this.player; if (P.stats.get('lifeOnKill') > 0) this.heal(P, P.stats.get('lifeOnKill'), 'hit', true); if (P.stats.get('resourceOnKill') > 0) this.addResource(P, P.stats.get('resourceOnKill'));
+    const pot = Math.round(P.stats.get('potionCharges')); if (h.potions < pot && (h.killsToPotion += t.elite ? 5 : 1) >= 14) { h.killsToPotion = 0; h.potions++; this.bus.emit('player:potion', { charges: h.potions }); }
+    fire(this, P, 'kill', { x: t.x, z: t.z, target: t, skill: i.skill, killed: true, crit: i.crit, element: i.element, depth: i.depth }); dropFor(this, t); if (t.tier === 'gold' || t.tier === 'miniboss') this.slowmo(0.25, 0.35); if (t.boss) { this.slowmo(0.15, 1.2); this.bus.emit('boss:end', { def: t.defId, victory: true }); }
+  }
+
+  // ═════ 玩家交互 ═════
+  usePotion(): void { const h = this.hero, a = this.player; if (h.potions <= 0 || h.potionCd > 0 || a.dead || a.life >= a.maxLife) return; h.potions--; h.potionCd = 0.6; const d = DB.potions.get(h.potionId); this.heal(a, a.maxLife * (d?.heal ?? 0.45) * (1 + a.stats.get('potionPower')), 'potion'); if (d?.extra) runEffects(this, d.extra, { src: a, skill: 'potion', tags: [], x: a.x, z: a.z, dir: a.facing, aimX: a.x, aimZ: a.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }); fire(this, a, 'potion'); this.bus.emit('player:potion', { charges: h.potions }); }
+  interactPos(kind: string, id: number): { x: number; z: number; r: number } | null { if (kind === 'drop') { const d = this.drops.find((o) => o.id === id); return d ? { x: d.x, z: d.z, r: 0.3 } : null; } const o = this.objects.find((q) => q.id === id && !q.used); return o ? { x: o.x, z: o.z, r: o.radius } : null; }
+  nearestInteract(x: number, z: number, r: number): { kind: 'object' | 'drop'; id: number; label: string; x: number; z: number } | null { let best: { kind: 'object' | 'drop'; id: number; label: string; x: number; z: number } | null = null, bd = r; for (const o of this.objects) { if (o.used || o.kind === 'breakable') continue; const d = hyp(o.x - x, o.z - z) - o.radius; if (d < bd) { bd = d; best = { kind: 'object', id: o.id, label: o.label, x: o.x, z: o.z }; } } for (const o of this.drops) { if (o.kind !== 'item' || !o.landed) continue; const d = hyp(o.x - x, o.z - z); if (d < bd) { bd = d; best = { kind: 'drop', id: o.id, label: o.name, x: o.x, z: o.z }; } } return best; }
+  interact(kind: string, id: number): void {
+    if (kind === 'drop') { const d = this.drops.find((o) => o.id === id); if (d) this.pickup(d); return; } const o = this.objects.find((q) => q.id === id); if (!o || o.used) return; this.bus.emit('object:interact', { id, kind: o.kind, def: o.def, x: o.x, z: o.z });
+    if (o.kind === 'chest') { o.used = true; const rich = o.data === 'rich'; this.bus.emit('chest:open', { id, tier: rich ? 'rich' : 'common', x: o.x, z: o.z }); this.count('chests'); const lv = this.monsterLevel(); this.after(0.35, () => { const n = rich ? 4 : 2; for (let i = 0; i < n; i++) { let q = rollQuality(this, rich ? 3 : 1.6); if (i === 0 && q === 'common') q = rich ? 'rare' : 'magic'; dropItem(this, lv, q, o.x, o.z + 0.8, i); } for (let i = 0; i < (rich ? 5 : 3); i++) spawnDrop(this, { kind: 'gold', amount: Math.round((8 + lv * 3) * this.rng.range(0.7, 1.4)), name: '灵石' }, o.x, o.z + 0.8, n + i); }); }
+    else if (o.kind === 'shrine') { o.used = true; const s = need(DB.shrines, o.data); this.addStatus(this.player, this.player, s.status, s.duration); this.bus.emit('shrine:use', { id, buff: s.id, x: o.x, z: o.z }); this.bus.emit('notice', { text: `${s.name}：${s.desc}`, tone: 'good' }); this.count('shrines'); }
+    else if (o.kind === 'lore') { const l = need(DB.lore, o.data); this.bus.emit('lore:read', { id: l.id, title: l.title, text: l.text }); this.hero.seen['lore:' + l.id] = true; }
+    else if (o.kind === 'checkpoint') { o.used = true; this.checkpoint = { x: o.x, z: o.z + 1.5 }; this.player.life = this.player.maxLife; this.bus.emit('checkpoint', { id, x: o.x, z: o.z }); this.bus.emit('notice', { text: '引魂灯已燃，此处可还魂', tone: 'good' }); }
+    else if (o.kind === 'exit') this.after(0, () => this.onExit?.(o.data));
+  }
+  /** 由 game 层注入：切换区域。 */
+  onExit: ((area: string) => void) | null = null;
+  hitObjects(_x: number, _z: number, f: (o: WorldObject) => boolean, _dir: number): void { for (const o of this.objects) if (o.kind === 'breakable' && !o.used && Math.abs(o.x - _x) < 14 && Math.abs(o.z - _z) < 14 && f(o)) { if (--o.life > 0) continue; o.used = true; const d: PropDef = need(DB.props, o.def); const s: Surface = d.breakable!.surface; this.bus.emit('object:break', { id: o.id, def: o.def, surface: s, x: o.x, z: o.z }); this.count('breaks'); const k = d.breakable!.loot ?? 0.25; if (this.rng.chance(k)) spawnDrop(this, { kind: 'gold', amount: this.rng.int(2, 5 + this.hero.level * 2), name: '灵石' }, o.x, o.z); if (this.rng.chance(k * 0.16)) dropItem(this, this.monsterLevel(), rollQuality(this, 1), o.x, o.z, 1); if (d.breakable!.onBreak) runEffects(this, d.breakable!.onBreak, { src: this.player, skill: 'object', tags: [], x: o.x, z: o.z, dir: 0, aimX: o.x, aimZ: o.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }); } }
+  pickup(d: Drop): boolean {
+    const h = this.hero; if (d.kind === 'item' && d.item) { const i = h.bag.indexOf(null); if (i < 0) { this.bus.emit('bag:full', {}); return false; } h.bag[i] = d.item; } else if (d.kind === 'gold') { h.gold += d.amount; this.count('gold', d.amount); } else if (d.kind === 'orb') { this.heal(this.player, this.player.maxLife * 0.12 * (1 + this.player.stats.get('orbPower')), 'orb'); fire(this, this.player, 'pickupOrb'); } else if (d.kind === 'material') h.materials[d.key] = (h.materials[d.key] ?? 0) + d.amount; else if (d.kind === 'gem') h.gems[d.key] = (h.gems[d.key] ?? 0) + d.amount;
+    const k = this.drops.indexOf(d); if (k >= 0) this.drops.splice(k, 1); this.bus.emit('drop:pickup', { id: d.id, kind: d.kind, quality: d.quality, amount: d.amount, name: d.name, x: d.x, z: d.z }); return true;
+  }
+  /** 穿上行囊第 i 格的物品；返回是否成功。 */
+  equipFromBag(i: number, to?: SlotId): boolean { const h = this.hero, it = h.bag[i]; if (!it) return false; const b = need(DB.itemBases, it.base); if (b.cls && b.cls !== h.cls) return false; const slot: SlotId = b.slot === 'ring' ? (to === 'ring1' || to === 'ring2' ? to : !h.equip.ring1 ? 'ring1' : !h.equip.ring2 ? 'ring2' : itemScore(h.equip.ring1) < itemScore(h.equip.ring2) ? 'ring1' : 'ring2') : b.slot; const old = h.equip[slot] ?? null; it.isNew = false; h.equip[slot] = it; h.bag[i] = old && old.uid !== 0 ? old : null; refreshHero(this); this.bus.emit('item:equip', { slot, quality: it.quality }); this.bus.emit('player:loadout', { reason: 'equip' }); return true; }
+  unequip(slot: SlotId): boolean { const h = this.hero, it = h.equip[slot]; if (!it) return false; const i = h.bag.indexOf(null); if (i < 0) return false; h.bag[i] = it; delete h.equip[slot]; refreshHero(this); this.bus.emit('player:loadout', { reason: 'equip' }); return true; }
+  addToBag(it: ItemInstance): boolean { const i = this.hero.bag.indexOf(null); if (i < 0) return false; this.hero.bag[i] = it; return true; }
+
+  // ═════ 主循环 ═════
+  step(intent: Intent): void {
+    const dt = DT; this.time += dt; this.tick++; this.hero.playTime += dt; for (const a of this.actors) { a.px = a.x; a.pz = a.z; a.py = a.y; a.pfacing = a.facing; }
+    if (this.timers.length) { const due: (() => void)[] = []; this.timers = this.timers.filter((t) => (t.at <= this.time ? (due.push(t.fn), false) : true)); for (const f of due) f(); }
+    const P = this.player; if (P.dead) { P.wantX = P.wantZ = 0; if (this.respawnT > 0 && (this.respawnT -= dt) <= 0) this.respawn(); } else if (P.hitstop <= 0) this.control.tick(this, P, intent, dt);
+    if ((this.flowT -= dt) <= 0) { this.flowT = 0.15; this.flow.compute(P.x, P.z); }
+    const list = this.actors; for (let i = 0; i < list.length; i++) { const a = list[i]!; if (a === P || !a.ai || this.debug.freezeAI) continue; if (!a.boss && a.kind === 'monster' && Math.abs(a.x - P.x) + Math.abs(a.z - P.z) > 60) { a.wantX = a.wantZ = 0; continue; } if (a.boss) tickBoss(this, a, dt); if (a.hitstop <= 0) tickAI(this, a, dt); }
+    let fighting = false;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i]!; if (a.dead) { this.tickCorpse(a, dt); continue; } if (this.time > a.expire) { this.bus.emit('fx', { id: 'summon_end', x: a.x, z: a.z, y: 0, dir: 0, scale: a.scale, actor: a.id }); this.despawn(a); continue; }
+      if (a.hitstop > 0) { a.hitstop--; continue; } if (a.ai && a.kind === 'monster' && a.ai.mode !== 'idle' && a.ai.mode !== 'ambush') fighting = true;
+      a.hurtT += dt; if (a.spawnT > 0) a.spawnT -= dt; if (a.invuln > 0) a.invuln -= dt; if (a.staggerT > 0) a.staggerT -= dt; if (a.staggerAcc > 0) a.staggerAcc = Math.max(0, a.staggerAcc - dt * 14); if (a.comboT > 0 && !a.action) a.comboT -= dt; if (a.shield > 0 && (a.shieldT -= dt) <= 0) a.shield = 0;
+      if (a.stunned && a.action) finish(this, a, true); tickAction(this, a, dt); tickDash(this, a, dt); if (a.action?.def.iframe) { const [f, t] = a.action.def.iframe; if (a.action.t >= f && a.action.t <= t) a.invuln = Math.max(a.invuln, 0.03); }
+      this.move(a, dt); if (a.statuses.length) tickStatuses(this, a, dt); if (a.triggers.length) tickIntervals(this, a, dt); if ((this.tick + a.id) % 6 === 0 && (a.hasDynamic || a.auras.length)) updatePowers(this, a);
+    }
+    this.separate(); this.refreshLists();
+    for (const p of this.projectiles) if (!p.dead) tickProjectile(this, p, dt); if (this.projectiles.some((p) => p.dead)) this.projectiles = this.projectiles.filter((p) => !p.dead);
+    for (const z of this.zones) if (z.life > 0) tickZone(this, z, dt); for (const z of this.zones) if (z.life <= 0) { this.bus.emit('zone:end', { id: z.id, visual: z.def.visual, x: z.x, z: z.z }); if (z.def.onEnd && (!z.ctx.src.dead || z.ctx.force)) runEffects(this, z.def.onEnd, { ...z.ctx, x: z.x, z: z.z }); } if (this.zones.some((z) => z.life <= 0)) this.zones = this.zones.filter((z) => z.life > 0);
+    for (const g of this.telegraphs) { g.t += g.follow && g.src.hitstop > 0 ? 0 : dt; if (g.follow && g.src.action) { const r = g.src.action, aim = r.ms?.telegraph?.anchor === 'aim'; g.dir = g.src.facing; g.x = aim ? r.aimX : g.src.x + dx(g.dir) * g.forward; g.z = aim ? r.aimZ : g.src.z + dz(g.dir) * g.forward; } if (g.t >= g.time || (g.src.dead && g.follow)) g.dead = true; } if (this.telegraphs.some((g) => g.dead)) this.telegraphs = this.telegraphs.filter((g) => !g.dead);
+    if (!P.dead) this.tickPlayerMeta(P, dt); this.tickDrops(dt); if (this.tick % 30 === 0 && this.actors.some((a) => a.dead && a !== P && a.deadT > 14)) this.reap();
+    this.combatT = fighting ? 3 : Math.max(0, this.combatT - dt); if ((this.musicT -= dt) <= 0) { this.musicT = 0.5; const near = this.enemiesIn(P, P.x, P.z, 16).filter((e) => e.ai?.mode !== 'idle'); const boss = near.find((e) => e.boss); const want = this.combatT > 0 ? clamp(0.35 + near.reduce((s, e) => s + (e.elite ? 0.25 : 0.05), 0), 0, 1) : 0; this.intensity += (want - this.intensity) * 0.4; this.bus.emit('music:state', { track: boss?.boss ? boss.boss.def.music : this.map.def.music, ambience: this.map.def.ambience, mode: boss ? 'boss' : this.combatT > 0 ? 'combat' : 'explore', intensity: this.intensity }); }
+  }
+  private reap(): void { this.actors = this.actors.filter((a) => { if (a.dead && a !== this.player && a.deadT > 14) { this.byId.delete(a.id); return false; } return true; }); }
+  private tickCorpse(a: Actor, dt: number): void { if (a.hitstop > 0) { a.hitstop--; return; } a.deadT += dt; if (a.deadT < 1.4 && a.kind !== 'player') { a.x += a.kx * dt; a.z += a.kz * dt; const k = Math.exp(-(a.y > 0.05 ? 2.2 : KNOCK_K) * dt); a.kx *= k; a.kz *= k; this.gravity(a, dt); this.map.grid.resolve(a, a.radius * 0.6); } }
+  private gravity(a: Actor, dt: number): void { if (a.dash?.height) return; if (a.y > 0 || a.vy > 0) { a.y += a.vy * dt; a.vy -= 22 * dt; if (a.y <= 0) { a.y = 0; if (a.dead && a.vy < -3) a.vy = -a.vy * 0.28; else a.vy = 0; } } }
+  private move(a: Actor, dt: number): void {
+    const can = !a.stunned && a.staggerT <= 0 && !a.dash && a.spawnT <= 0; const wx = can ? a.wantX : 0, wz = can ? a.wantZ : 0; const k = 1 - Math.exp(-(a.kind === 'player' ? 26 : 11) * dt); a.vx += (wx - a.vx) * k; a.vz += (wz - a.vz) * k; if (a.dash) a.vx = a.vz = 0;
+    a.x += (a.vx + a.kx) * dt; a.z += (a.vz + a.kz) * dt; if (a.kx || a.kz) { const e = Math.exp(-KNOCK_K * dt); a.kx *= e; a.kz *= e; if (Math.abs(a.kx) + Math.abs(a.kz) < 0.05) a.kx = a.kz = 0; } this.gravity(a, dt);
+    if (a.kind === 'player' && can && !a.action && hyp(wx, wz) > 0.3) a.facing = turnTo(a.facing, dirOf(wx, wz), 16 * dt); this.map.grid.resolve(a, a.radius);
+    for (const o of this.near(a)) { const d = hyp(a.x - o.x, a.z - o.z), m = o.radius + a.radius * 0.8; if (d < m && d > 0.01) { a.x += ((a.x - o.x) / d) * (m - d); a.z += ((a.z - o.z) / d) * (m - d); } }
+  }
+  private objHash: Map<number, WorldObject[]> | null = null; private objSrc: WorldObject[] | null = null;
+  private near(a: Actor): WorldObject[] { if (this.objSrc !== this.objects) { this.objSrc = this.objects; this.objHash = null; } if (!this.objHash) { this.objHash = new Map(); for (const o of this.objects) { if (o.radius <= 0 || o.kind === 'exit') continue; const k = key(o.x, o.z); (this.objHash.get(k) ?? this.objHash.set(k, []).get(k)!).push(o); } } const out: WorldObject[] = []; const c = Math.floor(a.x / H), r = Math.floor(a.z / H); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = this.objHash.get((c + i) * 4096 + r + j); if (l) for (const o of l) if (!(o.used && o.kind === 'breakable') && hyp(o.x - a.x, o.z - a.z) < o.radius + a.radius) out.push(o); } return out; }
+  private separate(): void {
+    for (const a of this.actors) { if (a.dead || a.hidden || a.dash?.through) continue; const c = Math.floor(a.x / H), r = Math.floor(a.z / H);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = this.hash.get((c + i) * 4096 + r + j); if (!l) continue; for (const o of l) { if (o.id <= a.id || o.dead || o.hidden || o.dash?.through) continue; const ddx = o.x - a.x, ddz = o.z - a.z, m = (a.radius + o.radius) * 0.92; const q = ddx * ddx + ddz * ddz; if (q >= m * m) continue; const d = Math.sqrt(q) || 0.01; const p = (m - d) * 0.45; const ma = a.kind === 'player' ? 6 : a.mass * (a.action ? 2 : 1), mo = o.kind === 'player' ? 6 : o.mass * (o.action ? 2 : 1), s = ma + mo; const nx = q > 1e-6 ? ddx / d : 1, nz = q > 1e-6 ? ddz / d : 0; a.x -= nx * p * (mo / s) * 2; a.z -= nz * p * (mo / s) * 2; o.x += nx * p * (ma / s) * 2; o.z += nz * p * (ma / s) * 2; } } this.map.grid.resolve(a, a.radius); }
+  }
+  private tickPlayerMeta(P: Actor, dt: number): void {
+    const h = this.hero, s = P.stats; for (const [id, c] of h.cds) if (c.charges < c.max) { if ((c.t -= dt) <= 0) { c.charges++; c.t = c.charges < c.max ? cooldownOf(this, id) : 0; this.bus.emit('skill:ready', { skill: id, charges: c.charges }); } }
+    if (h.dodge.charges < h.dodge.max && (h.dodge.t -= dt) <= 0) { h.dodge.charges++; h.dodge.t = s.get('dodgeRecharge'); } if (h.potionCd > 0) h.potionCd -= dt; const rg = s.get('resourceRegen'); if (rg && (rg > 0 || this.combatT <= 0)) this.addResource(P, rg * dt); if (this.tick % 15 === 0) this.heal(P, s.get('lifeRegen') * 0.25, 'regen', true);
+    if (h.streak > 0 && (h.streakT -= dt) <= 0) { if (h.streak >= 5) { const bonus = Math.round(h.streak * monsterXp(h.level) * 0.12); grantXp(this, bonus); this.bus.emit('player:streak', { count: 0, best: h.streak, bonusXp: bonus }); } h.streak = 0; } const low = P.life / P.maxLife < 0.3; if (low !== this.lowLife) { this.lowLife = low; this.bus.emit('player:lowlife', { on: low }); }
+  }
+  private tickDrops(dt: number): void {
+    const P = this.player, R = P.stats.get('pickupRadius'); for (let i = this.drops.length - 1; i >= 0; i--) { const d = this.drops[i]; if (!d) continue; d.t += dt; if (!d.landed) { if (d.t >= d.fly) { d.landed = true; this.bus.emit('drop:land', { id: d.id, kind: d.kind, quality: d.quality, ancient: d.item?.ancient ?? false, x: d.x, z: d.z }); } continue; } if (d.kind === 'item' || P.dead) continue; d.age += dt; const L = hyp(P.x - d.x, P.z - d.z); if (d.age > 0.15 && (L < R || d.magnet) && !(d.kind === 'orb' && P.life >= P.maxLife && !d.magnet)) { d.magnet = true; const v = 8 + d.age * 10; if (L < 0.5 + v * dt) this.pickup(d); else { d.x += ((P.x - d.x) / L) * v * dt; d.z += ((P.z - d.z) / L) * v * dt; } } }
+  }
+  respawn(): void { const p = this.player; p.dead = false; p.deadT = 0; p.life = p.maxLife; p.statuses = []; p.stunned = p.rooted = p.frozen = p.feared = p.silenced = false; p.slow = 0; p.vulnerable = 0; p.staggerT = 0; p.kx = p.kz = 0; p.invuln = 2; p.teleport(this.checkpoint.x, this.checkpoint.z); this.control.reset(); this.respawnT = 0; this.projectiles = []; this.zones = this.zones.filter((z) => z.ctx.src.good); for (const a of this.actors) if (a.ai && a.kind === 'monster' && !a.dead && a.ai.mode !== 'ambush') { a.ai.mode = 'idle'; a.life = a.elite ? a.maxLife : a.life; const g = this.map.grid.nearest(a.ai.homeX, a.ai.homeZ, a.radius); if (g) a.teleport(g.x, g.z); } this.bus.emit('player:respawn', { x: p.x, z: p.z }); }
+}
+const H = 2.5; const key = (x: number, z: number) => Math.floor(x / H) * 4096 + Math.floor(z / H);

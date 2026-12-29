@@ -1,0 +1,120 @@
+import type { SkillDef } from '../data/types';
+import { angDiff, dirOf, dx, dz, hyp } from '../core/math';
+import type { Actor } from './actor';
+import type { Sim } from './sim';
+import { beginDash, finish, startAction } from './actions';
+import { cdOf, cooldownOf, costOf, skillDef } from './hero';
+import { fire } from './powers';
+
+/** 每 tick 的玩家意图。输入层只负责填它；测试脚本/回放也可直接构造。 */
+export interface Intent {
+  /** WASD/摇杆方向，长度 0..1 */
+  moveX: number; moveZ: number;
+  /** 鼠标左键「聪明点击」：点敌攻击、点地移动、按住持续 */
+  smart: boolean; smartPressed: boolean;
+  /** 瞄准点与悬停目标 */
+  aimX: number; aimZ: number; hover: number;
+  /** 6 个技能键 */
+  held: boolean[]; pressed: boolean[];
+  dodge: boolean; potion: boolean; stand: boolean;
+  /** 点击/按键交互的对象 */
+  interact: { kind: 'object' | 'drop' | 'npc' | 'near'; id: number } | null;
+  /** 手柄：自动锁定 */
+  assist: boolean;
+}
+export const emptyIntent = (): Intent => ({ moveX: 0, moveZ: 0, smart: false, smartPressed: false, aimX: 0, aimZ: 0, hover: 0, held: [false, false, false, false, false, false], pressed: [false, false, false, false, false, false], dodge: false, potion: false, stand: false, interact: null, assist: false });
+
+const BUFFER = 0.28;
+export class PlayerControl {
+  private buf: { slot: number; t: number } | null = null; private dodgeBuf = 0;
+  /** 左键锁定目标 */
+  lock = 0; private mode: 'none' | 'move' | 'attack' = 'none'; private lost = 0;
+  path: { x: number; z: number }[] = []; private repath = 0; private goal: { x: number; z: number } | null = null;
+  pending: Intent['interact'] = null;
+  reset(): void { this.buf = null; this.lock = 0; this.mode = 'none'; this.path = []; this.goal = null; this.pending = null; }
+
+  tick(sim: Sim, a: Actor, it: Intent, dt: number): void {
+    a.wantX = a.wantZ = 0; if (a.dead) return; const h = sim.hero;
+    if (this.buf && (this.buf.t -= dt) <= 0) this.buf = null; this.dodgeBuf -= dt;
+    for (let i = 0; i < 6; i++) if (it.pressed[i] && h.slots[i]) this.buf = { slot: i, t: BUFFER };
+    if (it.dodge) this.dodgeBuf = 0.2; if (it.potion) sim.usePotion(); if (it.interact) this.pending = it.interact;
+    const moving = hyp(it.moveX, it.moveZ) > 0.15; if (moving) { this.path = []; this.goal = null; this.mode = 'none'; if (this.pending?.kind !== 'near') this.pending = null; }
+    if (!a.canAct) return;
+    // ── 闪避：可取消一切 ──
+    if (this.dodgeBuf > 0 && h.dodge.charges > 0 && !a.dash && !a.rooted) {
+      this.dodgeBuf = 0; if (a.action) finish(sim, a, true); h.dodge.charges--; if (h.dodge.t <= 0) h.dodge.t = a.stats.get('dodgeRecharge');
+      const dir = moving ? dirOf(it.moveX, it.moveZ) : hyp(it.aimX - a.x, it.aimZ - a.z) > 0.4 && !it.assist ? dirOf(it.aimX - a.x, it.aimZ - a.z) : a.facing; const dist = 5.4;
+      beginDash(a, { dist, time: 0.3, dir, iframe: true, through: true, visual: 'dodge' }); this.path = []; this.goal = null; sim.bus.emit('player:dodge', { x: a.x, z: a.z, dir, charges: h.dodge.charges }); fire(sim, a, 'dodge', { dir }); return;
+    }
+    this.smart(sim, a, it, dt);
+    // ── 动作中：更新持续键/瞄准，判断取消窗口 ──
+    const r = a.action;
+    if (r) {
+      const slot = h.slots.findIndex((s) => s?.skill === r.id); r.held = (slot >= 0 && !!it.held[slot]) || (slot === 0 && it.smart);
+      if (!r.released || r.def.channel) { if (!r.target || r.def.channel) { r.aimX = it.aimX; r.aimZ = it.aimZ; } this.clampAim(a, r); }
+      const cancel = r.def.cancelAt ?? r.def.duration, mc = r.def.moveCancelAt ?? cancel;
+      if (r.released && r.t >= cancel && !(r.def.channel && r.held)) { if (this.next(sim, a, it)) return; if (r.t >= mc && (moving || (this.mode === 'move' && this.path.length))) finish(sim, a, false); }
+      if (a.action && r.def.moveSpeed) this.walk(a, it, moving, r.def.moveSpeed, dt); else if (a.action) return;
+    } else if (this.next(sim, a, it)) return;
+    if (a.action || a.dash) return;
+    if (!a.rooted && !(it.stand && !moving)) this.walk(a, it, moving, 1, dt);
+    this.tryInteract(sim, a, it);
+  }
+  private clampAim(a: Actor, r: { aimX: number; aimZ: number; skill: SkillDef | null }): void { const R = r.skill?.range ?? 0; if (r.skill?.targeting !== 'point') return; const d = hyp(r.aimX - a.x, r.aimZ - a.z); if (d > R) { r.aimX = a.x + ((r.aimX - a.x) / d) * R; r.aimZ = a.z + ((r.aimZ - a.z) / d) * R; } }
+
+  /** 左键：悬停敌人=追击并攻击；地面=移动。 */
+  private smart(sim: Sim, a: Actor, it: Intent, dt: number): void {
+    if (it.smartPressed) { this.pending = it.interact; if (it.hover) { this.mode = 'attack'; this.lock = it.hover; } else if (it.stand) { this.mode = 'none'; } else { this.mode = 'move'; this.lock = 0; } this.repath = 0; }
+    if (it.smart && !it.stand && !this.pending) {
+      if (it.hover && it.hover !== this.lock && (this.mode === 'move' || !this.alive(sim, this.lock))) { this.lock = it.hover; this.mode = 'attack'; }
+      if (this.mode === 'attack' && !this.alive(sim, this.lock)) {                 // 目标死了：续上光标附近的，否则过一瞬改为移动
+        const n = sim.nearestEnemy(a, it.aimX, it.aimZ, 3.2) ?? sim.nearestEnemy(a, a.x + dx(a.facing) * 1.5, a.z + dz(a.facing) * 1.5, 2.2);
+        if (n) { this.lock = n.id; this.lost = 0; } else if ((this.lost += dt) > 0.12) { this.mode = 'move'; this.lock = 0; this.lost = 0; }
+      }
+      if (this.mode === 'move' && (this.repath -= dt) <= 0) { this.repath = 0.1; this.goTo(sim, a, it.aimX, it.aimZ); }
+    } else if (!it.smart && this.mode === 'attack' && !this.alive(sim, this.lock)) this.mode = 'none';
+    if (this.mode === 'attack' && !it.smart && a.action) this.mode = 'none';        // 单击只打一下
+    if (this.mode === 'attack') { const t = sim.byId.get(this.lock); if (t && !this.inReach(sim, a, t, 0) && (this.repath -= dt) <= 0) { this.repath = 0.12; this.goTo(sim, a, t.x, t.z); } else if (t && this.inReach(sim, a, t, 0)) this.path = []; }
+  }
+  goTo(sim: Sim, a: Actor, x: number, z: number): void { if (hyp(x - a.x, z - a.z) < 0.35) { this.path = []; return; } const g = sim.map.grid; if (g.clear(a.x, a.z, x, z, a.radius)) this.path = [{ x, z }]; else this.path = g.findPath(a.x, a.z, x, z, a.radius) ?? []; }
+  private alive(sim: Sim, id: number): boolean { const t = sim.byId.get(id); return !!t && !t.dead && !t.hidden; }
+  private inReach(sim: Sim, a: Actor, t: Actor, slot: number): boolean { const s = sim.hero.slots[slot]; if (!s) return true; const d = skillDef(sim, s.skill); return hyp(t.x - a.x, t.z - a.z) - t.radius < d.range * 0.92 && (d.range < 4 || sim.map.grid.clear(a.x, a.z, t.x, t.z, 0.1)); }
+
+  /** 尝试放下一个技能：缓冲优先，其次按住。 */
+  private next(sim: Sim, a: Actor, it: Intent): boolean {
+    if (a.dash || a.silenced) return false;
+    if (this.buf) { const s = this.buf.slot; if (this.cast(sim, a, it, s, true)) { this.buf = null; return true; } if (!a.action) this.buf = null; }
+    for (let i = 5; i >= 1; i--) if (it.held[i]) { const l = sim.hero.slots[i]; if (l && skillDef(sim, l.skill).repeat !== false && this.cast(sim, a, it, i, false)) return true; }
+    if (it.held[0] || (it.smart && it.stand && !this.pending)) return this.cast(sim, a, it, 0, false);
+    if (this.mode === 'attack') { const t = sim.byId.get(this.lock); if (t && !t.dead && this.inReach(sim, a, t, 0)) return this.cast(sim, a, it, 0, false, t); }
+    return false;
+  }
+  private cast(sim: Sim, a: Actor, it: Intent, slot: number, explicit: boolean, forced?: Actor): boolean {
+    const l = sim.hero.slots[slot]; if (!l) return false; const id = l.skill, d = skillDef(sim, id); const cd = cdOf(sim, id), cost = costOf(sim, id);
+    if (cd.charges <= 0) { if (explicit && it.pressed[slot]) sim.bus.emit('skill:denied', { skill: id, reason: 'cooldown' }); return false; }
+    if (a.resource < cost) { if (explicit && it.pressed[slot]) sim.bus.emit('skill:denied', { skill: id, reason: 'resource' }); return false; }
+    // ── 目标选择：显式悬停 > 软锁定 ──
+    let ax = it.aimX, az = it.aimZ; let t = forced ?? (it.hover ? sim.byId.get(it.hover) : undefined); if (t?.dead) t = undefined;
+    if (!t) t = this.soft(sim, a, d, ax, az, it.assist); if (t && (it.assist || d.targeting !== 'point')) { ax = t.x; az = t.z; }
+    if (t && d.targeting === 'direction' && d.range < 4 && hyp(t.x - a.x, t.z - a.z) > d.range + 3) t = undefined;
+    if (d.targeting === 'point') { const L = hyp(ax - a.x, az - a.z); if (L > d.range) { ax = a.x + ((ax - a.x) / L) * d.range; az = a.z + ((az - a.z) / L) * d.range; } }
+    if (a.action) finish(sim, a, false);
+    const stage = a.comboSkill === id && a.comboT > 0 ? a.comboStage % d.stages.length : 0; if (cost > 0) sim.addResource(a, -cost); if (d.gainOnCast) sim.addResource(a, d.gainOnCast);
+    if (d.cooldown) { cd.charges--; if (cd.t <= 0) cd.t = cooldownOf(sim, id); }
+    startAction(sim, a, d.stages[stage]!, { id, stage, skill: d, aimX: ax, aimZ: az, target: t }); this.path = []; if (this.mode === 'move') this.mode = 'none'; sim.count('cast:' + id);
+    fire(sim, a, 'cast', { skill: id, tags: d.tags, x: ax, z: az, target: t }); return true;
+  }
+  /** 近战吸附/手柄锁定：朝向锥内代价最小的敌人。 */
+  private soft(sim: Sim, a: Actor, d: SkillDef, ax: number, az: number, assist: boolean): Actor | undefined {
+    const melee = d.range < 4; if (!assist && !melee) return undefined; const want = hyp(ax - a.x, az - a.z) > 0.3 ? dirOf(ax - a.x, az - a.z) : a.facing; const R = melee ? d.range + 1.8 : Math.min(d.range, 13); let best: Actor | undefined, bs = 1e9; const cone = assist ? 1.15 : 0.7;
+    for (const t of sim.enemiesIn(a, a.x, a.z, R)) { const L = hyp(t.x - a.x, t.z - a.z); const ad = Math.abs(angDiff(want, dirOf(t.x - a.x, t.z - a.z))); if (ad > cone && L > 1.3) continue; if (!melee && !sim.map.grid.clear(a.x, a.z, t.x, t.z, 0.1)) continue; const s = L * 0.7 + ad * 4 - (t.id === this.lock ? 1.5 : 0) - (t.elite ? 0.8 : 0); if (s < bs) { bs = s; best = t; } } return best;
+  }
+  private walk(a: Actor, it: Intent, moving: boolean, k: number, _dt: number): void {
+    const sp = a.stats.get('moveSpeed') * (1 - a.slow) * k; if (moving) { const L = Math.max(1, hyp(it.moveX, it.moveZ)); a.wantX = (it.moveX / L) * sp; a.wantZ = (it.moveZ / L) * sp; return; }
+    while (this.path.length) { const p = this.path[0]!; const L = hyp(p.x - a.x, p.z - a.z); if (L < 0.18 + sp / 60) { this.path.shift(); continue; } a.wantX = ((p.x - a.x) / L) * sp; a.wantZ = ((p.z - a.z) / L) * sp; return; }
+  }
+  private tryInteract(sim: Sim, a: Actor, _it: Intent): void {
+    const p = this.pending; if (!p) return; if (p.kind === 'near') { this.pending = null; const o = sim.nearestInteract(a.x, a.z, 3); if (o) sim.interact(o.kind, o.id); return; }
+    const o = sim.interactPos(p.kind, p.id); if (!o) { this.pending = null; return; } if (hyp(o.x - a.x, o.z - a.z) < o.r + 1.1) { this.pending = null; this.path = []; this.mode = 'none'; a.facing = dirOf(o.x - a.x, o.z - a.z); sim.interact(p.kind, p.id); } else if (!this.path.length) { this.goTo(sim, a, o.x, o.z); if (!this.path.length) this.pending = null; }
+  }
+}
