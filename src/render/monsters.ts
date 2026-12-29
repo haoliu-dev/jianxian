@@ -13,6 +13,8 @@ import type { Fx } from './fx/system';
 import { drawLinks } from './fx/recipes/monsters';
 
 interface Anim { key: string; clip: BakedClip | null; t: number; old: number; blend: number; fade: number; frame: number; flash: number; seen: number; alt: number; spawn: number; seed: number; push: number; fly: number }
+/** 小头目的专属模型还没到位时，借原怪的身子（个头由 tier 放大），不露占位体 */
+const modelId = (d: MonsterDef): string => { const id = d.model ?? d.id; return d.base && !assets.has(id) && assets.has(d.base) ? d.base : id; };
 const FORMS: Record<string, string[]> = { boss_corpse_immortal: ['_b', '_c'], bandit_blade: ['_f'] };
 /** 模型没有该剪辑时的近义动作，再没有才退到 attack1 */
 const ALT: Record<string, string> = { thrust: 'attack2', cast_slam: 'attack1', cast_up: 'special', channel: 'special', cast_point: 'attack2', leap: 'special', charge: 'special', spin: 'attack2' };
@@ -21,11 +23,11 @@ const HEART = new THREE.Color(0x5a2a90), RANGE = 25, BLUE = new THREE.Color(0x4f
 export class Monsters {
   readonly group = new THREE.Group(); private crowds = new Map<string, Crowd>(); private loading = new Set<string>(); private anims = new Map<number, Anim>(); private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private UP = new THREE.Vector3(0, 1, 0); private ax = new THREE.Vector3(); hover = 0; visible = 0;
   /** 进区前预载；缺模型用占位体，保证不出现空气怪。 */
-  async preload(ids: Iterable<string>): Promise<void> { await Promise.all([...new Set(ids)].map(async (i) => { const d = DB.monsters.get(i), id = d && (d.model ?? d.id); await this.load(i); if (id) await Promise.all((FORMS[id] ?? []).filter((x) => assets.has(id + x)).map((x) => this.load(i, d, id + x))); })); }
+  async preload(ids: Iterable<string>): Promise<void> { await Promise.all([...new Set(ids)].map(async (i) => { const d = DB.monsters.get(i), id = d && modelId(d); await this.load(i); if (id) await Promise.all((FORMS[id] ?? []).filter((x) => assets.has(id + x)).map((x) => this.load(i, d, id + x))); })); }
   /** 同一定义的多副面孔：Boss 逐阶段蜕壳换形，山贼有男有女 */
-  private modelOf(a: Actor, d: MonsterDef): string { const id = d.model ?? d.id, F = FORMS[id]; if (!F) return id; const x = F.length > 1 ? (a.status('cicada_wings') ? F[1]! : a.boss?.phase ? F[0]! : '') : a.id & 1 ? F[0]! : ''; return x && assets.has(id + x) ? id + x : id; }
-  private async load(defId: string, d = DB.monsters.get(defId), id = d?.model ?? defId): Promise<void> { if (!d) return; if (this.crowds.has(id) || this.loading.has(id)) return; this.loading.add(id); let m = await assets.model(id); if (m && id.startsWith('hero_')) m = { ...m, scene: SkeletonUtils.clone(m.scene) as THREE.Group }; /* 心魔：连同主角眼下的穿戴一起照出来 */ m ??= placeholderModel(id, d.tint ?? 0x777777, d.height, d.mass > 2 ? 1.5 : 1); const c = new Crowd(m, d.role === 'boss' ? 4 : 110); this.crowds.set(id, c); this.group.add(c.group); }
-  retain(ids: Iterable<string>): void { const keep = new Set([...ids].map((i) => DB.monsters.get(i)?.model ?? i)); for (const [k, c] of this.crowds) if (!keep.has(k) && ![...keep].some((b) => FORMS[b]?.some((x) => b + x === k))) { c.dispose(); this.crowds.delete(k); this.loading.delete(k); } this.anims.clear(); }
+  private modelOf(a: Actor, d: MonsterDef): string { const id = modelId(d), F = FORMS[id]; if (!F) return id; const x = F.length > 1 ? (a.status('cicada_wings') ? F[1]! : a.boss?.phase ? F[0]! : '') : a.id & 1 ? F[0]! : ''; return x && assets.has(id + x) ? id + x : id; }
+  private async load(defId: string, d = DB.monsters.get(defId), id = d ? modelId(d) : defId): Promise<void> { if (!d) return; if (this.crowds.has(id) || this.loading.has(id)) return; this.loading.add(id); let m = await assets.model(id); if (m && id.startsWith('hero_')) m = { ...m, scene: SkeletonUtils.clone(m.scene) as THREE.Group }; /* 心魔：连同主角眼下的穿戴一起照出来 */ m ??= placeholderModel(id, d.tint ?? 0x777777, d.height, d.mass > 2 ? 1.5 : 1); const c = new Crowd(m, d.role === 'boss' ? 4 : 110); this.crowds.set(id, c); this.group.add(c.group); }
+  retain(ids: Iterable<string>): void { const keep = new Set([...ids].map((i) => { const d = DB.monsters.get(i); return d ? modelId(d) : i; })); for (const [k, c] of this.crowds) if (!keep.has(k) && ![...keep].some((b) => FORMS[b]?.some((x) => b + x === k))) { c.dispose(); this.crowds.delete(k); this.loading.delete(k); } this.anims.clear(); }
   update(sim: Sim, al: number, dt: number, fx: Fx): void {
     if (sim.trial) void this.load('heart_' + sim.hero.cls); for (const c of this.crowds.values()) c.begin(); this.visible = 0; const P = sim.player; const list = sim.actors; for (let pass = 0; pass < 2; pass++) for (const a of list) if (a !== P && a.dead === (pass === 1)) this.one(sim, a, al, dt, fx);
     drawLinks(fx, sim, dt); for (const c of this.crowds.values()) c.end(); if (this.anims.size > 400) for (const k of this.anims.keys()) if (!sim.byId.has(k)) this.anims.delete(k);
