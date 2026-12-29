@@ -7,3 +7,78 @@
 - 场景件 public/assets/models/env/<act>_<name>.glb，适合 InstancedMesh(单网格≤2材质)。
 - 主角：hero_sword, hero_talisman, hero_monk(可共用骨架)。怪 id：walking_corpse, paper_doll, hungry_ghost, yin_spearman, foxfire_monk, bloat_corpse, soul_caller, tomb_beast, bamboo_fiend, gu_swarm, blood_bat, drowned, snake_archer, puppet_brute, venom_toad, gu_shaman, snow_ape, ice_bone_swordsman, heaven_remnant, thunder_crow, fallen_immortal, heaven_colossus, ember_spirit, faceless；Boss: boss_corpse_immortal, boss_nine_infant, boss_wuxiang
 - 代码在资产缺失时用简易程序占位体，资产落地后自动替换，不阻塞。
+
+## 场景件清单（幕一：栖霞镇 town / 地牢套件 dun / 荒祠村 burnt）
+- 清单字段：`bbox`[min,max]、`box` 建议碰撞（半径，或 [半宽x,半宽z]，无则不挡路）、`colliders` 多个 [x,z,半宽x,半宽z]、`light` 建议点光 [x,y,z,颜色,强度,半径]、`walk` 可走面高度、`rise` 台阶升高、`tall` 高于视线（挡住角色时应淡出）、`sway` 风摆幅度、`trap` 陷阱。均为局部坐标，随摆放旋转。
+- ★ = 撑起画面/玩法的核心件，先摆这些；其余只在画面空时补。
+- 地牢网格：4m 模数。墙段沿 X、厚 .8、高 3.4，中心放在格边中点；转角/丁字/十字/端头在格点放 `dun_pier`。屏幕下方（近侧 +Z）一律用 `dun_wall_low`（高约 1）+ `dun_pier_low`，侧墙可用全高。门洞净宽 2.0。城墙 5m 模数。
+- 地刺：`plate`（收起）与 `spikes`（伸出）同位切换。火焰/烟由特效挂在 `light` 位置。
+
+| 件 | 尺寸 宽×高×深 m | 碰撞 | 用途 |
+|---|---|---|---|
+| ★town_apothecary | 6.9×5.4×6.3 | ±3.1×±2.2 | 药铺(白芷)，药柜在左开间，NPC 站 (-1.8,0,2.9)；带光 |
+| ★town_gate | 7.3×8.0×3.6 | 见 colliders | 镇门，净宽 3.2m；匾朝+Z(城外)；碰撞见 colliders[x,z,半宽x,半宽z]；带光 |
+| ★town_house_a | 7.3×5.3×5.8 | ±3.3×±2.3 | 民居·青瓦三开间，亮窗，门朝+Z；带光 |
+| ★town_house_b | 7.3×7.7×6.1 | ±3×±2.4 | 民居·二层木楼(酒旗)，门朝+Z；带光 |
+| ★town_house_c | 7.1×4.5×5.1 | ±2.6×±2 | 民居·茅顶土屋，右侧柴棚；带光 |
+| ★town_prayer_tree | 7.3×6.5×6.3 | r2.7 | 镇中心地标·祈福枯槐，香炉朝 +Z；带光 |
+| ★town_rift_altar | 4.3×2.7×4.3 | 无 | 秘境祭坛，中央悬浮烬核 y=1.45，正面 +Z；walk 0.42；带光 |
+| ★town_smithy | 6.6×5.5×5.0 | ±3×±2 | 铁匠铺(欧冶残)，NPC 站于砧右前 (1.2,0,2.6)；带光 |
+| ★town_stall | 4.1×2.5×1.9 | ±1.6×±0.9 | 杂货摊(钱半仙)，NPC 站摊后 (0,0,-.5)；带光 |
+| ★town_stash | 2.1×1.2×1.3 | ±1.05×±0.66 | 镇上藏宝箱(仓库)，正面 +Z；带光 |
+| ★town_story_shed | 4.5×3.1×4.5 | ±2.1×±1.4 | 说书棚(无目)，NPC 站案后 (0,.33,-.6)；前方条凳；带光 |
+| ★town_wall | 5.0×3.7×2.2 | ±2.5×±0.75 | 城墙直段，5m 模数，垛口朝+Z(城外) |
+| town_barrels | 2.2×0.9×2.1 | r0.85 | 木桶、粮袋、箩筐一组(可破坏) |
+| town_boat | 1.9×1.4×6.8 | ±0.85×±2.8 | 乌篷船，船头 +Z；水面约在 y=.18；带光 |
+| town_brazier | 0.7×1.2×0.7 | 无 | 铁篮火盆(夜间照明)，火焰特效挂 y=1.1；带光 |
+| town_dock | 3.1×2.9×7.0 | 无 | 渡口木码头，沿Z长7m，台面高 .46，近岸端 -Z；柱深入水下1.4m；walk 0.46；带光 |
+| town_drying_rack | 3.5×1.9×1.2 | ±1.6×±0.35 | 晾衣晒鱼架 |
+| town_firewood | 2.5×1.1×1.0 | ±0.9×±0.45 | 柴垛与劈柴墩 |
+| town_lantern_string | 6.4×3.5×0.4 | 见 colliders | 跨街灯笼串，两柱间距 6m；带光 |
+| town_notice_board | 2.7×2.5×1.0 | ±1.05×±0.2 | 悬赏榜；带光 |
+| town_table_set | 1.6×1.0×2.0 | 无 | 茶桌条凳；带光 |
+| town_wall_corner | 3.4×5.5×3.1 | ±1.45×±1.45 | 城墙角台/端头，四面同构；带光 |
+| ★dun_boss_seal | 6.8×3.6×6.8 | r1.0 | 幕一 Boss 场地中央·九钉镇尸坛 R3.4，坛面可走；棺碰撞半径 1.0；walk 0.36；带光 |
+| ★dun_brazier | 0.8×1.3×0.6 | r0.42 | 青铜鼎火盆，火焰特效挂 y=1.1；带光 |
+| ★dun_figurine | 0.7×2.3×0.5 | r0.35 | 陪葬陶俑(持戈) 高 1.8 |
+| ★dun_pier | 1.4×3.5×1.4 | ±0.62×±0.62 | 墙角/丁字/十字接点，放在 4m 网格顶点 |
+| ★dun_pier_low | 1.2×1.7×1.2 | ±0.62×±0.62 | 近侧矮墙的接点 |
+| ★dun_tomb_door | 4.0×3.9×1.1 | ±2×±0.5 | 墓门(关)，4m 段；任务件 tomb_gate |
+| ★dun_trap_plate | 2.0×0.1×2.0 | 无 | 地刺板(收起态)，2×2m，贴地 .05 |
+| ★dun_trap_spikes | 2.0×0.8×2.0 | 无 | 地刺(伸出态)，与 plate 同位切换 |
+| ★dun_urns | 1.7×0.7×1.4 | r0.6 | 冥器陶瓮(可破坏) |
+| ★dun_wall | 4.0×3.4×1.0 | ±2×±0.45 | 墓墙直段 4m，双面 |
+| ★dun_wall_broken | 4.0×3.4×2.6 | ±2×±0.6 | 破墙段 4m，仍阻挡 |
+| ★dun_wall_door | 4.0×3.4×1.2 | 见 colliders | 门洞段 4m，净宽 2.0 |
+| ★dun_wall_low | 4.0×1.0×1.0 | ±2×±0.45 | 近侧(屏幕下方)矮墙 4m，不挡视线 |
+| dun_arch | 4.3×4.1×0.9 | 见 colliders | 过道石拱 跨 4m 高 4.1 |
+| dun_bones | 1.1×0.3×1.0 | 无 | 骨堆(无碰撞) |
+| dun_candles | 0.8×0.3×0.7 | 无 | 长明烛簇与头骨；带光 |
+| dun_chains | 4.1×1.0×0.5 | 见 colliders | 石桩铁链围栏，桩距 3.6m |
+| dun_coffin_upright | 1.1×2.4×0.8 | ±0.52×±0.36 | 立棺，背靠墙放 |
+| dun_figurine_broken | 1.4×1.3×1.0 | r0.35 | 残俑 |
+| dun_lever | 0.9×1.4×0.9 | r0.5 | 机关轮枢(可交互)，轮面朝 +Z；带光 |
+| dun_pillar | 1.1×4.1×1.1 | r0.55 | 盘龙石柱 高 4 |
+| dun_rubble | 2.1×0.5×1.8 | r0.8 | 坠石堆 |
+| dun_sarcophagus | 2.1×1.2×2.9 | ±0.8×±1.4 | 开盖石椁，长轴 Z；带光 |
+| dun_steps | 4.6×1.7×3.0 | 无 | 墓阶 宽 4，自 +Z 向 -Z 升 1.02m，进深 2.5；rise 1.02 |
+| dun_trap_firehead | 0.9×1.6×0.8 | ±0.46×±0.3 | 喷火兽首，喷口 (0,.94,.6) 朝 +Z；带光 |
+| dun_wall_mural | 4.0×3.4×1.0 | ±2×±0.45 | 壁画墙 4m，双面同画 |
+| ★burnt_bell | 2.7×2.8×1.6 | 见 colliders | 村口警钟(任务件 village_bell) |
+| ★burnt_corpse_mat | 0.8×0.4×2.1 | 无 | 草席裹尸(单)，长轴 Z |
+| ★burnt_debris | 2.2×0.8×1.8 | r0.7 | 焦梁堆，余火；带光 |
+| ★burnt_hall | 8.3×6.9×7.5 | ±3.7×±2.7 | 荒祠正堂，台基高 .55，正面 +Z；带光 |
+| ★burnt_house_a | 6.0×3.5×4.8 | ±3×±2.2 | 焚毁民居·柱架残立；带光 |
+| ★burnt_house_b | 6.0×3.0×4.7 | ±2.8×±2.1 | 焚毁民居·塌坐瓦顶；带光 |
+| ★burnt_pailou | 4.2×3.6×0.8 | 见 colliders | 白幡丧门，净宽 3.2；带光 |
+| ★burnt_paper_horse | 0.5×1.8×2.0 | ±0.3×±0.7 | 纸马，头朝 +Z |
+| ★burnt_paper_rack | 3.3×2.0×0.7 | ±1.5×±0.3 | 晾纸人架(纸衣+面具) |
+| ★burnt_tree_a | 2.6×5.0×2.0 | 无 | 焦树·余火；带光 |
+| burnt_paper_bench | 2.1×1.1×1.4 | ±1.05×±0.4 | 扎纸案；带光 |
+| burnt_paper_frame | 1.1×1.7×0.7 | 无 | 半糊的纸人竹骨，眼未点 |
+| burnt_tree_b | 2.8×4.3×2.2 | 无 | 焦树·断 |
+
+### 地表（`textures/ground_<名>_col.webp` RGB+高度 alpha、`_nrm.webp`，4m 一铺）
+- 幕一：grass mud gravel leaves slab scorched；镇 cobble；古墓 tomb（石砖）tombdirt（墓土）；荒祠村 ash（灰烬）
+- 幕二：bamboo（竹叶泥）swamp（毒沼）silt（淤泥）drowned（沉城石板）flesh（菌毯）；幕三：snow snowrock ice jade heavenash
+- 生成：`tools/blender/run_env.sh`/`go.sh` 跑 env_town.py、env_dungeon.py、env_burnt.py、ground2.py；布景小样 `go.sh sheet_scene.py <out.jpg> town|gate|tomb|burnt`。
