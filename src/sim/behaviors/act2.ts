@@ -50,7 +50,7 @@ export const behaviors: Record<string, Behavior> = {
     sim.after(T, () => { if (t.dead) return; share(sim, t, Number(a.pct), Number(a.elite), 'arrow_back', u, 2.4); if (!t.dead) { sim.cancelAction(t, true); if (!t.boss) sim.addStatus(t, t, 'dizzy', t.tier === 'miniboss' ? 0.9 : 1.8); } bark(sim, t, 'arrow_back', 7); });
   },
   /** 吞下肚：同一时刻肚里只装得下一个主角 */
-  toad_swallow(sim, c, a) { const s = c.src, p = c.target; if (!p || p.kind !== 'player' || p.dead || p.flags.swallowed) return; const m = s.ai!.mem; m.belly = s.life; m.bellyT = sim.time + Number(a.time); m.gulp = sim.time + 0.7; sim.addStatus(s, s, 'belly_full'); sim.addStatus(p, p, 'swallowed'); emit(sim, 'toad_gulp', s.x, s.z, s.facing, 1, s.id); bark(sim, s, 'toad_gulp', 4); },
+  toad_swallow(sim, c, a) { const s = c.src, p = c.target; if (!p || p.kind !== 'player' || p.dead || p.flags.swallowed || p.status('toad_slime')) return; const m = s.ai!.mem; m.belly = s.life; m.bellyT = sim.time + Number(a.time); m.gulp = sim.time + 0.7; sim.addStatus(s, s, 'belly_full'); sim.addStatus(p, p, 'swallowed'); sim.addStatus(p, p, 'toad_slime'); emit(sim, 'toad_gulp', s.x, s.z, s.facing, 1, s.id); bark(sim, s, 'toad_gulp', 4); },
   toad_hold(sim, c, a) {
     const s = c.src, p = sim.player, m = s.ai!.mem; if (p.dead) { sim.removeStatus(s, 'belly_full'); return; } const cut = s.maxLife * Number(s.elite ? a.elite : a.pct), hurt = m.belly! - s.life;
     if (hurt >= cut || sim.time > m.bellyT!) {
