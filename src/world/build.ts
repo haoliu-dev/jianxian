@@ -123,7 +123,7 @@ export function placePacks(map: AreaMap, paths: PathPoint[][], rng: Rng): void {
   const want = Math.max(4, Math.round((def.density * map.walkableArea) / 100 / avg)); const gap = Math.max(9, Math.sqrt(map.walkableArea / want) * 0.72);
   const main = paths[0]!;
   // 固定首包：沿主路约 13m
-  let acc = 0; for (let i = 1; i < main.length; i++) { acc += hyp(main[i]!.x - main[i - 1]!.x, main[i]!.z - main[i - 1]!.z); if (acc > 13) { spots.push({ x: main[i]!.x, z: main[i]!.z, t: 0 }); break; } }
+  let acc = 0; for (let i = 1; i < main.length; i++) { acc += hyp(main[i]!.x - main[i - 1]!.x, main[i]!.z - main[i - 1]!.z); if (acc > 24) { spots.push({ x: main[i]!.x, z: main[i]!.z, t: 0 }); break; } }
   for (let tries = 0; tries < want * 60 && spots.length < want; tries++) {
     const pi = rng.chance(0.68) ? 0 : rng.int(0, paths.length - 1); const path = paths[pi]!; const i = rng.int(0, path.length - 1); const p = path[i]!;
     const a = rng.next() * TAU, q = rng.next() * p.w * 0.75; const x = p.x + Math.sin(a) * q, z = p.z + Math.cos(a) * q;
