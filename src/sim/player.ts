@@ -27,32 +27,42 @@ export interface Intent {
 export const emptyIntent = (): Intent => ({ moveX: 0, moveZ: 0, smart: false, smartPressed: false, aimX: 0, aimZ: 0, hover: 0, held: [false, false, false, false, false, false], pressed: [false, false, false, false, false, false], dodge: false, potion: false, stand: false, interact: null, assist: false });
 
 const BUFFER = 0.28;
+/** 保命键（闪避、丹药）最多替玩家记这么久；技能在身不由己时也不超过它。 */
+export const SAVE = 0.6;
 /** 左键按过这么久就算「按住」，不算「单击」。 */
 const HOLD = 0.2;
 export class PlayerControl {
-  private buf: { slot: number; t: number } | null = null; private dodgeBuf = 0;
+  private buf: { slot: number; t: number; age: number } | null = null; private dodgeBuf = 0; private potionBuf = 0; private drank = -9;
   /** 左键锁定目标 */
   lock = 0; private mode: 'none' | 'move' | 'attack' = 'none'; private lost = 0; private blocked = 0; private holdT = 0;
   path: { x: number; z: number }[] = []; private repath = 0; private goal: { x: number; z: number } | null = null;
   pending: Intent['interact'] = null;
   /** 可再次施放的技能：截止时间与初次施放处。UI 读它点亮图标。 */
   recasts = new Map<string, { until: number; x: number; z: number }>();
-  reset(): void { this.recasts.clear(); this.buf = null; this.lock = 0; this.mode = 'none'; this.path = []; this.goal = null; this.pending = null; }
+  reset(): void { this.recasts.clear(); this.buf = null; this.dodgeBuf = this.potionBuf = 0; this.lock = 0; this.mode = 'none'; this.path = []; this.goal = null; this.pending = null; }
 
-  /** 顿帧里只记输入不执行，免得重击的几帧吞掉按键 */
-  remember(sim: Sim, it: Intent): void { if (it.halt) { this.path = []; this.goal = null; this.mode = 'none'; this.pending = null; } for (let i = 0; i < 6; i++) if (it.pressed[i] && sim.hero.slots[i]) this.buf = { slot: i, t: BUFFER }; if (it.dodge) this.dodgeBuf = 0.2; if (it.interact) this.pending = it.interact; }
+  /** 收下这一 tick 的按键。闪避与丹药是保命键：此刻用不了就记着，到能用为止。 */
+  private take(sim: Sim, a: Actor, it: Intent, dt: number): void {
+    const h = sim.hero, held = a.hitstop > 0 || !!a.dash || !a.canAct;
+    if (this.buf) { this.buf.age += dt; if (!held) this.buf.t -= dt; if (this.buf.t <= 0 || this.buf.age > SAVE) this.buf = null; } this.dodgeBuf -= dt; this.potionBuf -= dt;
+    for (let i = 0; i < 6; i++) if (it.pressed[i] && h.slots[i]) this.buf = { slot: i, t: BUFFER, age: 0 };
+    if (it.dodge) { this.dodgeBuf = SAVE; const why = h.dodge.charges <= 0 ? 'cooldown' : a.stunned || a.feared || a.rooted ? 'cc' : null; if (why) sim.bus.emit('skill:denied', { skill: 'dodge', reason: why }); }
+    // 刚喝下的一瞬连按算同一口，免得手抖喝掉两瓶
+    if (it.potion && sim.time - this.drank > 0.2) { const why = h.potions <= 0 ? 'empty' : a.life >= a.maxLife ? 'full' : h.potionCd > 0 ? 'cooldown' : null; if (why) sim.bus.emit('skill:denied', { skill: 'potion', reason: why }); if (!why || why === 'cooldown') this.potionBuf = SAVE + dt; }
+    if (this.potionBuf > 0 && sim.usePotion()) { this.potionBuf = 0; this.drank = sim.time; }
+    if (it.interact) this.pending = it.interact;
+  }
+  /** 过场中人不能动，但按键照记，丹药照喝。 */
+  watch(sim: Sim, a: Actor, it: Intent, dt: number): void { a.wantX = a.wantZ = 0; this.path = []; this.goal = null; this.mode = 'none'; this.lock = 0; this.take(sim, a, it, dt); this.pending = null; }
   tick(sim: Sim, a: Actor, it: Intent, dt: number): void {
     a.wantX = a.wantZ = 0; if (a.dead) return; const h = sim.hero;
     // 按住走路，松手即停；短促一点才走到点上
     if (it.smartPressed) this.holdT = 0; if (it.smart) this.holdT += dt; else { if (this.holdT > HOLD && !this.pending || it.halt) { this.path = []; this.goal = null; this.mode = 'none'; this.lock = 0; if (it.halt) this.pending = null; } this.holdT = 0; }
-    if (this.buf && (this.buf.t -= dt) <= 0) this.buf = null; this.dodgeBuf -= dt;
-    for (let i = 0; i < 6; i++) if (it.pressed[i] && h.slots[i]) this.buf = { slot: i, t: BUFFER };
-    if (it.dodge) this.dodgeBuf = 0.2; if (it.potion) sim.usePotion(); if (it.interact) this.pending = it.interact;
+    this.take(sim, a, it, dt);
     const moving = hyp(it.moveX, it.moveZ) > 0.15; if (moving) { this.path = []; this.goal = null; this.mode = 'none'; if (this.pending?.kind !== 'near') this.pending = null; }
-    if (!a.canAct) { const s = this.buf && h.slots[this.buf.slot]; if (s && skillDef(sim, s.skill).unstoppable && !a.dash && this.cast(sim, a, it, this.buf!.slot, true)) this.buf = null; return; }
-    // ── 闪避：可取消一切 ──
-    if (this.dodgeBuf > 0 && h.dodge.charges > 0 && !a.dash && !a.rooted) {
-      this.dodgeBuf = 0; if (a.action) finish(sim, a, true); h.dodge.charges--; if (h.dodge.t <= 0) h.dodge.t = a.stats.get('dodgeRecharge');
+    // ── 闪避：可取消一切，包括顿帧与受击硬直；只有眩晕冰冻恐惧困得住 ──
+    if (this.dodgeBuf > 0 && h.dodge.charges > 0 && !a.dash && !a.rooted && !a.stunned && !a.feared) {
+      this.dodgeBuf = 0; a.hitstop = 0; a.staggerT = 0; if (a.action) finish(sim, a, true); h.dodge.charges--; if (h.dodge.t <= 0) h.dodge.t = a.stats.get('dodgeRecharge');
       const dir = moving ? dirOf(it.moveX, it.moveZ) : hyp(it.aimX - a.x, it.aimZ - a.z) > 0.4 && !it.assist ? dirOf(it.aimX - a.x, it.aimZ - a.z) : a.facing; const dist = 5.4;
       beginDash(a, { dist, time: 0.3, dir, iframe: true, through: true, visual: 'dodge' }); this.path = []; this.goal = null; sim.bus.emit('player:dodge', { x: a.x, z: a.z, dir, charges: h.dodge.charges }); fire(sim, a, 'dodge', { dir }); return;
     }
@@ -94,7 +104,7 @@ export class PlayerControl {
   /** 尝试放下一个技能：缓冲优先，其次按住。 */
   private next(sim: Sim, a: Actor, it: Intent): boolean {
     if (a.dash || a.silenced) return false;
-    if (this.buf) { const s = this.buf.slot; if (this.cast(sim, a, it, s, true)) { this.buf = null; return true; } if (!a.action) this.buf = null; }
+    if (this.buf) { const s = this.buf.slot; if (this.cast(sim, a, it, s, true)) { this.buf = null; return true; } if (!a.action) { const l = sim.hero.slots[s], c = l && cdOf(sim, l.skill); if (!c || c.charges > 0 || c.t > this.buf.t) this.buf = null; } }
     for (let i = 5; i >= 1; i--) if (it.held[i]) { const l = sim.hero.slots[i]; if (l && skillDef(sim, l.skill).repeat !== false && this.cast(sim, a, it, i, false)) return true; }
     if (it.held[0] || (it.smart && it.stand && !this.pending)) return this.cast(sim, a, it, 0, false);
     if (this.mode === 'attack') { const t = sim.byId.get(this.lock); if (t && !t.dead && this.inReach(sim, a, t, 0)) { this.blocked = 0; return this.cast(sim, a, it, 0, false, t); }

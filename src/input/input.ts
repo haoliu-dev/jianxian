@@ -29,7 +29,7 @@ export class Input {
   blocked = false; onAction: (a: Action) => void = () => {}; onWheel: (d: number) => void = () => {}; onUi: (v: Verb) => void = () => {}; onScroll: (d: number) => void = () => {};
   /** 改键时独占下一次按键；返回后自动清除。null 表示取消(Esc)。 */
   capture: { pad: boolean; done: (code: string | number | null) => void } | null = null;
-  private down = new Set<string>(); private pressed = new Set<Action>(); private lmb = false; private lmbEdge = false; private click: Intent['interact'] = null; private padPrev: boolean[] = []; private padHeld = new Set<Action>(); private mute = new Set<number>(); private stick = { x: 0, z: 0, rx: 0, rz: 0 }; private navT = 0; private navD: Verb | null = null; private wasBlocked = false; private halt = false;
+  private down = new Set<string>(); private pressed = new Map<Action, number>(); private lmb = false; private lmbEdge = false; private click: Intent['interact'] = null; private padPrev: boolean[] = []; private padHeld = new Set<Action>(); private mute = new Set<number>(); private stick = { x: 0, z: 0, rx: 0, rz: 0 }; private navT = 0; private navD: Verb | null = null; private wasBlocked = false; private halt = false;
   constructor(private el: HTMLElement, private bus: EventBus) {
     addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || e.code === 'Space' || e.altKey || e.code === 'AltLeft' || e.code.startsWith('Arrow')) e.preventDefault(); if (this.capture) { e.preventDefault(); if (!this.capture.pad || e.code === 'Escape') this.captured(e.code === 'Escape' ? null : e.code); return; } if ((e.target as HTMLElement).tagName === 'INPUT') return; this.dev('kbm');
@@ -50,11 +50,13 @@ export class Input {
   private let(b: number): void { if (b === 0) this.lmb = false; this.down.delete('Mouse' + b); }
   private captured(c: string | number | null): void { const q = this.capture; this.capture = null; this.down.clear(); q?.done(c); }
   release(): void { this.down.clear(); this.pressed.clear(); this.lmb = this.lmbEdge = false; this.padHeld.clear(); }
+  /** 面板、对白刚关：界面里按着的键不算数，但关闭之后新按下的一个都不能丢；移动键按着的照走。 */
+  private resume(): void { const walk = (['up', 'down', 'left', 'right', 'stand'] as const).flatMap((a) => this.keys[a]), fresh = [...this.pressed.keys()].flatMap((a) => this.keys[a]); for (const k of [...this.down]) if (!walk.includes(k) && !fresh.includes(k)) this.down.delete(k); if (!this.lmbEdge) this.lmb = false; this.padHeld.clear(); }
   private dev(d: 'kbm' | 'pad'): void { if (this.device === d) return; this.device = d; document.body.dataset.device = d; this.bus.emit('input:device', { device: d }); }
   get glyphSet(): 'xbox' | 'ps' { return this.glyphs === 'auto' ? this.padKind : this.glyphs; }
   private match(code: string): Action[] { return (Object.keys(this.keys) as Action[]).filter((a) => this.keys[a].includes(code)); }
   private press(code: string): void { this.down.add(code); for (const a of this.match(code)) { if (!this.wasd && (a === 'up' || a === 'down' || a === 'left' || a === 'right')) continue; this.fire(a); } }
-  private fire(a: Action): void { if (PANEL.includes(a)) this.onAction(a); else if (!this.blocked) this.pressed.add(a); }
+  private fire(a: Action): void { if (PANEL.includes(a)) this.onAction(a); else if (!this.blocked) this.pressed.set(a, performance.now()); }
   held(a: Action): boolean { return this.padHeld.has(a) || this.keys[a].some((k) => this.down.has(k)); }
   /** 界面替玩家发起交互 */
   requestInteract(i: Intent['interact']): void { this.click = i; }
@@ -62,7 +64,7 @@ export class Input {
   rumble(strong: number, weak: number, ms: number): void { if (!this.vibration || this.device !== 'pad') return; void this.gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch(() => {}); }
   /** 每帧轮询手柄 */
   poll(dt: number): void {
-    if (this.blocked !== this.wasBlocked) { this.wasBlocked = this.blocked; this.padPrev.forEach((b, i) => { if (b) this.mute.add(i); }); this.release(); this.navT = 0.3; }
+    if (this.blocked !== this.wasBlocked) { this.wasBlocked = this.blocked; this.padPrev.forEach((b, i) => { if (b) this.mute.add(i); }); if (this.blocked) this.release(); else this.resume(); this.navT = 0.3; }
     const p = this.gp; if (!p) { this.padHeld.clear(); this.stick.x = this.stick.z = this.stick.rx = this.stick.rz = 0; return; } const dz = (x: number, y: number): [number, number] => { const l = Math.hypot(x, y); if (l < 0.18) return [0, 0]; const k = Math.min(1, (l - 0.18) / 0.72) / l; return [x * k, y * k]; }; [this.stick.x, this.stick.z] = dz(p.axes[0] ?? 0, p.axes[1] ?? 0); [this.stick.rx, this.stick.rz] = dz(p.axes[2] ?? 0, p.axes[3] ?? 0);
     const b = p.buttons.map((q) => q.pressed || q.value > 0.4); const edge = (i: number): boolean => !!b[i] && !this.padPrev[i];
     if (b.some((v, i) => v && !this.padPrev[i]) || Math.hypot(this.stick.x, this.stick.z) > 0.3) { const k = /054c|playstation|dualshock|dualsense|wireless controller/i.test(p.id ?? '') ? 'ps' : 'xbox'; if (k !== this.padKind) { this.padKind = k; if (this.device === 'pad') this.bus.emit('input:device', { device: 'pad' }); } this.dev('pad'); }
@@ -77,7 +79,7 @@ export class Input {
   }
   /** 取走本 tick 意图；px/pz 主角位置与朝向，nearInteract 手柄 A 键优先交互。 */
   take(px: number, pz: number, facing: number, near: boolean): Intent {
-    const it = emptyIntent(); it.halt = this.halt; this.halt = false; if (this.blocked) { this.pressed.clear(); this.lmbEdge = false; this.click = null; it.aimX = px + Math.sin(facing) * 3; it.aimZ = pz + Math.cos(facing) * 3; return it; } const P = this.pressed; SLOT.forEach((a, i) => { it.held[i] = this.held(a); it.pressed[i] = P.has(a); }); it.potion = P.has('potion'); it.stand = this.held('stand'); it.dodge = P.has('dodge'); if (P.has('interact')) it.interact = { kind: 'near', id: 0 };
+    const it = emptyIntent(); it.halt = this.halt; this.halt = false; if (this.blocked) { this.pressed.clear(); this.lmbEdge = false; this.click = null; it.aimX = px + Math.sin(facing) * 3; it.aimZ = pz + Math.cos(facing) * 3; return it; } const P = this.pressed; for (const [a, t] of P) if (performance.now() - t > 600) P.delete(a); SLOT.forEach((a, i) => { it.held[i] = this.held(a); it.pressed[i] = P.has(a); }); it.potion = P.has('potion'); it.stand = this.held('stand'); it.dodge = P.has('dodge'); if (P.has('interact')) it.interact = { kind: 'near', id: 0 };
     if (this.device === 'pad') { it.assist = true; it.moveX = it.stand ? 0 : this.stick.x; it.moveZ = it.stand ? 0 : this.stick.z; const r = Math.hypot(this.stick.rx, this.stick.rz) > 0.25, m = Math.hypot(this.stick.x, this.stick.z) > 0.15; const ax = r ? this.stick.rx : m ? this.stick.x : Math.sin(facing), az = r ? this.stick.rz : m ? this.stick.z : Math.cos(facing), l = Math.hypot(ax, az) || 1; it.aimX = px + (ax / l) * 7; it.aimZ = pz + (az / l) * 7; if (it.dodge && near) { it.dodge = false; it.interact = { kind: 'near', id: 0 }; } }
     else { it.aimX = this.aim.x; it.aimZ = this.aim.z; it.hover = this.aim.hover; if (this.wasd) { it.moveX = (this.held('right') ? 1 : 0) - (this.held('left') ? 1 : 0); it.moveZ = (this.held('down') ? 1 : 0) - (this.held('up') ? 1 : 0); const l = Math.hypot(it.moveX, it.moveZ); if (l > 1) { it.moveX /= l; it.moveZ /= l; } it.held[0] ||= this.lmb; it.pressed[0] ||= this.lmbEdge; } else { it.smart = this.lmb; it.smartPressed = this.lmbEdge; } if (this.lmbEdge && !this.wasd && !it.stand && this.object && !this.click) this.click = this.object; if (this.click) { it.interact = this.click; if (!this.wasd) { it.smart = true; it.smartPressed = true; } } }
     P.clear(); this.lmbEdge = false; this.click = null; return it;

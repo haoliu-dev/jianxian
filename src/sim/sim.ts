@@ -1,7 +1,7 @@
 import type { ActorId, ActorKind, Tier, EventBus } from '../core/events';
 import type { ClassId, EliteAffixDef, ItemInstance, MonsterDef, PackDef, ProjectileEffect, PropDef, SlotId, SummonEffect, ZoneEffect, Surface } from '../data/types';
 import { DB, need } from '../data/registry';
-import { TIER, diffAt, type Diff, monsterDamage, eliteLife, monsterLife, monsterXp } from '../data/curves';
+import { STOP, TIER, diffAt, type Diff, monsterDamage, eliteLife, monsterLife, monsterXp } from '../data/curves';
 import { Rng } from '../core/rng';
 import { clamp, dirOf, dx, dz, hyp, turnTo } from '../core/math';
 import { AreaMap, FlowField, generateArea, type Marker, type PackSpawn } from '../world';
@@ -155,7 +155,7 @@ export class Sim {
   }
 
   // ═════ 玩家交互 ═════
-  usePotion(): void { const h = this.hero, a = this.player; if (h.potions <= 0 || h.potionCd > 0 || a.dead || a.life >= a.maxLife) return; h.potions--; h.potionCd = 0.6; const d = potionOf(h); this.heal(a, a.maxLife * d.heal, 'potion'); if (d.extra) runEffects(this, d.extra, { src: a, skill: 'potion', tags: [], x: a.x, z: a.z, dir: a.facing, aimX: a.x, aimZ: a.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }); fire(this, a, 'potion'); this.bus.emit('player:potion', { charges: h.potions }); }
+  usePotion(): boolean { const h = this.hero, a = this.player; if (h.potions <= 0 || h.potionCd > 0 || a.dead || a.life >= a.maxLife) return false; h.potions--; h.potionCd = 0.6; const d = potionOf(h); this.heal(a, a.maxLife * d.heal, 'potion'); if (d.extra) runEffects(this, d.extra, { src: a, skill: 'potion', tags: [], x: a.x, z: a.z, dir: a.facing, aimX: a.x, aimZ: a.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }); fire(this, a, 'potion'); this.bus.emit('player:potion', { charges: h.potions }); return true; }
   interactPos(id: number): { x: number; z: number; r: number } | null { const o = this.objects.find((q) => q.id === id && !q.used); return o ? { x: o.x, z: o.z, r: o.radius } : null; }
   nearestInteract(x: number, z: number, r: number): { id: number; label: string; x: number; z: number } | null { let best: { id: number; label: string; x: number; z: number } | null = null, bd = r; for (const o of this.objects) { if (o.used || o.kind === 'breakable') continue; const d = hyp(o.x - x, o.z - z) - o.radius; if (d < bd) { bd = d; best = { id: o.id, label: o.label, x: o.x, z: o.z }; } } return best; }
   interact(id: number): void {
@@ -178,17 +178,17 @@ export class Sim {
   // ═════ 主循环 ═════
   step(intent: Intent): void {
     const dt = DT; this.time += dt; this.tick++; this.hero.playTime += dt; for (const a of this.actors) { a.px = a.x; a.pz = a.z; a.py = a.y; a.pfacing = a.facing; }
-    if (this.cine) { if (this.time > this.cine.until) this.cine = null; else { intent = emptyIntent(); this.player.invuln = Math.max(this.player.invuln, 0.1); this.control.reset(); } }
+    if (this.cine) { if (this.time > this.cine.until) this.cine = null; else this.player.invuln = Math.max(this.player.invuln, 0.1); }
     if (this.timers.length) { const due: (() => void)[] = []; this.timers = this.timers.filter((t) => (t.at <= this.time ? (due.push(t.fn), false) : true)); for (const f of due) f(); }
-    const P = this.player; if (P.dead) { P.wantX = P.wantZ = 0; if (this.respawnT > 0 && (this.respawnT -= dt) <= 0) this.respawn(); } else if (P.hitstop <= 0) this.control.tick(this, P, intent, dt); else this.control.remember(this, intent);
+    const P = this.player; if (P.dead) { P.wantX = P.wantZ = 0; if (this.respawnT > 0 && (this.respawnT -= dt) <= 0) this.respawn(); } else if (this.cine) this.control.watch(this, P, intent, dt); else this.control.tick(this, P, intent, dt);
     if ((this.flowT -= dt) <= 0) { this.flowT = 0.15; this.flow.compute(P.x, P.z); }
     const list = this.actors; for (let i = 0; i < list.length; i++) { const a = list[i]!; if (a === P || !a.ai || this.debug.freezeAI) continue; if (!a.boss && a.kind === 'monster' && Math.abs(a.x - P.x) + Math.abs(a.z - P.z) > 60) { a.wantX = a.wantZ = 0; continue; } if (a.boss) tickBoss(this, a, dt); else if (a.def?.base) tickMiniboss(this, a); if (a.hitstop <= 0) tickAI(this, a, dt); }
     let fighting = false;
     for (let i = 0; i < list.length; i++) {
       const a = list[i]!; if (a.dead) { this.tickCorpse(a, dt); continue; } if (this.time > a.expire) { this.expire(a); continue; }
-      if (a.hitstop > 0) { a.hitstop--; continue; } if (a.ai && a.kind === 'monster' && a.ai.mode !== 'idle' && a.ai.mode !== 'ambush') fighting = true;
+      const held = a.hitstop > 0; if (held) { a.hitstop--; if (a !== P) continue; } else if (a === P) a.stopFuel = Math.min(STOP.cap, a.stopFuel + STOP.rate * dt); if (a.ai && a.kind === 'monster' && a.ai.mode !== 'idle' && a.ai.mode !== 'ambush') fighting = true;
       a.hurtT += dt; if (a.spawnT > 0) a.spawnT -= dt; if (a.invuln > 0) a.invuln -= dt; if (a.staggerT > 0) a.staggerT -= dt; if (a.staggerAcc > 0) a.staggerAcc = Math.max(0, a.staggerAcc - dt * 14); if (a.comboT > 0 && !a.action) a.comboT -= dt; if (a.shield > 0 && (a.shieldT -= dt) <= 0) a.shield = 0;
-      if (a.stunned && a.action) finish(this, a, true); tickAction(this, a, dt); tickDash(this, a, dt); if (a.action?.def.iframe) { const [f, t] = a.action.def.iframe; if (a.action.t >= f && a.action.t <= t) a.invuln = Math.max(a.invuln, 0.03); }
+      if (a.stunned && a.action) finish(this, a, true); if (!held) { tickAction(this, a, dt); tickDash(this, a, dt); } if (a.action?.def.iframe) { const [f, t] = a.action.def.iframe; if (a.action.t >= f && a.action.t <= t) a.invuln = Math.max(a.invuln, 0.03); }
       this.move(a, dt); if (a.statuses.length) tickStatuses(this, a, dt); if (a.triggers.length) tickIntervals(this, a, dt); if ((this.tick + a.id) % 6 === 0 && (a.hasDynamic || a.auras.length)) updatePowers(this, a);
     }
     this.separate(); this.refreshLists();

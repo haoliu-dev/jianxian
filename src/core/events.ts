@@ -23,7 +23,7 @@ export interface EventMap {
   'skill:release': { actor: ActorId; kind: ActorKind; actorDef: string; skill: string; stage: number; x: number; z: number; dir: number };
   'skill:end': { actor: ActorId; skill: string; interrupted: boolean };
   /** 玩家按了技能但放不出。 */
-  'skill:denied': { skill: string; reason: 'cooldown' | 'resource' | 'locked' | 'cc' };
+  'skill:denied': { skill: string; reason: 'cooldown' | 'resource' | 'locked' | 'cc' | 'empty' | 'full' };
   /** 技能冷却转好 / 充能 +1。 */
   'skill:ready': { skill: string; charges: number };
   /** 一次伤害结算（含 DoT，dot=true 时不要播重音效）。dir: 受力方向弧度。combo: 本次施放同时命中的序号 0 起，用于限流。 */
