@@ -24,6 +24,7 @@ export interface EmitOpts {
   size: [number, number]; grow?: number; life: [number, number]; color: number; color2?: number; alpha?: number;
   add?: number;                                                                       // 1=发光 0=墨/烟(遮挡)
   bright?: number; stretch?: number; spin?: number; bounce?: boolean; fadeIn?: number;
+  vel?: [number, number, number];                                                     // 直接给定初速，覆盖 dir/speed/up
 }
 /** CPU 粒子池：一次 draw call，预乘混合同时支持发光与墨色。 */
 class Particles {
@@ -37,7 +38,7 @@ class Particles {
   emit(o: EmitOpts, k: number): void {
     const F = Particles.F, d = this.d; const R = Math.random; this.c1.set(o.color); this.c2.set(o.color2 ?? o.color); const cnt = (o.n ?? 1) * (o.n && o.n > 2 ? k : 1); let n = Math.floor(cnt); if (R() < cnt - n) n++;
     for (let i = 0; i < n; i++) {
-      if (this.n >= this.cap) return; const p = this.n++ * F; const sp = o.spread ?? 0, a0 = R() * 6.283, r0 = Math.sqrt(R()) * sp; d[p] = o.x + Math.sin(a0) * r0; d[p + 1] = o.y + (R() - 0.5) * sp * 0.6; d[p + 2] = o.z + Math.cos(a0) * r0; const a = (o.dir ?? 0) + (R() - 0.5) * (o.cone ?? 6.283), s = o.speed ? o.speed[0] + R() * (o.speed[1] - o.speed[0]) : 0, pt = o.pitch ?? 0, h = Math.cos(pt); d[p + 3] = Math.sin(a) * s * h; d[p + 4] = Math.sin(pt) * s + (o.up ? o.up[0] + R() * (o.up[1] - o.up[0]) : 0); d[p + 5] = Math.cos(a) * s * h;
+      if (this.n >= this.cap) return; const p = this.n++ * F; const sp = o.spread ?? 0, a0 = R() * 6.283, r0 = Math.sqrt(R()) * sp; d[p] = o.x + Math.sin(a0) * r0; d[p + 1] = o.y + (R() - 0.5) * sp * 0.6; d[p + 2] = o.z + Math.cos(a0) * r0; const a = (o.dir ?? 0) + (R() - 0.5) * (o.cone ?? 6.283), s = o.speed ? o.speed[0] + R() * (o.speed[1] - o.speed[0]) : 0, pt = o.pitch ?? 0, h = Math.cos(pt); d[p + 3] = Math.sin(a) * s * h; d[p + 4] = Math.sin(pt) * s + (o.up ? o.up[0] + R() * (o.up[1] - o.up[0]) : 0); d[p + 5] = Math.cos(a) * s * h; if (o.vel) { d[p + 3] = o.vel[0]; d[p + 4] = o.vel[1]; d[p + 5] = o.vel[2]; }
       const life = o.life[0] + R() * (o.life[1] - o.life[0]); d[p + 6] = 0; d[p + 7] = life; d[p + 8] = o.size[0] + R() * (o.size[1] - o.size[0]); d[p + 9] = o.grow ?? 0; const m = R(), b = o.bright ?? 1; d[p + 10] = (this.c1.r + (this.c2.r - this.c1.r) * m) * b; d[p + 11] = (this.c1.g + (this.c2.g - this.c1.g) * m) * b; d[p + 12] = (this.c1.b + (this.c2.b - this.c1.b) * m) * b; d[p + 13] = o.alpha ?? 1; d[p + 14] = o.gravity ?? 0; d[p + 15] = o.drag ?? 0; d[p + 16] = SPR[o.tex]; d[p + 17] = o.add ?? 1; d[p + 18] = o.stretch ?? 0; d[p + 19] = o.stretch ? 0 : R() * 6.283; d[p + 20] = (R() - 0.5) * 2 * (o.spin ?? 0); d[p + 21] = o.bounce ? 1 : 0; d[p + 22] = o.fadeIn ?? 0.05;
     }
   }
@@ -178,7 +179,7 @@ export class Fx {
   begin(): void { this.swords.begin(); for (const q of this.solids.values()) q.begin(); this.shadows.begin(); }
   /** 投射物/区域/预警的逐帧绘制 */
   frame(sim: Sim, al: number, dt: number): void {
-    this.sim = sim; this.time += dt; DAY.value = Math.max(0, Math.min(1, (this.lights.sun.intensity * 0.6 + this.lights.hemi.intensity - 1.7) / 1.4)); for (const p of sim.projectiles) { const v = this.projectiles.get(p.def.visual); if (!v) { this.warn('projectile', p.def.visual); continue; } const x = p.px + (p.x - p.px) * al, z = p.pz + (p.z - p.pz) * al; v.draw?.(this, p, x, this.groundY(x, z) + p.py + (p.y - p.py) * al, z, dt); }
+    this.sim = sim; this.time += dt; this.lights.gloom += ((sim.trial ? 1 : 0) - this.lights.gloom) * Math.min(1, dt * 1.6); DAY.value = Math.max(0, Math.min(1, (this.lights.sun.intensity * 0.6 + this.lights.hemi.intensity - 1.7) / 1.4)); for (const p of sim.projectiles) { const v = this.projectiles.get(p.def.visual); if (!v) { this.warn('projectile', p.def.visual); continue; } const x = p.px + (p.x - p.px) * al, z = p.pz + (p.z - p.pz) * al; v.draw?.(this, p, x, this.groundY(x, z) + p.py + (p.y - p.py) * al, z, dt); }
     const P = sim.player; if (sim.hero.realm > 0 && !P.dead && !P.hidden) { const x = P.px + (P.x - P.px) * al, z = P.pz + (P.z - P.pz) * al; this.attach.get('realm_aura')?.(this, P, x, this.groundY(x, z), z, P.height, dt); }
     for (const q of sim.zones) { const v = this.zones.get(q.def.visual); if (!v) { this.warn('zone', q.def.visual); continue; } const x = q.px + (q.x - q.px) * al, z = q.pz + (q.z - q.pz) * al; v.draw?.(this, q, x, this.groundY(x, z), z, dt); }
     for (let i = this.lingers.length - 1; i >= 0; i--) { const q = this.lingers[i]!; q.t += dt; if (q.t >= q.life) this.lingers.splice(i, 1); else q.fn(q.t / q.life, dt); }

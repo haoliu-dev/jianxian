@@ -27,7 +27,7 @@ export const fx: FxModule = {
   zones: {
     /** 劫场边界：雷纹地圈 + 盘旋的劫云 + 不时爬过的电弧 */
     trib_field: { draw(f, z, x, y, zz, dt) {
-      const R = 13, t = f.time, k = Math.min(1, z.t * 0.8); f.ground('circle', x, zz, R * k * 1.03, t * 0.05, 0x6a48c8, 0.55, 0.35);
+      const R = 13, t = f.time, k = Math.min(1, z.t * 0.8); f.ground('ring', x, zz, R * k * 1.04, t * 0.05, 0x8a60ff, 0.7, 0.6);
       for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU + t * 0.06, r = R + 0.5 + s1(t * 0.7 + i * 2.1) * 0.35; f.sprite('ink', x + s1(a) * r, y + 0.7 + s1(t + i) * 0.2, zz + c1(a) * r, 1.15 + s1(i * 3.3) * 0.3, 0x10101c, 0.42 * k, 1, 0); }
       per(dt, 7, () => { const a = Math.random() * TAU, b = a + 0.35; bolt(f, [x + s1(a) * R, y + 0.7, zz + c1(a) * R], [x + s1(b) * R, y + 0.7, zz + c1(b) * R], 0.4, 0.06, 0.2, 'violet'); });
       per(dt, 9, () => { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * R; f.emit({ tex: 'spark', x: x + s1(a) * r, y: y + 0.1, z: zz + c1(a) * r, up: [1, 3], size: [0.03, 0.06], life: [0.6, 1.1], color: 0xa890ff, bright: 2 }); });

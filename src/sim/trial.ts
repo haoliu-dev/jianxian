@@ -64,7 +64,7 @@ export class Trial {
     const s = this.sim, P = s.player, cls = s.hero.cls; this.spawned = true; const q = s.map.grid.nearest(this.x + (this.x - P.x) * 0.6 + 0.1, this.z + (this.z - P.z) * 0.6 - 5, 0.6, 8) ?? { x: this.x, z: this.z };
     const d = (this.demon = s.spawnMonster('heart_' + cls, q.x, q.z, { level: s.hero.level, tier: 'trash' })); (d as { def: MonsterDef }).def = { ...need(DB.monsters, 'heart_' + cls), skills: mirror(s) }; d.ai = newAI(s, d); d.noLoot = true; d.name = '心魔·' + s.hero.name; d.form = 'heart:' + cls;
     // 气血按主角的实际输出给：同境界穿戴下，不引雷约 45 秒，引雷更快
-    const ps = P.stats, dps = ps.get('weaponDamage') * (1 + ps.get('main') * 0.002) * (1 + ps.get('damage')) * (1 + Math.min(1, ps.get('critChance')) * ps.get('critDamage')) * ps.get('attackSpeed') * 2.4; d.stats.setBase('maxLife', Math.max(d.stats.get('maxLife'), dps * 40)); d.life = d.maxLife;
+    const ps = P.stats, dps = ps.get('weaponDamage') * (1 + ps.get('main') * 0.002) * (1 + ps.get('damage')) * (1 + Math.min(1, ps.get('critChance')) * ps.get('critDamage')) * ps.get('attackSpeed') * 2.4; d.stats.setBase('maxLife', Math.max(d.stats.get('maxLife'), dps * 95)); d.life = d.maxLife;
     s.wake(d); s.bus.emit('fx', { id: 'trib_heart', x: q.x, z: q.z, y: 0, dir: 0, scale: 3, actor: 0 }); this.say('heart_' + cls, 'intro'); this.taunt = 12; this.next = Math.max(this.next, 2.5);
   }
   /** 主角受到致命伤：败而不死。 */
@@ -72,7 +72,7 @@ export class Trial {
   finish(win: boolean): void {
     const s = this.sim, h = s.hero, P = s.player; if (s.trial !== this) return; s.trial = null; for (const g of s.telegraphs) if (g.src === this.sky) g.dead = true; for (const z of s.zones) if (z.def.visual === 'trib_field') z.life = 0; if (this.demon && !this.demon.dead) s.despawn(this.demon);
     P.invuln = Math.max(P.invuln, 3); if (!win) { s.count('trial_fail'); P.life = Math.max(1, P.maxLife * 0.5); this.say(this.demon && !this.demon.dead ? 'heart_' + h.cls : 'trial_' + this.realm.level, 'win'); s.bus.emit('player:realm', { realm: this.realm.id, phase: 'fail' }); s.bus.emit('fx', { id: 'trib_fail', x: P.x, z: P.z, y: 0, dir: 0, scale: 3, actor: 0 }); return; }
-    h.realm = this.realm.id; const pot = [...DB.potions.values()].filter((p) => p.unlockRealm <= h.realm).sort((a, b) => b.unlockRealm - a.unlockRealm)[0]; if (pot) h.potionId = pot.id; refreshHero(s); P.life = P.maxLife; h.potions = Math.round(P.stats.get('potionCharges')); s.addResource(P, 9999);
+    h.realm = this.realm.id; refreshHero(s); P.life = P.maxLife; h.potions = Math.round(P.stats.get('potionCharges')); s.addResource(P, 9999);
     this.say('trial_' + this.realm.level, 'end'); s.bus.emit('player:realm', { realm: h.realm, phase: 'success' }); s.bus.emit('player:loadout', { reason: 'level' }); s.bus.emit('fx', { id: 'trib_ascend', x: P.x, z: P.z, y: 0, dir: 0, scale: 6, actor: P.id });
     for (const a of s.enemiesIn(P, P.x, P.z, 14)) damage(s, P, a, a.maxLife, { skill: 'ascend', crit: true, element: 'lightning', weight: 'massive', dir: dirOf(a.x - P.x, a.z - P.z), x: a.x, z: a.z, dot: false, blocked: false, combo: 0, byPlayer: true, depth: 3 }, 3);
   }
