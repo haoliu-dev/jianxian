@@ -90,13 +90,8 @@ export const fx: FxModule = {
     /** 合伞：伞面把它整个罩住 */
     umbrella(f, _a, x, y, z, h) { for (let i = 0; i < 8; i++) { const u = (i / 8) * 6.283 + f.time * 0.7; f.sprite('petal', x + Math.sin(u) * 0.42, y + h * 0.45, z + Math.cos(u) * 0.42, 0.62, i & 1 ? 0xd05a30 : 0xf0d8b0, 0.95, 1, 0, u); } f.sprite('glow', x, y + h * 0.5, z, 0.95, 0xffa060, 0.3, 1.1); f.ground('ring', x, z, 0.8, -f.time, 0xffb070, 0.6); },
     husk(f, _a, x, y, z, h, dt) { f.sprite('glow', x, y + h * 0.6, z, 0.9 + Math.sin(f.time * 3) * 0.1, 0xff9a28, 0.3, 1.2); per(dt, 5, () => husks(f, x, y + h * 0.7, z, 1, 1.2)); f.ground('array', x, z, 1.5, -f.time * 0.4, 0xd08a30, 0.5); },
-    /** 残翼：两对蝉翼高频扑动，右前翼缺了半截；翅脉压在翼膜上，亮地上也看得出形 */
-    cicada_wings(f, a, x, y, z, h, dt) {
-      const fl = Math.sin(f.time * 38) * 0.16, bx = x - Math.sin(a.facing) * 0.4, bz = z - Math.cos(a.facing) * 0.4, rx = Math.cos(a.facing), rz = -Math.sin(a.facing);
-      for (const s of [-1, 1]) for (let w = 0; w < 2; w++) { const L = (w ? 1.15 : 1.9) * (s > 0 && !w ? 0.68 : 1), d = L * 0.5 + 0.15, up = h * 0.66 + (w ? -0.35 : 0.42 + fl * 1.5), tilt = s * ((w ? 1.95 : 1.05) - fl), px = bx + rx * s * d, pz = bz + rz * s * d;
-        f.sprite('leaf', px, y + up, pz, L * 1.05, 0xe8dcae, 0.5, 1.1, 0.1, tilt); f.sprite('leaf', px, y + up, pz, L * 0.8, 0x9fe0cc, 0.35, 1.3, 0.6, tilt); for (const v of [-0.14, 0, 0.14]) f.sprite('streak', px, y + up + v * 0.8, pz, L * 0.95, 0x6a4a20, 0.75, 1, 0, tilt + v); }
-      per(dt, 8, () => husks(f, bx, y + h * 0.7, bz, 1, 1.5));
-    },
+    /** 残翼：翼在模型上，这里只落碎蜕与身后微光 */
+    cicada_wings(f, a, x, y, z, h, dt) { const bx = x - Math.sin(a.facing) * 0.4, bz = z - Math.cos(a.facing) * 0.4; f.sprite('glow', bx, y + h * 0.72, bz, 1.5 + Math.sin(f.time * 5) * 0.12, 0xffd890, 0.22, 1.1); per(dt, 8, () => husks(f, bx, y + h * 0.7, bz, 1, 1.5)); },
     winded(f, _a, x, y, z, h, dt) { for (let i = 0; i < 3; i++) { const a = f.time * 3 + i * 2.09; f.sprite('flare', x + Math.sin(a) * 0.5, y + h + 0.25, z + Math.cos(a) * 0.5, 0.2, 0xffd070, 0.9, 2.2); } per(dt, 7, () => f.emit({ tex: 'smoke', x, y: y + h * 0.8, z, spread: 0.2, up: [0.3, 0.8], size: [0.2, 0.4], life: [0.5, 0.9], color: 0xc8d0d8, add: 0.3, alpha: 0.3 })); },
     guard_broken(f, _a, x, y, z, h, dt) { per(dt, 9, () => f.emit({ tex: 'shard', x, y: y + h * 0.6, z, spread: 0.4, up: [0.5, 1.5], gravity: 9, size: [0.05, 0.11], life: [0.3, 0.5], color: 0xffd8a0, bright: 1.4, spin: 9 })); },
     /** 结阵：盾前一面淡青弧光，朝哪边挡一眼可见 */

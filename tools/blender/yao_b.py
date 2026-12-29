@@ -44,7 +44,7 @@ def mushroom_spirit():
     def cp(c, b, o): q = unit((c.P - hc) / V(.50, .34, .50)); d = np.stack([np.arccos(np.clip(q @ D[i], -1, 1)) - sp[i][2] * 1.15 for i in range(len(sp))], 1).min(1); d = d + fbm(c.P, 14, 2, 3) * .03; b = mix(b, (.60, .10, .13), Sx(d - .035, .02) * .6); b = mix(b, (1., .95, .82), Sx(d, .012)); return mix(b, (.62, .10, .14), ss(.80, .735, c.P[:, 1]) * .5)
     pm('ms_cap', (.92, .27, .17), (.66, .10, .15), (1., .50, .28), cp, rough=.42, fold=.35); pm('ms_gill', (.99, .84, .66), (.80, .50, .44), paint=lambda c, b, o: b * (1 - .28 * ss(.2, .8, np.abs(np.sin(np.arctan2(c.P[:, 0], c.P[:, 2]) * 24))))[:, None])
     cap_ = lathe([(.505, -.065), (.520, -.035), (.500, .030), (.440, .120), (.330, .215), (.190, .285), (.060, .315), (0, .318)], 22, M_('ms_cap'), .95, 100).tf(t=hc); un = lathe([(.150, -.010), (.300, -.030), (.505, -.065)], 22, M_('ms_gill'), .5, 100).tf(t=hc); un.F = un.F[:, ::-1]
-    wob = lambda m: m.P.__setitem__((slice(None), 1), m.P[:, 1] + .018 * np.sin(np.arctan2(m.P[:, 0], m.P[:, 2]) * 5 + 1) * np.clip(np.hypot(m.P[:, 0], m.P[:, 2]) / .5, 0, 1) ** 3); wob(cap_); wob(un); T = rot('z', 7) @ rot('x', -4)
+    wob = lambda m: m.P.__setitem__((slice(None), 1), m.P[:, 1] + .018 * np.sin(np.arctan2(m.P[:, 0], m.P[:, 2]) * 5 + 1) * np.clip(np.hypot(m.P[:, 0], m.P[:, 2]) / .5, 0, 1) ** 3); wob(cap_); wob(un); T = rot('z', 7) @ rot('x', -17) @ np.diag([.83, .95, .83])
     for m in (cap_, un): m.P = (m.P - hc) @ T.T + hc; P.append(on(sk, m, 'head'))
     def mini(b0, h, r, ax, bone): R_ = swing(V(0, 1, 0), unit(ax)); a = join([tube([V(0, 0, 0), V(0, h * .5, 0), V(0, h, 0)], [r * .30, r * .26, r * .34], 6, M_('ms_stem'), .8), lathe([(r, h - .02), (r * .95, h + .03), (r * .6, h + r * .62), (0, h + r * .78)], 10, M_('ms_cap'), .8, 100)]).tf(R_).tf(t=b0); return on(sk, a, bone)
     P += [mini(hc + V(.30, .20, .10), .10, .085, V(.5, .9, .1), 'head'), mini(hc + V(.38, .14, .0), .06, .055, V(.8, .7, -.1), 'head'), mini(V(-.10, .42, -.15), .13, .080, V(-.3, .6, -.7), 'chest')]
@@ -69,12 +69,12 @@ def clay(name, col, shade, lite=None, paint=None):
     """彩陶：露胎处为赭红，边角掉彩，几条大裂纹"""
     def p(c, b, o):
         if paint: r = paint(c, b, o); b = b if r is None else r
-        n = fbm(c.P, 5.5, 3, 41); ch = ss(.16, .20, n + .55 * np.clip(c.cv, 0, .4)); b = mix(b, (.74, .42, .28), ch * .85); d1, d2, _ = worley(c.P + fbm(c.P, 7, 2, 9)[:, None] * .05, (4.2, 3.2, 4.2), 12); cr = Sx(d2 - d1 - .018 * ss(-.1, .2, n), .012); return mix(b, (.28, .13, .12), cr * .85)
+        n = fbm(c.P, 5.5, 3, 41); ch = ss(.16, .20, n + .55 * np.clip(c.cv, 0, .4)); b = mix(b, (.90, .62, .44), ch * .6); d1, d2, _ = worley(c.P + fbm(c.P, 7, 2, 9)[:, None] * .05, (4.2, 3.2, 4.2), 12); cr = Sx(d2 - d1 - .018 * ss(-.1, .2, n), .012); return mix(b, (.28, .13, .12), cr * .85)
     return pm(name, col, shade, lite, p, rough=.88, fold=.35, edge=.7)
 def terracotta_guard():
     sk, hu = humanoid(arm=(.28, .26), leg=(.90, .49, .09), neck=1.47, shw=.215, hipw=.105, fingers=False, handscale=1.05); hc = V(0, 1.665, .010); J = sk.p
     for k, a in enumerate((-58, 58, 180)): v = V(np.sin(R2(a)), 0, np.cos(R2(a))); sk.chain(f'sk{k}', 'hips', [V(0, .98, 0) + v * .16, V(0, .74, 0) + v * .21, V(0, .50, 0) + v * .25], stiff=(.5, .35), drag=.02, grav=.6, rad=.02)
-    CL = (.86, .60, .44); CS = (.60, .33, .29); clay('tg_skin', CL, CS); arm, leg = limbs(sk, (.062, .056, .054, .042), (.088, .070, .064, .052), (.055, .050, .034), .058, toe=.02)
+    CL = (.95, .79, .60); CS = (.72, .48, .40); clay('tg_skin', CL, CS); arm, leg = limbs(sk, (.062, .056, .054, .042), (.088, .070, .064, .052), (.055, .050, .034), .058, toe=.02)
     f = lambda P: (lambda Q: smin(arm(Q), leg(Q), .001))(mirX(P)); P = [pw(sk, sculpt(f, (-.75, 0, -.2), (.75, 1.52, .3), .0135, 900, M_('tg_skin'), .8))]
     def hs(P_): Q = mirX(P_ - hc); d = box(Q, (0, .0, .0), (.088, .115, .094), .055); d = smin(d, box(Q, (0, -.085, .030), (.058, .045, .062), .035), .02); d = smin(d, cap(Q, (0, .02, .096), (0, -.030, .112), .010, .017), .012); d = smin(d, cap(Q, (.02, .040, .092), (.065, .046, .078), .010, .008), .012); d = smin(d, ell(Q, (.096, -.005, -.005), (.014, .034, .022)), .008); d = smin(d, cap(Q, (0, -.07, -.01), (0, -.22, -.02), .058, .066), .02); return d
     def hp_(c, b, o):
@@ -85,7 +85,7 @@ def terracotta_guard():
     def ap(c, b, o): x, y, z = c.P.T; r = (y - .98) / .072; an = np.arctan2(x, z); u = an / .36 + .5 * (np.floor(r) % 2); g = np.maximum(ss(.88, .96, np.abs(u % 1 - .5) * 2), ss(.86, .95, np.abs(r % 1 - .5) * 2)); b = mix(b, (.11, .22, .33), g * .9); d = np.hypot((u % 1 - .5) * .13, (r % 1 - .5) * .072) - .009; b = mix(b, (.93, .72, .42), Sx(d, .002) * (g < .2)); return mix(b, (.86, .32, .22), ss(1.36, 1.375, y) * (np.abs(x) < .16))
     clay('tg_arm', (.27, .50, .58), (.13, .29, .42), (.48, .68, .70), ap); tor = lambda P_: smin(ell(P_, (0, 1.24, -.005), (.215, .24, .150)), ell(P_, (0, 1.02, 0), (.170, .13, .140)), .07); tf = lambda P_: smax(smax(tor(P_), P_[:, 1] - 1.43, .015), .97 - P_[:, 1], .01); P.append(rigid(sk, sculpt(tf, (-.26, .94, -.2), (.26, 1.48, .2), .014, 520, M_('tg_arm'), 1.), torso_segs(sk)[:3], .10))
     for sg, sd in ((1, 'l'), (-1, 'r')): s_ = J('uparm_' + sd); g = lathe([(.120, -.115), (.128, -.095), (.110, -.02), (.070, .045), (0, .060)], 10, M_('tg_blue'), .9, 50).tf(rot('z', -sg * 28)).tf(t=s_ + V(sg * .015, .005, 0)); P.append(on(sk, g, 'uparm_' + sd)); P.append(on(sk, tube([lerp(J('foarm_' + sd), J('wrist_' + sd), t) for t in (.35, .65, 1.)], [.064, .060, .052], 8, M_('tg_blue'), .8), 'foarm_' + sd)); P.append(on(sk, tube([lerp(J('shin_' + sd), J('foot_' + sd), t) for t in (.12, .5, .85)], [.082, .078, .066], 8, M_('tg_blue'), .8), 'shin_' + sd))
-    clay('tg_robe', (.84, .31, .22), (.52, .15, .18), (.95, .50, .34), lambda c, b, o: mix(b, (.95, .78, .50), Sx(np.abs(c.v - .88) - .035, .012) + 0)); a = R2(np.linspace(0, 360, 18, endpoint=False)); Q = skirt(a, (.165, .14), (.285, .255), 1.0, .50, 6, (6, .012), 1.1, 3); ids = [chn(sk, f'sk{k}')['ids'] for k in range(3)]
+    clay('tg_robe', (.88, .46, .34), (.60, .25, .26), (.95, .50, .34), lambda c, b, o: mix(b, (.95, .78, .50), Sx(np.abs(c.v - .88) - .035, .012) + 0)); a = R2(np.linspace(0, 360, 18, endpoint=False)); Q = skirt(a, (.165, .14), (.285, .255), 1.0, .50, 6, (6, .012), 1.1, 3); ids = [chn(sk, f'sk{k}')['ids'] for k in range(3)]
     for m in shell(Q, .012, M_('tg_robe'), M_('tg_robe'), closed=True, densin=.4, flip=True): vv = np.clip((1.0 - m.P[:, 1]) / .5, 0, 1); an = np.degrees(np.arctan2(m.P[:, 0], m.P[:, 2])) % 360; m.W = cols(sk, m.P, ids, 'hips', vv, .15, np.interp(an, [0, 58, 180, 302, 360], [.5, 1., 2., 3., 3.5]) % 3, True); P.append(m)
     s = strap(lambda P_: smin(tor(P_), ell(P_, (0, .98, 0), (.17, .08, .145)), .03), [V(np.sin(t) * .2, 1.0, np.cos(t) * .17) for t in np.linspace(0, 6.283, 10, endpoint=False)], .055, .014, .004, 16, M_('tg_red'), closed=True, cross=4); P.append(rigid(sk, s, torso_segs(sk)[:2], .1))
     # 兽面方盾(左) 长枪(右)
@@ -109,11 +109,11 @@ def terracotta_guard():
 def stone_guardian():
     sk, hu = humanoid(arm=(.40, .37), leg=(.62, .34, .09), neck=1.28, shw=.27, hipw=.21, fingers=False, handscale=1.2); hc = V(0, 1.42, .14); J = sk.p
     sk.chain('tail', 'hips', [V(0, .60, -.26), V(0, .62, -.44), V(0, .80, -.56), V(0, 1.02, -.52)], stiff=(.75, .6, .5), drag=.02, grav=.1, rad=.05)
-    ST = (.66, .70, .70); SS = (.38, .43, .52); MO = (.44, .62, .36); GO = (1., .66, .22)
+    ST = (.52, .59, .66); SS = (.27, .33, .46); MO = (.40, .66, .42); GO = (1., .66, .22)
     def stone(name, paint=None, col=ST):
         def p(c, b, o):
             if paint: r = paint(c, b, o); b = b if r is None else r
-            n = fbm(c.P, 4.5, 3, 21); up = ss(.35, .8, c.N[:, 1] + n * .9); b = mix(b, MO, up * .65); d1, d2, _ = worley(c.P + fbm(c.P, 6, 2, 9)[:, None] * .08, 3.0, 5); cr = Sx(d2 - d1 - .012, .012) * ss(-.12, .08, n); b = mix(b, (.18, .20, .27), cr * .8); return b
+            n = fbm(c.P, 4.5, 3, 21); up = ss(.35, .8, c.N[:, 1] + n * .9); b = mix(b, MO, up * .5); d1, d2, _ = worley(c.P + fbm(c.P, 6, 2, 9)[:, None] * .08, 3.0, 5); cr = Sx(d2 - d1 - .012, .012) * ss(-.12, .08, n); b = mix(b, (.18, .20, .27), cr * .8); return b
         return pm(name, col, SS, (.90, .93, .88), p, rough=.92, fold=.5, edge=.8, f=5)
     def bp(c, b, o):      # 腹甲横纹、肩火纹、膝漩涡
         P = c.P; b = mix(b, (.88, .82, .66), ss(.02, -.02, ell(P, (0, .86, .22), (.20, .36, .22))) * .8); g = ss(.8, .95, np.abs((P[:, 1] / .10) % 1 - .5) * 2) * (ell(P, (0, .86, .22), (.20, .36, .22)) < 0); b = mix(b, SS, g * .8); K_ = J('shin_l'); q = mirX(P) - K_ - V(.02, .12, .05); r = np.hypot(q[:, 1], q[:, 2]); a = np.arctan2(q[:, 1], q[:, 2]); sw = np.sin(a * 2 - r * 60); b = mix(b, (.45, .62, .66), ss(.3, .6, sw) * (r < .11) * .7); return b
@@ -123,7 +123,7 @@ def stone_guardian():
         Q = mirX(P_ - hc); d = ell(Q, (0, .02, -.03), (.200, .190, .190)); d = smin(d, box(Q, (0, -.045, .130), (.120, .070, .110), .055), .035); d = smin(d, box(Q, (0, -.145, .095), (.098, .034, .105), .03), .015); d = smin(d, ell(Q, (0, .012, .235), (.052, .036, .036)), .015); d = smin(d, cap(Q, (.035, .085, .150), (.135, .125, .110), .030, .034), .02); d = smin(d, ell(Q, (.200, .055, -.03), (.030, .060, .045), rot('z', -25)), .012); d = smax(d, -ell(Q, (0, -.105, .20), (.092, .022, .10)), .01); d = smin(d, cap(Q, (.066, -.075, .222), (.070, -.125, .222), .016, .006), .004); return d
     def hp_(c, b, o): q = c.P - hc; x, y, z = q.T; ax = np.abs(x); b = eyes(b, o, q, .082, .050, .036, .030, .12, GO, (1., .88, .60), (.32, .32), (0, 0), .12, zmin=.05, glow=.9, w=.003, rim=(.16, .16, .22)); b = mix(b, (.55, .22, .20), Sx(ell(mirX(q), (0, -.105, .18), (.096, .026, .11)), .004) * (z > .05)); return mix(b, (.45, .62, .66), Sx(np.abs(np.hypot(ax - .06, y + .02) - .026) - .006, .003) * (z > .12) * .7)
     stone('sg_head', hp_); P.append(on(sk, sculpt(hs, hc + V(-.28, -.24, -.26), hc + V(.28, .24, .32), .0125, 1100, M_('sg_head'), 1.25, imp=lambda p: ss(.04, .10, (p - hc)[:, 2])), 'head'))
-    stone('sg_curl', col=(.50, .60, .64)); stone('sg_horn', col=(.90, .80, .58)); cu = []
+    stone('sg_curl', col=(.30, .74, .66)); stone('sg_horn', col=(.90, .80, .58)); cu = []
     for i, (a, e, r) in enumerate([(a, e, r) for e, r, n_, o_ in ((-8, .088, 7, 0), (30, .080, 6, .5), (62, .070, 4, 0)) for a in np.linspace(-118, 118, n_)]): 
         d = V(np.sin(R2(a)) * np.cos(R2(e)), np.sin(R2(e)), -np.cos(R2(a)) * np.cos(R2(e))); p = hc + V(0, .01, -.05) + d * V(.205, .20, .19); cu.append(on(sk, lathe([(r, -.02), (r * .92, r * .45), (r * .5, r * .80), (0, r * .70)], 7, M_('sg_curl'), .6, 60).tf(swing(V(0, 1, 0), d)).tf(t=p), 'head'))
     P += cu

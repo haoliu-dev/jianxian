@@ -6,9 +6,10 @@ import jian as J_
 C0 = J_.C0; AM = (.96, .66, .24); AMS = (.62, .30, .12); AML = (1., .90, .56)
 LOOK = dict(
   a=dict(robe=((.20, .42, .46), (.09, .22, .33), (.36, .60, .60)), inner=(.95, .93, .86), trim=GOLD, hair=(.95, .95, .97), face=((.90, .84, .74), (.62, .56, .60)), mot=(.70, .86, .84)),
-  b=dict(robe=(AM, AMS, AML), inner=(.90, .86, .76), trim=(.40, .20, .10), hair=(.56, .58, .66), face=((.93, .88, .80), (.66, .60, .66)), mot=(.62, .32, .12)),
+  b=dict(robe=((.20, .58, .50), (.08, .30, .34), (.46, .84, .70)), inner=(.92, .86, .70), trim=(.96, .66, .24), hair=(.50, .54, .64), face=((.93, .88, .80), (.66, .60, .66)), mot=(1., .74, .28)),
   c=dict(robe=((.86, .95, .92), (.54, .76, .80), (1., 1., 1.)), inner=(1., .93, .74), trim=GOLD, hair=(.97, .97, 1.), face=((.97, .96, .94), (.70, .74, .86)), mot=(.55, .82, .80)),
   husk=dict(robe=((.88, .60, .26), (.56, .29, .13), (1., .84, .50)), inner=(.80, .52, .22), trim=(.52, .27, .12), hair=(.92, .70, .36), face=((.90, .64, .30), (.60, .34, .16)), mot=(.60, .32, .13)))
+WGS = ((1.15, .72, -.42, .38), (.80, .02, -.40, .29))
 def corpse(k):
     Lk = LOOK[k]; hk = k == 'husk'; sk, hu = humanoid(shw=.165, hipw=.088, arm=(.285, .27), leg=(.945, .515, .088), neck=1.482, fingers=not hk, handscale=1.05); J = sk.p; n_ = f'ge{k}_'; N = 7
     an = R2(np.arange(N) * 360. / N); ya, yb = 1.03, .09
@@ -16,6 +17,9 @@ def corpse(k):
     for sd, sg in (('l', 1), ('r', -1)): E, W = J('foarm_' + sd), J('wrist_' + sd); p = lerp(E, W, .5); sk.chain('sv_' + sd, 'foarm_' + sd, [p, p + V(0, -.20, -.03), p + V(sg * .01, -.42, -.05), p + V(sg * .02, -.62, -.05)], stiff=(.14, .06, .04), drag=.06, rad=.02, grav=.75)
     sk.chain('hr', 'head', [C0 + V(0, .04, -.10), C0 + V(0, -.16, -.17), C0 + V(0, -.42, -.19), C0 + V(0, -.70, -.21)], stiff=(.22, .10, .06), drag=.07, rad=.02, grav=.7)
     if k in 'ab' or hk: sk.chain('bd', 'head', [C0 + V(0, -.075, .070), C0 + V(0, -.18, .105), C0 + V(0, -.32, .115), C0 + V(0, -.47, .12)], stiff=(.35, .16, .10), drag=.06, rad=.015, grav=.7)
+    if k == 'c':
+        for sg, sd in ((1, 'l'), (-1, 'r')):
+            for i, (L, up, bk, _) in enumerate(WGS): b0 = V(sg * .05, 1.38 - .12 * i, -.12); sk.chain(f'wg{i}_{sd}', 'chest', [b0, b0 + V(sg * .36 * L, up * .42 * L, bk * .5), b0 + V(sg * .80 * L, up * L, bk)], stiff=(.8, .55), drag=.02, grav=.1, rad=.01, coll=False)
     for sd in 'lr': sk.caps += [('thigh_' + sd, J('shin_' + sd), .08, .06)]
     sk.caps += [('spine', V(0, 1.36, -.01), .10, .10)]
     vein = lambda P, s=1.: Sx((lambda d: d[1] - d[0])(worley(P * V(1, .45, 1) + fbm(P, 6, 2, 9)[:, None] * .05, 8. / s, 5)[:2]) - .035, .025)
@@ -45,7 +49,7 @@ def corpse(k):
     def rp(c, b, o):
         u = np.arctan2(c.P[:, 0], c.P[:, 2]); v = c.x.get('hv', np.zeros(c.n)); d = c.x.get('hem', np.full(c.n, 9.)); d = np.where(d <= 0, 9., d)
         b = b * (1 - .13 * ss(.3, .9, np.sin(u * 14 + v * 1.5)) * ss(.1, .4, v))[:, None]
-        if k in ('b', 'husk'): ve = vein(c.P, 1.5); b = mix(b, Lk['mot'], ve * .75); o['emi'] = o['emi'] + np.array([.55, .26, .05])[None] * ((1 - ve) * ss(.3, 1., v) * (.55 if k == 'b' else .30))[:, None]
+        if k in ('b', 'husk'): ve = vein(c.P, 1.5); b = mix(b, Lk['mot'], ve * .75); o['emi'] = o['emi'] + np.array([.55, .26, .05])[None] * ((ve * 1.2 if k == 'b' else (1 - ve) * .30) * ss(.3, 1., v))[:, None]
         else: q = motif(CLOUD, c.uv[:, 0] / .22, c.uv[:, 1] / .22, .1); b = mix(b, Lk['mot'], q * .5 * ss(.25, .6, v))
         for a_, z_ in ((0, .012), (.026, .034)): b = mix(b, Lk['trim'], band(d, a_, z_, .002))
         if hk: b = mix(b, (.14, .06, .05), Sx(np.abs(c.P[:, 0]) - .045 * np.sin(np.pi * np.clip((c.P[:, 1] - .88) / .58, 0, 1)) + .01 * fbm(c.P, 20, 2, 3), .006) * (c.P[:, 2] < 0) * (c.P[:, 1] > .88)); 
@@ -87,8 +91,8 @@ def corpse(k):
         def wp(c, b, o): ve = Sx((lambda d: d[1] - d[0])(worley(np.stack([c.u * 3.2, c.v * 7, c.u * 0], 1), 1., 5)[:2]) - .07, .04); ed = Sx(np.minimum(c.u, 1 - c.u) - .05, .02); k_ = np.maximum(ve, ed); o['emi'] = np.array([.9, .62, .22])[None] * (.30 + .5 * ss(.4, 1., c.v))[:, None] * (1 - k_ * .9)[:, None]; return mix(b, (.50, .26, .12), k_)
         pm('gec_wing', (1., .90, .60), (.84, .64, .34), (1., 1., .92), wp, rough=.3, fold=.2)
         for sg, sd in ((1, 'l'), (-1, 'r')):
-            for i, (L, up, bk, w) in enumerate(((1.05, .72, -.42, .34), (.72, .02, -.40, .26))):
-                b0 = V(sg * .05, 1.38 - .12 * i, -.12); sk.chain(f'wg{i}_{sd}', 'chest', [b0, b0 + V(sg * .36 * L, up * .42 * L, bk * .5), b0 + V(sg * .80 * L, up * L, bk)], stiff=(.8, .55), drag=.02, grav=.1, rad=.01, coll=False); q = chn(sk, f'wg{i}_{sd}')['pts']; r_ = ribbon([q[0], q[1], q[2] + (V(-sg * .08, -.10, 0) if sg < 0 and i == 0 else 0)], w, 9, M_('gec_wing'), up=(0, .25, 1), th=.006, taper=(.18, .60, .95, 1.05, .80, .15), cross=5, bow=.02); P.append(cw(sk, r_, f'wg{i}_{sd}', 'chest', .05))
+            for i, (L, up, bk, w) in enumerate(WGS):
+                q = chn(sk, f'wg{i}_{sd}')['pts']; r_ = ribbon([q[0], q[1], lerp(q[1], q[2], .30) if sg < 0 and i == 0 else q[2]], w, 9, M_('gec_wing'), up=(0, .25, 1), th=.006, taper=(.18, .60, .95, 1.05, .80, .15) if sg > 0 or i else (.18, .55, .85, 1.05, .70, .95), cross=5, bow=.02); P.append(cw(sk, r_, f'wg{i}_{sd}', 'chest', .05))
     # 招魂杖：蝉首、铃
     pm(n_ + 'wood', (.34, .22, .20) if not hk else (.70, .42, .20)); top = V(0, .86, 0); st = [tube([V(0, -1.05, 0), V(0, -.2, 0), V(.006, .5, 0), top], [.017, .019, .018, .016], 7, M_(n_ + 'wood'), .6), tube([top, top + V(0, .10, .05), top + V(0, .20, .16), top + V(0, .16, .28), top + V(0, .08, .30)], [.017, .017, .015, .012, .006], 6, G, .9), lathe([(0, -.085), (.034, -.070), (.046, -.02), (.034, .035), (0, .060)], 8, G, 1.).tf(rot('x', -20)).tf(t=top + V(0, .05, -.01)), lathe([(.050, -.075), (.052, -.065), (.034, -.02), (.024, .018), (0, .028)], 10, G, 1.1).tf(t=top + V(0, -.03, .30)), tube([top + V(0, .08, .30), top + V(0, -.01, .30)], [.004, .004], 4, LM)] + [strand([top + V(0, .02, -.03), top + V(sg * .06, .0, -.07), top + V(sg * .08, -.16, -.08)], .06, .15, 2, 4, G, taper=(.5, 1., .7, .1), up=(0, 0, 1)) for sg in (1, -1)]
     i = sk.i('hand_r'); m = join(st); m.tf(sk.R[i], sk.pos[i]); P.append(on(sk, m, 'hand_r'))

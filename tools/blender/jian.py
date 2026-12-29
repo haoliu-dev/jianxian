@@ -60,7 +60,7 @@ def facemat(name, tone=(.955, .80, .715), sh=(.86, .57, .50), iris=((.10, .045, 
     def f(c):
         q = c.P - C0; x, y, z = q.T; hd = (np.linalg.norm(q, axis=1) < .19); w = .00045; b = np.broadcast_to(tone, (c.n, 3)).copy(); fr = hd & (z > .025); S = lambda d: ss(w, -w, d)          # d<0 内部
         b = mix(b, sh, hd * ss(-.092, -.150, y + .10 * np.clip(z, 0, 1)) * .55); ax = np.abs(x); u = (ax - ex) / es; v = (y - ey) / es
-        b = mix(b, (1., .55, .47), fr * np.exp(-((u - .012) ** 2 / .00022 + (v + .025) ** 2 / .00007)) * .42)                                      # 颊红
+        b = mix(b, (1., .55, .47), fr * np.exp(-((u - .012) ** 2 / .00022 + (v + .025) ** 2 / .00007)) * .42 * (1 - .8 * male))                                      # 颊红
         b = mix(b, (1., .60, .50), fr * np.exp(-(x ** 2 / .00003 + (y + .036) ** 2 / .00004)) * .25); b = mix(b, sh * .92, fr * np.exp(-((ax - .0045) ** 2 / .000004 + (y + .0425) ** 2 / .0000025)) * .55 * (z > .07))
         # --- 眼 ---
         a = .0225; yu = .0136 * (1 - np.clip(np.abs(u + .0015) / .0240, 0, 1) ** 2.5) + .235 * u; yl = -.0112 * (1 - np.clip(np.abs(u + .001) / .0225, 0, 1) ** 2.8) + .215 * u; ins = fr * S(v - yu) * S(yl - v) * S(np.abs(u) - a)
@@ -69,7 +69,7 @@ def facemat(name, tone=(.955, .80, .715), sh=(.86, .57, .50), iris=((.10, .045, 
         b = mix(b, (.93, .42, .33), fr * np.exp(-((u - .019) ** 2 / .00005 + (v - .235 * u - .004) ** 2 / .00004)) * .5 * (1 - ins))                             # 眼尾飞霞
         th = (.0018 + .0020 * ss(-.016, .018, u)) * (1 - .3 * male); lash = S(np.abs(v - yu - th * .5) - th * .5) * S(np.abs(u + .0008) - .0232); wx = np.clip((u - .0165) / .0125, 0, 1); wing = S(np.abs(v - (.235 * .0165 + .0080 * (1 - male * .6) * wx ** 1.2 + .0052 * (1 - wx) )) - .0021 * (1 - wx) ** .7) * (u > .0165) * (u < .029); b = mix(b, (.045, .03, .04), np.clip(lash + wing, 0, 1) * fr)
         b = mix(b, (.45, .20, .18), S(np.abs(v - yl + .0004) - .00045) * (np.abs(u - .004) < .0165) * .8 * fr); b = mix(b, sh * .80, S(np.abs(v - yu - .0062 - .02 * u) - .0004) * (np.abs(u - .002) < .017) * .7 * fr)
-        bu = np.clip((u + .0165) / .046, 0, 1); by = .0205 + .0165 * bu + .0036 * np.sin(bu * 3.0) - .0022 * bu ** 4 - male * .003; bt = (.0021 + .0011 * male) * np.clip(1.15 - bu, 0, 1) ** .55 * ss(0, .10, bu); b = mix(b, browc, S(np.abs(v - by) - bt) * (u > -.0165) * (u < .0295) * .92 * fr)
+        bu = np.clip((u + .0165) / .046, 0, 1); by = .0205 + .0165 * bu + .0036 * np.sin(bu * 3.0) - .0022 * bu ** 4 - male * .003; bt = (.0021 + .0016 * male) * np.clip(1.15 - bu, 0, 1) ** .55 * ss(0, .10, bu); b = mix(b, browc, S(np.abs(v - by) - bt) * (u > -.0165) * (u < .0295) * .92 * fr)
         # --- 口 ---
         my = -.0665; mu = ax / .0125; lc = my + (.0036 + .0010 * np.sign(x) * (1 - male)) * mu ** 2 - .0006 * np.exp(-(ax / .003) ** 2) + .0; up = S(y - (my + .0036 * np.sqrt(np.clip(1 - mu ** 2, 0, 1)) - .0010 * np.exp(-(ax / .0022) ** 2))) * S(lc - y) * (mu < 1); lo = S((my - .0052 * np.sqrt(np.clip(1 - (mu * 1.12) ** 2, 0, 1))) - y) * S(y - lc) * (mu < .9); b = mix(b, lip, fr * (up * .75 + lo * .62) * (1 - .6 * male) * (z > .05)); b = mix(b, (1, .75, .68), fr * np.exp(-(x ** 2 / .000012 + (y - my + .0030) ** 2 / .0000012)) * .5 * (z > .05)); b = mix(b, (.42, .11, .11), fr * S(np.abs(y - lc) - .00052 * (1.2 - np.clip(mu, 0, 1.2))) * (mu < 1.12) * (z > .05))
         hl = y - (-.072 + .42 * (z + .09)); b = mix(b, HINK, S(-hl) * S(z + .020 + .22 * (y + .02)) * (np.linalg.norm(q, axis=1) < .20))      # 发际：耳后与后颈底色

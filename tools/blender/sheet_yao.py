@@ -1,7 +1,7 @@
 """妖怪联系表(半卡通)： run.sh sheet_yao.py <id> <out> [clips逗号] [n帧]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
 from fx.view import *; from fx.toon import toon, stage; import json
-A = sys.argv[sys.argv.index('--') + 1:]; id, out = A[:2]; man = json.load(open(f'{ROOT}/public/assets/manifest.json'))['models'][id]; D = {c['name']: c for c in man['clips']}; clips = A[2].split(',') if len(A) > 2 else [c for c in D if c != 'spawn']; n = int(A[3]) if len(A) > 3 else 8; H = man['height']; z = H / 1.8; T = []; W = 230
+A = sys.argv[sys.argv.index('--') + 1:]; id, out = A[:2]; man = json.load(open(f'{ROOT}/public/assets/manifest.json'))['models'][id]; D = {c['name']: c for c in man['clips']}; clips = A[2].split(',') if len(A) > 2 else [c for c in D if c != 'spawn']; n = int(A[3]) if len(A) > 3 else 8; H = man['height']; z = H / 1.8; T = []; W = 176
 s = stage((W, W), 'dawn'); s.eevee.taa_render_samples = 12; o = load(f'{ROOT}/public/assets/{man["file"]}'); a = arm(o); ms = [x for x in o if x.type == 'MESH']; toon(ms)
 r = lambda y, d, h: (d * np.sin(np.radians(y)), h, d * np.cos(np.radians(y)))
 play(a, 'idle', .3)

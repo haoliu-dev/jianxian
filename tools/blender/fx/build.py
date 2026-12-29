@@ -30,10 +30,12 @@ def sculpt(f, lo, hi, res, tris, mat=0, dens=1.0, imp=None, detail=None, angle=6
         g = ob.vertex_groups.new(name='g'); w = np.clip(imp(P), 0, 1); qz = np.round(w * 20).astype(int)
         for k in np.unique(qz): g.add(np.where(qz == k)[0].tolist(), 1 - k / 20 * .95, 'REPLACE')
         d.vertex_group = 'g'; d.vertex_group_factor = 1.0
-    bpy.ops.object.modifier_apply(modifier='d'); m = unwrap(ob, mat, dens, angle, crease, island); 
+    bpy.ops.object.modifier_apply(modifier='d'); n1 = len(ob.data.polygons)
+    if HARD and n1 > tris * 1.12: d = ob.modifiers.new('d', 'DECIMATE'); d.ratio = tris / n1; d.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')      # 权重减面会超预算，再均匀减一次
+    m = unwrap(ob, mat, dens, angle, crease, island); 
     if detail is not None or f is not None: SDFS.append(detail or f); m.x['sdf'] = np.full(len(m.P), len(SDFS) - 1)
     return m
-SPLIT = False
+SPLIT = False; HARD = False
 def unwrap(ob, mat=0, dens=1., angle=66, crease=180, island=.02):
     bpy.context.view_layer.objects.active = ob; bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=np.radians(angle), island_margin=island, area_weight=.3); bpy.ops.object.mode_set(mode='OBJECT')
     P, T, L = bl_get(ob); uv = np.zeros(len(ob.data.loops) * 2, F); ob.data.uv_layers.active.data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)[L.ravel()]; vi = T.ravel(); rm(ob)

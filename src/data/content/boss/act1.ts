@@ -40,7 +40,7 @@ const GE: BossDef = {
 const pick = (...ids: string[]): MonsterSkillDef[] => ids.map((i) => { const { phases: _, ...s } = S[i]!; void _; return s; });
 /** 蜕下的壳：只会上一层的招，慢半拍。碎了真身受创。 */
 const husk = (id: string, name: string, speed: number, prefer: number, skills: MonsterSkillDef[]): MonsterDef => ({
-  id, name, model: 'boss_corpse_immortal', act: 0, role: 'brute', surface: 'husk', life: 16, damage: 1.7, xp: 0, speed, radius: 0.8, height: 2.8, mass: 999, poise: 999, tint: 0xc08a3a, immune: ['cc', 'poison'], deathStyle: 'shatter', corpse: false, dropMult: 0,
+  id, name, model: 'ge_husk', act: 0, role: 'brute', surface: 'husk', life: 16, damage: 1.7, xp: 0, speed, radius: 0.8, height: 2.8, mass: 999, poise: 999, tint: 0xc08a3a, immune: ['cc', 'poison'], deathStyle: 'shatter', corpse: false, dropMult: 0,
   gap: [0.9, 1.5], rest: { heat: 5, time: 2.4 }, ai: { brain: prefer ? 'ranged' : 'boss', aggro: 40, leash: 999, prefer, flee: 0 }, power: { mods: [{ stat: 'attackSpeed', kind: 'inc', value: -0.12 }] }, onDeath: [call('husk_broken', { time: 3.2 })], skills, lore: '脱得很整。背上一道口子，像是有人从里头推开了门。',
 });
 export default defineContent({

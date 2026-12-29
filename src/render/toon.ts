@@ -10,7 +10,7 @@ export const GLSL_TOON = /* glsl */ `
   vec3 hue = mix(vec3(1.), E / max(e, .001), .35 * mid); vec3 ramp = mix(mix(vec3(.60, .67, .92), vec3(.90, .94, 1.), mid), vec3(1.05, 1.02, .98), hi);
   float metal = clamp(1. - dot(material.diffuseContribution, W) / max(dot(alb, W), .002), 0., 1.); vec3 spec = reflectedLight.directSpecular;
   reflectedLight.directDiffuse = alb * ramp * hue * lv; reflectedLight.indirectDiffuse = vec3(0.); reflectedLight.indirectSpecular *= metal * .5;
-  reflectedLight.directSpecular = min(spec, vec3(1.2)) * mix(.10, .9, metal) + alb * metal * smoothstep(.12, .5, dot(spec, W)) * .7; }`;
+  reflectedLight.directSpecular = min(spec, vec3(1.2)) * mix(.025, .9, metal) + alb * metal * smoothstep(.12, .5, dot(spec, W)) * .7; }`;
 export const GLSL_TOON_HEAD = 'uniform float uSun;';
 /** 场景主光强度与描边半宽(裁剪空间)，toonFrame 每帧写入，主角与怪物共用 */
 export const SUN = { value: 0 }, LINE = { value: new THREE.Vector2(.002, .0035) };
