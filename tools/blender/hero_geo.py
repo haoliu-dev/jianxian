@@ -3,14 +3,15 @@ import numpy as np
 from fx.core import *; from fx.rig import *; from fx.build import *; from fx.parts import *; from fx import mats as MT
 from fx.mats import M_
 R2 = np.radians
-def rig():
-    sk, hu = humanoid(); 
+def rig(hk=None, slv=1., hem=(.36, .40), yl=.20, top=(.168, .136), crad=1.):
+    """hk: humanoid 参数；slv: 袖链长度倍率；hem/yl: 裙链底部椭圆与离地高"""
+    sk, hu = humanoid(**(hk or {})); 
     # 骨链
-    a0 = 38; angs = R2(np.linspace(a0, 360 - a0, 8)); sk.angs = angs; prof = lambda a, t: skirt([a], (.168, .136), (.36, .40), 1.05, .20, nv=101, pleat=(1, 0), flare=1.12)[int(round(t * 100)), 0]
+    a0 = 38; angs = R2(np.linspace(a0, 360 - a0, 8)); sk.angs = angs; prof = lambda a, t: skirt([a], top, hem, 1.05, yl, nv=101, pleat=(1, 0), flare=1.12)[int(round(t * 100)), 0]
     for i, a in enumerate(angs): sk.chain(f'skirt{i}', 'hips', [prof(a, t) for t in (0.06, .36, .68, 1.)], stiff=(.22, .10, .06), drag=.035, rad=.052, group=('sk', 'open'))
     sk.chain('tab', 'hips', [V(0, 1.02, .135), V(0, .80, .20), V(0, .58, .225), V(0, .36, .235)], stiff=(.25, .10, .06), drag=.035, rad=.03)
     for sd, sg in (('l', 1), ('r', -1)):
-        E, W = sk.p('foarm_' + sd), sk.p('wrist_' + sd); p = lerp(E, W, .18); sk.chain('slv_' + sd, 'foarm_' + sd, [p + V(0, -.04, 0), p + V(sg * .01, -.17, -.02), p + V(sg * .02, -.31, -.035)], stiff=(.10, .05), drag=.05, rad=.02, z=(0, 0, 1))
+        E, W = sk.p('foarm_' + sd), sk.p('wrist_' + sd); p = lerp(E, W, .18); sk.chain('slv_' + sd, 'foarm_' + sd, [p + V(0, -.04, 0), p + V(sg * .01, -.04 - .13 * slv, -.02), p + V(sg * .02, -.04 - .27 * slv, -.035)], stiff=(.10, .05), drag=.05, rad=.02, z=(0, 0, 1))
     sk.chain('hair', 'head', [V(0, 1.655, -.105), V(0, 1.49, -.150), V(0, 1.31, -.175), V(0, 1.12, -.185), V(0, .94, -.185)], stiff=(.35, .14, .08, .05), drag=.05, rad=.03, grav=.8)
     for sd, sg in (('l', 1), ('r', -1)): sk.chain('lock_' + sd, 'head', [V(sg * .072, 1.72, .070), V(sg * .088, 1.59, .085), V(sg * .085, 1.45, .10)], stiff=(.35, .16), drag=.06, rad=.012, grav=.8)
     sk.chain('sash', 'hips', [V(.10, 1.04, .135), V(.125, .88, .185), V(.135, .71, .205), V(.14, .54, .21)], stiff=(.2, .08, .04), drag=.06, rad=.02)
@@ -25,17 +26,17 @@ def cw(sk, m, name, base, top=.12, wide=None):
     for k in range(n): d = p[k + 1] - p[k]; t = np.clip((m.P - p[k]) @ d / (d @ d), 0, 1); e = np.linalg.norm(m.P - p[k] - t[:, None] * d, axis=1); q = e < best - 1e-9; v[q] = (k + t[q]) / n; best[q] = e[q]
     m.W = cols(sk, m.P, [c['ids']], base, v, top, np.zeros(len(m.P))); return m
 def HC(sk): return V(0, 1.690, .012), 1.06
-def torso_sdf(sk, puff=0., sl=.26):
+def torso_sdf(sk, puff=0., sl=.26, wx=1.):
     S, E = sk.p('uparm_l'), sk.p('foarm_l'); e = lerp(S, E, sl)
     def f(Q):
-        P = mirX(Q); d = ell(P, (0, 1.325, .002), (.168 + puff, .20, .118 + puff)); d = smin(d, ell(P, (.07, 1.375, .045), (.085, .075, .075)), .04); d = smin(d, ell(P, (0, 1.10, 0), (.138 + puff, .18, .104 + puff)), .06); d = smin(d, ell(P, (0, .985, -.002), (.158, .11, .118)), .05)
-        d = smin(d, path(P, [(0, 1.485, -.02), (.10, 1.475, -.015), S + V(0, .0, 0)], [.060, .055, .053], .03), .035); d = smin(d, cap(P, S, e, .053 + puff, .056 + puff), .03); return d
+        P = mirX(Q); Sx = P; P = P / V(wx, 1, 1) if wx != 1. else P; d = ell(P, (0, 1.325, .002), (.168 + puff, .20, .118 + puff)); d = smin(d, ell(P, (.07, 1.375, .045), (.085, .075, .075)), .04); d = smin(d, ell(P, (0, 1.10, 0), (.138 + puff, .18, .104 + puff)), .06); d = smin(d, ell(P, (0, .985, -.002), (.158, .11, .118)), .05)
+        P = Sx; d = smin(d, path(P, [(0, 1.485, -.02), (.10, 1.475, -.015), S + V(0, .0, 0)], [.060, .055, .053], .03), .035); d = smin(d, cap(P, S, e, .053 + puff, .056 + puff), .03); return d
     return f
-def skinmats(sk):
-    c, s = HC(sk); MT.face('skin', c, s, tone=(.80, .625, .515), stubble=.0, browk=.72, browang=.26, lid=.0004, liner=1.15, lip=(.62, .36, .32), smile=.0012, cavk=.45, iris=(.13, .085, .055)); MT.hair('hair_cap', ax=c + V(0, .10, -.05) * s); MT.hair('hair_str', freq=85)
+def skinmats(sk, **fk):
+    c, s = HC(sk); MT.face('skin', c, s, **{**dict(tone=(.80, .625, .515), stubble=.0, browk=.72, browang=.26, lid=.0004, liner=1.15, lip=(.62, .36, .32), smile=.0012, cavk=.45, iris=(.13, .085, .055)), **fk}); MT.hair('hair_cap', ax=c + V(0, .10, -.05) * s); MT.hair('hair_str', freq=85)
     MT.cloth('trouser', (.105, .11, .125), dirtk=.55, foldf=(20, 7, 20), fold=1.1, dy=(.1, .7))
-def base_parts(sk, facep=None, hairtris=800):
-    c, s = HC(sk); skinmats(sk); hm, f0 = head_mesh(facep or dict(jaw=.885, chin=.80, cheek=.75, full=.72, nose=.84, brow=.72, lip=.80, lid=.0004, smile=.0015, eye=.0150, neck=.046), c, 1750, M_('skin'), s, dens=2.1); hm.W = skin(sk, hm.P, [('head', c + V(0, -.02, 0), c + V(0, .05, 0), .09), ('neck', sk.p('neck') + V(0, .015, 0), sk.p('neck') + V(0, .05, .0), .05), ('chest', V(0, 1.44, -.01), V(0, 1.46, -.01), .06)], .06)
+def base_parts(sk, facep=None, hairtris=800, facem=None, longhair=True):
+    c, s = HC(sk); skinmats(sk, **(facem or {})); hm, f0 = head_mesh(facep or dict(jaw=.885, chin=.80, cheek=.75, full=.72, nose=.84, brow=.72, lip=.80, lid=.0004, smile=.0015, eye=.0150, neck=.046), c, 1750, M_('skin'), s, dens=2.1); hm.W = skin(sk, hm.P, [('head', c + V(0, -.02, 0), c + V(0, .05, 0), .09), ('neck', sk.p('neck') + V(0, .015, 0), sk.p('neck') + V(0, .05, .0), .05), ('chest', V(0, 1.44, -.01), V(0, 1.46, -.01), .06)], .06)
     hands = [hand_mesh(sk, sd, 340, M_('skin'), s=1.06, dens=1.3) for sd in 'lr']
     # 裤：灯笼裤束入靴
     def tr(P):
@@ -47,14 +48,15 @@ def base_parts(sk, facep=None, hairtris=800):
         az = np.arctan2(a[:, 0], q[:, 2] - .02); d = d - .0022 * np.sin(az * 21 + np.sin(q[:, 1] * 40) * .5) * ss(.11, .04, np.hypot(a[:, 0], q[:, 1] - .12)); d = smin(d, ell(q, (0, .140, -.058), (.036, .033, .038)), .012); return d * s
     hcap = sculpt(hs, c + V(-.13, -.17, -.17), c + V(.13, .22, .14), .0068, hairtris, M_('hair_cap'), 1.1); hcap.W = sk.one(len(hcap.P), 'head')
     st = []; rng = np.random.RandomState(4)
-    for k, x in enumerate(np.linspace(-1, 1, 7)):          # 披发
+    for k, x in enumerate(np.linspace(-1, 1, 7 if longhair else 5)):          # 披发
         o = V(x * .052, 0, .030 * abs(x)); w = .062; L = [V(x * .060, 1.71, -.085 + .05 * x * x), V(x * .066, 1.62, -.108 + .045 * x * x), V(x * .062, 1.47, -.152 + .02 * x * x), V(x * .058, 1.30, -.182), V(x * .048 + .01 * rng.randn(), 1.12, -.192), V(x * .036 + .02 * rng.randn(), .97 + .05 * abs(x) + .03 * rng.randn(), -.188)]; m = strand(L, w * (1.05 + .12 * rng.randn()), .42, 3, 9, M_('hair_str'), taper=(.55, .95, 1., .85, .5, .04), up=(0, 0, -1)); st.append(cw(sk, m, 'hair', 'head', .16))
     for sg, sd in ((1, 'l'), (-1, 'r')):                  # 鬓发
         for j, (w, dx, ln) in enumerate(((.026, 0, 1.), (.016, .010, .78))):
             L = [V(sg * (.040 + dx), 1.785, .078), V(sg * (.074 + dx * .6), 1.735, .078), V(sg * (.089 + dx * .4), 1.64, .070 + dx), V(sg * (.088 - dx * .2), 1.64 - .19 * ln, .092)]; st.append(cw(sk, strand(L, w, .45, 3, 6, M_('hair_str'), taper=(.3, 1., .9, .04), up=(sg, 0, .4)), 'lock_' + sd, 'head', .1))
-    for sg in (1, -1):                                    # 中分帘发
+    for sg in (1, -1) if longhair else ():                # 中分帘发
         for j, (w, y1, z1, e) in enumerate(((.040, .100, .085, 0.), (.034, .108, .068, .004), (.018, .092, .098, .012))):
             L = [c + V(sg * .004, .124 - .004 * j, .052 - .018 * j) * s, c + V(sg * .026, y1 + .016, z1) * s, c + V(sg * (.058 + .4 * e), y1 - .042, z1 + .004) * s, c + V(sg * (.080 + .3 * e), .012, .062 - .006 * j) * s, c + V(sg * (.083 - e * .6), -.045 - .02 * j, .050 + e) * s]; m = strand(L, w, .40, 3, 7, M_('hair_str'), taper=(.35, 1., .95, .6, .05), up=(sg * .3, .3, 1)); m.W = sk.one(len(m.P), 'head'); st.append(m)
+    if not longhair: return dict(head=hm, body=join(hands + [leg]), hair=join([hcap] + st))
     x = .012; L = [c + V(-.002, .124, .05) * s, c + V(-.012, .112, .092) * s, c + V(-.022, .072, .108) * s, c + V(-.018, .030, .108) * s]; m = strand(L, .012, .5, 2, 6, M_('hair_str'), taper=(.5, 1, .7, .05)); m.W = sk.one(len(m.P), 'head'); st.append(m)
     return dict(head=hm, body=join(hands + [leg]), hair=join([hcap] + st))
 

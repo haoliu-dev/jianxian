@@ -158,6 +158,7 @@ class Human:
             for b in s.core:
                 if b in sk.names and b != 'root': i = I(b); D[i] = Ra @ Rb @ D[i]; X[i] = Ra @ (c + Rb @ (X[i] - c))
         done = set(I(b) for b in s.core if b in sk.names)
+        if getattr(s, 'extra', None): done |= set(s.extra(o, D, X))      # 附加骨(环绕符纸等)：返回已求解骨索引
         for i in range(n):
             if i not in done and i not in s.auxids: p = sk.par[i]; D[i] = D[p]; X[i] = X[p] + D[p] @ (sk.pos[i] - sk.pos[p])
         return D, X

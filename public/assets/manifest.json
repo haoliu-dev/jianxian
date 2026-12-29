@@ -3797,6 +3797,109 @@
     0.12,
     0
    ]
+  },
+  "weapon_sword_v2_t2": {
+   "file": "models/weapon_sword_v2_t2.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.1,
+   "radius": 0.1,
+   "kind": "weapon",
+   "tier": 2,
+   "shade": "toon",
+   "tip": [
+    0,
+    1.02,
+    0
+   ],
+   "base": [
+    0,
+    0.12,
+    0
+   ]
+  },
+  "hero_sword_v2": {
+   "file": "models/hero_sword_v2.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 4.8,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "idle_combat",
+     "duration": 2.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "run",
+     "duration": 0.56,
+     "loop": true,
+     "events": {
+      "step": [
+       0.02,
+       0.3
+      ]
+     },
+     "speed": 5.4
+    },
+    {
+     "name": "attack3",
+     "duration": 0.86,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.27
+      ],
+      "step": [
+       0.3
+      ]
+     }
+    },
+    {
+     "name": "cast_point",
+     "duration": 0.7,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.2
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 1.76,
+   "radius": 0.34,
+   "attach": {
+    "weapon": "hand_r",
+    "sheath": "back"
+   },
+   "shade": "toon",
+   "tiers": {
+    "common": [
+     "body",
+     "head",
+     "hair"
+    ],
+    "parts": [
+     "robe",
+     "shoulder",
+     "bracer",
+     "boots",
+     "crown"
+    ],
+    "pattern": "{part}_t{1..2}"
+   }
   }
  },
  "audio": {

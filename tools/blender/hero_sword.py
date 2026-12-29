@@ -65,7 +65,7 @@ def tier3(sk):
     # 护心甲
     cu = []; 
     for sg in (1, -1): cu.append(strap(lambda P: f(P) - .004, [V(sg * .125, 1.42, .06), V(sg * .085, 1.33, .12), V(sg * .045, 1.24, .12), V(0, 1.17, .115)], .075, .012, .008, 12, M_('t3_art'), taper=(.7, 1.1, .9, .35), cross=6))
-    cu.append(lathe([(0, .020), (.018, .018), (.030, .010), (.036, .002), (.040, -.006)], 14, M_('t3_metal')).tf(rot('x', 90)).tf(t=V(0, 1.335, .137)))
+    cu.append(lathe([(.040, -.006), (.036, .002), (.030, .010), (.018, .018), (0, .020)], 14, M_('t3_metal')).tf(rot('x', 90)).tf(t=V(0, 1.335, .137)))
     cm = join(cu); cm.W = body_w(sk, cm.P); r.append(cm)
     p = [pauldron(sk, M_('t3_scale'), 4, (.150, .112, .142), 30, flare=.034, matin=M_('t3_leath'), scal=.06, arc=(-108, 108), c0=(.004, .030, 0))]
     S = sk.p('uparm_l') + V(.004, .030, 0)
@@ -85,7 +85,7 @@ def fixcoat(r, C):
     for k in (6, 7): z = r[k]; z.mat = np.where(z.mat == z.mat[0], C, z.mat); z.v = np.where(z.v < 1, .10 + z.v * .52, 1)
 def belt(sk, f, ml, mm, big=False):
     ring = [V(np.sin(a) * .16, 1.045, np.cos(a) * .13) for a in np.linspace(0, 6.283, 12, endpoint=False)]; b = strap(f, ring, .038, .008, .017, 16, ml, closed=True, cross=3); c = V(0, 1.045, .150); k = .034 if big else .026
-    bk = join([bevelbox(c, (k * 1.15, k, .007), .006, None, mm, 1.6), lathe([(0, .013), (k * .35, .012), (k * .6, .006), (k * .7, .0)], 12, mm).tf(rot('x', 90)).tf(t=c)] + [tube([V(sg * .115, 1.047, .105), V(sg * .122, 1.047, .118)], [.017, .011], 8, mm) for sg in (1, -1)]); b.W = skin(sk, b.P, torso_segs(sk)[:3], .08); bk.W = sk.one(len(bk.P), 'hips'); return [b, bk]
+    bk = join([bevelbox(c, (k * 1.15, k, .007), .006, None, mm, 1.6), lathe([(k * .7, .0), (k * .6, .006), (k * .35, .012), (0, .013)], 12, mm).tf(rot('x', 90)).tf(t=c)] + [tube([V(sg * .115, 1.047, .105), V(sg * .122, 1.047, .118)], [.017, .011], 8, mm) for sg in (1, -1)]); b.W = skin(sk, b.P, torso_segs(sk)[:3], .08); bk.W = sk.one(len(bk.P), 'hips'); return [b, bk]
 def greave(sk, f2, mp, mt):
     A_, K_ = sk.p('foot_l'), sk.p('shin_l'); n, nu = 5, 7; Q = np.zeros((n, nu, 3)); g = R2(np.linspace(-78, 78, nu))
     for i, t in enumerate(np.linspace(.16, .98, n)): c = lerp(A_, K_, t) + V(0, .035 * (1 if i == n - 1 else 0), .004); r = lerp(.056, .074, t) + .012 * (i == n - 1); q = c + np.stack([np.sin(g) * r, .030 * (np.cos(g) - .5) * (t - .3), np.cos(g) * (r + .010 * np.exp(-(g / .25) ** 2))], 1); Q[i] = q
