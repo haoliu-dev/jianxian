@@ -1565,6 +1565,624 @@
     2.0
    ],
    "tall": true
+  },
+  "town_dock": {
+   "file": "models/env/town_dock.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.901,
+   "radius": 1.5,
+   "bbox": [
+    [
+     -1.53,
+     -1.4,
+     -3.53
+    ],
+    [
+     1.56,
+     2.9,
+     3.52
+    ]
+   ],
+   "use": "渡口木码头，沿Z长7m，台面高 .46，近岸端 -Z；柱深入水下1.4m",
+   "walk": 0.46,
+   "light": [
+    [
+     0.8,
+     2.2,
+     3.2,
+     "#ff9a48",
+     20,
+     8
+    ]
+   ]
+  },
+  "town_boat": {
+   "file": "models/env/town_boat.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.352,
+   "radius": 0.9,
+   "bbox": [
+    [
+     -0.79,
+     -0.2,
+     -4.01
+    ],
+    [
+     1.15,
+     1.35,
+     2.8
+    ]
+   ],
+   "use": "乌篷船，船头 +Z；水面约在 y=.18",
+   "light": [
+    [
+     0,
+     1.0,
+     1.3,
+     "#ff9a48",
+     12,
+     5
+    ]
+   ],
+   "box": [
+    0.85,
+    2.8
+   ]
+  },
+  "town_lantern_string": {
+   "file": "models/env/town_lantern_string.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.501,
+   "radius": 0.25,
+   "bbox": [
+    [
+     -3.18,
+     -0.1,
+     -0.21
+    ],
+    [
+     3.18,
+     3.5,
+     0.21
+    ]
+   ],
+   "use": "跨街灯笼串，两柱间距 6m",
+   "colliders": [
+    [
+     -3,
+     0,
+     0.15,
+     0.15
+    ],
+    [
+     3,
+     0,
+     0.15,
+     0.15
+    ]
+   ],
+   "light": [
+    [
+     -1.4,
+     2.3,
+     0,
+     "#ff9a48",
+     14,
+     7
+    ],
+    [
+     1.4,
+     2.3,
+     0,
+     "#ff9a48",
+     14,
+     7
+    ]
+   ],
+   "tall": true
+  },
+  "town_drying_rack": {
+   "file": "models/env/town_drying_rack.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.905,
+   "radius": 0.6,
+   "bbox": [
+    [
+     -1.75,
+     -0.06,
+     -0.38
+    ],
+    [
+     1.75,
+     1.91,
+     0.81
+    ]
+   ],
+   "use": "晾衣晒鱼架",
+   "box": [
+    1.6,
+    0.35
+   ]
+  },
+  "town_firewood": {
+   "file": "models/env/town_firewood.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.101,
+   "radius": 0.9,
+   "bbox": [
+    [
+     -0.9,
+     -0.05,
+     -0.48
+    ],
+    [
+     1.6,
+     1.1,
+     0.55
+    ]
+   ],
+   "use": "柴垛与劈柴墩",
+   "box": [
+    0.9,
+    0.45
+   ]
+  },
+  "town_barrels": {
+   "file": "models/env/town_barrels.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.88,
+   "radius": 0.8,
+   "bbox": [
+    [
+     -1.13,
+     -0.05,
+     -0.96
+    ],
+    [
+     1.06,
+     0.88,
+     1.13
+    ]
+   ],
+   "use": "木桶、粮袋、箩筐一组(可破坏)",
+   "box": 0.85
+  },
+  "town_table_set": {
+   "file": "models/env/town_table_set.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.01,
+   "radius": 0.75,
+   "bbox": [
+    [
+     -0.53,
+     0.0,
+     -1.01
+    ],
+    [
+     1.02,
+     1.01,
+     0.98
+    ]
+   ],
+   "use": "茶桌条凳",
+   "light": [
+    [
+     -0.15,
+     1.05,
+     -0.1,
+     "#ff9a48",
+     6,
+     4
+    ]
+   ]
+  },
+  "town_brazier": {
+   "file": "models/env/town_brazier.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.254,
+   "radius": 0.38,
+   "bbox": [
+    [
+     -0.35,
+     -0.01,
+     -0.35
+    ],
+    [
+     0.35,
+     1.25,
+     0.39
+    ]
+   ],
+   "use": "铁篮火盆(夜间照明)，火焰特效挂 y=1.1",
+   "light": [
+    [
+     0,
+     1.5,
+     0,
+     "#ff7a2a",
+     26,
+     9
+    ]
+   ]
+  },
+  "town_notice_board": {
+   "file": "models/env/town_notice_board.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.55,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -1.37,
+     -0.1,
+     -0.48
+    ],
+    [
+     1.3,
+     2.55,
+     0.48
+    ]
+   ],
+   "use": "悬赏榜",
+   "light": [
+    [
+     -1.22,
+     1.8,
+     0.4,
+     "#ff9a48",
+     12,
+     5
+    ]
+   ],
+   "box": [
+    1.05,
+    0.2
+   ]
+  },
+  "town_stash": {
+   "file": "models/env/town_stash.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.175,
+   "radius": 0.95,
+   "bbox": [
+    [
+     -1.05,
+     -0.06,
+     -0.66
+    ],
+    [
+     1.05,
+     1.18,
+     0.66
+    ]
+   ],
+   "use": "镇上藏宝箱(仓库)，正面 +Z",
+   "light": [
+    [
+     0,
+     0.9,
+     0.9,
+     "#ffb060",
+     8,
+     4
+    ]
+   ],
+   "box": [
+    1.05,
+    0.66
+   ]
+  },
+  "town_prayer_tree": {
+   "file": "models/env/town_prayer_tree.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 6.514,
+   "radius": 1.1,
+   "bbox": [
+    [
+     -3.1,
+     -0.19,
+     -2.87
+    ],
+    [
+     4.24,
+     6.51,
+     3.46
+    ]
+   ],
+   "use": "镇中心地标·祈福枯槐，香炉朝 +Z",
+   "light": [
+    [
+     0,
+     1.4,
+     1.1,
+     "#ff6a1e",
+     26,
+     8
+    ],
+    [
+     0,
+     0.8,
+     3.0,
+     "#ff9a48",
+     8,
+     4
+    ]
+   ],
+   "box": 2.7,
+   "tall": true
+  },
+  "town_rift_altar": {
+   "file": "models/env/town_rift_altar.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.675,
+   "radius": 1.9,
+   "bbox": [
+    [
+     -2.15,
+     -0.13,
+     -2.17
+    ],
+    [
+     2.15,
+     2.67,
+     2.15
+    ]
+   ],
+   "use": "秘境祭坛，中央悬浮烬核 y=1.45，正面 +Z",
+   "walk": 0.42,
+   "light": [
+    [
+     0,
+     1.5,
+     0,
+     "#ff6a1e",
+     30,
+     9
+    ]
+   ]
+  },
+  "hero_talisman": {
+   "file": "models/hero_talisman.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 4.8,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "idle_combat",
+     "duration": 2.4,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "run",
+     "duration": 0.62,
+     "loop": true,
+     "events": {
+      "step": [
+       0.02,
+       0.33
+      ]
+     },
+     "speed": 5.4
+    },
+    {
+     "name": "dodge",
+     "duration": 0.46,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "attack1",
+     "duration": 0.54,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.18
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 0.52,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.18
+      ]
+     }
+    },
+    {
+     "name": "attack3",
+     "duration": 0.82,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.36
+      ]
+     }
+    },
+    {
+     "name": "thrust",
+     "duration": 0.54,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.2
+      ],
+      "step": [
+       0.2
+      ]
+     }
+    },
+    {
+     "name": "cast_point",
+     "duration": 0.5,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.17
+      ]
+     }
+    },
+    {
+     "name": "cast_up",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.38
+      ]
+     }
+    },
+    {
+     "name": "cast_slam",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.36
+      ],
+      "step": [
+       0.36
+      ]
+     }
+    },
+    {
+     "name": "channel",
+     "duration": 2.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "charge",
+     "duration": 0.8,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "leap",
+     "duration": 1.3,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.79
+      ],
+      "step": [
+       0.79
+      ]
+     }
+    },
+    {
+     "name": "spin",
+     "duration": 0.6,
+     "loop": true,
+     "events": {
+      "hit": [
+       0.3
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.36,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.8,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 1.5,
+     "loop": false,
+     "events": {
+      "step": [
+       0.8
+      ]
+     }
+    },
+    {
+     "name": "breakthrough",
+     "duration": 3.0,
+     "loop": false,
+     "events": {
+      "burst": [
+       1.42
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 1.82,
+   "radius": 0.36,
+   "attach": {
+    "weapon": "hand_r",
+    "sheath": "back"
+   },
+   "tiers": {
+    "common": [
+     "body",
+     "head",
+     "hair"
+    ],
+    "parts": [
+     "robe",
+     "shoulder",
+     "bracer",
+     "boots",
+     "crown"
+    ],
+    "pattern": "{part}_t{1..3}"
+   }
+  },
+  "dun_wall": {
+   "file": "models/env/dun_wall.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 3.4,
+   "radius": 2.0,
+   "bbox": [
+    [
+     -2.0,
+     -0.08,
+     -0.49
+    ],
+    [
+     2.0,
+     3.4,
+     0.49
+    ]
+   ],
+   "use": "墓墙直段 4m，双面",
+   "box": [
+    2.0,
+    0.45
+   ]
   }
  },
  "audio": {
@@ -3776,6 +4394,118 @@
    "height": "col.a",
    "tile": 4.0,
    "rough": 0.93,
+   "normal": "opengl"
+  },
+  "ground_cobble": {
+   "col": "textures/ground_cobble_col.webp",
+   "nrm": "textures/ground_cobble_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.74,
+   "normal": "opengl"
+  },
+  "ground_tomb": {
+   "col": "textures/ground_tomb_col.webp",
+   "nrm": "textures/ground_tomb_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.78,
+   "normal": "opengl"
+  },
+  "ground_tombdirt": {
+   "col": "textures/ground_tombdirt_col.webp",
+   "nrm": "textures/ground_tombdirt_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.92,
+   "normal": "opengl"
+  },
+  "ground_ash": {
+   "col": "textures/ground_ash_col.webp",
+   "nrm": "textures/ground_ash_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.95,
+   "normal": "opengl"
+  },
+  "ground_bamboo": {
+   "col": "textures/ground_bamboo_col.webp",
+   "nrm": "textures/ground_bamboo_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.9,
+   "normal": "opengl"
+  },
+  "ground_swamp": {
+   "col": "textures/ground_swamp_col.webp",
+   "nrm": "textures/ground_swamp_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.72,
+   "normal": "opengl"
+  },
+  "ground_silt": {
+   "col": "textures/ground_silt_col.webp",
+   "nrm": "textures/ground_silt_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.66,
+   "normal": "opengl"
+  },
+  "ground_drowned": {
+   "col": "textures/ground_drowned_col.webp",
+   "nrm": "textures/ground_drowned_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.62,
+   "normal": "opengl"
+  },
+  "ground_flesh": {
+   "col": "textures/ground_flesh_col.webp",
+   "nrm": "textures/ground_flesh_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.48,
+   "normal": "opengl"
+  },
+  "ground_snow": {
+   "col": "textures/ground_snow_col.webp",
+   "nrm": "textures/ground_snow_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.86,
+   "normal": "opengl"
+  },
+  "ground_snowrock": {
+   "col": "textures/ground_snowrock_col.webp",
+   "nrm": "textures/ground_snowrock_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.85,
+   "normal": "opengl"
+  },
+  "ground_ice": {
+   "col": "textures/ground_ice_col.webp",
+   "nrm": "textures/ground_ice_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.34,
+   "normal": "opengl"
+  },
+  "ground_jade": {
+   "col": "textures/ground_jade_col.webp",
+   "nrm": "textures/ground_jade_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.42,
+   "normal": "opengl"
+  },
+  "ground_heavenash": {
+   "col": "textures/ground_heavenash_col.webp",
+   "nrm": "textures/ground_heavenash_nrm.webp",
+   "height": "col.a",
+   "tile": 4.0,
+   "rough": 0.8,
    "normal": "opengl"
   }
  }

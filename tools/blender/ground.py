@@ -68,14 +68,14 @@ def g_scorched():
     for _ in range(300): pebble(cv, r, r.rand() * S, r.rand() * S, r.uniform(2.5, 9), C(.07, .062, .058) * r.uniform(.6, 1.8), .10)
     return cv.c, cv.h, .93
 G = dict(mud=(g_mud, 9., 1.3), grass=(g_grass, 7., 1.6), slab=(g_slab, 14., 1.), gravel=(g_gravel, 11., .95), leaves=(g_leaves, 8., 1.45), scorched=(g_scorched, 11., 1.35))   # 法线强度, 亮度
-def main():
+def main(G=G, Q=(80, 82)):
     os.makedirs(TEX, exist_ok=True); ids = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; out = {}
     for k, (f, st, br) in G.items():
         if ids and k not in ids: continue
         c, h, ro = f(); h = (h - np.percentile(h, .3)) / (np.percentile(h, 99.7) - np.percentile(h, .3)); h = np.clip(h, 0, 1); ao = np.clip(1 - 2.2 * np.maximum(blur(h, 7) - h, 0) - 1.2 * np.maximum(blur(h, 22) - h, 0), .35, 1); c = np.clip(c * ao[..., None] * br, 0, 1); lum = c.mean((0, 1)); lo = np.stack([blur(c[..., i], 90) for i in range(3)], -1); c = np.clip(c - (lo - lum) * .55, 0, 1)   # 压低频，减轻重复感
         hh = blur(h, .6); gx = (np.roll(hh, -1, 1) - np.roll(hh, 1, 1)) / 2 * st; gy = (np.roll(hh, -1, 0) - np.roll(hh, 1, 0)) / 2 * st; N = unit(np.stack([-gx, gy, np.ones((S, S))], -1)); fs = []
-        for nm, im, q in ((f'ground_{k}_col', np.concatenate([c, h[..., None]], -1), 80), (f'ground_{k}_nrm', N * .5 + .5, 82)):
+        for nm, im, q in ((f'ground_{k}_col', np.concatenate([c, h[..., None]], -1), Q[0]), (f'ground_{k}_nrm', N * .5 + .5, Q[1])):
             p = f'{TMP}/{nm}.png'; save_png(im.astype(np.float32), p); subprocess.run(['cwebp', '-quiet', '-q', str(q), '-alpha_q', '45', '-exact', '-sharp_yuv', '-m', '6', p, '-o', f'{TEX}/{nm}.webp'], check=True); os.remove(p); fs.append(os.path.getsize(f'{TEX}/{nm}.webp') // 1024)
         out[f'ground_{k}'] = dict(col=f'textures/ground_{k}_col.webp', nrm=f'textures/ground_{k}_nrm.webp', height='col.a', tile=W, rough=ro, normal='opengl'); print(k, 'KB', fs, 'lum %.3f' % c.mean(), flush=True)
     manifest(textures=out)
-main()
+if __name__ == '__main__': main()

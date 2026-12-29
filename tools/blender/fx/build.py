@@ -88,7 +88,7 @@ class Atlas:
         t0 = time.time(); S = s.size; ch = []; info = []
         for p in s.parts:
             base = len(ch); p.achart = p.chart + base
-            for c, d in enumerate(p.dens): q = p.uv[p.chart == c]; info.append((q.min(0), d)); ch.append((q.max(0) - q.min(0)) * d)
+            for c, d in enumerate(p.dens): q = p.uv[p.chart == c]; q = q if len(q) else np.zeros((1, 2)); info.append((q.min(0), d)); ch.append((q.max(0) - q.min(0)) * d)
         sc, pos, ro = pack([np.maximum(c, .004) for c in ch], S); s.scale = sc; pad = 5
         for p in s.parts:
             mn = np.array([info[c][0] for c in range(len(info))]); dn = np.array([i[1] for i in info]); q = (p.uv - mn[p.achart]) * dn[p.achart][:, None] * sc + pad; r = ro[p.achart]; q = np.where(r[:, None], q[:, ::-1], q); p.tx = q + pos[p.achart]; p.UV = p.tx / S
