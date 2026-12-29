@@ -117,7 +117,7 @@ def mb_terracotta():
     derive(yao_b, yao_b.terracotta_guard, pre, post, {'tg_arm': ((.92, .66, .30), (.58, .34, .20)), 'tg_robe': ((.22, .46, .60), (.10, .24, .40)), 'tg_blue': ((.92, .66, .30), (.58, .34, .20))})
 # ============ 纸扎匠·裘三 ============
 def mb_papermaker():
-    N_.S['qiusan'] = dict(robe=(.96, .94, .90), inner=(.20, .17, .24), sash=(.20, .17, .24), hem_=(.56, .50, .66), hair=BLK_, style='tail', prop=None, slv=.24, skin=(.93, .88, .84), beard=3)
+    N_.S['qiusan'] = dict(robe=(.96, .94, .90), inner=(.20, .17, .24), sash=(.20, .17, .24), hem_=(.56, .50, .66), hair=BLK_, style='tail', prop=None, slv=.24, skin=(.97, .77, .62), beard=3, rouge=1)
     def pre(sk):
         sk.chain('hs', 'chest', [V(.0, 1.30, -.20), V(.0, 1.12, -.36), V(.0, .90, -.42)], stiff=(.7, .5), drag=.05, grav=.3, rad=.02, coll=False)
         for sd, sg in (('l', 1), ('r', -1)): sk.chain('ht_' + sd, 'head', [C0 + V(sg * .085, .10, -.06), C0 + V(sg * .125, -.06, -.11), C0 + V(sg * .13, -.26, -.12)], stiff=(.2, .1), drag=.10, grav=.5, rad=.01, coll=False)
@@ -131,8 +131,8 @@ def mb_papermaker():
         for sd in 'lr': q = chn(sk, 'ht_' + sd)['pts']; P.append(cw(sk, ribbon([*q], .040, 5, M_('pm_hat'), up=(0, 0, 1), th=.004, taper=(.8, 1., 1.2)), 'ht_' + sd, 'head', .05))
         # 圆墨镜、下垂长须
         g = [];  
-        for sg in (1, -1): g.append(lathe([(0, .006), (.024, .004), (.029, 0), (.024, -.003)][::-1], 12, M_('pm_blk'), 1.2).tf(rot('x', 90)).tf(rot('y', sg * 16)).tf(t=C0 + V(sg * .035, -.009, .096))); g.append(tube(L((sg * .034, .010, .100), (sg * .068, .004, .078), (sg * .088, .0, .02)), [.0028] * 3, 4, M_('pm_gold'))); g.append(strand(L((sg * .022, -.055, .094), (sg * .058, -.075, .088), (sg * .070, -.170, .080), (sg * .064, -.250, .075)), .015, .7, 2, 6, M_('pm_blk'), taper=(.6, 1., .7, .08)))
-        g.append(tube(L((-.012, -.004, .104), (.012, -.004, .104)), [.0028] * 2, 4, M_('pm_gold'))); P.append(on(sk, join(g), 'head'))
+        for sg in (1, -1): g.append(tube([C0 + V(sg * .037 + .023 * np.cos(a), -.030 + .017 * np.sin(a), .106 - .10 * max(0., abs(.037 + .023 * np.cos(a) * sg) - .03)) for a in np.linspace(0, 6.283, 11)], [.0030] * 11, 4, M_('pm_gold'))); g.append(tube(L((sg * .060, -.028, .096), (sg * .078, -.015, .070), (sg * .088, .0, .02)), [.0028] * 3, 4, M_('pm_gold'))); g.append(strand(L((sg * .022, -.055, .094), (sg * .058, -.075, .088), (sg * .070, -.170, .080), (sg * .064, -.250, .075)), .015, .7, 2, 6, M_('pm_blk'), taper=(.6, 1., .7, .08)))
+        g.append(tube(L((-.015, -.026, .110), (.015, -.026, .110)), [.0028] * 2, 4, M_('pm_gold'))); P.append(on(sk, join(g), 'head'))
         # 大剪(双手可开合的剪以单手扛持)：两片刃+环柄
         pm('pm_steel', (.90, .94, .98), (.62, .68, .80), metal=.1, rough=.4); s_ = [lathe([(0, -.016), (.024, -.012), (.024, .012), (0, .016)], 8, M_('pm_gold')).tf(rot('z', 90)).tf(t=V(0, .20, 0))]
         for k in (1, -1):

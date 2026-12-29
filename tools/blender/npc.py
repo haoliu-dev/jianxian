@@ -29,6 +29,8 @@ def npc(name):
     def face(c):
         o = f0(c); b = o['col']; x, y, z = (c.P - C0).T; ax = np.abs(x)
         if kid: b = mix(b, (.96, .36, .28), Sx(np.hypot(ax - .040, y + .044) - .0125, .002) * (z > .03) * .85)
+        if g('rouge'):      # 给纸人描脸的手，也给自己描了一张：红腮、细长眉、朱唇、单眼皮
+            b = mix(b, (.94, .26, .20), Sx(np.hypot(ax - .048, y + .046) - .0155, .004) * (z > .02) * .85); b = mix(b, (.86, .14, .14), Sx(np.hypot(ax / 1.7, y + .070) - .0068, .0015) * (z > .03)); b = mix(b, (.88, .16, .14), Sx(np.hypot(x, (y - .040) * .7) - .0075, .0015) * (z > .03))
         if old or B > 1 or name == 'wumu': b = mix(b, SH, (Sx(np.abs(y + .036 + .5 * (ax - .034)) - .0009, .0012) * (ax > .020) * (ax < .052) + Sx(np.abs(y - .050 - .003 * np.cos(ax * 120)) - .0008, .001) * (ax < .034)) * (z > .03) * .8)
         if g('blind'): w = np.abs(y + .010 + .05 * np.clip(-z, 0, 1)) - .0175; b = mix(b, (.96, .94, .88), Sx(w, .0012)); b = mix(b, (.70, .70, .78), Sx(w, .0012) * ss(.4, .9, np.sin(y * 500 + x * 60)) * .5)
         if name == 'ouyecan': b = mix(b, (.28, .20, .20), ss(.02, .10, fbm(c.P, 30, 2, 5)) * .28)

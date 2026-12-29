@@ -8250,6 +8250,496 @@
     ]
    ],
    "box": 1.7
+  },
+  "bamboo_fiend": {
+   "file": "models/bamboo_fiend.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 3.2,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "run",
+     "duration": 0.7,
+     "loop": true,
+     "events": {
+      "step": [
+       0.03,
+       0.38
+      ]
+     },
+     "speed": 2.652
+    },
+    {
+     "name": "attack1",
+     "duration": 1.0,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.55
+      ]
+     }
+    },
+    {
+     "name": "special",
+     "duration": 1.6,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.5
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 0.8,
+     "loop": false,
+     "events": {
+      "step": [
+       0.52
+      ]
+     }
+    },
+    {
+     "name": "spawn",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.05
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 2.3,
+   "radius": 0.42,
+   "shade": "toon"
+  },
+  "snake_archer": {
+   "file": "models/snake_archer.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 3.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "run",
+     "duration": 0.9,
+     "loop": true,
+     "events": {},
+     "speed": 3.536
+    },
+    {
+     "name": "attack1",
+     "duration": 1.75,
+     "loop": false,
+     "events": {
+      "hit": [
+       1.05
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 0.85,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.5
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 1.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.05
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 1.85,
+   "radius": 0.42,
+   "shade": "toon"
+  },
+  "gold_toad": {
+   "file": "models/gold_toad.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 4.8,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "run",
+     "duration": 0.8,
+     "loop": true,
+     "events": {
+      "step": [
+       0.66
+      ]
+     },
+     "speed": 3.0
+    },
+    {
+     "name": "attack1",
+     "duration": 2.05,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.95
+      ]
+     }
+    },
+    {
+     "name": "special",
+     "duration": 2.0,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.6
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 1.55,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.75
+      ],
+      "step": [
+       0.75
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.4,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 1.4,
+     "loop": false,
+     "events": {
+      "step": [
+       0.72
+      ]
+     }
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.05
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 1.8,
+   "radius": 1.0,
+   "shade": "toon"
+  },
+  "crab_general": {
+   "file": "models/crab_general.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 4.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "run",
+     "duration": 0.44,
+     "loop": true,
+     "events": {
+      "step": [
+       0.05,
+       0.27
+      ]
+     },
+     "speed": 3.0
+    },
+    {
+     "name": "attack1",
+     "duration": 1.5,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.7
+      ]
+     }
+    },
+    {
+     "name": "special",
+     "duration": 1.6,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.8
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 1.4,
+     "loop": false,
+     "events": {
+      "step": [
+       0.68
+      ]
+     }
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.05
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 1.5,
+   "radius": 0.75,
+   "shade": "toon"
+  },
+  "koi_spirit": {
+   "file": "models/koi_spirit.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 2.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "run",
+     "duration": 0.8,
+     "loop": true,
+     "events": {},
+     "speed": 3.3600000000000003
+    },
+    {
+     "name": "attack1",
+     "duration": 0.95,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.5
+      ]
+     }
+    },
+    {
+     "name": "leap",
+     "duration": 1.35,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.45
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 0.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 1.4,
+     "loop": false,
+     "events": {
+      "step": [
+       0.62
+      ]
+     }
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.05
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 1.5,
+   "radius": 0.5,
+   "shade": "toon"
+  },
+  "moth_spirit": {
+   "file": "models/moth_spirit.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 2.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "run",
+     "duration": 0.6,
+     "loop": true,
+     "events": {},
+     "speed": 4.4
+    },
+    {
+     "name": "attack1",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.45
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.34,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 0.8,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 0.7,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "spawn",
+     "duration": 0.6,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.05
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 1.0,
+   "radius": 0.34,
+   "shade": "toon",
+   "kind": "float"
   }
  },
  "audio": {
