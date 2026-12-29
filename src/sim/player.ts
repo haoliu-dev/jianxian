@@ -30,7 +30,7 @@ const BUFFER = 0.28;
 /** 保命键（闪避、丹药）最多替玩家记这么久；技能在身不由己时也不超过它。 */
 export const SAVE = 0.6;
 /** 出伤后多久可以换别的招：留两三帧看清命中 */
-export const SWAP = 0.04;
+export const SWAP = 0.04, SOON = 0.05;
 /** 左键按过这么久就算「按住」，不算「单击」。 */
 const HOLD = 0.2;
 export class PlayerControl {
@@ -76,9 +76,9 @@ export class PlayerControl {
       const slot = h.slots.findIndex((s) => s?.skill === r.id); r.held = (slot >= 0 && !!it.held[slot]) || (slot === 0 && it.smart);
       if (!r.lockAim && (!r.released || r.def.channel)) { if (!r.target || r.def.channel) { r.aimX = it.aimX; r.aimZ = it.aimZ; } this.clampAim(a, r); }
       const cancel = r.def.cancelAt ?? r.def.duration, mc = r.def.moveCancelAt ?? cancel;
-      // 换招：这一招的最后一下已经打出去，按下别的技能就不必等收招（同一招连发仍按收招节奏）
-      const done = r.def.timeline[r.def.timeline.length - 1]?.at ?? 0, b = this.buf;
-      if (b && !r.def.channel && r.idx >= r.def.timeline.length && r.t >= done + SWAP && r.t < cancel && h.slots[b.slot]?.skill !== r.id && this.cast(sim, a, it, b.slot, true)) { this.buf = null; return; }
+      // 换招：按下别的技能时，这一招打完了就不必等收招；主攻刚起手也直接让位，眼看要打中才等它落下（同一招连发仍按收招节奏）
+      const done = r.def.timeline[r.def.timeline.length - 1]?.at ?? 0, b = this.buf, early = !r.released && r.skill?.category === 'primary' && done - r.t > SOON;
+      if (b && !r.def.channel && (early || r.idx >= r.def.timeline.length && r.t >= done + SWAP && r.t < cancel) && h.slots[b.slot]?.skill !== r.id && this.cast(sim, a, it, b.slot, true)) { this.buf = null; return; }
       if (r.released && r.t >= cancel && !(r.def.channel && r.held)) { if (this.next(sim, a, it)) return; if (r.t >= mc && (moving || (this.mode === 'move' && this.path.length))) finish(sim, a, false); }
       if (a.action && r.def.moveSpeed) this.walk(a, it, moving, r.def.moveSpeed, dt); else if (a.action) return;
     } else if (this.next(sim, a, it)) return;
