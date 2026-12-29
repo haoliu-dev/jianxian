@@ -11,7 +11,7 @@ import { DEFAULTS, loadSettings, storeSettings, type Settings } from './ui/setti
 import { titleView } from './ui/title';
 import { portrait } from './ui/portrait';
 import { Input, type Action } from './input/input';
-import { Hud } from './ui/hud';
+import { Hud, REACH } from './ui/hud';
 import { refreshGlyphs } from './ui/glyph';
 import type { Bot } from './sim/bot';
 import { DT, Sim } from './sim/sim';
@@ -42,7 +42,7 @@ export class Game {
   private applyAll(): void { for (const k of Object.keys(this.settings) as (keyof Settings)[]) this.apply(k); }
   private apply(k: keyof Settings): void {
     const s = this.settings; switch (k) {
-      case 'quality': if (this.view.quality !== s.quality) { if (this.view.terrain) this.view.setQuality(s.quality); else this.view.quality = s.quality; } break; case 'fps': this.hud.showFps = s.fps; break; case 'uiScale': applyScale(s.uiScale / 100); break; case 'colorblind': document.body.toggleAttribute('data-cb', s.colorblind); break; case 'keys': this.input.keys = structuredClone(s.keys); refreshGlyphs(); break; case 'pad': this.input.pad = { ...s.pad }; refreshGlyphs(); break; case 'glyphs': this.input.glyphs = s.glyphs; refreshGlyphs(); break; case 'keep': this.sim.hero.keep = s.keep; break; case 'tutorial': this.hud.tutorial.enabled = s.tutorial; break; case 'wasd': this.input.wasd = s.wasd; break; case 'numbers': this.view.numbers.enabled = s.numbers; break; case 'vibration': this.input.vibration = s.vibration; break; case 'dynRes': this.view.dynamicRes = s.dynRes; break; case 'shake': this.view.rig.shakeScale = s.shake / 100; break;
+      case 'quality': if (this.view.quality !== s.quality) { if (this.view.terrain) this.view.setQuality(s.quality); else this.view.quality = s.quality; } break; case 'fps': this.hud.showFps = s.fps; break; case 'upAt': this.hud.upAt = s.upAt / 100; break; case 'uiScale': applyScale(s.uiScale / 100); break; case 'colorblind': document.body.toggleAttribute('data-cb', s.colorblind); break; case 'keys': this.input.keys = structuredClone(s.keys); refreshGlyphs(); break; case 'pad': this.input.pad = { ...s.pad }; refreshGlyphs(); break; case 'glyphs': this.input.glyphs = s.glyphs; refreshGlyphs(); break; case 'keep': this.sim.hero.keep = s.keep; break; case 'tutorial': this.hud.tutorial.enabled = s.tutorial; break; case 'wasd': this.input.wasd = s.wasd; break; case 'numbers': this.view.numbers.enabled = s.numbers; break; case 'vibration': this.input.vibration = s.vibration; break; case 'dynRes': this.view.dynamicRes = s.dynRes; break; case 'shake': this.view.rig.shakeScale = s.shake / 100; break;
       default: this.bus.emit('settings:change', { key: k, value: s[k] / 100 });
     }
   }
@@ -74,5 +74,5 @@ export class Game {
   }
   private sample(real: number, sim: number, cpu: number): void { const P = this.perf; P.sim = P.sim * 0.95 + sim * 0.05; P.cpu = P.cpu * 0.95 + cpu * 0.05; P.samples.push(real * 1000); if (P.samples.length > 7200) P.samples.shift(); this.fpsN++; this.fpsT += real; if (this.fpsT >= 0.5) { P.fps = Math.round(this.fpsN / this.fpsT); this.hud.setFps(P.fps); this.fpsN = this.fpsT = 0; } }
   private objectAt(x: number, z: number): Input['object'] { let best: Input['object'] = null, bd = 0.9; for (const o of this.sim.objects) { if (o.used || o.kind === 'breakable') continue; const d = Math.hypot(o.x - x, o.z - z) - o.radius; if (d < bd) { bd = d; best = { kind: 'object', id: o.id }; } } return best; }
-  tick(): void { const s = this.sim, p = s.player; const near = this.input.device === 'pad' && s.combatT <= 0 && !!s.nearestInteract(p.x, p.z, 1.6); s.step(this.bot ? this.bot.next(s) : this.manual ? emptyIntent() : this.input.take(p.x, p.z, p.facing, near)); }
+  tick(): void { const s = this.sim, p = s.player; const near = this.input.device === 'pad' && s.combatT <= 0 && !!s.nearestInteract(p.x, p.z, REACH); s.step(this.bot ? this.bot.next(s) : this.manual ? emptyIntent() : this.input.take(p.x, p.z, p.facing, near)); }
 }

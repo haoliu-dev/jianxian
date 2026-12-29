@@ -73,7 +73,8 @@ export interface EventMap {
   'player:potion': { charges: number };
   'player:resourceFull': { on: boolean };
   'player:xp': { amount: number; total: number; need: number };
-  'player:level': { level: number; unlockedSkills: string[]; unlockedRunes: string[] };
+  /** autoRunes：本级自动附上的首枚符纹 */
+  'player:level': { level: number; unlockedSkills: string[]; unlockedRunes: string[]; autoRunes?: string[] };
   /** 境界：trial 渡劫各阶段。 */
   'player:realm': { realm: number; phase: 'ready' | 'start' | 'success' | 'fail' };
   /** 连斩计数（3 秒内连续击杀），归零时 count=0 且带 best。 */
@@ -87,7 +88,7 @@ export interface EventMap {
   /** 停留结束，起飞扑向主角。 */
   'drop:fly': { id: number; kind: DropKind; quality: ItemQuality | null; x: number; z: number };
   /** 飞抵主角入身。chain：连续拾取同类的序号(音调上行)。物品带 uid；upgrade 比身上强；ember > 0 表示没有留下，已化为余烬。 */
-  'drop:pickup': { id: number; kind: DropKind; quality: ItemQuality | null; amount: number; name: string; x: number; z: number; chain: number; uid: number; upgrade: boolean; ember: number };
+  'drop:pickup': { id: number; kind: DropKind; quality: ItemQuality | null; amount: number; name: string; x: number; z: number; chain: number; uid: number; upgrade: boolean; ember: number; /** 空着的部位已自动穿上 */ worn?: boolean };
   /** 同阶三枚自动合成，tier 为新阶。 */
   'gem:fuse': { gem: string; tier: number };
   'item:equip': { slot: SlotId; quality: ItemQuality };

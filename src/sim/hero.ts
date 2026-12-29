@@ -106,12 +106,17 @@ export function autoSlot(sim: Sim, ids: string[]): void { const h = sim.hero; fo
 /** 升到下一重道行所需经验。 */
 export const paragonNeed = (n: number): number => 40000 * Math.pow(1.03, n);
 
+/** 每招的第一枚符纹到级即自动附上；玩家亲手动过的（含卸下）不再干涉。返回新附上的符纹。 */
+export function autoRune(sim: Sim): string[] {
+  const h = sim.hero, out: string[] = []; for (const d of DB.skills.values()) { if (d.cls !== h.cls || d.unlock > h.level || h.runes[d.id] !== undefined || !d.runes.length) continue; const r = d.runes.reduce((a, b) => (b.unlock < a.unlock ? b : a)); if (r.unlock > h.level) continue; h.runes[d.id] = r.id; const s = h.slots.find((x) => x?.skill === d.id); if (s) s.rune = r.id; out.push(r.id); } return out;
+}
+
 export function grantXp(sim: Sim, amount: number): void {
   const h = sim.hero; amount = Math.round(amount); if (h.level >= MAX_LEVEL) { h.paragonXp += amount; let need2 = paragonNeed(h.paragonLevel); while (h.paragonXp >= need2) { h.paragonXp -= need2; h.paragonLevel++; need2 = paragonNeed(h.paragonLevel); sim.bus.emit('player:level', { level: MAX_LEVEL + h.paragonLevel, unlockedSkills: [], unlockedRunes: [] }); } sim.bus.emit('player:xp', { amount, total: h.paragonXp, need: need2 }); return; }
   h.xp += amount; let up = false;
   while (h.level < MAX_LEVEL && h.xp >= xpNeed(h.level)) {
     h.xp -= xpNeed(h.level); h.level++; up = true; const sk = [...DB.skills.values()].filter((s) => s.cls === h.cls); const ns = sk.filter((s) => s.unlock === h.level).map((s) => s.id), nr = sk.flatMap((s) => s.runes).filter((r) => r.unlock === h.level).map((r) => r.id);
-    autoSlot(sim, ns); refreshHero(sim); sim.bus.emit('player:level', { level: h.level, unlockedSkills: ns, unlockedRunes: nr });
+    autoSlot(sim, ns); const ar = autoRune(sim); refreshHero(sim); if (ar.length) sim.bus.emit('player:loadout', { reason: 'rune' }); sim.bus.emit('player:level', { level: h.level, unlockedSkills: ns, unlockedRunes: nr, autoRunes: ar });
   }
   if (up) { const a: Actor = sim.player; a.life = a.maxLife; h.potions = Math.round(a.stats.get('potionCharges')); }
   sim.bus.emit('player:xp', { amount, total: h.xp, need: xpNeed(h.level) });

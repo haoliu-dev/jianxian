@@ -35,9 +35,11 @@ function body(g: Ink, p: P): void {
   p.prop?.(g);
 }
 /** 有 3D 半身像的角色(tools/blender/portraits.py 渲染)，其余退回水墨像 */
-const ART = new Set('wumu ouyecan baizhi qianbanxian weidu hanshiqi xiaoman aheng asheng villager yapo hero_sword hero_talisman hero_monk boss_corpse_immortal mb_bandit mb_papermaker mb_terracotta'.split(' '));
+const ART = new Set('wumu ouyecan baizhi qianbanxian weidu hanshiqi xiaoman aheng asheng villager yapo hero_sword hero_talisman hero_monk boss_corpse_immortal boss_nine_infant mb_bandit mb_papermaker mb_terracotta'.split(' '));
 const cache = new Map<string, string>(); const ALIAS: Record<string, string> = {};
 export const setPortrait = (id: string, url: string): void => { cache.set(id, url); };
+/** 有 3D 半身像才给；水墨像不配做小头像 */
+export const face = (id: string): string => (ART.has(id) ? portrait(id) : '');
 export function portrait(who: string): string {
   const id = ALIAS[who] ?? who; const hit = cache.get(id); if (hit) return hit; if (ART.has(id)) { const u = `${import.meta.env.BASE_URL}assets/portraits/${id}.webp`; cache.set(id, u); return u; } const p = WHO[id]; if (!p) return ''; const W = 360, H = 432, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d')!, g = new Ink(c, W, 'pt' + id);
   g.glow(50, 56, 66, p.c, 0.34); g.blot(50, 60, 50, tone(p.c, -0.55), 0.5, 0.26); g.blot(30 + g.r() * 40, 34, 30, '#14110f', 0.35, 0.4); g.splat(50, 60, 56, 30, alpha(p.c, 0.3)); body(g, p);

@@ -10,7 +10,7 @@ const DP = ['M9 3h6v6H9z', 'M9 15h6v6H9z', 'M3 9h6v6H3z', 'M15 9h6v6h-6z'];
 export function padGlyph(i: number, set: 'xbox' | 'ps'): string {
   if (i < 4) { const c = (set === 'ps' ? COL_P : COL_X)[i]; return `<svg class="pb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#14161a" stroke="${c}" stroke-width="1.6"/>${set === 'ps' ? `<g fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round">${SHAPE[i]}</g>` : `<text x="12" y="16.8" text-anchor="middle" font-size="13.5" font-weight="700" font-family="Arial,sans-serif" fill="${c}">${X[i]}</text>`}</svg>`; }
   if (i >= 12 && i < 16) return `<svg class="pb" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#14161a" stroke="#b8ad94" stroke-width="1.4"/><path d="${DP[i - 12]}" fill="#f0dca8"/></svg>`;
-  return `<b class="pt${i >= 10 ? ' st' : ''}">${(set === 'ps' ? P : X)[i] ?? '?'}</b>`;
+  return `<b class="pt${i >= 10 ? ' stk' : ''}">${(set === 'ps' ? P : X)[i] ?? '?'}</b>`;
 }
 const stick = (l: string): string => `<b class="pt stk">${l}</b>`;
 let inp: Input | null = null;

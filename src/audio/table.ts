@@ -345,7 +345,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'voice': null,
   'bark': null,
   'cinematic': null,
-  'achievement': () => 'ui_quest_done',
+  'achievement': null,                                  // 静默记录，不打断战斗
   'game:save': null,
   'notice': (e) => ({ info: 'ui_notice', good: 'ui_notice', bad: 'ui_notice_bad', epic: 'ui_notice_epic' })[e.tone],
 

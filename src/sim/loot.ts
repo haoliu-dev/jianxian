@@ -1,6 +1,6 @@
-import type { ItemInstance, ItemQuality, ItemSlot } from '../data/types';
+import type { ItemInstance, ItemQuality, ItemSlot, SlotId } from '../data/types';
 import type { DropKind } from '../core/events';
-import { DB } from '../data/registry';
+import { DB, need } from '../data/registry';
 import { TIER, goldDrop } from '../data/curves';
 import { clamp, dx, dz, hyp } from '../core/math';
 import type { Actor } from './actor';
@@ -62,11 +62,15 @@ export function tickDrops(sim: Sim, dt: number): void {
 /** 离开区域前把地上的一切收入囊中，什么都不会丢。 */
 export function collectDrops(sim: Sim): void { for (const d of sim.drops) if (d.kind !== 'orb') receive(sim, d); sim.drops = []; }
 const chains = new WeakMap<Sim, { kind: DropKind; n: number; at: number }>();
+/** 这件能填上的空部位；没有则 null。 */
+function emptyFor(sim: Sim, it: ItemInstance): SlotId | null { const b = need(DB.itemBases, it.base), E = sim.hero.equip; if (b.cls && b.cls !== sim.hero.cls) return null; return (b.slot === 'ring' ? (['ring1', 'ring2'] as const) : [b.slot as SlotId]).find((s) => !E[s]) ?? null; }
 function receive(sim: Sim, d: Drop): void {
-  const h = sim.hero, P = sim.player; let upgrade = false, ember = 0; const c = chains.get(sim), n = c && c.kind === d.kind && sim.time - c.at < PICKUP.chain ? c.n + 1 : 0; chains.set(sim, { kind: d.kind, n, at: sim.time });
-  if (d.item) { upgrade = isUpgrade(sim, d.item); const keep = upgrade || ORDER.indexOf(d.item.quality) >= ORDER.indexOf(keepQuality(sim)); if (!keep || !stow(sim, d.item)) ember = dissolve(sim, d.item); }
+  const h = sim.hero, P = sim.player; let upgrade = false, ember = 0, worn = false; const c = chains.get(sim), n = c && c.kind === d.kind && sim.time - c.at < PICKUP.chain ? c.n + 1 : 0; chains.set(sim, { kind: d.kind, n, at: sim.time });
+  const bare = d.item ? emptyFor(sim, d.item) : null;
+  if (d.item && bare) { if (stow(sim, d.item)) worn = sim.equipFromBag(h.bag.indexOf(d.item), bare); else ember = dissolve(sim, d.item); }
+  else if (d.item) { upgrade = isUpgrade(sim, d.item); const keep = upgrade || ORDER.indexOf(d.item.quality) >= ORDER.indexOf(keepQuality(sim)); if (!keep || !stow(sim, d.item)) ember = dissolve(sim, d.item); }
   else if (d.kind === 'gold') { h.gold += d.amount; sim.count('gold', d.amount); } else if (d.kind === 'ember') h.ember += d.amount; else if (d.kind === 'orb') { sim.heal(P, P.maxLife * 0.12, 'orb'); fire(sim, P, 'pickupOrb'); }
-  sim.bus.emit('drop:pickup', { id: d.id, kind: d.kind, quality: d.quality, amount: d.amount, name: d.name, x: P.x, z: P.z, chain: n, uid: d.item?.uid ?? 0, upgrade, ember }); if (d.kind === 'gem') { const [gem = '', tier = '0'] = d.key.split(':'); addGem(sim, gem, Number(tier)); }
+  sim.bus.emit('drop:pickup', { id: d.id, kind: d.kind, quality: d.quality, amount: d.amount, name: d.name, x: P.x, z: P.z, chain: n, uid: d.item?.uid ?? 0, upgrade, ember, worn }); if (d.kind === 'gem') { const [gem = '', tier = '0'] = d.key.split(':'); addGem(sim, gem, Number(tier)); }
 }
 
 // ───── 行囊：永远装得下 ─────

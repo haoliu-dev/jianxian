@@ -1,15 +1,15 @@
 import type { EventBus } from '../core/events';
 import { emptyIntent, type Intent } from '../sim/player';
 
-export type Action = 'primary' | 'core' | 'skill1' | 'skill2' | 'skill3' | 'skill4' | 'dodge' | 'stand' | 'potion' | 'interact' | 'wear' | 'bag' | 'char' | 'skills' | 'map' | 'quests' | 'portal' | 'minimap' | 'menu' | 'up' | 'down' | 'left' | 'right';
+export type Action = 'primary' | 'core' | 'skill1' | 'skill2' | 'skill3' | 'skill4' | 'dodge' | 'stand' | 'potion' | 'interact' | 'wear' | 'trial' | 'bag' | 'char' | 'skills' | 'map' | 'quests' | 'portal' | 'minimap' | 'menu' | 'up' | 'down' | 'left' | 'right';
 export type Keys = Record<Action, string[]>; export type PadMap = Partial<Record<Action, number>>;
 /** 键码 → KeyboardEvent.code；鼠标用 Mouse0/1/2。可在设置里改绑。 */
 export const DEFAULT_KEYS: Keys = {
-  primary: [], core: ['Mouse2'], skill1: ['Digit1'], skill2: ['Digit2'], skill3: ['Digit3'], skill4: ['Digit4'], dodge: ['Space'], stand: ['ShiftLeft', 'ShiftRight'], potion: ['KeyQ'], interact: ['KeyE'], wear: ['KeyF'],
+  primary: [], core: ['Mouse2'], skill1: ['Digit1'], skill2: ['Digit2'], skill3: ['Digit3'], skill4: ['Digit4'], dodge: ['Space'], stand: ['ShiftLeft', 'ShiftRight'], potion: ['KeyQ'], interact: ['KeyE'], wear: ['KeyF'], trial: ['KeyR'],
   bag: ['KeyI'], char: ['KeyC'], skills: ['KeyK'], map: ['KeyM'], quests: ['KeyJ'], portal: ['KeyT'], minimap: ['Tab'], menu: ['Escape'], up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
 };
 /** 标准手柄按钮：0A 1B 2X 3Y 4LB 5RB 6LT 7RT 8Back 9Start 10L3 11R3 12↑ 13↓ 14← 15→ */
-export const DEFAULT_PAD: PadMap = { primary: 2, core: 7, skill1: 1, skill2: 3, skill3: 5, skill4: 11, dodge: 0, potion: 4, stand: 6, menu: 9, map: 8, portal: 12, wear: 13, skills: 14, bag: 15 };
+export const DEFAULT_PAD: PadMap = { primary: 2, core: 7, skill1: 1, skill2: 3, skill3: 5, skill4: 11, dodge: 0, potion: 4, stand: 6, menu: 9, map: 8, portal: 12, trial: 10, wear: 13, skills: 14, bag: 15 };
 /** 界面动词：手柄/方向键统一翻译成这些，面板不关心设备。 */
 export type Verb = 'up' | 'down' | 'left' | 'right' | 'ok' | 'okUp' | 'back' | 'alt' | 'cmp' | 'tabL' | 'tabR' | 'subL' | 'subR' | 'sel' | 'start' | 'skip';
 const PAD_VERB: Verb[] = ['ok', 'back', 'alt', 'cmp', 'tabL', 'tabR', 'subL', 'subR', 'sel', 'start']; const KEY_VERB: Record<string, Verb> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', NumpadEnter: 'ok', Space: 'skip' };

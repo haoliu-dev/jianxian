@@ -1,5 +1,5 @@
 import type { EventBus, EventMap } from '../core/events';
-import type { Element, HitWeight, Surface } from '../data/types';
+import type { Element, Surface } from '../data/types';
 import type { Sim } from '../sim/sim';
 import type { Fx } from './fx/system';
 import type { CameraRig } from './camera';
@@ -9,13 +9,12 @@ import { FEEL, WEIGHT } from '../data/curves';
 
 const EL: Record<Element, number> = { physical: 0xdff0ff, fire: 0xff8a30, lightning: 0x9fbcff, cold: 0x9fe0ff, poison: 0xa8e050, holy: 0xffe08a };
 const NUM: Record<Element, number> = { physical: 0xf4efe4, fire: 0xff9a4a, lightning: 0xa8c4ff, cold: 0x9fe4ff, poison: 0xb0e060, holy: 0xffe49a };
-const SIZE: Record<HitWeight, number> = { light: 0.026, medium: 0.032, heavy: 0.04, massive: 0.05 };
 /** 事件 → 打击表现：火花、碎屑、血迹、死亡、飘字、震屏、灯光。纯订阅，不回写 sim。 */
 export function bindCombat(bus: EventBus, fx: Fx, cam: CameraRig, num: Numbers, sim: () => Sim, hurt: (k: number) => void): void {
   const top = (id: number, d = 1.7): number => (sim().byId.get(id)?.height ?? d); let budget = 0, frame = -1;
   bus.on('hit', (e) => {
     const s = sim(); if (s.tick !== frame) { frame = s.tick; budget = 7; } const g = fx.groundY(e.x, e.z), H = top(e.target), y = g + H * 0.58; if (e.targetKind === 'player') { if (!e.dot) { fx.emit({ tex: 'ink', n: 5, x: e.x, y, z: e.z, dir: e.dir, cone: 1.4, speed: [1, 4], size: [0.15, 0.35], life: [0.15, 0.35], color: 0x3a0604, add: 0, alpha: 0.9 }); } num.add(e.x, g + H + 0.3, e.z, Numbers.fmt(e.amount), 0xff4a34, 0.026, { dir: e.dir }); return; }
-    if (e.dot || e.weight === 'light' && !e.crit) num.tick(e.target, e.x, g + H + 0.25, e.z, e.amount, NUM[e.element]); else num.add(e.x, g + H + 0.2, e.z, Numbers.fmt(e.amount), e.crit ? 0xffc23a : NUM[e.element], SIZE[e.weight] * (e.crit ? 1.35 : 1), { crit: e.crit, dir: e.dir });
+    { const a = s.byId.get(e.target); num.hit(e.target, e.dot ? 'dot' : e.skill, a?.x ?? e.x, g + H + 0.25, a?.z ?? e.z, e.amount, e.crit ? 0xffc23a : NUM[e.element], e.crit); }
     if (e.dot) return; if (e.byPlayer) { if (e.combo === 0 && e.weight !== 'light') cam.shake(WEIGHT[e.weight].shake * FEEL[sim().hero.cls].shake * (e.crit ? 1.5 : 1), e.dir); } if (budget-- <= 0) return;
     const big = e.weight === 'heavy' || e.weight === 'massive', c = EL[e.element], k = (big ? 1.5 : e.weight === 'light' ? 0.5 : 1) * (e.crit ? 1.4 : 1); const bx = e.x - Math.sin(e.dir) * 0.25, bz = e.z - Math.cos(e.dir) * 0.25;
     if (budget > 3) fx.emit({ tex: 'flare', n: 1, x: bx, y, z: bz, size: [0.36 * k, 0.52 * k], life: [0.06, 0.1], color: c, bright: 1.7, fadeIn: 0 }); // 群体命中只亮前几个，避免叠成白块
@@ -28,7 +27,7 @@ export function bindCombat(bus: EventBus, fx: Fx, cam: CameraRig, num: Numbers, 
   bus.on('projectile:hit', (e) => { const v = fx.projectiles.get(e.visual); v?.hit?.(fx, e.x, fx.groundY(e.x, e.z) + 1, e.z, e.wall); }); bus.on('zone:spawn', (e) => { const z = sim().zones.find((q) => q.id === e.id); if (z) fx.zones.get(e.visual)?.spawn?.(fx, z); }); bus.on('zone:end', (e) => fx.zones.get(e.visual)?.end?.(fx, e.x, fx.groundY(e.x, e.z), e.z));
   bus.on('player:dodge', (e) => { const y = fx.groundY(e.x, e.z); fx.emit({ tex: 'smoke', n: 9, x: e.x, y: y + 0.15, z: e.z, spread: 0.3, dir: e.dir + Math.PI, cone: 1.5, speed: [1.5, 5], size: [0.3, 0.6], grow: 1.1, life: [0.3, 0.6], color: 0x3a3a3a, add: 0, alpha: 0.45, drag: 3.5 }); fx.emit({ tex: 'drop', n: 8, x: e.x, y: y + 0.1, z: e.z, dir: e.dir + Math.PI, cone: 2, speed: [2, 5], up: [1, 3], gravity: 12, size: [0.05, 0.1], life: [0.2, 0.4], color: 0x9fb8cc, alpha: 0.6 }); });
   bus.on('player:hurt', (e) => { hurt(Math.min(0.75, 0.22 + e.pct * 2.2)); cam.shake(Math.min(0.6, 0.18 + e.pct * 2), e.dir); }); bus.on('player:death', (e) => { cam.shake(0.8); fx.emit({ tex: 'ink', n: 26, x: e.x, y: fx.groundY(e.x, e.z) + 0.8, z: e.z, spread: 0.4, speed: [1, 6], size: [0.4, 1], life: [0.6, 1.4], color: 0x1a0404, add: 0, alpha: 0.9, drag: 3 }); }); bus.on('player:respawn', (e) => fx.play({ id: 'rite', x: e.x, z: e.z, y: 0, dir: 0, scale: 1.1, actor: 0, params: { color: 0x9fd0ff } }));
-  bus.on('player:level', () => { const p = sim().player; fx.play({ id: 'levelup', x: p.x, z: p.z, y: 0, dir: 0, scale: 1, actor: p.id }); cam.shake(0.25); cam.zoomPunch(1); }); bus.on('drop:land', (e) => { const y = fx.groundY(e.x, e.z), rare = e.quality === 'legendary' || e.quality === 'set'; fx.emit({ tex: 'smoke', n: 3, x: e.x, y: y + 0.08, z: e.z, speed: [0.5, 1.4], size: [0.15, 0.3], grow: 0.6, life: [0.2, 0.4], color: 0x4a453c, add: 0, alpha: 0.4 }); if (rare) { const c = e.quality === 'set' ? 0x4fd08a : 0xff8a2a; fx.shader('ring', { x: e.x, z: e.z, scale: 4, life: 0.7, color: c, bright: 1.8, params: [0.2, 0.6, 0, 0] }); fx.emit({ tex: 'ember', n: 34, x: e.x, y: y + 0.2, z: e.z, speed: [1, 4], up: [3, 8], gravity: 7, size: [0.03, 0.07], life: [0.6, 1.4], color: c, bright: 6, bounce: true }); fx.light(e.x, y + 1.4, e.z, c, 55, 9, 0.7); cam.shake(0.22); } });
+  bus.on('player:level', () => { const p = sim().player; fx.play({ id: 'levelup', x: p.x, z: p.z, y: 0, dir: 0, scale: 1, actor: p.id }); }); bus.on('drop:land', (e) => { const y = fx.groundY(e.x, e.z), rare = e.quality === 'legendary' || e.quality === 'set'; fx.emit({ tex: 'smoke', n: 3, x: e.x, y: y + 0.08, z: e.z, speed: [0.5, 1.4], size: [0.15, 0.3], grow: 0.6, life: [0.2, 0.4], color: 0x4a453c, add: 0, alpha: 0.4 }); if (rare) { const c = e.quality === 'set' ? 0x4fd08a : 0xff8a2a; fx.shader('ring', { x: e.x, z: e.z, scale: 4, life: 0.7, color: c, bright: 1.8, params: [0.2, 0.6, 0, 0] }); fx.emit({ tex: 'ember', n: 34, x: e.x, y: y + 0.2, z: e.z, speed: [1, 4], up: [3, 8], gravity: 7, size: [0.03, 0.07], life: [0.6, 1.4], color: c, bright: 6, bounce: true }); fx.light(e.x, y + 1.4, e.z, c, 55, 9, 0.7); cam.shake(0.22); } });
   bus.on('drop:fly', (e) => { if (e.quality !== 'legendary' && e.quality !== 'set') return; const c = QUALITY_COLOR[e.quality]; fx.shader('ring', { x: e.x, z: e.z, scale: 2.2, life: 0.3, color: c, bright: 1.6, params: [0.2, 0.6, 0, 0] }); });
   // 入身：每样东西都在胸口闪一下；越贵越亮，提升装备另起一道金环
   bus.on('drop:pickup', (e) => {

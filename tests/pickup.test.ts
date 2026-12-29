@@ -4,6 +4,7 @@ import { PICKUP } from '../src/data/loot_tables';
 import { rollItem } from '../src/sim/itemgen';
 import { equipBest, isUpgrade, upgradeScore } from '../src/sim/itemeval';
 import { emberOf, homeEase, keepQuality, spawnDrop, stow } from '../src/sim/loot';
+import { grantXp, setRune } from '../src/sim/hero';
 import { deserialize, serialize } from '../src/sim/save';
 import { Arena } from './helpers/arena';
 
@@ -23,7 +24,11 @@ describe('自动分解与换装', () => {
   it('低于保留品质且不是提升的化为余烬；提升必留并标记', () => {
     const { a, s, got } = setup(40); for (const k of ['weapon', 'boots'] as const) s.hero.equip[k] = rollItem(s, 40, { quality: 'legendary', slot: k }); s.addToBag(rollItem(s, 40, { quality: 'legendary', slot: 'boots' })); s.hero.bag.fill(null); expect(keepQuality(s)).toBe('legendary');
     const junk = rollItem(s, 3, { quality: 'rare', slot: 'boots' }), e = s.hero.ember; spawnDrop(s, { kind: 'item', item: junk, quality: 'rare', name: junk.name }, a.p.x, a.p.z); a.run(2); expect(got[0]).toMatchObject({ upgrade: false, ember: emberOf(junk), uid: junk.uid }); expect(s.hero.ember - e).toBe(emberOf(junk)); expect(s.hero.bag.some(Boolean)).toBe(false);
-    const up = rollItem(s, 40, { quality: 'magic', slot: 'head' }); expect(isUpgrade(s, up)).toBe(true); spawnDrop(s, { kind: 'item', item: up, quality: 'magic', name: up.name }, a.p.x, a.p.z); a.run(2); expect(got[1]).toMatchObject({ upgrade: true, ember: 0 }); expect(s.hero.bag).toContain(up);
+    s.hero.equip.head = rollItem(s, 2, { quality: 'magic', slot: 'head' }); const up = rollItem(s, 40, { quality: 'magic', slot: 'head' }); expect(isUpgrade(s, up)).toBe(true); spawnDrop(s, { kind: 'item', item: up, quality: 'magic', name: up.name }, a.p.x, a.p.z); a.run(2); expect(got[1]).toMatchObject({ upgrade: true, ember: 0 }); expect(s.hero.bag).toContain(up);
+  });
+  it('空部位捡到就穿上；已有装备的不擅自替换', () => {
+    const { a, s, got } = setup(20); delete s.hero.equip.head; const one = rollItem(s, 20, { quality: 'magic', slot: 'head' }); spawnDrop(s, { kind: 'item', item: one, quality: 'magic', name: one.name }, a.p.x, a.p.z); a.run(2); expect(s.hero.equip.head).toBe(one); expect(s.hero.bag).not.toContain(one); expect(got[0]).toMatchObject({ worn: true, ember: 0 });
+    const two = rollItem(s, 20, { quality: 'legendary', slot: 'head' }); spawnDrop(s, { kind: 'item', item: two, quality: 'legendary', name: two.name }, a.p.x, a.p.z); a.run(2); expect(s.hero.equip.head).toBe(one); expect(got[1]).toMatchObject({ worn: false });
   });
   it('阈值随修为提高，也可手动设定', () => { const lo = setup(5).s, hi = setup(40).s; expect([keepQuality(lo), keepQuality(hi)]).toEqual(['rare', 'legendary']); hi.hero.keep = 'rare'; expect(keepQuality(hi)).toBe('rare'); });
   it('背包永不满：先化最弱的未锁物；全部上锁则化新到的', () => { const { s } = setup(); const junk = rollItem(s, 1, { quality: 'magic', slot: 'weapon' }); s.hero.equip.weapon = rollItem(s, 30, { quality: 'legendary', slot: 'weapon' }); s.hero.bag = s.hero.bag.map(() => legend(s)); s.hero.bag[17] = junk; const n = legend(s); expect(stow(s, n)).toBe(true); expect(s.hero.bag[17]).toBe(n); for (const b of s.hero.bag) b!.locked = true; const e = s.hero.ember; expect(s.addToBag(legend(s))).toBe(false); expect(s.hero.ember).toBe(e); });
@@ -34,5 +39,13 @@ describe('旧存档', () => {
   it('带着已删除的材料、词缀、底材、道行也能读，不崩', () => {
     const { a, s } = setup(); s.hero.equip.head = rollItem(s, 30, { quality: 'rare', slot: 'head' }); s.hero.bag[0] = rollItem(s, 30, { quality: 'rare' }); const d = JSON.parse(JSON.stringify(serialize(s))) as ReturnType<typeof serialize>, h = d.hero as Record<string, any>; delete h.ember; delete h.temper; delete h.keep; h.materials = { dust: 9, essence: 9, ember: 9 }; h.equip.head.affixes.push({ id: 'pickup', value: 1, min: 1, max: 1 }); h.bag[1] = { ...h.bag[0], base: 'gone' }; h.bag[2] = { ...h.bag[0], reforge: { index: 0, options: [{ id: 'gold', value: 1, min: 1, max: 1 }] } }; h.paragon = { dx_luck: 3 }; h.paragonLevel = 5;
     deserialize(s, d); s.enterArea('qingming_road', 3); expect(s.hero.ember).toBe(0); expect(s.hero.equip.head!.affixes.some((x) => x.id === 'pickup')).toBe(false); expect(s.hero.bag[1]).toBeNull(); expect(s.hero.bag[2]!.reforge).toBeUndefined(); expect(s.hero.paragon).toEqual({}); a.run(0.5);
+  });
+});
+
+describe('首枚符纹自动附上', () => {
+  it('升到即附、招式栏同步；玩家亲手卸下的不再代劳', () => {
+    const { s } = setup(1); const h = s.hero; h.level = 1; h.xp = 0; h.runes = {}; const got: string[] = []; s.bus.on('player:level', (e) => got.push(...(e.autoRunes ?? []))); const to = (n: number): void => { while (h.level < n) grantXp(s, 5000); };
+    to(20); expect(got.length).toBeGreaterThan(2); expect(new Set(got).size).toBe(got.length); for (const x of h.slots) if (x) expect(x.rune).toBe(h.runes[x.skill] ?? null);
+    const id = Object.keys(h.runes)[0]!; setRune(s, id, null); to(30); expect(h.runes[id]).toBeNull();
   });
 });
