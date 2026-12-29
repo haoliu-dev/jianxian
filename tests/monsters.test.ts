@@ -8,6 +8,7 @@ import { emptyIntent } from '../src/sim/player';
 import { castMonster } from '../src/sim/ai';
 import { damage, type DmgInfo } from '../src/sim/combat';
 import type { Actor } from '../src/sim/actor';
+import { generateArea } from '../src/world';
 
 const make = () => { const bus = new EventBus(), sim = new Sim(bus, 5); sim.debug.noSpawn = true; sim.newHero('sword'); sim.enterArea('qingming_road', 5); sim.debug.god = true; return { bus, sim }; };
 const run = (sim: Sim, s: number): void => { for (let i = 0; i < s * 60; i++) sim.step(emptyIntent()); };
@@ -74,4 +75,10 @@ describe('幕一敌人', () => {
     run(sim, 6); expect(sim.cine).toBeNull(); a.life = a.maxLife * 0.66; run(sim, 5); expect(husks().map((h) => h.defId)).toEqual(['ge_husk_staff']); kill(sim, husks()[0]!); expect(a.status('exposed')).toBeTruthy(); a.life = a.maxLife * 0.33; run(sim, 14); expect(husks().map((h) => h.defId)).toEqual(['ge_husk_bell']); expect(a.flags.fly).toBe(1); let n = 0; bus.on('drop:spawn', () => n++);
     kill(sim, a); run(sim, 4); expect(ev).toEqual(['start', 'p1', 'p2', 'endtrue']); expect(n).toBeGreaterThan(5); expect(husks().length).toBe(0);
   });
+});
+it('灯婆守在蛊母巢：每张图恰好一处，带着自家的蛾', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const m = generateArea(DB.areas.get('gumu_nest')!, seed), p = m.packs.filter((k) => k.rank === 'miniboss'); expect(p.map((k) => k.monster)).toEqual(['mb_moth']); expect(DB.packs.get(p[0]!.pack)!.members.some((k) => k.monster === 'moth_spirit')).toBe(true);
+    const { sim } = make(); const out = sim.spawnPack({ ...p[0]!, x: sim.player.x + 8, z: sim.player.z }); expect(out[0]!.def!.id).toBe('mb_moth'); expect(out[0]!.tier).toBe('miniboss');
+  }
 });

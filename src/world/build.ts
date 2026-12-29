@@ -167,5 +167,8 @@ export function placePacks(map: AreaMap, paths: PathPoint[][], rng: Rng): void {
     const rank = !el ? 'normal' : ++ei > eliteN - gold ? 'gold' : 'blue';
     map.packs.push({ pack: pack.id, x: s.x, z: s.z, rank });
   });
+  // 本区小头目顶替最后一处金怪，带着自己同族的怪包
+  const mb = def.miniboss ? DB.monsters.get(def.miniboss) : undefined, spot = mb && [...map.packs].reverse().find((p) => p.rank === 'gold');
+  if (mb && spot) { spot.rank = 'miniboss'; spot.monster = mb.id; spot.pack = avail.find((p) => p.members.some((m) => m.monster === mb.base))?.id ?? spot.pack; }
 }
 export function basePaths(def: AreaDef, seed: number): { rng: Rng } { return { rng: new Rng(`${def.id}:${seed}`) }; }
