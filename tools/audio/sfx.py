@@ -42,8 +42,8 @@ S('land_common', 'loot', 4, -31, lambda r, i: M((thump(r, 130, 1, .12), 0, .9), 
 S('land_magic', 'loot', 4, -27, lambda r, i: M((thump(r, 120, 1, .12), 0, .7), (clang(r, 760, .25), .004, .35), (zhong([74, 76, 74, 79][i], .6, 1.4, i), .02, .6)))
 S('land_rare', 'loot', 3, -23, lambda r, i: rev(M((thump(r, 95, 1.5, .2), 0, .9), (clang(r, 640, .3), 0, .3), (zhong(69, .7, 2, i), .02, .7), (zhong([74, 76, 81][i], .7, 2.2, i), .13, .7), (qing(93, .5, 1.5, i), .13, .25)), 'yard', .3))
 def legendary(r, i, root=62, anc=False, green=False):
-    """仙器：先抽空(吸气) → 重锤落地 → 余烬动机上行(根-五-小七-八度) 编钟 + 人声绽放 + 高磬星雨"""
-    t0 = .34; seq = (0, 7, 10, 14, 19) if not green else (0, 5, 7, 12, 17); P = [(suck(r, t0, 180, 5200), 0, .55), (boom(1, 2.6, i), t0, 1.), (drum('da', 1, i), t0, .8), (shing(r, .9, 2900), t0, .5), (gong('da', .8, i, 3.2), t0, .35)]
+    """仙器：落地即响(0.15 秒吸气)，动机与绽放在停留的 0.9 秒内说完。吸气 → 重锤落地 → 余烬动机上行(根-五-小七-八度) 编钟 + 人声绽放 + 高磬星雨"""
+    t0 = .15; seq = (0, 7, 10, 14, 19) if not green else (0, 5, 7, 12, 17); P = [(suck(r, t0, 300, 5200), 0, .5), (boom(1, 2.6, i), t0, 1.), (dong(r, 46, .6), t0, .9), (drum('da', 1, i), t0, .6), (zheng(r, 2350, 1.3), t0, .4), (gong('da', .8, i, 3.2), t0, .35)]
     P += [(zhong(root + q, .85, 3, j), t0 + .02 + .115 * j, .62 - .03 * j) for j, q in enumerate(seq)] + [(qing(root + 24 + q, .6, 2, j), t0 + .55 + .07 * j, .16) for j, q in enumerate((0, 7, 12, 19, 24, 31))]
     P += [(choir([root, root + 7, root + 12, root + 16 * (not green) + 17 * green], 1.7, .9, .35, 1.4, 'o', 'a', 4, i).mean(0), t0 + .1, 2.6)]
     if anc: P += [(gong('tam', 1, i, 4.5), t0, .6), (horn([root - 24, root - 12], 1.4, 1, .1, 1.2, seed=i).mean(0), t0 + .05, 1.6), (boom(1, 3, i + 5), t0 + .62, .8), (zhong(root - 12, 1, 4, 9), t0 + .62, .6)]
@@ -52,18 +52,20 @@ S('land_legendary', 'loot', 3, -12.5, lambda r, i: legendary(r, i, [62, 60, 64][
 S('land_gold', 'loot', 4, -33, lambda r, i: M(*[(modes([J(r, 2700, .15) * q for q in (1, 1.5, 2.2)], [1, .6, .3], [.14, .1, .06], .2, r), r.uniform(0, .16), .7) for _ in range(4)]))
 S('land_gem', 'loot', 3, -28, lambda r, i: M((jade(r, 2300, .4), 0, .8), (jade(r, 2950, .4), .08, .5), (jade(r, 2300, .2), .15, .3)))
 S('land_material', 'loot', 3, -34, lambda r, i: M((grains(r, .15, 14, 600, 3000), 0, .7), (thump(r, 160, .5, .08), 0, .6)))
-S('pick_item', 'loot', 3, -30, lambda r, i: M((paper(r, .14, hi=3500), 0, .7), (clang(r, 820, .16), .04, .35), (whoosh(r, .16, 400, 1400), 0, .4)))
+S('pick_item', 'loot', 3, -28, lambda r, i: M((whoosh(r, .16, 500, 1800, 900), 0, .5), (thump(r, 120, 1, .1, .1), .04, .6), (jade(r, 1175, .3), .04, .5)))
 S('pick_legendary', 'loot', 1, -20, lambda r, i: rev(M((shing(r, .6, 3000), 0, .6), (thump(r, 70, 2, .4), 0, .9), (zhong(74, .8, 2), .04, .5), (zhong(81, .8, 2), .16, .5)), 'hall', .35))
-S('pick_gold', 'loot', 5, -33, lambda r, i: M(*[(modes([J(r, 3300 + 160 * i, .04) * q for q in (1, 1.47, 2.13)], [1, .6, .35], [.16, .11, .07], .24, r), .035 * j, .8 - .2 * j) for j in range(2)]))
+S('pick_gold', 'loot', 5, -30, lambda r, i: M((modes([1468 * q for q in (1, 2.01, 2.74, 4.1)], [1, .35, .3, .12], [.22, .12, .1, .05], .3, r), 0, 1), (crack(r, 3000, 9000, .006), 0, .25 + .05 * i)))  # 固定音高：chain 沿五声音阶变速上行
 S('pick_gem', 'loot', 2, -27, lambda r, i: M((jade(r, 1980, .5), 0, .8), (jade(r, 2960, .6), .07, .8)))
-S('pick_material', 'loot', 3, -35, lambda r, i: M((paper(r, .1), 0, .5), (jade(r, 1300, .08), .02, .5)))
+S('pick_material', 'loot', 3, -32, lambda r, i: M((flame(r, .2, 900, 30, .02), 0, .6), (tone(74, .3, .26), .01, .6)))
+S('pick_ember', 'loot', 3, -27, lambda r, i: M((flame(r, .34, 700, 45, .02), 0, .8), (thump(r, 92, 1.4, .16, .1), 0, .6), (tone(69, .55, .45), .01, .7), (tone(76, .5, .4), .05, .4)))  # 余烬入身：火星一缩，暖音一沉
+S('pick_upgrade', 'loot', 1, -19, lambda r, i: rev(M((whoosh(r, .2, 400, 3000), 0, .5), (zheng(r, 2350, .6), .1, .5), (dong(r, 62, .25, 1.8), .1, .6), (zhong(69, .8, 1.6), .1, .5), (zhong(76, .8, 1.8), .2, .55), (qing(93, .5, 1.2), .2, .25)), 'yard', .3))  # 比身上强
 S('pick_orb', 'loot', 3, -29, lambda r, i: M((bubbles(r, .16, 5, 300, 700), 0, .6), (tone(62 + 5 * i, .5, .4), .02, .5), (whoosh(r, .22, 300, 1200), 0, .4)))
 S('equip_metal', 'loot', 3, -26, lambda r, i: M((shing(r, .3, 2600), 0, .6), (clang(r, 480, .35), .1, .7), (thump(r, 90, 1, .15), .1, .6)))
 S('equip_cloth', 'loot', 3, -28, lambda r, i: M((paper(r, .3, hi=2600), 0, 1), (thump(r, 110, .8, .12), .12, .5)))
 S('equip_jade', 'loot', 3, -27, lambda r, i: M((jade(r, 1250, .5), 0, .7), (jade(r, 1870, .6), .05, .7), (paper(r, .1), 0, .3)))
 S('salvage', 'loot', 3, -25, lambda r, i: M((clang(r, 380, .3), 0, .8), (grains(r, .5, 50, 1200, 7000, .008), .04, .6), (flame(r, .5, 500, 40), .03, .5), (thump(r, 85, 2, .25), 0, .7)))
 hammer = lambda r, i, f=430: M((clang(r, f, .8, .6), 0, 1), (thump(r, 100, 1.5, .18), 0, .8), (grains(r, .25, 20, 3000, 9000, .003), 0, .3))
-S('craft_forge', 'loot', 2, -21, lambda r, i: rev(M((hammer(r, i), 0, .8), (hammer(r, i, 450), .28, .9), (hammer(r, i, 410), .56, 1), (flame(r, 1.1, 380, 40), 0, .35), (blade(r, 1900, 1.4), .56, .3)), 'yard', .25))
+S('craft_forge', 'loot', 2, -20, lambda r, i: rev(M((flame(r, .8, 420, 50, .1), 0, .4), (hammer(r, i), .02, .8), (hammer(r, i, 410), .25, 1), (dong(r, 58, .3), .25, .7), (blade(r, 1960, 1.3), .26, .35), (zhong(74, .8, 1.8), .27, .45), (zhong(81, .7, 1.8), .37, .35)), 'yard', .25))
 S('craft_reforge', 'loot', 2, -23, lambda r, i: rev(M((flame(r, .7, 600, 50), 0, .7), (hammer(r, i, 520), .3, .8), (jade(r, 1560, .7), .34, .4), (suck(r, .3), 0, .3)), 'yard', .25))
 S('craft_socket', 'loot', 2, -26, lambda r, i: M((stonegrind(r, .22, 900), 0, .5), (clang(r, 900, .2), .2, .6), (jade(r, 2200, .7), .21, .8)))
 S('craft_extract', 'loot', 1, -19, lambda r, i: rev(M((suck(r, .9, 150, 4500), 0, .7), (blade(r, 1500, 1.6), .5, .5), (boom(.8), .9, .8), (choir([62, 69, 74], .8, .8, .3, 1.).mean(0), .5, 2), (zhong(69, .8, 2.5), .92, .6), (zhong(76, .8, 2.5), 1.03, .5)), 'hall', .4))
@@ -106,12 +108,21 @@ surf = dict(
     wood=lambda r: M((modes([J(r, 330, .12) * q for q in (1, 2.1, 3.6, 5.2)], [1, .7, .5, .3], [.1, .07, .04, .03], .18, r), 0, 1), (crack(r, 900, 5000, .018), 0, .6), (grains(r, .1, 7, 1000, 4000, .004), .015, .4)),
     armor=lambda r: M((clang(r, 640, .32), 0, .85), (thump(r, 110, 1.3, .12), 0, .7), (crack(r, 1500, 8000, .01), 0, .5)),
     chitin=lambda r: M((crack(r, 1300, 6000, .02), 0, .9), (modes([J(r, 1250, .1) * q for q in (1, 1.6)], [1, .6], [.04, .03], .07, r), 0, .6), (splash(r, .12, 1200), .012, .5), (thump(r, 140, 1, .07), 0, .5)),
-    ice=lambda r: M((crack(r, 2000, 9000, .02), 0, .8), (icy(r, .25, 8), 0, .7), (thump(r, 125, 1, .09), 0, .5)))
+    ice=lambda r: M((crack(r, 2000, 9000, .02), 0, .8), (icy(r, .25, 8), 0, .7), (thump(r, 125, 1, .09), 0, .5)),
+    # 妖怪材质：毛皮闷弹带毛屑、陶空脆、孢子软噗、灯笼绷纸竹骨、蝉壳薄脆中空
+    fur=lambda r: M((thump(r, 125, 1.1, .12, .15), 0, 1), (lp(white(.07, r), 1000) * decay(.07, .055, .001), 0, 2.6), (paper(r, .09, hi=3800), .004, .45)),
+    pottery=lambda r: M((clay(r, 540, .13, 7), 0, 1), (thump(r, 120, 1.2, .1), 0, .55)),
+    spore=lambda r: M((modes([J(r, 235, .12) * q for q in (1, 1.6)], [1, .4], [.07, .04], .11, r, glide=lambda t: 1 + .7 * np.exp(-t / .018)), 0, 1), (band_noise(.2, [(0, 2600), (.2, 900)], 1.4, r, [(0, 0), (.012, 1), (.2, 0)]), .004, .55)),
+    lantern=lambda r: M((modes([J(r, 390, .1) * q for q in (1, 1.52, 2.3)], [1, .6, .3], [.09, .06, .04], .13, r), 0, .8), (paper(r, .1, hi=6500), 0, .8), (wood(1050, .7, int(r.integers(9))), .003, .5), (flame(r, .16, 900, 40, .01), .01, .4)),
+    husk=lambda r: M((crack(r, 1600, 7500, .012), 0, .8), (modes([J(r, 880, .1) * q for q in (1, 1.37, 2.2)], [1, .7, .4], [.07, .05, .03], .1, r), 0, .8), (grains(r, .13, 10, 2200, 7000, .004, tonal=.3), .006, .6), (thump(r, 135, 1, .08), 0, .45)))
 for k, f in surf.items(): S(f'hit_{k}', 'common', 4, -24, lambda r, i, f=f: f(r))
-S('hit_heavy', 'common', 4, -18, lambda r, i: M((thump(r, 58, 3, .34, .7, 2.6), 0, 1), (crack(r, 250, 2500, .035), 0, .7)))
-S('hit_massive', 'common', 3, -13, lambda r, i: rev(M((thump(r, 42, 4, .65, .8, 3), 0, 1), (crack(r, 200, 4000, .07), 0, .8), (grains(r, .45, 40, 300, 3000, .01), .03, .4)), 'yard', .2, .5))
-S('crit', 'common', 4, -19, lambda r, i: M((crack(r, 1800, 11000, .025), 0, .9), (blade(r, 3300, .4), 0, .6), (thump(r, 72, 3, .22), 0, .9)))
-elem = dict(fire=(lambda r: flame(r, .32, 700, 40, .02), -26), lightning=(lambda r: M((lp(zap(r, .2, 130, 160), 5500), 0, 1), (crack(r, 1200, 7000, .02), 0, .8), (thump(r, 110, 2, .1), 0, .5)), -25), cold=(lambda r: M((icy(r, .4, 11), 0, .8), (band_noise(.25, 5000, 1.2, r, [(0, 1), (.25, 0)]), 0, .4)), -27),
+S('hit_heavy', 'common', 5, -16.5, lambda r, i: M((dong(r, 56, .30, 2.8, 1., .9), 0, 1), (crack(r, 350, 3000, .02), 0, .4)))
+S('hit_massive', 'common', 4, -12.5, lambda r, i: rev(M((dong(r, 42, .62, 3.6, 1., 1., 2.8), 0, 1), (crack(r, 250, 5000, .05), 0, .55), (grains(r, .4, 34, 300, 2600, .01), .04, .3)), 'yard', .16, .4))
+# 三派招牌命中层：每次出手只响一次，叠在材质声上。剑“铮”、拳“咚”、雷“炸”
+S('hit_edge', 'sword', 6, -21, lambda r, i: M((zheng(r, [2637, 2960, 2349][i % 3], .42 + .04 * i), 0, 1), (dong(r, 98, .10, 1.2, .8, .3), 0, .24)))
+S('hit_fist', 'monk', 6, -18, lambda r, i: M((dong(r, 66, .20, 2.2, 1.2, 1.1), 0, 1), (lp(white(.05, r), 1400) * decay(.05, .04, .0004), 0, 1.4)))
+S('crit', 'common', 4, -18, lambda r, i: M((crack(r, 1800, 11000, .012), 0, .8), (zheng(r, 3400, .28), 0, .6), (dong(r, 66, .18, 2.4, .6, .4), 0, .8)))
+elem = dict(fire=(lambda r: flame(r, .32, 700, 40, .02), -26), lightning=(lambda r: M((lp(zha(r, .5, .2), 9000), 0, 1), (zap(r, .16, 130, 160), .01, .35)), -23), cold=(lambda r: M((icy(r, .4, 11), 0, .8), (band_noise(.25, 5000, 1.2, r, [(0, 1), (.25, 0)]), 0, .4)), -27),
     poison=(lambda r: M((bubbles(r, .24, 9, 200, 900), 0, .9), (band_noise(.3, [(0, 4500), (.3, 2500)], 1., r, [(0, 0), (.02, 1), (.3, 0)]), 0, .4)), -28), holy=(lambda r: M((zhong(int(r.choice([74, 76, 81])), .7, .9), 0, .8), (thump(r, 90, 1.5, .15), 0, .5)), -26))
 for k, (f, l) in elem.items(): S(f'elem_{k}', 'common', 4, l, lambda r, i, f=f: f(r))
 S('block', 'common', 3, -22, lambda r, i: M((clang(r, 380, .5), 0, 1), (crack(r, 1500, 9000, .015), 0, .6), (thump(r, 95, 1, .12), 0, .5)))
@@ -128,11 +139,11 @@ cut = lambda r, d=.24, hi=4200: M((whoosh(r, d, 900, hi, 1300, 1., .2, 1.6), 0, 
 S('sword_slash1', 'sword', 4, -23, lambda r, i: cut(r)); S('sword_slash2', 'sword', 4, -23, lambda r, i: cut(r, .22, 5200))
 S('sword_slash3', 'sword', 4, -18, lambda r, i: M((whoosh(r, .42, 400, 3200, 600, 1.7, .14), 0, 1), (shing(r, .45, 2700), .01, .45), (thump(r, 62, 2.5, .3), .03, .75)))
 S('sword_thrust', 'sword', 4, -21, lambda r, i: M((shing(r, .28, 4200), 0, .7), (whoosh(r, .3, 1200, 6500, 2500, .8, .2), .02, .8), (blade(r, 3000, .5), .03, .3)))
-S('sword_fly_hit', 'sword', 4, -21, lambda r, i: M((crack(r, 1200, 8000, .02), 0, .8), (blade(r, 2500, .55), 0, .55), (thump(r, 95, 2, .15), 0, .7)))
+S('sword_fly_hit', 'sword', 4, -21, lambda r, i: M((zheng(r, 2793, .5), 0, 1), (crack(r, 900, 6000, .016), 0, .5), (dong(r, 90, .13, 1.6, .8, .3), 0, .38)))
 S('sword_wave_cast', 'sword', 3, -27, lambda r, i: M((suck(r, .2, 300, 2500), 0, .7), (blade(r, 1800, .4), .05, .3)))
 S('sword_wave', 'sword', 4, -16, lambda r, i: rev(M((whoosh(r, .6, 250, 3600, 500, 1.9, .16, 1.2), 0, 1), (shing(r, .7, 2300), .02, .55), (thump(r, 52, 3.5, .5), .03, .9), (blade(r, 1400, .9), .04, .3)), 'yard', .2, .4))
 S('sword_rain_cast', 'sword', 2, -19, lambda r, i: rev(M(*[(shing(r, .35, 2600 + 260 * j), .07 * j, .45) for j in range(7)], (suck(r, .6, 300, 4000), 0, .5)), 'hall', .3, .6))
-S('sword_rain_hit', 'sword', 5, -22, lambda r, i: M((whoosh(r, .12, 2500, 6500, 3500, .8, .7), 0, .5), (crack(r, 700, 6000, .03), .09, .9), (blade(r, 2200 + 200 * i, .5), .09, .45), (thump(r, 85, 2.5, .18), .09, .8), (grains(r, .16, 10, 800, 4000, .005), .1, .4)))
+S('sword_rain_hit', 'sword', 5, -21, lambda r, i: M((whoosh(r, .1, 2500, 6500, 3500, .8, .7), 0, .4), (zheng(r, 2093 + 260 * i, .42), .08, .7), (dong(r, 72, .2, 2.4, .9, .8), .08, .9), (grains(r, .16, 10, 800, 4000, .005), .09, .35)))
 S('sword_dash', 'sword', 3, -18, lambda r, i: M((whoosh(r, .38, 300, 4800, 900, 1.8, .25, 1.4), 0, 1), (shing(r, .5, 3000), .05, .5), (thump(r, 70, 2, .25), 0, .6)))
 S('sword_wheel_start', 'sword', 2, -20, lambda r, i: M(*[(cut(r, .2, 3600 + 400 * j), .1 * j, .7) for j in range(4)], (blade(r, 1500, 1.2), 0, .4)))
 S('sword_wheel_tick', 'sword', 5, -29, lambda r, i: M((whoosh(r, .2, 1300, 4200, 1600, .8, .5), 0, 1), (blade(r, 2900, .2), .06, .2)))
@@ -148,8 +159,8 @@ S('sword_intent', 'sword', 2, -24, lambda r, i: M(*[(blade(r, 2000 * 1.26 ** j, 
 fu = lambda r: paper(r, .16, 34, 6500)
 S('fu_flick', 'talisman', 4, -28, lambda r, i: M((fu(r), 0, 1), (whoosh(r, .18, 700, 2500), .02, .5)))
 S('fire_shot', 'talisman', 4, -22, lambda r, i: M((fu(r), 0, .35), (flame(r, .42, 620, 35, .05), .02, 1), (thump(r, 95, 2, .15), .02, .5)))
-S('fire_hit', 'talisman', 4, -19, lambda r, i: M((flame(r, .5, 480, 60, .015), 0, 1), (thump(r, 68, 3, .28), 0, .9), (crack(r, 400, 4000, .03), 0, .5)))
-bolt = lambda r, k=1.: M((crack(r, 1200, 13000, .04), 0, 1), (zap(r, .3 * k, 95, 150), .005, .8), (thump(r, 78, 3, .22), 0, .7))
+S('fire_hit', 'talisman', 4, -19, lambda r, i: M((flame(r, .45, 480, 60, .012), 0, .9), (dong(r, 64, .24, 2.8, .8, .5), 0, .9), (crack(r, 400, 4000, .03), 0, .5)))
+bolt = lambda r, k=1.: M((zha(r, .9, .42 * k), 0, 1), (zap(r, .26 * k, 95, 150), .01, .35))
 S('bolt', 'talisman', 5, -20, lambda r, i: bolt(r))
 S('thunder_cast', 'talisman', 3, -25, lambda r, i: M((zap(r, .4, 70, 70) * np.linspace(.1, 1, n(.4), dtype=f32), 0, 1), (fu(r), 0, .5), (suck(r, .35, 400, 5000), 0, .4)))
 S('chain_thunder', 'talisman', 4, -15, lambda r, i: rev(M((bolt(r, 1.6), 0, 1), (bolt(r), .09, .6), (bolt(r), .19, .45), (thunder(r, 1.4, .6), .02, .6)), 'hall', .2, .5))
@@ -158,25 +169,25 @@ S('frost_cast', 'talisman', 3, -26, lambda r, i: M((grains(r, .35, 40, 3000, 900
 S('blink', 'talisman', 3, -21, lambda r, i: M((suck(r, .12, 500, 5000), 0, .6), (whoosh(r, .35, 1800, 500, 200, 1.6, .1, 1), .11, .9), (thump(r, 80, 3, .2), .11, .7), (paper(r, .3, 40), .1, .5)))
 S('blink_blast', 'talisman', 3, -17, lambda r, i: M((flame(r, .6, 420, 50, .02), 0, .9), (thump(r, 50, 3.5, .5), 0, 1), (paper(r, .4, 30), .03, .4), (crack(r, 400, 5000, .05), 0, .7)))
 S('seal_fall', 'talisman', 2, -21, lambda r, i: M((whoosh(r, .6, 2500, 900, 300, 1.4, .8, 1.2), 0, 1), (stonegrind(r, .5, 160), 0, .4)))
-S('seal_impact', 'talisman', 3, -11, lambda r, i: rev(M((thump(r, 38, 4, .95, .8, 3), 0, 1.1), (crack(r, 200, 5000, .09), 0, 1), (grains(r, .8, 80, 250, 2600, .014), .03, .6), (zhong(43, .9, 2.5), 0, .45)), 'hall', .3, .9))
+S('seal_impact', 'talisman', 3, -11, lambda r, i: rev(M((dong(r, 39, .9, 3.4, 1., 1., 2.8), 0, 1.1), (crack(r, 200, 5000, .06), 0, .7), (grains(r, .8, 80, 250, 2600, .014), .03, .6), (zhong(43, .9, 2.5), 0, .45)), 'hall', .3, .9))
 S('firerain_cast', 'talisman', 2, -18, lambda r, i: rev(M((flame(r, 1.1, 350, 40, .5), 0, 1), (suck(r, .5, 150, 2500), 0, .5), (paper(r, .5, 26), 0, .3)), 'hall', .25, .5))
 S('meteor_hit', 'talisman', 5, -18, lambda r, i: M((whoosh(r, .16, 2500, 1200, 500, 1.3, .8), 0, .5), (flame(r, .6, 380, 60, .02), .13, .9), (thump(r, 52, 3, .42), .13, 1), (crack(r, 300, 3500, .05), .13, .6)))
 S('doll_summon', 'talisman', 2, -22, lambda r, i: M(*[(paper(r, .28, 24), .1 * j, .7) for j in range(3)], (wood(880, .8), .32, .5), (zhong(81, .5, .9), .32, .3)))
 S('doll_attack', 'talisman', 4, -30, lambda r, i: M((paper(r, .12, 0, 8000), 0, .9), (whoosh(r, .14, 1200, 3500), 0, .5)))
 S('doll_poof', 'talisman', 3, -27, lambda r, i: M((paper(r, .4, 30), 0, .8), (flame(r, .4, 800, 20), 0, .5)))
 S('storm_cast', 'talisman', 1, -14, lambda r, i: rev(M((thunder(r, 2.8, .5), .3, 1), (zap(r, .9, 55, 60) * np.linspace(.1, 1, n(.9), dtype=f32), 0, .6), (choir([50, 57, 63], 1.1, .9, .3, .8, 'a').mean(0), .1, 2)), 'hall', .3, .8))
-S('storm_strike', 'talisman', 5, -14, lambda r, i: rev(M((bolt(r, 1.4), 0, 1), (thunder(r, 1.6, 1), 0, .8), (thump(r, 45, 4, .5), 0, .9)), 'hall', .2, .5))
+S('storm_strike', 'talisman', 5, -14, lambda r, i: rev(M((bolt(r, 1.4), 0, 1), (thunder(r, 1.6, 1), 0, .8), (dong(r, 44, .55, 3.4, .8, 0), 0, .9)), 'hall', .2, .5))
 
 # ============ 体修 ============
 shout = lambda r, d=.25, f=175: voice(r, d, [(0, f), (.2, f * 1.35), (1, f * .8)], 'ao', .92, .45, .35, .25, 2.2)
 S('fist1', 'monk', 4, -22, lambda r, i: M((whoosh(r, .2, 300, 1300, 400, 1.5, .35), 0, 1), (thump(r, 90, 2, .14), .05, .7)))
 S('fist2', 'monk', 4, -21, lambda r, i: M((whoosh(r, .2, 350, 1600, 450, 1.5, .35), 0, 1), (thump(r, 80, 2.2, .16), .05, .8)))
-S('fist3', 'monk', 4, -15, lambda r, i: M((thump(r, 46, 4, .55, .7, 3), .03, 1), (whoosh(r, .3, 250, 1500, 350, 1.8, .2), 0, .8), (crack(r, 250, 2800, .06), .03, .7), (shout(r, .22), .0, .3)))
-S('palm_quake', 'monk', 4, -16, lambda r, i: M((thump(r, 48, 3.5, .5, .6, 2.8), 0, 1), (grains(r, .5, 45, 250, 2200, .012), .02, .7), (crack(r, 200, 2000, .05), 0, .7)))
-S('fissure', 'monk', 3, -12.5, lambda r, i: rev(M((thump(r, 40, 4, .8, .7, 3), 0, 1), (crack(r, 200, 3500, .1), 0, .9), (stonegrind(r, .7, 190), .04, .8), (grains(r, .8, 90, 250, 2500, .013), .05, .7), (shout(r, .3), 0, .25)), 'yard', .25, .5))
+S('fist3', 'monk', 4, -15, lambda r, i: M((dong(r, 46, .5, 3.4, 1.1, .9, 2.8), .02, 1), (whoosh(r, .3, 250, 1500, 350, 1.8, .2), 0, .8), (crack(r, 250, 2800, .06), .03, .7), (shout(r, .22), .0, .3)))
+S('palm_quake', 'monk', 4, -16, lambda r, i: M((dong(r, 47, .5, 3., 1.1, .8, 2.6), 0, 1), (grains(r, .5, 45, 250, 2200, .012), .02, .7), (crack(r, 200, 2000, .05), 0, .7)))
+S('fissure', 'monk', 3, -12.5, lambda r, i: rev(M((dong(r, 41, .75, 3.4, 1., .9, 2.8), 0, 1), (crack(r, 200, 3500, .07), 0, .7), (stonegrind(r, .7, 190), .04, .8), (grains(r, .8, 90, 250, 2500, .013), .05, .7), (shout(r, .3), 0, .25)), 'yard', .25, .5))
 S('sweep', 'monk', 4, -17, lambda r, i: M((whoosh(r, .55, 180, 1500, 250, 2., .35), 0, 1.1), (thump(r, 58, 2, .3), .14, .7), (shout(r, .28), .02, .28)))
 S('rush', 'monk', 3, -18, lambda r, i: M((whoosh(r, .6, 180, 1700, 400, 2., .5), 0, 1), *[(thump(r, 75, 1.5, .12), .09 * j, .6) for j in range(5)], (shout(r, .3, 160), 0, .3)))
-S('rush_hit', 'monk', 3, -13, lambda r, i: M((thump(r, 42, 4, .6, .8, 3), 0, 1), (clang(r, 230, .7), 0, .5), (crack(r, 250, 4000, .06), 0, .8)))
+S('rush_hit', 'monk', 3, -13, lambda r, i: M((dong(r, 43, .58, 3.4, 1.1, 1., 2.8), 0, 1), (clang(r, 230, .7), 0, .5), (crack(r, 250, 4000, .06), 0, .8)))
 S('lion_roar', 'monk', 2, -12, lambda r, i: rev(M((voice(r, 1.4, [(0, 130), (.12, 215), (.5, 190), (1, 95)], 'oar', .74, .7, .6, .6, 3.5, chorus=3), 0, 1), (thump(r, 45, 2, .7), .04, .8), (whoosh(r, 1.1, 200, 1800, 300, 2.2, .2), 0, .4), (gong('da', .6, i, 2), .04, .25)), 'hall', .35, 1.))
 S('iron_shirt', 'monk', 2, -19, lambda r, i: rev(M((clang(r, 300, 1., .5), 0, .8), (zhong(50, .9, 2), .01, .7), (thump(r, 65, 2, .3), 0, .7)), 'yard', .25, .4))
 S('reflect', 'monk', 4, -26, lambda r, i: M((clang(r, 480, .3), 0, .9), (zhong(74, .5, .6), 0, .4)))
@@ -216,6 +227,11 @@ S('boss_end', 'world', 1, -11.5, lambda r, i: rev(M((boom(1, 4), 0, 1), (crack(r
 S('thunder_far', 'world', 4, -26, lambda r, i: lp(thunder(r, 4, .08), 700)); S('thunder_near', 'world', 3, -15, lambda r, i: thunder(r, 3.2, .8))
 S('trib_warn', 'world', 3, -23, lambda r, i: M((zap(r, .8, 60, 50) * np.linspace(.05, 1, n(.8), dtype=f32) ** 1.5, 0, 1), (suck(r, .8, 300, 6000), 0, .5)))
 S('trib_strike', 'world', 4, -11, lambda r, i: rev(M((bolt(r, 1.5), 0, 1), (thunder(r, 2.4, 1), 0, 1), (thump(r, 38, 5, .9, .9, 3.4), 0, 1), (grains(r, .5, 40, 300, 3500, .01), .04, .3)), 'hall', .25, .8))
+S('waypoint', 'world', 1, -18, lambda r, i: rev(M((suck(r, .25, 300, 3000), 0, .4), (dong(r, 56, .35, 1.8), .22, .6), *[(zhong(q, .75, 2.4, j), .22 + .1 * j, .5) for j, q in enumerate((62, 69, 74, 81))]), 'hall', .35))
+S('gate_open', 'world', 1, -16, lambda r, i: rev(M((clang(r, 260, .5), 0, .5), (stonegrind(r, 1.3, 150), .1, .9), (dong(r, 46, .6, 2), 1.3, 1), (zhong(62, .7, 2.5), 1.32, .4)), 'cave', .3))
+S('quest_touch', 'world', 2, -24, lambda r, i: M((paper(r, .16), 0, .5), (pluck([69, 74][i], 1.3, .7, 'zheng'), .03, .7), (jade(r, 1760, .4), .1, .4)))
+S('trap_fire', 'world', 2, -20, lambda r, i: M((crack(r, 900, 6000, .015), 0, .5), (flame(r, .9, 450, 60, .08), 0, 1), (dong(r, 75, .2, 1.8), 0, .5)))
+S('trap_spikes', 'world', 3, -20, lambda r, i: M((clang(r, 520, .22), .01, .7), *[(zheng(r, 2400 + 300 * j, .15), .012 * j, .35) for j in range(4)], (dong(r, 80, .16, 1.6), 0, .7)))
 
 # ============ 怪物通用招式 ============
 S('mob_swing', 'mob', 5, -27, lambda r, i: whoosh(r, .28, 350, 1500, 500, 1.4, .45)); S('mob_swing_heavy', 'mob', 4, -21, lambda r, i: M((whoosh(r, .5, 160, 900, 220, 1.9, .5), 0, 1), (thump(r, 65, 1.5, .25), .22, .5)))
@@ -253,46 +269,57 @@ def fam(id, pack, f0, vow, size, rough, breath, sub, drive=2., extra=None, dur=1
             return M((y, 0, gain), (extra(r, k), 0, 1.)) if extra else y
         S(f'{id}_{k}', pack, cnt, l + loud, go)
 D_ = lambda k: {'aggro': .6, 'attack': .3, 'hurt': .16, 'death': .8}[k]
-fam('walking_corpse', 'mob1', 88, 'orn', .86, .75, .55, .5, extra=lambda r, k: M((grains(r, D_(k), 10, 500, 2000, .008), .02, .2)))
+# 幕一：人声要像人(吆喝、惨叫)，兽声狡黠可笑，器物成精用本物的声音说话
+fam('bandit_blade', 'mob1', 150, 'ao', .96, .45, .3, .15, 2., dur=.8, extra=lambda r, k: M((clang(r, 760, .16), .03, .22 * (k in ('attack', 'death')))))
+fam('weasel_spirit', 'mob1', 640, 'ie', 1.3, .35, .35, 0, 1.8, dur=.62, trem=13, extra=lambda r, k: M((paper(r, .1, hi=4000), 0, .2)))
+fam('mushroom_spirit', 'mob1', 300, 'uo', 1.25, .1, .5, .1, 1.3, dur=.5, extra=lambda r, k: M((surf['spore'](r), 0, .6), (surf['spore'](r), .16, .5 * (k == 'death'))))
+fam('boar_brute', 'mob1', 92, 'or', .74, .85, .55, .6, 2.8, dur=.9, trem=17, loud=2)
 fam('paper_doll', 'mob1', 640, 'iu', 1.35, .25, .9, 0, 1.2, trem=11, gain=.55, extra=lambda r, k: M((paper(r, D_(k), 22), 0, .9), (flame(r, .6, 700, 30), .15, .5 * (k == 'death'))))
-fam('hungry_ghost', 'mob1', 330, 'iae', 1.12, .8, .6, .35, 2.6, dur=.8)
-fam('yin_spearman', 'mob1', 112, 'ou', .9, .35, .9, .3, cho=2, extra=lambda r, k: M((clang(r, 540, .3), .02, .4), (clang(r, 420, .35), .16, .4 * (k in ('death', 'aggro')))))
-fam('foxfire_monk', 'mob1', 105, 'mou'.replace('m', 'n'), .92, .15, .5, .2, 1.4, cho=3, extra=lambda r, k: M((flame(r, D_(k) + .1, 700, 12), 0, .5), (wood(560, .7), 0, .3 * (k == 'aggro'))))
-fam('bloat_corpse', 'mob1', 68, 'uor', .7, .8, .4, .7, 2.6, extra=lambda r, k: M((bubbles(r, D_(k), 14, 130, 500), 0, .6)))
-fam('soul_caller', 'mob1', 150, 'eoa', .97, .4, .5, .25, cho=2, extra=lambda r, k: M((zhong(86, .5, .6), 0, .28), (paper(r, .2, 25), .02, .3)))
-fam('tomb_beast', 'mob1', 58, 'oar', .6, .8, .5, .8, 3., dur=1.3, loud=4, extra=lambda r, k: M((stonegrind(r, D_(k), 200), 0, .8), (grains(r, .7, 40, 250, 2000, .014), .1, .8 * (k == 'death'))))
-fam('bamboo_fiend', 'mob2', 210, 'eia', 1.05, .7, .8, .3, gain=.5, extra=lambda r, k: M((creak(r, D_(k) + .1, 420), 0, .9), (wood(760, .8), .03, .4), (grains(r, .5, 22, 900, 4000, .006), .1, .6 * (k == 'death'))))
-fam('gu_swarm', 'mob2', 235, 'ei', 1.6, .3, .3, 0, 1.6, trem=31, cho=3, gain=.7, loud=-3, extra=lambda r, k: grains(r, D_(k), 34, 2500, 8000, .003) * .5)
-fam('blood_bat', 'mob2', 1500, 'ie', 1.5, .5, .5, .1, 1.8, dur=.6, trem=16, loud=-2, extra=lambda r, k: M((paper(r, D_(k), 18, 2500), 0, .6)))
-fam('drowned', 'mob2', 98, 'uoa', .88, .6, .6, .4, trem=9, extra=lambda r, k: M((bubbles(r, D_(k), 16, 180, 800), 0, .8), (splash(r, .4), .02, .4 * (k != 'hurt'))))
-fam('snake_archer', 'mob2', 420, 'ie', 1.15, .2, 2.4, 0, 1.3, extra=lambda r, k: band_noise(D_(k), 5200, .9, r, [(0, 0), (.04, 1), (D_(k), 0)]) * .5)
-fam('puppet_brute', 'mob2', 74, 'or', .72, .5, .3, .6, dur=1.2, gain=.6, loud=2, extra=lambda r, k: M((creak(r, D_(k) + .2, 150), 0, .9), (wood(210, .9), .03, .7), (wood(260, .9), .15, .5)))
-fam('venom_toad', 'mob2', 95, 'or', .8, .3, .2, .6, 2.6, trem=24, extra=lambda r, k: M((bubbles(r, D_(k), 8, 150, 500), .05, .5)))
-fam('gu_shaman', 'mob2', 205, 'aei', 1.05, .5, .4, .2, extra=lambda r, k: M((grains(r, D_(k), 12, 1800, 4000, .02, tonal=.9), 0, .4)))
-fam('snow_ape', 'mob3', 110, 'oae', .72, .7, .5, .6, 3., dur=1.2, loud=2)
-fam('ice_bone_swordsman', 'mob3', 170, 'eu', 1., .4, 1.3, .1, gain=.45, extra=lambda r, k: M((icy(r, D_(k), 12), 0, .6), (grains(r, D_(k), 14, 900, 3500, .007, tonal=.5), 0, .9)))
-fam('heaven_remnant', 'mob3', 122, 'oa', .9, .3, .5, .3, cho=3, extra=lambda r, k: M((clang(r, 420, .5), .02, .45), (zhong(57, .5, .9), 0, .3)))
-fam('thunder_crow', 'mob3', 560, 'ar', 1.2, .9, .6, .5, 3., dur=.7, extra=lambda r, k: M((zap(r, D_(k), 140, 40), 0, .5)))
-fam('fallen_immortal', 'mob3', 190, 'uoa', 1., .1, .7, .1, 1.3, cho=3, extra=lambda r, k: M((tone(81, .6, .5), 0, .2), (suck(r, .3, 500, 3000), 0, .3)))
-fam('heaven_colossus', 'mob3', 52, 'oar', .56, .5, .4, .8, 3., dur=1.5, cho=2, loud=5, extra=lambda r, k: M((clang(r, 170, .9, .5), .02, .7), (zhong(38, .8, 1.4), 0, .4)))
-fam('ember_spirit', 'mob3', 360, 'iue', 1.2, .5, 1.8, 0, 1.5, gain=.6, extra=lambda r, k: flame(r, D_(k) + .15, 800, 45, .05))
-fam('faceless', 'mob3', 165, 'uai', 1., .2, 1.6, .1, 1.3, cho=2, trem=7, extra=lambda r, k: suck(r, D_(k), 300, 2500) * f32(.5))
-fam('boss_corpse_immortal', 'boss', 82, 'oan', .78, .55, .6, .5, 2.4, dur=2., cho=3, loud=9, extra=lambda r, k: M((zhong(43, .9, 2 if k in ('aggro', 'death') else .6), 0, .5), (paper(r, D_(k) * 1.5, 20), 0, .3)))
-fam('boss_nine_infant', 'boss', 260, 'eai', .95, .8, .7, .7, 2.8, dur=1.9, cho=4, loud=9, extra=lambda r, k: M((voice(r, D_(k) * 1.8, [(0, 60), (1, 45)], 'or', .55, .8, .5, .8, 3), 0, .8), (bubbles(r, D_(k) * 1.5, 24, 120, 600), 0, .4)))
-fam('boss_wuxiang', 'boss', 65, 'oau', .7, .25, .7, .6, 2.2, dur=2.2, cho=4, loud=9.5, extra=lambda r, k: M((choir([38, 45, 51], D_(k) * 1.6, 1, .08, .8, 'a').mean(0), 0, 2), *([(gong('tam', .9, 3, 2.5), 0, .4)] if k in ('aggro', 'death') else [])))
+fam('lantern_spirit', 'mob1', 520, 'ou', 1.2, .1, 1.1, 0, 1.2, dur=.7, gain=.5, extra=lambda r, k: M((flame(r, D_(k) + .1, 900, 25, .05), 0, .7), (wood(900, .8), 0, .5), (paper(r, .15, 18), .05, .4)))
+fam('terracotta_guard', 'mob1', 100, 'ou', .82, .3, .5, .3, 1.8, cho=2, gain=.55, extra=lambda r, k: M((clay(r, 210, .3, 6), 0, .8), (clay(r, 330, .16, 9), .09, .6 * (k in ('death', 'aggro'))), (grains(r, .5, 34, 700, 3500, .012, tonal=.5), .1, .8 * (k == 'death'))))
+fam('stone_guardian', 'mob1', 58, 'oar', .6, .8, .5, .8, 3., dur=1.3, loud=4, extra=lambda r, k: M((stonegrind(r, D_(k), 200), 0, .8), (grains(r, .7, 40, 250, 2000, .014), .1, .8 * (k == 'death'))))
+fam('ge_husk', 'mob1', 118, 'nu', .95, .4, 1.3, .2, 1.8, cho=2, dur=1.1, gain=.6, loud=2, extra=lambda r, k: M((cicada(r, D_(k) + .1, 3900, 9), 0, .3), (surf['husk'](r), 0, .6), (grains(r, .6, 45, 1500, 6000, .006, tonal=.3), .05, .9 * (k == 'death'))))
+fam('heart_demon', 'mob1', 265, 'uae', 1.12, .1, 1.5, 0, 1.3, cho=2, dur=1.1, extra=lambda r, k: suck(r, D_(k), 500, 3200) * f32(.35))
+fam('boss_corpse_immortal', 'boss', 96, 'oan', .86, .4, .5, .4, 2.2, dur=2., cho=3, loud=9, extra=lambda r, k: M((zhong(43, .9, 2 if k in ('aggro', 'death') else .6), 0, .45), (cicada(r, D_(k) * 1.8, 4200, 7), 0, .16)))
+# 有个性的招式声：听见就知道该怎么应对
+men = lambda r, d, f, vow, cnt=4, sp=.12: M(*[(voice(r, d * r.uniform(.85, 1.1), [(0, J(r, f0 * f[0], .05)), (.25, f0 * f[1]), (1, f0 * f[2])], vow, r.uniform(.9, 1.03), .5, .35, .15, 2.2), r.uniform(0, sp), .8) for f0 in (128, 150, 172, 196, 140)[:cnt]])
+S('bandit_rally', 'mob1', 2, -18, lambda r, i: rev(M((men(r, .28, (1, 1.25, .95), 'ao'), 0, .9), (men(r, .5, (1.1, 1.45, 1.), 'oa', 5), .34, 1), (clang(r, 620, .3), .36, .3), (drum('tang', .8, i), .34, .5)), 'yard', .2, .4))
+S('bandit_rout', 'mob1', 3, -21, lambda r, i: M((voice(r, .75, [(0, 250), (.15, 390), (.6, 330), (1, 210)], 'ae', 1.04, .5, .4, 0, 2., trem=7), 0, 1), *[(thump(r, 110, .8, .06, .2), .1 + .11 * j, .3) for j in range(6)]))
+S('boar_snort', 'mob1', 2, -20, lambda r, i: M(*[(voice(r, .2, [(0, 80), (1, 120)], 'nr', .7, .9, 1.6, .5, 2.6), a, .9) for a in (0, .5)], *[(grains(r, .2, 30, 300, 2200, .01), a, .7) for a in (.22, .68)]))
+S('boar_charge', 'mob1', 2, -18, lambda r, i: M(*[(dong(r, 78, .11, 1.4, 1., .5), .085 * j + r.uniform(0, .012), .5 + .06 * j) for j in range(9)], (voice(r, .7, [(0, 150), (.4, 260), (1, 200)], 'ea', .8, .9, .5, .5, 3., trem=15), .02, .6), (whoosh(r, .8, 200, 1200, 500, 1.8, .8), 0, .5)))
+S('boar_dizzy', 'mob1', 2, -20, lambda r, i: M((voice(r, .8, [(0, 330), (.2, 420), (1, 130)], 'eo', .85, .5, .3, .2, 2., trem=6), .1, .8), (creak(r, .3, 260), 0, .5), *[(jade(r, f, .28), .25 + .13 * j, .3) for j, f in enumerate((1760, 1480, 1760, 1480, 1320))]))
+S('weasel_beg', 'mob1', 2, -22, lambda r, i: M(*[(voice(r, .13, [(0, f), (1, f * 1.35)], 'ie', 1.32, .1, .25, 0, 1.4), a, .9) for a, f in ((0, 560), (.17, 620), (.38, 740))], (wood(1180, .7, i), .56, .5), (paper(r, .12, hi=4200), .56, .4)))
+S('weasel_thanks', 'mob1', 1, -19, lambda r, i: M(*[(voice(r, .11, [(0, f), (1, f * 1.2)], 'ie', 1.32, .08, .2, 0, 1.3), .1 * j, .7) for j, f in enumerate((587, 659, 880, 988))], *[(pluck(q, .9, .8, 'zheng', '', j), .1 * j, .45) for j, q in enumerate((74, 76, 81, 83, 86))]))
+S('weasel_spurn', 'mob1', 2, -18, lambda r, i: M((voice(r, .75, [(0, 420), (.12, 1050), (.5, 860), (1, 480)], 'iae', 1.2, .9, .6, .2, 3., trem=18), 0, 1), (thump(r, 90, 2, .2), 0, .4)))
+def fart(r, i):
+    d = .55 + .12 * i; N = n(d); t = np.arange(N) / SR; f = np.interp(t / d, [0, .15, .7, 1], [95, 128, 82, 58]) * (1 + .18 * _w(r, N, 16)); g = np.maximum(0, np.sin(phase(f))) ** 6
+    y = bp((g * (1 + .5 * r.standard_normal(N))).astype(f32), 90, 1500) * np.interp(t / d, [0, .04, .7, 1], [0, 1, .7, 0]); return M((norm(y.astype(f32)), 0, 1), (band_noise(.7, [(0, 900), (.7, 400)], 1.8, r, [(0, 0), (.1, 1), (.7, 0)]), .12, .5))
+S('weasel_fart', 'mob1', 3, -19, fart)
+S('spore_lob', 'mob1', 3, -24, lambda r, i: M((modes([J(r, 180), J(r, 300)], [1, .4], [.1, .06], .16, r, glide=lambda t: 1 + 1.6 * t / .16), 0, 1), (whoosh(r, .3, 500, 1700, 900, 1.2, .5), .04, .5)))
+S('spore_pop', 'mob1', 4, -19, lambda r, i: M((surf['spore'](r), 0, .8), (dong(r, 88, .14, 1.6, .8, .3), 0, .7), (band_noise(.55, [(0, 3600), (.55, 1000)], 1.7, r, [(0, 0), (.02, 1), (.2, .45), (.55, 0)]), .01, .8), (bubbles(r, .3, 7, 300, 900), .04, .35)))
+S('mushroom_umbrella', 'mob1', 3, -21, lambda r, i: M((whoosh(r, .16, 1800, 700, 300, 1.4, .3), 0, .7), (modes([J(r, 145), J(r, 232)], [1, .6], [.16, .09], .2, r, glide=lambda t: 1 + .9 * np.exp(-t / .03)), .09, 1), (creak(r, .4, 330), .2, .35)))
+S('lantern_fuse', 'mob1', 2, -18, lambda r, i: M((crack(r, 1500, 6000, .02), 0, .4), (flame(r, 1., 650, 70, .8), 0, .8), (norm(modes([J(r, 420, .02), J(r, 633, .02)], [1, .5], [9, 9], 1., r, glide=lambda t: 1 + .9 * t ** 1.6)) * np.linspace(.15, 1, n(1.), dtype=f32), 0, .5), *[(wood(1000 + 60 * j, .8, j), .22 * j ** .8 * 1., .45) for j in range(6)]))
+S('lantern_fly', 'mob1', 3, -22, lambda r, i: M((whoosh(r, .5, 500, 2400, 1000, 1.4, .3), 0, .8), (flame(r, .55, 800, 50, .05), 0, .7), (paper(r, .4, 30), 0, .4)))
+S('lantern_burst', 'mob1', 4, -14.5, lambda r, i: M((dong(r, 50, .4, 3.2, .8, .8, 2.6), 0, 1), (flame(r, .7, 520, 80, .015), 0, .8), (crack(r, 500, 6000, .04), 0, .7), (surf['lantern'](r), .01, .5), (grains(r, .5, 26, 900, 3600, .012, tonal=.5), .05, .4)))
+S('guard_break', 'mob1', 3, -15, lambda r, i: M((dong(r, 60, .3, 2.4, 1., .8), 0, .9), (clay(r, 300, .35, 16), 0, 1), (clay(r, 480, .25, 14), .03, .8), (grains(r, .7, 60, 700, 4200, .014, tonal=.6), .03, .8)))
+S('statue_wake', 'mob1', 2, -16, lambda r, i: rev(M((stonegrind(r, .7, 170), 0, .8), (crack(r, 400, 5000, .05), .28, .8), (crack(r, 300, 3500, .06), .5, .9), (grains(r, .9, 70, 250, 2400, .014), .3, .7), (voice(r, .8, [(0, 60), (.4, 98), (1, 62)], 'oar', .58, .8, .4, .7, 3), .45, .9)), 'cave', .2, .5))
+S('maker_fold', 'mob1', 3, -21, lambda r, i: M(*[(paper(r, .09, 0, 8000), .085 * j, .7 + .08 * j) for j in range(5)], (crack(r, 1600, 8000, .012), .42, .5), (wood(980, .8, i), .43, .5)))
+S('paper_horse', 'mob1', 3, -17, lambda r, i: M(*[(M((wood(420 + 60 * (j % 3), .9, j), 0, .7), (thump(r, 85, 1.4, .1), 0, .8)), [0, .07, .16, .27, .34, .43][j], .8) for j in range(6)], (paper(r, .6, 26, 6000), 0, .8), (whoosh(r, .55, 300, 1700, 600, 1.8, .6), 0, .6), (voice(r, .5, [(0, 620), (.3, 900), (1, 420)], 'ie', 1.2, .5, .8, 0, 1.8, trem=17), 0, .4)))
+S('chief_whirl', 'mob1', 2, -16, lambda r, i: M(*[(whoosh(r, .36, 170, 1050, 260, 1.9, .5), .32 * j, .9) for j in range(9)], (men(r, .5, (1, 1.3, .9), 'oa', 1), 0, .6), (blade(r, 900, 1.6), .1, .12)))
+
 # Boss 招式
 S('boss_bell', 'boss', 2, -14, lambda r, i: rev(M((zhong([43, 42][i], 1, 4.5, i), 0, 1), (zhong([55, 54][i], .8, 3, i), 0, .4), (thump(r, 45, 2, .5), 0, .6)), 'temple', .4))
 S('boss_talisman_storm', 'boss', 2, -18, lambda r, i: M(*[(paper(r, .5, 26 + 3 * j), .12 * j, .7) for j in range(5)], (whoosh(r, 1.1, 300, 2500, 500, 2), 0, .7)))
-S('boss_tentacle', 'boss', 3, -14, lambda r, i: M((whoosh(r, .45, 150, 900, 250, 2, .7), 0, .7), (thump(r, 40, 4, .7, .7, 3), .3, 1), (splash(r, .6, 350), .3, .9)))
-S('boss_volley', 'boss', 3, -19, lambda r, i: M(*[(splash(r, .2, 800), .09 * j, .6) for j in range(5)], (voice(r, .5, [(0, 120), (1, 200)], 'ua', .7, .7, .6, .5, 2.6), 0, .8)))
-S('boss_screech', 'boss', 2, -12, lambda r, i: rev(voice(r, 1.5, [(0, 480), (.15, 980), (.6, 860), (1, 300)], 'iea', .95, .8, .8, .5, 3.2, chorus=5, trem=13), 'cave', .3, .7))
-S('boss_egg', 'boss', 4, -20, lambda r, i: M((splash(r, .4, 450), 0, 1), (crack(r, 700, 4000, .04), 0, .7), (bubbles(r, .3, 12, 200, 900), .03, .6)))
 S('boss_blade', 'boss', 3, -12, lambda r, i: rev(M((whoosh(r, .7, 140, 1600, 200, 2.2, .45), 0, 1), (shing(r, .9, 1500), .15, .5), (thump(r, 38, 4, .8, .7, 3), .32, 1)), 'hall', .3, .6))
-S('boss_ember_rain', 'boss', 2, -15, lambda r, i: rev(M((flame(r, 1.6, 300, 90, .3), 0, 1), (thunder(r, 1.8, .2), 0, .5), (choir([50, 51, 57], .9, .8, .2, .8, 'a').mean(0), .1, 1.6)), 'hall', .3, .6))
-S('boss_void', 'boss', 2, -14, lambda r, i: rev(M((suck(r, 1.4, 60, 2200), 0, 1), (voice(r, 1.4, [(0, 140), (1, 50)], 'aou', .7, .3, 1, .5, 2, chorus=3), 0, .6), (boom(1, 2.5), 1.35, 1)), 'void', .3, .8))
-S('boss_silence', 'boss', 1, -16, lambda r, i: rev(M((tone(88, 2.5, 2.2), 0, .35), (tone(89, 2.5, 2.2), 0, .3), (boom(.9), 0, .9), (suck(r, .8, 3000, 200), .1, .4)), 'void', .4))
 S('boss_shock', 'boss', 3, -11.5, lambda r, i: rev(M((thump(r, 36, 5, 1., .9, 3.4), 0, 1), (crack(r, 180, 5000, .1), 0, .9), (gong('da', .9, i, 2), 0, .35), (grains(r, .8, 70, 220, 2500, .014), .03, .5)), 'hall', .3, .8))
-S('boss_laugh', 'boss', 2, -16, lambda r, i: rev(M(*[(voice(r, .24, [(0, 120 - 6 * j), (1, 84 - 5 * j)], 'ao', .78, .5, .5, .4, 2.4, chorus=3), .25 * j, .9 - .08 * j) for j in range(6)]), 'temple', .4))
+# 葛玄同：蝉蜕母题。壳裂=脆、振翅=低频拍动、蝉鸣=4 kHz 脉冲列
+S('ge_shed', 'boss', 1, -13, lambda r, i: rev(M((creak(r, .7, 420), 0, .6), *[(crack(r, 1200, 7000, .02), a, .5) for a in (.1, .24, .34, .42, .47)], (surf['husk'](r), .5, .8), (dong(r, 48, .5, 2.6), .5, .9), (grains(r, .8, 90, 1500, 7000, .005, tonal=.3), .5, .6), (whoosh(r, .9, 2600, 1200, 300, 1.8, .1, 1), .5, .4), (cicada(r, 1.4, 4100, 5, [(0, 0), (.6, 1), (1, 0)]), .6, .35), (zhong(62, .7, 2.5), .52, .35)), 'temple', .3, 1.))
+S('ge_husk_break', 'boss', 1, -12, lambda r, i: rev(M((dong(r, 46, .6, 3.2), 0, .9), (surf['husk'](r), 0, 1), (surf['husk'](r), .04, .8), (clay(r, 700, .2, 12), .01, .7), (grains(r, 1., 130, 1400, 7000, .006, tonal=.35), .02, .8), (zhong(69, .9, 2.2), .05, .45), (zhong(76, .9, 2.4), .17, .45), (voice(r, .8, [(0, 170), (.2, 260), (1, 90)], 'aon', .88, .5, .5, .2, 2.2, chorus=2), .08, .55)), 'temple', .28, 1.))
+S('ge_wings', 'boss', 1, -14, lambda r, i: rev(M((wings(r, 1.8, 38, [(0, 0), (.1, 1), (.25, .3), (.5, .9), (.85, 1), (1, 0)]), 0, 1), (cicada(r, 1.8, 4300, 8, [(0, 0), (.7, 1), (1, 0)]), .1, .3), (dong(r, 50, .4), .08, .5)), 'temple', .25, .6))
+S('ge_dive', 'boss', 3, -13.5, lambda r, i: M((wings(r, .75, 62, [(0, 0), (.45, 1), (1, 0)], 1500), 0, .9), (whoosh(r, .7, 320, 3400, 420, 1.8, .5, 1.3), 0, 1), (dong(r, 62, .25, 2), .32, .5)))
+S('ge_screech', 'boss', 2, -14, lambda r, i: rev(M((cicada(r, 1.6, 3900, 11, [(0, 0), (.1, 1), (.75, .9), (1, 0)]), 0, .8), (cicada(r, 1.6, 2600, 7), 0, .5), (voice(r, 1.4, [(0, 300), (.2, 560), (.7, 480), (1, 200)], 'iea', .95, .6, .7, .3, 2.6, chorus=3, trem=13), 0, .8), (dong(r, 48, .5), .02, .6)), 'temple', .25, .7))
+S('ge_cocoon', 'boss', 3, -12.5, lambda r, i: rev(M((dong(r, 41, .75, 3.6, 1., 1., 2.8), 0, 1), (surf['husk'](r), 0, .9), (crack(r, 300, 4500, .06), 0, .6), (grains(r, .7, 60, 900, 5000, .008, tonal=.3), .02, .6)), 'temple', .2, .5))
+S('ge_hook', 'boss', 2, -17, lambda r, i: M((whoosh(r, .5, 400, 2600, 900, 1.4, .3), 0, .8), *[(clang(r, 900 + 60 * j, .12), .05 * j, .4) for j in range(8)]))
 
 # ============ 环境循环(立体声, 无缝) ============
 def amb(name, dur, fn): AMB[name] = (dur, fn)
@@ -315,10 +342,18 @@ amb('water', 18, lambda r, d: layers(d, bed(r, d, 380, 1.8, .4) * .5 + bed(r, d,
 amb('snow', 18, lambda r, d: layers(d, wind(r, d, 700, .7, .95) * .8 + wind(r, d, 260) * .8 + bed(r, d, 5200, 1.3, .8, .4) * .14))
 amb('dungeon', 20, lambda r, d: layers(d, bed(r, d, 70, 1.2, .5) * .9 + wind(r, d, 180, 1., .8) * .5, lambda L: sprinkle(r, L, 12, lambda r: rev(_drop(r, 700, 1800), 'cave', .7, 2.), .55), lambda L: sprinkle(r, L, 3, lambda r: rev(stonegrind(r, .8, 150), 'cave', .6, 2.), .2), lambda L: sprinkle(r, L, 3, lambda r: rev(voice(r, 1.6, [(0, 180), (1, 120)], 'uo', .9, .2, 2., 0, 1.1, chorus=2), 'void', .8, 2.5), .15)))
 amb('town', 20, lambda r, d: layers(d, wind(r, d, 300) * .45 + bed(r, d, 330, 2., .5, .6) * .25, lambda L: sprinkle(r, L, 5, lambda r: rev(hammer(r, 0, 620), 'hall', .6, 1.), .16), lambda L: sprinkle(r, L, 50, lambda r: grains(r, .2, 5, 1500, 6000, .003), .10), lambda L: sprinkle(r, L, 5, lambda r: zhong(int(r.choice([86, 88, 91])), .4, 2.), .10), lambda L: sprinkle(r, L, 4, lambda r: lp(creak(r, .7, 220), 1500), .15)))
+def _bird(r, kind):
+    """山道晨鸟：0 画眉(滑音短句) 1 双音应答 2 远处布谷"""
+    y = np.zeros(n(1.6), f32); base = r.uniform(2600, 4200)
+    ev = [(j * r.uniform(.11, .16), base * r.uniform(.8, 1.3), r.uniform(.8, 1.35), r.uniform(.05, .1)) for j in range(int(r.integers(3, 7)))] if kind == 0 else [(0, base, .92, .12), (.17, base * 1.19, .95, .16)] if kind == 1 else [(0, 700, .99, .2), (.33, 560, .98, .3)]
+    for a, f, g, d in ev: t = tt(d); x = np.sin(phase(f * np.interp(t / d, [0, .4, 1], [1, (1 + g) / 2 * 1.04, g]))) * np.sin(np.pi * t / d) ** 1.2; k = n(a); y[k:k + len(x)] += x.astype(f32)[:len(y) - k]
+    return y
+amb('morning', 24, lambda r, d: layers(d, wind(r, d, 480, 1.4, .6) * .42 + bed(r, d, 1900, 1.6, .35, .9) * .16 + bed(r, d, 5200, 1.2, .8, .4) * .05, lambda L: sprinkle(r, L, 90, lambda r: bubbles(r, .3, 3, 500, 1700), .09), lambda L: sprinkle(r, L, 13, lambda r: rev(_bird(r, 0), 'hall', .35, .8), .22), lambda L: sprinkle(r, L, 7, lambda r: rev(_bird(r, 1), 'hall', .4, .8), .2), lambda L: sprinkle(r, L, 3, lambda r: rev(lp(_bird(r, 2), 1500), 'hall', .6, 1.2), .3)))
+amb('dusk', 20, lambda r, d: layers(d, wind(r, d, 300) * .5 + bed(r, d, 170, 1.5) * .25, lambda L: sprinkle(r, L, 26, lambda r: cicada(r, r.uniform(.5, 1.1), r.uniform(4200, 5000), 14) * f32(.6), .06), lambda L: sprinkle(r, L, 80, lambda r: grains(r, .2, 5, 1200, 6000, .003), .12), lambda L: sprinkle(r, L, 5, lambda r: paper(r, .5, 12), .12), lambda L: sprinkle(r, L, 2, lambda r: rev(lp(creak(r, .8, 200), 1500), 'hall', .5, 1.), .16)))
 amb('void', 20, lambda r, d: layers(d, bed(r, d, 90, 1., .5) * .7 + wind(r, d, 500, .5, .9) * .4, lambda L: sprinkle(r, L, 7, lambda r: bowl(int(r.choice([50, 57, 60, 62])), .5, 5), .3), lambda L: sprinkle(r, L, 60, lambda r: grains(r, .15, 4, 2000, 7000, .003), .10)))
 
 # ============ 渲染 ============
-TUNED = re.compile('land_|pick_|equip_jade|step_|mob_summon|giant_on')
+TUNED = re.compile('hit_edge|weasel_thanks|land_|pick_|equip_jade|step_|mob_summon|giant_on')
 def vary(x, r, i):
     """同一音效的变体拉开差异：变速(音高+时长) + 随机倾斜 EQ；有音高的音效除外"""
     q = [1, .925, 1.075, .965, 1.035][i % 5]; x = np.interp(np.arange(int(len(x) / q)) * q, np.arange(len(x)), x).astype(f32); t = [0, .22, -.2, -.3, .28][i % 5] * r.uniform(.8, 1.2)

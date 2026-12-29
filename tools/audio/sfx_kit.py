@@ -88,3 +88,29 @@ def rev(x, kind='yard', wet=.25, keep=1.2):
 def suck(r, dur, lo=200, hi=3000): return norm(band_noise(dur, [(0, lo), (dur, hi)], 1.3, r, amp=(tt(dur) / dur) ** 3))
 def tone(m, dur, t60=None, seed=0): return modes([hz(m), hz(m) * 2.01, hz(m) * 3.02], [1, .3, .1], [t60 or dur, dur * .5, dur * .3], dur)
 def st(x, w=.0): return np.atleast_2d(x)
+# ---------- 打击三要素：瞬态(先听见) + 体(材质) + 低频尾(分量) ----------
+def dong(r, f=50, tail=.4, drop=2.6, body=1., slap=.7, drive=2.2):
+    """咚：掌拍瞬态 + 大鼓皮 130~400 Hz 体 + 快速下潜的低频尾。奇次谐波让小音箱也听得出分量"""
+    d = tail * 1.3; t = tt(d); fr = J(r, f, .04) * (1 + drop * np.exp(-t / .028)); y = np.tanh(drive * np.sin(phase(fr)) * np.exp(-5.2 * t / tail)) / np.tanh(drive)
+    b = modes([J(r, f * q, .03) for q in (2.6, 3.9, 5.4, 7.3)], [1, .7, .45, .3], [.13, .10, .07, .05], .2, r, glide=lambda t: 1 + .5 * np.exp(-t / .02))
+    k = norm(bp(white(.03, r), 700, 4200) * decay(.03, .018, .0003)); return fade(norm(mix((norm(y.astype(f32)), 0, 1), (norm(b), 0, .55 * body), (k, 0, .5 * slap))), .0003, .04)
+def zheng(r, f=2700, ring=.45, cutn=.8):
+    """铮：极短刃擦(6 kHz 上滑) + 一个主导的干净刃鸣(带拍频) + 短促低中频托底"""
+    f = J(r, f, .03); y = modes(f * np.array([1, 1.0045, 1.504, 2.76, 3.9]), [1, .55, .38, .4, .16], np.array([1, .95, .5, .38, .2]) * ring, ring * 1.15, r)
+    s = band_noise(.07, [(0, 4200), (.03, 8200), (.07, 6000)], .9, r, [(0, 0), (.004, 1), (.07, 0)]); return norm(mix((norm(s), 0, cutn), (norm(y), .003, .75), (thump(r, 170, 1.4, .06, .2), .001, .28)))
+def zha(r, near=1., tail=.45):
+    """炸：毫秒级全频撕裂 + 两三次紧跟的二次炸响 + 电弧碎屑 + 下潜低频"""
+    y = [(norm(np.sign(x := hp(white(.05, r), 900)) * np.abs(x) ** 1.5 * decay(.05, .045, .0002)), 0, 1.)]
+    y += [(crack(r, 900, 11000, .02), a, g) for a, g in ((J(r, .022, .3), .7), (J(r, .055, .3), .5), (J(r, .10, .3), .32))]
+    return norm(mix(*y, (zap(r, tail * .6, 95, 120), .01, .45), (norm(lp(white(tail, r), 420) * decay(tail, tail * .8, .002)), .004, .55 * near), (dong(r, 52, tail * .7, 3.2, .4, 0), 0, .8 * near)))
+def cicada(r, dur, f=4300, chirp=6., amp=None):
+    """蝉：鼓膜约 190 Hz 脉冲列激发腹腔共振(4~5 kHz 窄带)，整体按每秒几声起伏"""
+    N = n(dur); t = np.arange(N) / SR; p = np.maximum(0, np.sin(phase(np.full(N, J(r, 190))))) ** 3; g = .35 + .65 * np.abs(np.sin(np.pi * chirp * t + _w(r, N, 3))) ** .7
+    x = bp(r.standard_normal(N).astype(f32), f * .82, f * 1.2) * p + .5 * p * np.sin(phase(f * (1 + .012 * _w(r, N, 20)))); return norm((x * g * np.interp(t / dur, *zip(*(amp or [(0, 0), (.15, 1), (.8, .9), (1, 0)])))).astype(f32))
+def wings(r, dur, rate=46, amp=None, f=1100):
+    """膜翅振动：基频拍打 + 膜质噪声随拍开合"""
+    N = n(dur); t = np.arange(N) / SR; fr = rate * (1 + .12 * _w(r, N, 6)); a = np.abs(np.sin(phase(fr) / 2)) ** 2.5; y = bp(r.standard_normal(N).astype(f32), f * .4, f * 3.2) * a + .8 * lp(osc(fr * 2, .8), 900)
+    return norm((y * np.interp(t / dur, *zip(*(amp or [(0, 0), (.2, 1), (.7, .9), (1, 0)])))).astype(f32))
+def clay(r, f=520, dur=.12, cnt=5):
+    """陶：空腔低 Q 共振，闷而脆"""
+    return norm(mix((modes([J(r, f, .08) * q for q in (1, 1.72, 2.6, 3.9)], [1, .75, .5, .3], [dur, dur * .7, dur * .45, dur * .3], dur * 1.4, r), 0, 1), (crack(r, 700, 4500, .014), 0, .6), (grains(r, dur, cnt, 900, 4200, .007, tonal=.55), .01, .4)))

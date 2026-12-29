@@ -4,7 +4,7 @@
   E2 答 F G A | G F C D
   E3 扬 A C D | F E D C
   E4 落 Bb A G F | E F D
-各曲以移调/增值/变形引用：镇=大调化(愈合)，幕二=降五度(腐化)，司命=增值钟声，Boss3=完整合唱。
+各曲以移调/增值/变形引用：明=同一旋律改配宫调和声(Bb/F、C/G)，暗=羽调原和声。镇=大调化(愈合)，幕一野外=G 宫清晨，幕二=降五度(腐化)，司命=增值钟声，Boss3=完整合唱。
 用法: python music.py [曲名...]"""
 import sys, json
 from score import *
@@ -40,55 +40,67 @@ def title():
     T.pl('D3,D2:2 A3:1 C4:1v | Bb3:1 A3:1 G3:2s | r:1 D4:1h A4:2h | D5:4h', 24, g=.5, vel=.6); T.mel('r:8 A4:1.5p G4:.5p D4:4pv', 24, 'xiao', .2, -.2, .8)
     return {'title': T}
 
+def broken(T, ch, bar, pat, g=.3, kind='zheng', pan=.3, step=.5, vel=.55, send=.4, ring=2.4, tr=12):
+    """随和弦的分解音型。pat 为和弦音序号(0 根 1 五 2 八 3 三/色彩 4 高五)，-1 休止"""
+    for t, d, r, ms in chords(ch)[0]:
+        tones = [r + tr, ms[1] + tr, ms[2] + tr, ms[3] + tr, ms[1] + tr + 12]
+        for i in range(int(round(d / step))):
+            q = pat[i % len(pat)]
+            if q >= 0: T.k += 1; T.put(pluck(tones[q], ring, vel + .14 * (i % 4 == 0) + T.r.uniform(-.05, .05), kind, '', T.k % 24), bar * T.bpb + t + i * step, g, pan, send, kind, T.hum(7))
+def gliss(T, beat, lo, hi, g=.22, pan=.2, dur=.7, scale=(0, 2, 4, 7, 9), root=67):
+    """古筝刮奏：沿五声音阶扫弦，落在 beat 上"""
+    ns = [m for m in range(lo, hi + 1) if (m - root) % 12 in scale]; ns = ns if dur > 0 else ns[::-1]
+    for i, m in enumerate(ns): T.put(pluck(m, 1.6, .35 + .4 * i / len(ns), 'zheng', '', i), beat, g, pan, .5, 'zheng', -abs(dur) * (1 - (i / len(ns)) ** .8))
 def town():
-    T = Track('town', 66, 4, 30, 'yard', -21, 1.0, 2)
-    har = 'F2M:4 D2m:4 Bb1M:4 C2s4:2 C2M:2 F2M:4 D2m:4 G2m7:4 C2s4:4 '; harB = 'Bb1M7:4 F2M:4 G2m7:4 D2m:4 Bb1M:4 F2M:2 D2m:2 G2m:4 C2s4:4 '
-    # 琵琶/古筝分解：随和弦
-    def arp(ch, bar, pat, g=.3, kind='zheng', pan=.3):
-        for t, d, r, ms in chords(ch)[0]:
-            tones = [r + 12, ms[1] + 12, ms[2] + 12, ms[3] + 12, ms[1] + 24]
-            for i in range(int(d * 2)):
-                q = pat[i % len(pat)]
-                if q >= 0: T.put(pluck(tones[q], 2.6, .5 + .12 * (i % 4 == 0) + T.r.uniform(-.05, .05), kind, '', T.k), bar * 4 + t + i * .5, g, pan, .4, kind, T.hum(9))
-    arp(har, 2, [0, 1, 2, 3, -1, 2, 1, -1]); arp(har, 10, [0, 1, 2, 4, 3, 2, 1, 2], .26); arp(harB, 18, [0, -1, 1, 2, 3, -1, 2, 1], .28)
-    T.pl('F3,C4:2 r:1 G4:1h | C5:4h |', 0, g=.4)
-    A = 'F4:1.5 C5:.5 D5:2 | C5:.5 A4:.5 G4:1 A4:2 | F4:1 G4:.5 A4:.5 D5:1.5 C5:.5 | A4:.5 G4:.5 F4:1 G4:2, | F4:1.5 C5:.5 D5:2v | F5:.5 D5:.5 C5:1 A4:2 | Bb4:1 A4:.5 G4:.5 F4:1 D4:1 | G4:1.5 A4:.5 F4:2v, |'
-    T.pl(A, 2, g=.5, tr=-12, vel=.62, pan=-.15); T.mel(A, 10, 'xiao', .24, -.2, .55, vel=.7)
-    B = 'D5:1.5 C5:.5 A4:2 | C5:1 A4:.5 G4:.5 F4:2, | G4:1 Bb4:1 D5:1.5g C5:.5 | A4:3v r:1 | D5:1 F5:1 D5:1 C5:1 | A4:1 C5:1 F4:1 A4:1 | G4:1.5 F4:.5 D4:1 F4:1 | G4:3v r:1 |'
-    T.mel(B, 18, 'erhu', .20, .1, .5, vel=.62, tr=-0); T.pl(B, 18, g=.26, tr=-12, vel=.5, pan=-.3)
-    T.pad(har + har + harB, 2, strings, .30, .45, vel=.42, bright=.1, att=1.6, rel=1.8); T.pl('F2:4 D2:4 Bb2:4 C2:4 F2:4 D2:4 G2:4 C2:4 ' * 2 + 'Bb1:4 F2:4 G2:4 D2:4 Bb1:4 F2:2 D2:2 G2:4 C2:4', 2, 'bass', .34, 0, .15, vel=.55)
-    for b, m in ((2, 77), (6, 74), (10, 77), (14, 79), (18, 74), (22, 77), (26, 72)): T.put(qing(m, .4, seed=b), b * 4 + 2, .13, .45, .7, 'qing')
-    # 尾：余烬原形一闪而过，提醒这里只是避难所
-    T.pad('D2m:4 C2s4:4', 26, strings, .28, .5, vel=.4, bright=.08, att=1.2, rel=2); T.pl('D3:1.5 A3:.5 C4:2v | Bb3:.5 A3:.5 G3:1 G3:2 | F2M:4'.replace('F2M', 'F2,C3,A3') + ' r:4', 26, g=.5, vel=.6)
-    T.pad('F2M:8', 28, strings, .28, .5, vel=.4, bright=.08, att=1.5, rel=2.2); T.pat('x...........', mu, 2, 2, .08, .5, .5, 2)
+    T = Track('town', 76, 4, 30, 'yard', -21, 1.0, 2, air=4)  # 栖霞镇：傍晚金色暖阳。F 宫，筝铺水面、笛唱主题、弦乐托底、二胡道不舍
+    har = 'F2M:4 D2m7:4 Bb1M7:4 C2s4:2 C2M:2 F2M:4 D2m7:4 G2m7:4 C2s4:2 C2M:2 '; harB = 'Bb1M7:4 F2M:4 G2m7:4 D2m7:4 Bb1M:4 F2M:2 D2m:2 G2m7:4 C2s4:2 C2M:2 '
+    broken(T, 'F2M:4 Bb1M7:4 ' + har, 0, [0, 1, 2, 3, 4, 3, 2, 1], .32); broken(T, har, 10, [0, 1, 2, 4, 3, 2, 1, 2], .27); broken(T, harB, 18, [0, 1, 3, 2, 4, 2, 3, 1], .28)
+    gliss(T, 8, 60, 84, .15, root=65); gliss(T, 40, 60, 89, .18, root=65); gliss(T, 72, 60, 86, .16, root=65)
+    A = 'F4:1.5 C5:.5 D5:2 | C5:.5 A4:.5 G4:1 A4:2 | F4:1 G4:.5 A4:.5 D5:1.5 C5:.5 | A4:.5 G4:.5 F4:1 G4:2, | F4:1.5 C5:.5 D5:2v | F5:.5 D5:.5 C5:1 A4:2 | Bb4:1 A4:.5 G4:.5 F4:1 D4:1 | G4:1.5 A4:.5 F4:2v, |'.replace(',', '')
+    T.pl(A, 2, 'zheng', g=.50, vel=.7, pan=-.15); T.mel(A.replace('D5:2 |', 'D5:2g |'), 10, 'dizi', .20, -.2, .55, vel=.72, tr=12); T.pl(A, 10, 'pipa', g=.16, vel=.5, pan=.4)
+    B = 'D5:1.5 C5:.5 A4:2 | C5:1 A4:.5 G4:.5 F4:2 | G4:1 Bb4:1 D5:1.5g C5:.5 | A4:3v r:1 | D5:1 F5:1 D5:1 C5:1 | A4:1 C5:1 F4:1 A4:1 | G4:1.5 F4:.5 D4:1 F4:1 | G4:3v r:1 |'
+    T.mel(B, 18, 'erhu', .24, .1, .5, vel=.68); T.mel('r:8 r:8 r:3 A5:.5 C6:.5 | D6:2 C6:1 A5:1 | C6:1.5 A5:.5 F5:1 A5:1 | Bb5:1.5 A5:.5 G5:1 F5:1 | G5:3v r:1 |'.replace('r:8 r:8 r:3', 'r:8 r:7'), 18, 'dizi', .15, -.3, .6, vel=.62)
+    T.pad('F2M:4 Bb1M7:4 ' + har + har + harB, 0, strings, .34, .45, tr=12, vel=.46, bright=.32, att=1.1, rel=1.6); T.pad(har + harB, 10, strings, .20, .5, tr=24, vel=.4, bright=.4, att=1.3, rel=1.7, pick=(1, 3))
+    T.pl(('F2:2 C3:2 D2:2 A2:2 Bb1:2 F2:2 C2:2 G2:2 F2:2 C3:2 D2:2 A2:2 G2:2 D3:2 C2:2 G2:2 ' * 2) + 'Bb1:2 F2:2 F2:2 C3:2 G2:2 D3:2 D2:2 A2:2 Bb1:2 F2:2 F2:2 D2:2 G2:2 D3:2 C2:2 G2:2', 2, 'bass', .36, 0, .15, vel=.6)
+    T.pat('..x...x.', sh, 6, .5, .10, .4, .3, 20); T.pat('x.......', mu2, 6, .5, .05, -.4, .5, 20)
+    for b, m in ((2, 77), (6, 81), (10, 84), (14, 79), (18, 77), (22, 81), (26, 84)): T.put(qing(m, .4, seed=b), b * 4 + 2, .10, .45, .7, 'qing')
+    # 尾：余烬原形落在明亮的和声上 —— 火没有灭
+    E = 'D4:1.5 A4:.5 C5:2v | Bb4:.5 A4:.5 G4:1 A4:2 |'
+    T.pad('Bb1M7:4 F2M:4 G2m7:2 C2s4:2 F2M:4', 26, strings, .34, .5, tr=12, vel=.46, bright=.3, att=1., rel=2); broken(T, 'Bb1M7:4 F2M:4 G2m7:2 C2s4:2 F2M:4', 26, [0, 1, 2, 3, 4, 3, 2, 1], .26)
+    T.mel(E, 26, 'xiao', .28, .1, .6, vel=.7); T.pl('G4:1 A4:1 C5:1 D5:1 | F5,C5,A4:4 |', 28, 'zheng', g=.42, vel=.6, pan=-.1); T.pl('Bb1:4 F2:4 G2:2 C2:2 F2:4', 26, 'bass', .36, 0, .15, vel=.55)
     return {'town': T}
 
 def act1():
-    X = Track('act1_explore', 72, 4, 32, 'valley', -21, 1.1, 3); C = Track('act1_combat', 72, 4, 32, 'hall', -18, .7, 4)  # E 羽，夜雨山道
-    up = 2; hA = 'E2m:4 A1m9:2 E2m:2 G2M:4 D2s2:2 E2m:2 '; hB = 'C2M7:4 G2M:4 A1m7:4 E2m:4 C2M:4 D2M:4 A1m:4 B1s4:4 '; hC = 'E2m:4 C2M7:4 A1m9:4 B1s4:4 '
-    form = hC + hA + hA + hC + hB + hA + hC  # 4+4+4+4+8+4+4 = 32
-    ost = 'E2:1 B2:.5 E3:.5 G3:1s B2:1 | E2:1.5 B2:.5 F#3:1 E3:1p | '; ostA = 'A1:1 E2:.5 A2:.5 C3:1 E2:1 | B1:1 F#2:.5 B2:.5 E3:1s D3:1p | '
-    X.pl(ost + 'C2:1 G2:.5 C3:.5 E3:1 B2:1 | B1:1.5 F#2:.5 B2:1 E3:1p | ', 0, g=.46, vel=.62, pan=.1)
-    X.pl(('E2:1 B2:.5 E3:.5 G3:1 B2:1 | A1:1 E2:.5 A2:.5 E2:1 B2:1 | G2:1 D3:.5 G3:.5 B3:1 G3:1 | D2:1 A2:1 E2:1 B2:1 | ') * 2, 4, g=.40, vel=.56, pan=.15)
-    X.pl('E3:1.5 B3:.5s D4:2v | C4:.5 B3:.5 A3:1 B3:1.5v A3:.5p | r:1 E4:1h B4:1h E5:1h | F#3:.5 G3:.5 F#3:1f E3:2v |', 12, g=.6, vel=.8, pan=-.1); X.pl('E2:4 C2:4 A1:4 B1:4', 12, g=.4, vel=.6)
-    X.pl('C2:1 G2:.5 E3:.5 B3:1 G3:1 | G2:1 D3:.5 G3:.5 B3:1 D3:1 | A1:1 E2:.5 C3:.5 G3:1 E3:1 | E2:1 B2:.5 G3:.5 B3:2 | C2:1 G2:.5 E3:.5 G3:1 E3:1 | D2:1 A2:.5 F#3:.5 A3:1 F#3:1 | A1:1 E2:.5 C3:.5 E3:2 | B1:1 F#2:.5 B2:.5 E3:1 F#3:1 |', 16, g=.38, vel=.56, pan=.12)
-    X.mel(E1 + E2, 4, 'xun', .40, -.2, .7, tr=up); X.mel(E1 + 'F4:1.5 G4:.5 A4:2v | C5:.5 A4:.5 G4:1 D4:2v |', 8, 'xun', .38, -.2, .7, tr=up)
-    X.mel('B4:1.5 C5:.5 E5:2v | D5:1 B4:.5 A4:.5 G4:2 | A4:1.5 B4:.5 C5:1 E5:1g | B4:3v r:1 | G5:1.5 E5:.5 D5:1 C5:1 | D5:1 F#5:1 E5:1 D5:1 | C5:1.5 B4:.5 A4:1 G4:1 | F#4:1.5 E4:.5 F#4:2v |', 16, 'erhu', .24, .15, .7)
-    X.mel(E1 + E2, 24, 'xiao', .24, .2, .75, tr=up); X.pl('r:2 E4:.5hp B4:.5hp D5:1hp | r:4 | r:2 G4:.5hp A4:.5hp B4:1hp | r:4 ', 24, g=.3, pan=-.4, send=.7); X.pl('E2:4 A1:4 G2:4 D2:2 E2:2 E2:4 C2:4 A1:4 B1:4', 24, g=.42, vel=.6)
-    X.mel('r:2 B4:1.5p A4:.5p | G4:1p F#4:1p E4:2pv | r:8', 28, 'xun', .28, -.2, .8)
-    X.pad('E2:16 E2:16 E2:16 E2:16 C2:16 E2:16 E2:16 E2:16', 0, drone, .24, .3, vel=.45, bright=.08); X.pad(hA + hA + hC + hB + hA + hC, 4, strings, .26, .5, vel=.42, bright=.1, att=1.8, rel=2)
-    for b in (0, 6, 12, 15, 20, 28, 30): X.put(qing([76, 83, 78][b % 3], .35, seed=b), b * 4 + 3, .12, .5, .8, 'qing')
-    X.put(gong('tam', .3, 4), 48, .14, 0, .5, 'gong')
-    # —— 战斗层：低弦十六分 + 大鼓 + 号角动机
-    a16 = [1, .55, .7, .55, .9, .55, .75, .6]
-    C.ost(form, [0, None, 0, 0, 7, 0, 3, 0], 0, .25, .55, -.1, .15, a16, 12); C.ost(hB, [12, 7, 15, 7, 12, 7, 14, 7], 16, .25, .26, .35, .3, a16, 12, .2, 'mid')
-    C.pat('X..x..o.X..x.ooo', da, 0, .25, .55, 0, .25, 12); C.pat('X..x..o.X.o.X.oo|X..o..X.X..oXoXX', da, 12, .25, .6, 0, .25, 2); C.pat('X..x..o.X..x..o.|X..x..o.X.o.oooo', da, 16, .25, .58, 0, .25, 4); C.pat('X..x..o.X..x.ooo', da, 24, .25, .58, 0, .25, 7); C.pat('X.X.X.o.ooooXXXX', da, 31, .25, .5, 0, .25)
-    C.pat('....o..x....o.xx', tang, 4, .25, .34, .3, .25, 24); C.pat('x.x.x.x.x.x.x.xx', rm, 8, .25, .09, -.4, .2, 24); C.pat('..x...x...x.x.x.', mu, 0, .25, .10, .5, .2, 32)
-    for b in (4, 12, 16, 20, 24, 28): C.put(gong('xiao', .6, b), b * 4, .16, .3, .35, 'gong'); C.put(cymbal(.5, 2.4, b), b * 4, .11, -.3, .3, 'cym')
-    C.pad('E2:1.5 B2:.5 D3:2 C3:1 B2:3 E2:1.5 B2:.5 D3:2 E3:1 D3:1 B2:2', 4, horn, .55, .35, pick=(0, 2), vel=.75); C.pad('E2:1.5 B2:.5 D3:2 C3:1 B2:3 G2:1.5 A2:.5 B2:2 A2:1 F#2:1 E2:2', 24, horn, .6, .35, pick=(0, 2), vel=.9)
-    C.pad(hB, 16, choir, .85, .45, tr=12, vel=.75, vow='o', to='a', att=.35, rel=.8); C.pad(hB, 16, strings, .42, .3, tr=12, vel=.7, bright=.55, att=.2, rel=.5, trem=9); C.pad(hC + hA, 0, strings, .26, .3, tr=12, vel=.6, bright=.4, att=.3, rel=.5, trem=9)
-    C.pad(hC, 12, choir, .7, .5, vel=.7, vow='m', to='o', att=.5, rel=1); C.put(boom(.9, seed=1), 64, .4, 0, .3, 'boom'); C.put(boom(.8, seed=2), 96, .36, 0, .3, 'boom')
-    C.pl('E5:.5t B4:.5 D5:1t B4:.5 A4:.5 B4:1t ' * 2 + 'G4:.5 A4:.5 B4:1t D5:.5 B4:.5 A4:1t G4:.5 A4:.5 F#4:1 E4:2t ', 8, 'pipa', .26, .35, .3, tr=-0)
+    bpm = 92; X = Track('act1_explore', bpm, 4, 36, 'valley', -21, 1.0, 3, air=4); C = Track('act1_combat', bpm, 4, 36, 'hall', -18, .6, 4, air=3.2)  # G 宫，雨后清晨的青冥山道
+    up = 2; hI = 'G2s2:8 C2M7:8 '; hA = 'C2M7:4 G2M:4 E2m7:4 D2M:2 C2M:2 C2M7:4 G2M:4 A1m7:4 D2s4:2 G1M:2 '
+    hB = 'C2M:4 D2M:4 B1m7:4 E2m7:4 C2M:4 D2M:4 G2M:4 D2s4:2 D2M:2 '; hC = 'A1m7:4 B1m7:2 E2m7:2 C2M7:4 D2s4:2 D2M:2 A1m7:4 D2M:2 G2M:2 C2M7:4 D2s4:4 '
+    form = hI + hA + hB + hC + hA  # 4+8+8+8+8
+    th = E1 + E2 + E1 + E3; roll = [0, 1, 2, 3, 4, 3, 2, 3]
+    # —— 探索：筝如溪水，弦乐如晨光铺开，笛声在远处
+    broken(X, hI, 0, [0, 1, 2, 4, 3, 4, 2, 1], .30, step=.5); broken(X, hA, 4, roll, .27, step=.5); broken(X, hB, 12, [0, 1, 2, 3, 4, 3, 2, 1] * 2, .22, step=.25, vel=.46, ring=1.6); broken(X, hC, 20, [0, -1, 2, 3, -1, 4, 3, -1], .28, step=.5); broken(X, hA, 28, roll, .24, step=.5)
+    gliss(X, 16, 62, 91, .17); gliss(X, 48, 62, 93, .20); gliss(X, 112, 62, 91, .18)
+    X.mel('r:4 B5:1 D6:.5 E6:2.5v | r:2 D6:.5 B5:.5 A5:1 | G5:3v r:1 |', 0, 'dizi', .16, -.35, .8, vel=.6)
+    X.mel(th, 4, 'dizi', .23, -.15, .6, tr=up + 12, vel=.78); X.pl(th, 4, 'zheng', g=.30, vel=.62, pan=.15, tr=up)
+    X.mel('G5:2 E5:1 D5:1 | F#5:1.5 E5:.5 D5:2v | D5:1 B4:1 A4:1 B4:1 | B4:3v r:1 | E5:1.5 G5:.5 E5:1 C5:1 | D5:1.5 E5:.5 F#5:1 A5:1 | G5:3g D5:1 | A4:3v r:1 |', 12, 'erhu', .25, .12, .6, vel=.78)
+    X.mel('r:12 r:2 G5:.5 A5:.5 B5:1 | r:4 | r:3 A5:.5 D6:.5 | B5:2v D6:1 B5:1 | A5:3v r:1 |', 12, 'dizi', .14, -.35, .7, vel=.62)
+    X.mel(E4 + E1, 20, 'xiao', .30, .1, .7, tr=up); X.mel('E5:1.5 D5:.5 C5:1 B4:1 | A4:1 F#4:1 G4:2v | B4:1.5 A4:.5 G4:1 E4:1 | A4:3v r:1 |', 24, 'xiao', .30, .1, .7); X.pl('r:2 E5:.5hp B5:.5hp D6:1hp | r:4 | r:2 G5:.5hp A5:.5hp B5:1hp | r:4 ', 22, g=.2, pan=-.4, send=.7)
+    X.mel(th, 28, 'dizi', .20, -.15, .6, tr=up + 12, vel=.74); X.mel(th, 28, 'erhu', .17, .2, .6, tr=up, vel=.7)
+    X.pad(form, 0, strings, .34, .5, tr=12, vel=.48, bright=.34, att=1., rel=1.5); X.pad(hB + hC, 12, strings, .22, .5, tr=24, vel=.42, bright=.42, att=1.1, rel=1.6, pick=(1, 3)); X.pad(hA, 28, strings, .26, .5, tr=24, vel=.46, bright=.45, att=1., rel=1.5, pick=(1, 3))
+    bass = lambda h: ' '.join(f'{k.split(":")[0].rstrip("M").replace("M7", "").replace("m7", "").replace("s4", "").replace("s2", "")}:{k.split(":")[1]}' for k in h.split())
+    X.pl(bass(form), 0, 'bass', .40, 0, .15, vel=.6); X.pat('..x...x.', sh, 4, .5, .11, .4, .3, 32); X.pat('x.....x.........', mu2, 4, .25, .05, -.45, .5, 32)
+    for b, m in ((0, 86), (4, 83), (12, 91), (20, 88), (28, 91), (32, 86)): X.put(qing(m, .4, seed=b), b * 4 + 2, .10, .5, .8, 'qing')
+    # —— 战斗：同和声加速成十六分弓，堂鼓切分带骨气，号角与弦乐高唱主题。明亮、利落、往前冲
+    a16 = [1, .5, .65, .85, .5, .65, .9, .55]
+    C.ost(form, [0, 0, 12, 0, 7, 0, 12, 7], 0, .25, .66, -.12, .15, a16, 12, .2); C.ost(hA + hB, [12, 7, 14, 7, 12, 19, 14, 7], 4, .25, .24, .4, .25, a16, 12, .16, 'mid'); C.ost(hA, [12, 7, 14, 7, 12, 19, 14, 7], 28, .25, .26, .4, .25, a16, 12, .16, 'mid')
+    C.pat('X.....x.X.x.....', da, 0, .25, .50, 0, .2, 4); C.pat('X..x..x.X..x.x..', da, 4, .25, .52, 0, .2, 16); C.pat('X.......X.....x.', da, 20, .25, .50, 0, .25, 7); C.pat('X.x.X.x.XxXxXXXX', da, 27, .25, .46, 0, .2); C.pat('X..x..x.X..x.x.o', da, 28, .25, .55, 0, .2, 8)
+    C.pat('..x.x.xx..x.xxx.', tang, 0, .25, .28, .3, .22, 4); C.pat('x.xxX.xxx.xxX.xo', tang, 4, .25, .36, .25, .22, 16); C.pat('....X.......X.xx', tang, 20, .25, .34, .25, .25, 8); C.pat('x.xxX.xxx.xxXxxo', tang, 28, .25, .38, .25, .22, 8)
+    C.pat('x.x.x.x.x.x.x.xx', rm, 4, .25, .08, -.4, .2, 16); C.pat('x.x.x.x.x.x.x.xx', rm, 28, .25, .09, -.4, .2, 8); C.pat('..x...x...x...x.', sh, 0, .25, .12, .45, .2, 36)
+    for b in (0, 4, 8, 12, 16, 20, 28, 32): C.put(cymbal(.55, 1.8, b), b * 4, .10, -.3, .3, 'cym'); C.put(gong('xiao', .55, b), b * 4, .10, .3, .3, 'gong')
+    hero = 'E3:1.5 B3:.5 D4:2 C4:.5 B3:.5 A3:1 B3:2 G3:1.5 A3:.5 B3:2 A3:.5 G3:.5 D3:1 E3:2 E3:1.5 B3:.5 D4:2 C4:.5 B3:.5 A3:1 B3:2 B3:1.5 D4:.5 E4:2 G4:.5 F#4:.5 E4:1 D4:2'  # E1 E2 E1 E3
+    C.pad(hero, 4, horn, .52, .35, pick=(0,), vel=.8, att=.05, rel=.2); C.pad(hero, 28, horn, .58, .35, pick=(0, 2), vel=.92, att=.05, rel=.2)
+    C.pad(hB, 12, horn, .42, .35, tr=12, pick=(0, 1), vel=.8, att=.08, rel=.3); C.pad(hB + hC, 12, strings, .42, .3, tr=24, vel=.7, bright=.65, att=.1, rel=.4, trem=11, pick=(0, 1, 3)); C.pad(hA, 28, strings, .40, .3, tr=24, vel=.75, bright=.7, att=.08, rel=.4, trem=11, pick=(0, 1, 3)); C.pad(hI + hA, 0, strings, .26, .3, tr=24, vel=.6, bright=.6, att=.12, rel=.4, trem=11, pick=(1, 3))
+    C.pl('E5:.5 G5:.5 A5:.5 B5:.5 D6:1t B5:.5 A5:.5 | B5:1t A5:.5 G5:.5 E5:1t D5:1t | ' * 2 + 'A5:.5 G5:.5 E5:.5 G5:.5 A5:1t B5:1t | A5:.5 B5:.5 D6:1t A5:2t | E5:.5 G5:.5 A5:.5 B5:.5 G5:1t E5:1t | D5:.5 E5:.5 G5:.5 A5:.5 D5:2t |', 20, 'pipa', .30, .35, .25, vel=.85)
+    C.pad(hA, 28, choir, .55, .45, tr=12, vel=.75, vow='a', att=.2, rel=.6); C.put(boom(.8, seed=1), 48, .30, 0, .3, 'boom'); C.put(boom(.85, seed=2), 112, .32, 0, .3, 'boom'); C.put(cymbal(.7, 2.6, 7, 1.2), 112, .12, 0, .3, 'cym', -1.2)
     return {'act1_explore': X, 'act1_combat': C}
 
 def act2():

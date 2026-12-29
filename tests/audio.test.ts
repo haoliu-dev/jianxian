@@ -5,7 +5,7 @@ import { DB } from '../src/data/registry';
 import type { AudioManifest } from '../src/audio/engine';
 import { volumeKey } from '../src/audio/index';
 import { layerGains } from '../src/audio/music';
-import { AMBIENCES, EVENTS, FX, GROUND, META, MOB_CAST, MOB_RELEASE, PROJECTILE_HIT, PROJECTILE_SPAWN, SKILLS, SKILL_RULES, SUITES, VOICES, ZONE_SPAWN, ZONE_TICK, ambienceOf, cuesFor, metaOf, skillSfx, suiteOf, voiceOf } from '../src/audio/table';
+import { AMBIENCES, EVENTS, FX, GROUND, META, MOB_CAST, MOB_RELEASE, PROJECTILE_HIT, PROJECTILE_SPAWN, SKILLS, SKILL_RULES, STATUS, SUITES, VOICES, ZONE_SPAWN, ZONE_TICK, ambienceOf, cuesFor, metaOf, skillSfx, suiteOf, voiceOf } from '../src/audio/table';
 
 const A = 'public/assets/', man = JSON.parse(readFileSync(A + 'audio/audio.json', 'utf8')) as AudioManifest;
 const has = (id: string): boolean => !!man.audio[id]?.clips?.length;
@@ -13,29 +13,29 @@ const ctx = { cls: 'sword', rnd: () => 0, trial: false };
 const pos = { x: 1, z: 2 };
 
 /** 每个事件的取值组合：覆盖规则表的所有分支。 */
-const S = ['flesh', 'bone', 'paper', 'spirit', 'stone', 'wood', 'armor', 'chitin', 'ice'], EL = ['physical', 'fire', 'lightning', 'cold', 'poison', 'holy'];
+const S = ['flesh', 'bone', 'paper', 'spirit', 'stone', 'wood', 'armor', 'chitin', 'ice', 'fur', 'pottery', 'spore', 'lantern', 'husk'], EL = ['physical', 'fire', 'lightning', 'cold', 'poison', 'holy'];
 const Q = ['magic', 'rare', 'legendary', 'set'], K = ['item', 'gold', 'orb', 'ember', 'gem'], V = [...VOICES];
-const names = ['foxfire', 'arrow', 'venom', 'ice', 'thunder', 'wraith', 'ember', 'rock', 'rain_sword', 'giant_sword', 'flying_sword', 'meteor', 'seal', 'paper', 'shrine', 'void', 'poison_pool', 'sword_wheel', 'sword_array', 'storm', 'leap', 'charge_full', 'transform_x', 'cheat_death', 'summon_end', 'blink_out', 'sword_burst', 'frost_burst', 'shatter', 'chain', 'corpse_burst', 'fissure', 'revive', 'summon', 'roar', 'teleport', 'reflect', 'ward', 'mirror', 'leech'];
+const names = ['foxfire', 'arrow', 'venom', 'ice', 'thunder', 'wraith', 'ember', 'rock', 'rain_sword', 'giant_sword', 'flying_sword', 'meteor', 'seal', 'paper', 'shrine', 'void', 'poison_pool', 'sword_wheel', 'sword_array', 'storm', 'leap', 'charge_full', 'transform_x', 'cheat_death', 'summon_end', 'blink_out', 'sword_burst', 'frost_burst', 'shatter', 'chain', 'corpse_burst', 'fissure', 'revive', 'summon', 'roar', 'teleport', 'reflect', 'ward', 'mirror', 'leech', 'weasel_thanks', 'fart_puff', 'spore_pop', 'lantern_swell', 'lantern_fly', 'mob_burst', 'statue_wake', 'emerge', 'paper_fold', 'paper_horse', 'chain_throw', 'cocoon_drop', 'wing_gust', 'shed_husk', 'husk_backlash'];
 const mob = ['fuse', 'charge', 'burrow', 'bell', 'talisman_storm', 'tentacle', 'screech', 'egg', 'ember_rain', 'void', 'silence', 'volley', 'shockwave', 'judgement', 'revive', 'summon', 'buff', 'explode', 'shield', 'spear', 'beam', 'blink', 'grab', 'slam', 'heavy', 'claw'];
 const skills = [...Object.keys(SKILLS), 'sw_x', ...['pool', 'chain', 'bolt', 'meteor', 'fire', 'ice', 'blink', 'seal', 'doll', 'x'].map((s) => 'ta_' + s), ...['form', 'roar', 'iron', 'grab', 'charge', 'sweep', 'fissure', 'palm', 'fist', 'x'].map((s) => 'mo_' + s)];
 type AnyEv = Record<string, unknown>;
 const CASES: Partial<Record<EventName, AnyEv[]>> = {
-  'skill:cast': [...skills.map((skill) => ({ kind: 'player', actorDef: 'sword', skill, stage: 0, rate: 1 })), ...mob.flatMap((skill) => [{ kind: 'monster', actorDef: 'drowned', skill, stage: 0, rate: 1 }]), ...V.map((d) => ({ kind: 'monster', actorDef: d, skill: 'claw', stage: 0, rate: 1 })), { kind: 'minion', actorDef: 'doll', skill: 'x', stage: 0, rate: 1 }],
-  'skill:release': [...skills.flatMap((skill) => [0, 1, 2, 7].map((stage) => ({ kind: 'player', actorDef: 'sword', skill, stage }))), ...mob.map((skill) => ({ kind: 'monster', actorDef: 'drowned', skill, stage: 0 }))],
+  'skill:cast': [...skills.map((skill) => ({ kind: 'player', actorDef: 'sword', skill, stage: 0, rate: 1 })), ...mob.flatMap((skill) => [{ kind: 'monster', actorDef: 'bandit_blade', skill, stage: 0, rate: 1 }]), ...V.map((d) => ({ kind: 'monster', actorDef: d, skill: 'claw', stage: 0, rate: 1 })), { kind: 'minion', actorDef: 'doll', skill: 'x', stage: 0, rate: 1 }],
+  'skill:release': [...skills.flatMap((skill) => [0, 1, 2, 7].map((stage) => ({ kind: 'player', actorDef: 'sword', skill, stage }))), ...mob.map((skill) => ({ kind: 'monster', actorDef: 'bandit_blade', skill, stage: 0 }))],
   'skill:denied': [{ reason: 'cooldown' }], 'skill:ready': [{}],
   'hit': S.flatMap((surface) => EL.flatMap((element) => ['light', 'medium', 'heavy', 'massive'].map((weight) => ({ targetKind: 'monster', targetDef: V[(S.indexOf(surface) * 3 + EL.indexOf(element)) % V.length], surface, element, weight, crit: true, combo: 0, byPlayer: true, blocked: weight === 'light' && element === 'fire', killed: false })))),
-  'miss': [{ reason: 'dodge' }, { reason: 'immune' }], 'heal': [{ source: 'orb' }, { source: 'skill' }], 'shield:break': [{}], 'status:add': ['freeze', 'stun', 'fear', 'burn'].map((status) => ({ status })),
-  'actor:death': [...V.map((def) => ({ kind: 'monster', def, tier: 'trash', style: 'normal' })), ...['normal', 'launch', 'shatter', 'burst', 'ash'].flatMap((style) => S.map((surface) => ({ kind: 'monster', def: 'drowned', tier: 'gold', style, surface }))), { kind: 'minion' }],
+  'miss': [{ reason: 'dodge' }, { reason: 'immune' }], 'heal': [{ source: 'orb' }, { source: 'skill' }], 'shield:break': [{}], 'status:add': ['freeze', 'stun', 'fear', 'burn', 'begging', 'spurned', 'rout', 'dizzy', 'umbrella', 'guard_broken', 'cicada_wings'].map((status) => ({ status })),
+  'actor:death': [...V.map((def) => ({ kind: 'monster', def, tier: 'trash', style: 'normal' })), ...['normal', 'launch', 'shatter', 'burst', 'ash'].flatMap((style) => S.map((surface) => ({ kind: 'monster', def: 'mb_bandit', tier: 'gold', style, surface }))), { kind: 'minion' }],
   'actor:aggro': [...V.map((def) => ({ def, tier: 'trash' })), ...['blue', 'gold', 'miniboss'].map((tier) => ({ def: 'x', tier }))], 'telegraph': [{ lethal: true }, { lethal: false }], 'stagger': [{ heavy: true }],
   'step': ['mud', 'cobble', 'grass', 'snow', 'water', 'plank'].map((ground) => ({ kind: 'player', def: 'sword', ground, wet: 1 })).concat([{ kind: 'monster', def: 'stone_guardian', ground: 'mud', wet: 0 }]),
-  'projectile:spawn': names.map((visual) => ({ visual })), 'projectile:hit': names.map((visual) => ({ visual, wall: false })), 'zone:spawn': names.map((visual) => ({ visual })), 'zone:tick': names.map((visual) => ({ visual })), 'fx': names.map((id) => ({ id })), 'sfx': [{ id: 'crit' }],
+  'projectile:spawn': names.map((visual) => ({ visual })), 'projectile:hit': names.map((visual) => ({ visual, wall: false })), 'zone:spawn': names.map((visual) => ({ visual })), 'zone:tick': names.map((visual) => ({ visual })), 'fx': names.map((id) => ({ id })), 'sfx': ['quest_touch', 'trap_fire', 'trap_spikes', 'waypoint', 'gate_open'].map((id) => ({ id })),
   'player:hurt': [{ pct: 0.05 }, { pct: 0.4 }], 'player:resourceFull': [{ on: true }], 'player:level': [{ unlockedSkills: ['a'] }], 'player:realm': ['ready', 'start', 'success', 'fail'].map((phase) => ({ phase })), 'player:streak': [10, 40, 70].map((count) => ({ count })),
   'player:dodge': [{}], 'player:death': [{}], 'player:respawn': [{}], 'player:potion': [{}],
   'drop:spawn': K.map((kind) => ({ kind, fromX: 0, fromZ: 0 })), 'drop:land': [...K.map((kind) => ({ kind, quality: null })), ...Q.map((quality) => ({ kind: 'item', quality, ancient: false })), { kind: 'item', quality: 'legendary', ancient: true }],
-  'drop:pickup': [...K.map((kind) => ({ kind, quality: null, chain: 2, ember: 0 })), { kind: 'item', quality: 'legendary', ember: 0 }, { kind: 'item', quality: 'magic', ember: 2 }], 'item:equip': ['weapon', 'offhand', 'head', 'chest', 'bracer', 'belt', 'boots', 'amulet', 'ring1', 'ring2'].map((slot) => ({ slot, quality: 'legendary' })), 'item:salvage': [{}], 'item:craft': ['temper', 'reforge', 'socket', 'extract'].map((kind) => ({ kind })), 'achievement': [{}], 'gem:fuse': [{ gem: 'gem_fire', tier: 3 }],
+  'drop:pickup': [...K.map((kind) => ({ kind, quality: null, chain: 2, ember: 0 })), { kind: 'item', quality: 'legendary', ember: 0 }, { kind: 'item', quality: 'magic', ember: 2, chain: 1 }, { kind: 'item', quality: 'rare', ember: 0, upgrade: true }], 'item:equip': ['weapon', 'offhand', 'head', 'chest', 'bracer', 'belt', 'boots', 'amulet', 'ring1', 'ring2'].map((slot) => ({ slot, quality: 'legendary' })), 'item:salvage': [{}], 'item:craft': ['temper', 'reforge', 'socket', 'extract'].map((kind) => ({ kind })), 'achievement': [{}], 'gem:fuse': [{ gem: 'gem_fire', tier: 3 }],
   'area:enter': [{ first: true }], 'object:interact': [{ kind: 'door', def: '' }, { kind: 'stele', def: '' }], 'object:break': [{ surface: 'wood', def: '' }, { surface: 'paper', def: '' }, { surface: 'stone', def: 'jar' }, { surface: 'stone', def: 'grave' }], 'chest:open': ['common', 'rich', 'cursed', 'boss'].map((tier) => ({ tier })), 'shrine:use': [{}], 'checkpoint': [{}],
   'event:state': ['offered', 'started', 'success', 'failed'].map((state) => ({ state })), 'quest:update': ['started', 'done'].map((state) => ({ state })), 'dialogue:start': [{}], 'dialogue:line': [{ index: 1 }], 'dialogue:end': [{}], 'lore:read': [{}],
-  'boss:start': V.filter((d) => d.startsWith('boss_')).map((def) => ({ def })), 'boss:phase': [{ def: 'boss_wuxiang' }], 'boss:end': [{ def: 'boss_wuxiang', victory: true }], 'portal': ['channel', 'open', 'cancel', 'arrive'].map((phase) => ({ phase })), 'thunder': [{ delay: 1, intensity: 1 }, { delay: 0, intensity: 0.2 }], 'notice': ['info', 'good', 'bad', 'epic'].map((tone) => ({ tone })),
+  'boss:start': V.filter((d) => d.startsWith('boss_')).map((def) => ({ def })), 'boss:phase': [{ def: 'boss_corpse_immortal' }], 'boss:end': [{ def: 'boss_corpse_immortal', victory: true }], 'portal': ['channel', 'open', 'cancel', 'arrive'].map((phase) => ({ phase })), 'thunder': [{ delay: 1, intensity: 1 }, { delay: 0, intensity: 0.2 }], 'notice': ['info', 'good', 'bad', 'epic'].map((tone) => ({ tone })),
   'ui:sound': ['hover', 'click', 'confirm', 'back', 'open', 'close', 'tab', 'error', 'equip', 'coin', 'stamp'].map((id) => ({ id })), 'ui:panel': [{ open: true }, { open: false }],
 };
 const fire = (n: EventName, e: AnyEv, c = ctx): string[] => cuesFor(n, { ...pos, dot: false, ...e } as unknown as EventMap[typeof n], c).map((q) => q.id);
@@ -51,18 +51,23 @@ describe('音效映射', () => {
     }
   });
   it('规则表里写到的每个音效 id 都存在', () => {
-    for (const t of [PROJECTILE_SPAWN, PROJECTILE_HIT, ZONE_SPAWN, ZONE_TICK, FX, MOB_CAST, MOB_RELEASE, GROUND]) for (const [re, id] of t) if (id) expect(has(id), `${re} → ${id}`).toBe(true);
+    for (const t of [PROJECTILE_SPAWN, PROJECTILE_HIT, ZONE_SPAWN, ZONE_TICK, FX, MOB_CAST, MOB_RELEASE, GROUND, STATUS]) for (const [re, id] of t) if (id) expect(has(id), `${re} → ${id}`).toBe(true);
     for (const s of [...Object.values(SKILLS), ...SKILL_RULES.map((r) => r[1])]) for (const id of [s.cast, s.release, ...(s.stages ?? [])]) if (id) expect(has(id), id).toBe(true);
     for (const v of VOICES) for (const k of ['aggro', 'attack', 'hurt', 'death']) expect(has(`${v}_${k}`)).toBe(true);
   });
   it('现有内容数据：职业技能、怪物、区域都能解析到声音', () => {
     for (const s of DB.skills.values()) { const r = skillSfx(s.id); expect(r && (r.cast || r.release || r.stages), `技能 ${s.id}`).toBeTruthy(); }
     for (const m of DB.monsters.keys()) expect(has(voiceOf(m) + '_death')).toBe(true);
+    for (const m of DB.monsters.values()) for (const k of m.skills ?? []) for (const n of ['skill:cast', 'skill:release'] as const) for (const id of fire(n, { kind: 'monster', actorDef: m.id, skill: k.id, stage: 0, rate: 1 })) expect(has(id), `${m.id}/${k.id} → ${id}`).toBe(true);
     for (const a of DB.areas.values()) { expect(SUITES[suiteOf(a.music)]).toBeTruthy(); const amb = ambienceOf(a.ambience); if (amb) expect(AMBIENCES).toContain(amb); }
   });
   it('dot 不出命中声；一次命中大群只响前几声', () => {
     const h = CASES['hit']![0]!;
     expect(fire('hit', { ...h, dot: true })).toEqual([]); expect(fire('hit', { ...h, combo: 9 })).toEqual([]);
+  });
+  it('连续拾取沿五声音阶上行且不走音', () => {
+    const r = [0, 1, 2, 3, 4, 5].map((chain) => cuesFor('drop:pickup', { kind: 'gold', chain } as unknown as EventMap['drop:pickup'], ctx)[0]!.rate!);
+    expect(r.every((x, i) => !i || x > r[i - 1]!)).toBe(true); expect(r[5]! / r[0]!).toBeCloseTo(2, 5); expect(metaOf('pick_gold').jit).toBe(0);
   });
   it('播放策略对任意 id 都有缺省', () => { expect(META.at(-1)![0].test('任意')).toBe(true); expect(metaOf('land_legendary').duck).toBeTruthy(); expect(metaOf('step_mud').pri).toBeLessThan(metaOf('hit_flesh').pri); });
 });
@@ -79,7 +84,7 @@ describe('音乐', () => {
   it('曲目解析', () => {
     for (const s of Object.keys(SUITES)) expect(suiteOf(s)).toBe(s);
     expect(suiteOf('act1_field')).toBe('act1'); expect(suiteOf('x', 'trial')).toBe('tribulation'); expect(suiteOf('x', 'title')).toBe('title'); expect(suiteOf('act1_tomb')).toBe('dungeon');
-    expect(ambienceOf('rain_forest')).toBe('rain'); expect(ambienceOf('')).toBeNull();
+    expect(ambienceOf('rain_forest')).toBe('rain'); expect(ambienceOf('')).toBeNull(); expect(ambienceOf('bamboo_morning')).toBe('morning'); expect(ambienceOf('village_embers')).toBe('dusk'); expect(ambienceOf('tomb')).toBe('dungeon');
   });
   it('战斗层随强度单调上升', () => {
     let p = -1; for (const i of [0, 0.3, 0.5, 0.8, 1]) { const g = layerGains(i, 'combat'); expect(g.combat).toBeGreaterThanOrEqual(p); p = g.combat; }

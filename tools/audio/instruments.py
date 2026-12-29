@@ -75,15 +75,17 @@ def _line(notes, tail, glide, vib, r, trim=.0):
     return t, p + vb * vs + dr, a * (1 + .5 * vb * np.sin(2 * np.pi * np.cumsum(vr) / SR + 1.2)), on
 def blow(notes, kind='xiao', seed=0):
     """箫/埙：少量谐波 + 随音高走的气声带 + 起音吹息"""
-    r = rng(seed + 11); t, p, a, on = _line(notes, .35, .055, .16 if kind == 'xiao' else .12, r)
+    r = rng(seed + 11); t, p, a, on = _line(notes, .35, .055, .16 if kind != 'xun' else .12, r)
     f = 440 * 2 ** ((p - 69) / 12); ph = 2 * np.pi * np.cumsum(f) / SR
-    H = {'xiao': [1, .42, .22, .07, .045, .015], 'xun': [1, .07, .16, .02, .03]}[kind]; br = .5 if kind == 'xiao' else .75
+    H = {'xiao': [1, .42, .22, .07, .045, .015], 'xun': [1, .07, .16, .02, .03], 'dizi': [1, .62, .50, .34, .20, .14, .09, .05]}[kind]; br = {'xiao': .5, 'xun': .75, 'dizi': .34}[kind]
     y = np.zeros(len(t))
     for k, h in enumerate(H, 1): y += h * a ** (1 + .55 * (k - 1)) * np.sin(k * ph + k * .4)
-    slow = lp(r.standard_normal(len(t)).astype(f32), 160 if kind == 'xiao' else 90); slow /= slow.std()
+    slow = lp(r.standard_normal(len(t)).astype(f32), 160 if kind != 'xun' else 90); slow /= slow.std()
     wide = lp(r.standard_normal(len(t)).astype(f32), 700); wide /= wide.std()
     y += br * .11 * a ** .7 * slow * np.sin(ph) + br * .05 * a ** .7 * slow * np.sin(2 * ph + 1) + br * .045 * a ** .6 * wide * np.sin(3 * ph)
     y += br * .035 * a * bp(r.standard_normal(len(t)).astype(f32), 1500, 6500)
+    if kind == 'dizi':  # 笛膜：3~6 kHz 的蝉鸣般沙亮边音，随力度
+        z = np.maximum(0, np.sin(ph + .6)) ** 5; y += .30 * a ** 1.6 * bp((z * (1 + .35 * wide)).astype(f32), 2600, 7000)
     for s in on:  # 吹口起音
         i = n(s); q = band_noise(.16, [(0, 900), (.16, 2200)], 1.6, r, [(0, 0), (.03, 1), (.16, 0)]); e = min(len(y), i + len(q)); y[i:e] += .05 * br * q[:e - i]
     return fade(.75 * y, .002, .05)

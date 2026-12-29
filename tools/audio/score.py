@@ -21,7 +21,8 @@ def chords(s):
 # 全局配器修正：按首轮质检(鼓能量占比 >75%、人声/弦乐被埋、镲锣过弱)调整
 TRIM = dict(drum=.66, choir=1.9, strings=1.55, theme=1.7, chant=2.0, nine=1.6, erhu=1.25, cello=1.1, horn=1.1, cym=3.0, gong=1.7, riser=4.0, qing=1.6, zhong=1.5, bell=1.6, bowl=1.6, drip=1.6, wood=2.0, spicc=1.1, xun=.85)
 class Track:
-    def __init__(s, name, bpm, bpb, bars, rev='hall', lufs=-19, wet=1., seed=1, loop=True, tail=0):
+    def __init__(s, name, bpm, bpb, bars, rev='hall', lufs=-19, wet=1., seed=1, loop=True, tail=0, air=None):
+        s.air = air
         s.name, s.spb, s.bpb, s.bars, s.rev, s.target, s.wet, s.loop = name, 60 / bpm, bpb, bars, rev, lufs, wet, loop
         s.L = n(bars * bpb * s.spb + tail); s.dry = np.zeros((2, s.L), f32); s.send = np.zeros((2, s.L), f32); s.r = rng(seed); s.en = {}; s.k = 0; s.mel_log = []; s.ch_log = []
     def put(s, x, beat, g=1., pan=0., send=.3, tag='', sec=0):
@@ -54,7 +55,7 @@ class Track:
             for t, d, ms, fl in p:
                 x = (t - t0) / max(tot, 1); v = vel * ((.78 + .3 * np.sin(np.pi * min(1, x * 1.1 + .1))) if swell else 1) * (1.18 if '>' in fl else .75 if 'p' in fl else 1)
                 ns.append(((t - t0) * s.spb, d * s.spb, ms[0], min(v, 1.1), fl)); s.mel_log.append((inst, (bar * s.bpb + t) * s.spb, d * s.spb, ms[0]))
-            s.k += 1; y = blow(ns, inst, s.k) if inst in ('xiao', 'xun') else bow(ns, inst, s.k)
+            s.k += 1; y = blow(ns, inst, s.k) if inst in ('xiao', 'xun', 'dizi') else bow(ns, inst, s.k)
             s.put(y, bar * s.bpb + t0, g, pan, send, inst, s.hum(10))
         return T
     def pad(s, ch, bar=0, inst=strings, g=.5, send=.4, tr=0, low=False, pick=None, tag=None, over=.12, **kw):
@@ -83,6 +84,7 @@ class Track:
                 y = pluck(m, .9, v, kind, '', s.k) if kind else spicc(m, v, dur, reg, int(s.r.integers(4)))
                 s.put(y, bar * s.bpb + t + i * step, g, pan, send, tag, s.hum(5))
     def finish(s, low=1., air=2.2, comp=(-22, 1.8)):
+        air = s.air or air
         wet = circ_conv(s.send, s.rev) if s.loop else conv(s.send, s.rev)[:, :s.L]
         wet = eq(wet, lambda f: 1 / (1 + (140 / np.maximum(f, 1)) ** 2)); x = s.dry + wet * f32(s.wet); P = n(3)
         if s.loop: x = np.concatenate([x[:, -P:], x, x[:, :P]], 1)
