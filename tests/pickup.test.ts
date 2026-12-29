@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import type { EventMap } from '../src/core/events';
+import { PICKUP } from '../src/data/loot_tables';
+import { rollItem } from '../src/sim/itemgen';
+import { equipBest, isUpgrade, upgradeScore } from '../src/sim/itemeval';
+import { emberOf, homeEase, keepQuality, spawnDrop, stow } from '../src/sim/loot';
+import { deserialize, serialize } from '../src/sim/save';
+import { Arena } from './helpers/arena';
+
+const setup = (lv = 30) => { const a = new Arena('sword', null, lv), got: EventMap['drop:pickup'][] = []; a.sim.bus.on('drop:pickup', (e) => got.push(e)); a.sim.hero.bag.fill(null); return { a, s: a.sim, got }; };
+const legend = (s: Arena['sim']) => rollItem(s, 30, { quality: 'legendary' });
+
+describe('自动拾取', () => {
+  it('不碰任何键：落地→停留→飞来入包，离得再远也到', () => { const { a, s, got } = setup(); spawnDrop(s, { kind: 'gold', amount: 7 }, a.p.x + 18, a.p.z); const g = s.hero.gold; a.run(2); expect(s.hero.gold - g).toBe(7); expect(got.length).toBe(1); expect(s.drops.length).toBe(0); });
+  it('仙器停留明显更久，让光柱与音效炸完', () => { const { a, s } = setup(); const at: Record<string, number> = {}, land: Record<string, number> = {}; s.bus.on('drop:land', (e) => { land[e.kind] = s.time; }); s.bus.on('drop:fly', (e) => { at[e.kind] = s.time; }); const it = legend(s); spawnDrop(s, { kind: 'item', item: it, quality: 'legendary', name: it.name }, a.p.x + 3, a.p.z); spawnDrop(s, { kind: 'gold' }, a.p.x + 3, a.p.z); a.run(2.5); expect(at.item! - land.item!).toBeGreaterThan(PICKUP.hold.high - 0.05); expect(at.gold! - land.gold!).toBeLessThan(0.35); });
+  it('飞行越来越快，先微微后撤，终点必到', () => { expect(homeEase(0)).toBeCloseTo(0, 9); expect(homeEase(1)).toBeCloseTo(1, 9); expect(homeEase(0.3)).toBeLessThan(0); for (let u = 0.4; u < 0.95; u += 0.05) expect(homeEase(u + 0.05) - homeEase(u)).toBeGreaterThan(homeEase(u) - homeEase(u - 0.05)); });
+  it('连续灵石序号递增，停一会儿归零', () => { const { a, s, got } = setup(); for (let i = 0; i < 5; i++) spawnDrop(s, { kind: 'gold' }, a.p.x + 2, a.p.z, i); a.run(2); expect(got.map((e) => e.chain)).toEqual([0, 1, 2, 3, 4]); spawnDrop(s, { kind: 'gold' }, a.p.x + 2, a.p.z); a.run(2.5); expect(got.at(-1)!.chain).toBe(0); });
+  it('倒下时原地等；换区时地上的东西一并收走', () => { const { a, s, got } = setup(); a.p.dead = true; spawnDrop(s, { kind: 'gold', amount: 3 }, a.p.x + 2, a.p.z); a.run(1.5); expect(got.length).toBe(0); a.p.dead = false; const g = s.hero.gold; s.enterArea('qingming_road', 5); expect(s.hero.gold - g).toBe(3); expect(s.drops.length).toBe(0); });
+  it('精血只在受伤时飞来', () => { const { a, s, got } = setup(); a.p.life = a.p.maxLife; spawnDrop(s, { kind: 'orb' }, a.p.x + 2, a.p.z); a.run(1.5); expect(got.length).toBe(0); a.p.life = a.p.maxLife * 0.5; a.run(1); expect(got[0]?.kind).toBe('orb'); });
+});
+
+describe('自动分解与换装', () => {
+  it('低于保留品质且不是提升的化为余烬；提升必留并标记', () => {
+    const { a, s, got } = setup(40); for (const k of ['weapon', 'boots'] as const) s.hero.equip[k] = rollItem(s, 40, { quality: 'legendary', slot: k }); s.addToBag(rollItem(s, 40, { quality: 'legendary', slot: 'boots' })); s.hero.bag.fill(null); expect(keepQuality(s)).toBe('legendary');
+    const junk = rollItem(s, 3, { quality: 'rare', slot: 'boots' }), e = s.hero.ember; spawnDrop(s, { kind: 'item', item: junk, quality: 'rare', name: junk.name }, a.p.x, a.p.z); a.run(2); expect(got[0]).toMatchObject({ upgrade: false, ember: emberOf(junk), uid: junk.uid }); expect(s.hero.ember - e).toBe(emberOf(junk)); expect(s.hero.bag.some(Boolean)).toBe(false);
+    const up = rollItem(s, 40, { quality: 'magic', slot: 'head' }); expect(isUpgrade(s, up)).toBe(true); spawnDrop(s, { kind: 'item', item: up, quality: 'magic', name: up.name }, a.p.x, a.p.z); a.run(2); expect(got[1]).toMatchObject({ upgrade: true, ember: 0 }); expect(s.hero.bag).toContain(up);
+  });
+  it('阈值随修为提高，也可手动设定', () => { const lo = setup(5).s, hi = setup(40).s; expect([keepQuality(lo), keepQuality(hi)]).toEqual(['rare', 'legendary']); hi.hero.keep = 'rare'; expect(keepQuality(hi)).toBe('rare'); });
+  it('背包永不满：先化最弱的未锁物；全部上锁则化新到的', () => { const { s } = setup(); const junk = rollItem(s, 1, { quality: 'magic', slot: 'weapon' }); s.hero.equip.weapon = rollItem(s, 30, { quality: 'legendary', slot: 'weapon' }); s.hero.bag = s.hero.bag.map(() => legend(s)); s.hero.bag[17] = junk; const n = legend(s); expect(stow(s, n)).toBe(true); expect(s.hero.bag[17]).toBe(n); for (const b of s.hero.bag) b!.locked = true; const e = s.hero.ember; expect(s.addToBag(legend(s))).toBe(false); expect(s.hero.ember).toBe(e); });
+  it('一键换装后包里不再有更强的，评估带缓存且换装后失效', () => { const { s } = setup(); for (let i = 0; i < 40; i++) s.hero.bag[i] = rollItem(s, 30, { quality: 'rare' }); expect(equipBest(s)).toBeGreaterThan(5); for (const b of s.hero.bag) if (b) expect(upgradeScore(s, b)).toBeLessThanOrEqual(0.04); expect(equipBest(s)).toBe(0); });
+});
+
+describe('旧存档', () => {
+  it('带着已删除的材料、词缀、底材、道行也能读，不崩', () => {
+    const { a, s } = setup(); s.hero.equip.head = rollItem(s, 30, { quality: 'rare', slot: 'head' }); s.hero.bag[0] = rollItem(s, 30, { quality: 'rare' }); const d = JSON.parse(JSON.stringify(serialize(s))) as ReturnType<typeof serialize>, h = d.hero as Record<string, any>; delete h.ember; delete h.temper; delete h.keep; h.materials = { dust: 9, essence: 9, ember: 9 }; h.equip.head.affixes.push({ id: 'pickup', value: 1, min: 1, max: 1 }); h.bag[1] = { ...h.bag[0], base: 'gone' }; h.bag[2] = { ...h.bag[0], reforge: { index: 0, options: [{ id: 'gold', value: 1, min: 1, max: 1 }] } }; h.paragon = { dx_luck: 3 }; h.paragonLevel = 5;
+    deserialize(s, d); s.enterArea('qingming_road', 3); expect(s.hero.ember).toBe(0); expect(s.hero.equip.head!.affixes.some((x) => x.id === 'pickup')).toBe(false); expect(s.hero.bag[1]).toBeNull(); expect(s.hero.bag[2]!.reforge).toBeUndefined(); expect(s.hero.paragon).toEqual({}); a.run(0.5);
+  });
+});

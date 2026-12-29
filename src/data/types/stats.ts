@@ -10,21 +10,19 @@ export type CoreStat =
   | 'main'            // 道基：主属性，每点 +0.2% 伤害
   | 'vit'             // 体魄：每点 +10 气血（基础随等级）
   | 'maxLife' | 'lifeRegen' | 'armor' | 'resAll' | 'damageReduction' | 'dodgeChance' | 'blockChance' | 'blockAmount'
-  | 'thorns' | 'healingReceived' | 'ccReduction' | 'eliteReduction' | 'rangedReduction' | 'meleeReduction' | 'dotReduction' | 'shieldPower'
+  | 'thorns' | 'ccReduction' | 'eliteReduction' | 'meleeReduction' | 'shieldPower'
   // 进攻
   | 'weaponDamage'    // 平均武器伤（由兵刃提供；怪物为基础伤害）
   | 'damage'          // 全伤害桶
   | 'critChance' | 'critDamage' | 'attackSpeed'
   | 'dmgVsElite' | 'dmgVsCC' | 'dmgVsLowLife' | 'dmgVsHealthy' | 'dmgClose' | 'dmgFar'
   | 'dotDamage' | 'minionDamage' | 'minionLife' | 'minionSpeed'
-  | 'areaSize' | 'projectileSpeed' | 'extraProjectiles' | 'pierce' | 'statusDuration' | 'statusChance' | 'knockback'
-  | 'resPen'          // 抗性穿透
+  | 'areaSize' | 'projectileSpeed' | 'extraProjectiles' | 'pierce' | 'statusDuration' | 'knockback'
   // 资源
   | 'maxResource' | 'resourceRegen' | 'resourceCost' | 'resourceGain' | 'cooldown' // cooldown=冷却缩减
-  | 'lifeOnHit' | 'lifeOnKill' | 'lifeSteal' | 'lifePerResource' | 'resourceOnCrit' | 'resourceOnKill'
+  | 'lifeOnHit' | 'lifeOnKill' | 'lifeSteal' | 'resourceOnCrit' | 'resourceOnKill'
   // 杂项
-  | 'moveSpeed' | 'dodgeCharges' | 'dodgeRecharge' | 'pickupRadius' | 'luck' | 'goldFind' | 'xpGain'
-  | 'potionPower' | 'potionCharges' | 'orbPower';
+  | 'moveSpeed' | 'dodgeCharges' | 'dodgeRecharge' | 'potionCharges';
 export type StatId = CoreStat
   | `res:${Element}`       // 单系抗性
   | `dmg:${Element}`       // 元素伤桶

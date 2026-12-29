@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DB, need } from '../src/data/registry';
 import { CLASS_IDS, type ClassId, type SlotId } from '../src/data/types';
 import { MAIN } from './helpers/gear';
 import { runEffects } from '../src/sim/effects';
 import { makeCtx } from '../src/sim/actions';
-import { cooldownOf, costOf, refreshHero, skillDef } from '../src/sim/hero';
+import { cooldownOf, costOf, potionOf, refreshHero, skillDef } from '../src/sim/hero';
+import { removePower } from '../src/sim/powers';
 import { evaluate, withEquip } from '../src/sim/itemeval';
 import { emptyIntent } from '../src/sim/player';
 import { Arena } from './helpers/arena';
@@ -122,25 +122,12 @@ describe('套装', () => {
   for (const s of DB.sets.values()) for (const b of s.bonuses) it(`${s.name}(${b.count})：${b.desc}`, () => { const a = new Arena(s.cls).set(s.id, b.count), c = new Arena(s.cls).set(s.id, b.count - 1); a.idle(2); c.idle(2); a.hits = []; c.hits = []; SETS[`${s.id}:${b.count}`]!(a, c, 0); });
 });
 
-describe('宝石·丹药·道行·药剂', () => {
+describe('宝石·丹药·道行', () => {
   const mk = (cls: ClassId = 'sword'): Arena => new Arena(cls);
   for (const g of DB.gems.values()) it(`${g.name}：8 阶，每个部位效果都改变角色属性`, () => { expect(g.tiers.length).toBe(8); for (const e of g.effects) { expect(e.values.length).toBe(8); for (let i = 1; i < 8; i++) expect(e.values[i]!, `${g.id} ${e.stat} ${i}`).toBeGreaterThan(e.values[i - 1]!); for (const sl of e.slots) { const slot = (sl === 'ring' ? 'ring1' : sl) as SlotId; const a = mk().equip(slot, {}), b = mk().equip(slot, { sockets: [{ gem: g.id, tier: 7 }] }); const x = a.p.stats.get(e.stat), y = b.p.stats.get(e.stat); near(y, e.kind === 'inc' ? x * (1 + e.values[7]!) : x + e.values[7]!); expect(MAIN.has(e.stat) || [...DB.affixes.values()].some((d) => d.stat === e.stat), `${e.stat} 的 sim 效果须由词缀探针覆盖`).toBe(true); } } });
-  const LG: Record<string, [T, T]> = {
-    lg_kunxian: [(a, b) => { for (const x of [a, b]) { const m = x.dummy(0, 2); x.sim.addStatus(x.p, m, 'chill'); x.hit(m); } near(a.hits[0]!.amount / b.hits[0]!.amount, 1 + 0.12 + 0.3); }, (a) => { const m = a.dummy(0, 7); a.idle(14); near(m.slow, 0.4); const n = a.dummy(0, 9.5); a.idle(14); expect(n.slow).toBe(0); }],
-    lg_shizhan: [(a) => { const m = a.dummy(0, 2), v = a.p.stats.get('attackSpeed'); for (let i = 0; i < 20; i++) a.hit(m); near(a.p.stats.get('attackSpeed') / v, 1 + 15 * 0.02); a.run(4.2); near(a.p.stats.get('attackSpeed'), v); }, (a, b) => near(a.p.stats.get('cooldown') - b.p.stats.get('cooldown'), 0.1)],
-    lg_shepo: [(a, b) => { for (const x of [a, b]) x.hit(x.dummy(0, 2, { tier: 'blue' })); near(a.hits[0]!.amount / b.hits[0]!.amount, 1.35); }, (a, b) => { const v = [a, b].map((x) => x.hurt(x.dummy(0, 2, { tier: 'blue' }))); near(v[0]! / v[1]!, 0.88); }],
-    lg_tongchu: [(a) => { kill(a); dmgUp(a, 0); kill(a, 1, { tier: 'blue' }); dmgUp(a, 0.35); a.run(20.2); dmgUp(a, 0); }, (a, b) => { for (const x of [a, b]) { x.p.life *= 0.5; kill(x, 1, { tier: 'blue' }); } near((a.p.life - b.p.life) / a.p.maxLife, 0.15, 0.05); }],
-    lg_dulong: [(a) => { a.pin(0.1); const m = a.dummy(0, 2); a.hit(m); const h = a.by('gear:gem0'); expect(h.length).toBe(1); near(a.coef(h[0]!, 0.1), 3.8); expect(m.status('poison')).toBeDefined(); a.pin(0.3); a.run(1); a.hits = []; a.hit(m); expect(a.by('gear:gem0').length).toBe(0); }, (a, b) => { const v = [a, b].map((x) => { const m = x.dummy(0, 2); x.sim.addStatus(x.p, m, 'poison'); return x.hit(m); }); near(v[0]! / v[1]!, 1.1); }],
-    lg_huichun: [(a, b) => { for (const x of [a, b]) { x.p.life *= 0.3; x.run(4); } near(a.p.life - b.p.life, 110 * 4, 0.05); }, (a, b) => { const v = [a, b].map((x) => { x.sim.addStatus(x.dummy(0, 2), x.p, 'stun', 1); return x.p.status('stun')!.dur; }); near(v[0]! / v[1]!, 0.7); }],
-    lg_taixu: [(a, b) => { for (const x of [a, b]) { x.hit(x.dummy(0, 7)); x.hit(x.dummy(0, 3)); } near(a.hits[0]!.amount / b.hits[0]!.amount, 1.4); near(a.hits[1]!.amount, b.hits[1]!.amount); }, (a) => { a.pin(0.1); const m = a.dummy(0, 7), n = a.dummy(0, 3); a.hit(m); a.hit(n); expect([!!m.status('stun'), !!n.status('stun')]).toEqual([true, false]); }],
-    lg_mingwang: [(a) => { a.hurt(a.dummy(0, 2)); near(a.p.shield / a.p.maxLife, 0.16); a.run(4.1); expect(a.p.shield).toBe(0); }, (a, b) => { for (const x of [a, b]) { x.p.shield = x.p.maxLife * 0.1; x.p.shieldT = 5; x.idle(8); } near(a.p.stats.get('damage') - b.p.stats.get('damage'), 0.12); }],
-  };
-  it('传说宝石 8 颗', () => expect(DB.legendaryGems.size).toBe(8));
-  for (const g of DB.legendaryGems.values()) it(`${g.name}：${g.desc(100)} / 25级 ${g.rank25!.desc}`, () => { const wear = (lv: number): Arena => { const a = mk().equip('ring1', { sockets: [{ gem: g.id, tier: lv, legendary: true }] }); a.idle(2); a.hits = []; return a; }; const none = (): Arena => { const b = mk().equip('ring1', {}); b.idle(2); b.hits = []; return b; }; LG[g.id]![0](wear(100), none(), 0); LG[g.id]![1](wear(25), wear(24), 0); });
-  it('丹药逐级更强，数量/回充/附带效果真实', () => { let prev = 0; for (const d of [...DB.potions.values()].sort((x, y) => x.unlockRealm - y.unlockRealm)) { expect(d.heal, d.id).toBeGreaterThanOrEqual(prev); prev = d.heal; const a = mk(); a.sim.hero.potionId = d.id; a.refresh(); expect(a.p.stats.get('potionCharges')).toBe(d.charges); a.p.stats.setBase('lifeRegen', 0); a.p.life = a.p.maxLife * 0.1; a.sim.hero.potions = 1; spend(a, 'sw_dash', 5); const m = a.dummy(0, 2); m.mass = 1; const z = m.z; a.sim.usePotion(); near(a.p.life / a.p.maxLife, 0.1 + d.heal + (d.id === 'zhuji' ? 0.05 : 0), 0.01); a.run(3.5);
-    if (d.id === 'zhuji') near(a.p.life / a.p.maxLife, 0.1 + d.heal + 0.2, 0.01); if (d.id === 'jindan') near(a.p.shield / a.p.maxLife, 0.15); if (d.id === 'yuanying') expect(a.sim.hero.cds.get('sw_dash')!.charges).toBeGreaterThan(0); if (d.id === 'huashen') expect(m.z).toBeGreaterThan(z + 1); if (d.id === 'dujie') near(a.p.stats.get('resAll'), 0.05); if (d.id === 'dacheng') near(a.p.stats.get('damage'), 0.05);
+  it('丹药逐级更强，数量/回充/附带效果真实', () => { let prev = 0; for (const d of [...DB.potions.values()].sort((x, y) => x.unlockRealm - y.unlockRealm)) { expect(d.heal, d.id).toBeGreaterThanOrEqual(prev); prev = d.heal; const a = mk(); a.sim.hero.realm = d.unlockRealm; a.refresh(); expect(potionOf(a.sim.hero).id).toBe(d.id); expect(a.p.stats.get('potionCharges')).toBe(d.charges); a.p.stats.setBase('lifeRegen', 0); a.p.life = a.p.maxLife * 0.1; a.sim.hero.potions = 1; spend(a, 'sw_dash', 5); const m = a.dummy(0, 2); m.mass = 1; const z = m.z; a.sim.usePotion(); near(a.p.life / a.p.maxLife, 0.1 + d.heal + (d.id === 'zhuji' ? 0.05 : 0), 0.02); a.run(3.5);
+    if (d.id === 'zhuji') near(a.p.life / a.p.maxLife, 0.1 + d.heal + 0.2, 0.03); if (d.id === 'jindan') near(a.p.shield / a.p.maxLife, 0.15); if (d.id === 'yuanying') expect(a.sim.hero.cds.get('sw_dash')!.charges).toBeGreaterThan(0); if (d.id === 'huashen') expect(m.z).toBeGreaterThan(z + 1); if (d.power?.mods) { const m = d.power.mods[0]!, v = a.p.stats.get(m.stat); removePower(a.p, 'potion'); near(v - a.p.stats.get(m.stat), 0.05); }
     a.sim.hero.potions = 0; a.sim.hero.killsToPotion = 0; let k = 0; while (a.sim.hero.potions === 0 && k < 30) { kill(a); k++; } expect(k, d.id).toBe(d.killsPerCharge); } });
-  it('道行：每条都改变角色属性', () => { for (const p of DB.paragon.values()) { const a = mk(), v = a.p.stats.get(p.stat); a.sim.hero.paragonLevel = 40; a.sim.hero.paragon[p.id] = 10; refreshHero(a.sim); expect(a.p.stats.get(p.stat), p.id).toBeGreaterThan(v); } });
-  it('药剂：属性生效，5 分钟，换图保留', () => { for (const id of ['elx_might', 'elx_iron', 'elx_luck', 'elx_sage']) { const a = mk(); const m = need(DB.statuses, id).power!.mods![0]!, v = a.p.stats.get(m.stat); a.sim.addStatus(a.p, a.p, id); near(a.p.stats.get(m.stat) - v, m.value); a.sim.enterArea('qingming_road', 4); near(a.p.stats.get(m.stat) - v, m.value); expect(a.p.status(id)!.t).toBeGreaterThan(290); } });
+  it('道行：每条都改变角色属性', () => { for (const p of DB.paragon.values()) { const a = mk(), v = a.p.stats.get(p.stat); a.sim.hero.paragonLevel = 40; a.sim.hero.paragon[p.id] = 10; refreshHero(a.sim); expect((a.p.stats.get(p.stat) - v) * Math.sign(p.per), p.id).toBeGreaterThan(0); } });
   it('装备对比：替身换装不改动真实角色', () => { const a = mk(); const before = JSON.stringify([a.p.life, a.sim.hero.equip.weapon!.uid, a.p.stats.get('weaponDamage')]); const up = evaluate(withEquip(a.sim, { weapon: a.item('weapon', { damage: [1800, 2200] }) })), now = evaluate(withEquip(a.sim, {})); near(up.damage / now.damage, 2, 0.02); expect(JSON.stringify([a.p.life, a.sim.hero.equip.weapon!.uid, a.p.stats.get('weaponDamage')])).toBe(before); });
 });

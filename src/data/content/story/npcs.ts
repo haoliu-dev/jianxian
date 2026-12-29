@@ -12,12 +12,12 @@ export default defineContent({
       2: ['这铁比人诚实。', '喊大声点！', '九十九，一百。停。'],
       3: ['你昨夜不是来过？', '不用喊，我听得见了。', '一百零一……谁数的？'],
       4: ['火旺，进来烤。', '收一半，不能再少。'] } },
-    { id: 'baizhi', name: '白芷', title: '丹师', model: 'npc_baizhi', services: ['alchemist'], barksByAct: {
+    { id: 'baizhi', name: '白芷', title: '丹师', model: 'npc_baizhi', barksByAct: {
       1: ['一日三服，饭后。', '没病别吃药。', '伸手。'],
       2: ['丙又跑了。', '这味不对。应该不对。', '伸手。'],
       3: ['敲门三下，我才开。', '米汤在炉上，别碰。', '伸手。'],
       4: ['今日无人抓药。很好。', '伸手。'] } },
-    { id: 'qianbanxian', name: '钱半仙', title: '商人', model: 'npc_qianbanxian', services: ['merchant'], barksByAct: {
+    { id: 'qianbanxian', name: '钱半仙', title: '商人', model: 'npc_qianbanxian', barksByAct: {
       1: ['开箱无悔，悔也无用。', '贵客印堂发亮！', '不赊账，我赶时间。'],
       2: ['清仓！东家要走了！', '棺材你要不要？八成新。', '开箱无悔，悔也无用。'],
       3: ['死过一回的人，讲信用。', '贵客昨夜手气真好。', '开箱无悔，悔也无用。'],
@@ -32,7 +32,7 @@ export default defineContent({
       2: ['领赏要签字。', '十七号，在。', '案子一件一件来。'],
       3: ['站住，我再点一遍。', '按手印。要热的。', '四十四……再点一遍。'],
       4: ['今日无案。', '柿子苗到了。'] } },
-    { id: 'xiaoman', name: '小满', title: '看箱子的', model: 'npc_xiaoman', services: ['stash'], barksByAct: {
+    { id: 'xiaoman', name: '小满', title: '看箱子的', model: 'npc_xiaoman', barksByAct: {
       1: ['我没打开。', '今天会下雨吗？', '你又带破烂回来啦。'],
       2: ['你的箱子会打嗝。', '十八今天也没长牙。', '今天会下雨吗？'],
       3: ['你是哪一个你？', '我闻一下。嗯，是你。', '箱子好好的，我也好好的。'],

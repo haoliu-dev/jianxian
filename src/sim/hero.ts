@@ -1,9 +1,11 @@
-import type { ClassId, ItemInstance, PowerDef, SkillDef, SlotId, StatId } from '../data/types';
+import type { ClassId, ItemInstance, PotionDef, PowerDef, SkillDef, SlotId, StatId } from '../data/types';
 import { SLOTS } from '../data/types';
 import { DB, need } from '../data/registry';
 import { heroLife, weaponBase, xpNeed, MAX_LEVEL } from '../data/curves';
+import { temperMods } from '../data/loot_tables';
 import type { Actor } from './actor';
 import type { Sim } from './sim';
+import type { WorldSave } from './world/world';
 import { removePower, removePowers, setPower, skillVer } from './powers';
 
 export interface Loadout { skill: string; rune: string | null }
@@ -20,43 +22,51 @@ export class Hero {
   passives: (string | null)[] = [null, null, null, null];
   equip: Partial<Record<SlotId, ItemInstance>> = {};
   bag: (ItemInstance | null)[] = new Array<ItemInstance | null>(BAG_SIZE).fill(null);
-  stash: (ItemInstance | null)[] = new Array<ItemInstance | null>(240).fill(null);
-  materials: Record<string, number> = { dust: 0, essence: 0, ember: 0 };
+  /** 余烬：唯一强化材料。 */
+  ember = 0;
+  /** 部位强化等级：跟部位不跟装备，换装不丢。 */
+  temper: Partial<Record<SlotId, number>> = {};
+  /** 入包保留的最低品质；更低且不是提升的自动化为余烬。auto 随修为提高。 */
+  keep: 'auto' | 'rare' | 'legendary' = 'auto';
   gems: Record<string, number> = {};
-  difficulty = 'mortal'; potionId = 'basic'; killsToPotion = 0;
+  killsToPotion = 0;
   /** 万宝录：已提取的仙器能力与启用的 3 个 */
   codex: Record<string, number> = {}; codexActive: (string | null)[] = [null, null, null];
   paragon: Record<string, number> = {}; paragonLevel = 0; paragonXp = 0;
   quests: Record<string, { step: number; progress: number; done: boolean }> = {}; seen: Record<string, boolean> = {};
-  achievements: Record<string, boolean> = {}; area = ''; pity = 0; playTime = 0;
+  achievements: Record<string, boolean> = {}; world: WorldSave | null = null; area = ''; pity = 0; playTime = 0;
   /** 累计统计：成就/图鉴读这里。kill:<id> 等键随用随加。 */
   stats: Record<string, number> & { damage: number; maxHit: number; kills: number; deaths: number } = { damage: 0, maxHit: 0, kills: 0, deaths: 0 };
   // 运行时
+  /** 每次重算递增，供装备评估缓存。 */
+  gearVer = 0;
   cds = new Map<string, SkillCd>(); dodge: SkillCd = { charges: 2, t: 0, max: 2 }; potions = 4; potionCd = 0; streak = 0; streakT = 0; bestStreak = 0;
 }
-export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'gold', 'slots', 'runes', 'passives', 'equip', 'bag', 'stash', 'materials', 'gems', 'difficulty', 'potionId', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'achievements', 'area', 'pity', 'playTime', 'stats'] as const;
+export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'gold', 'slots', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'gems', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'achievements', 'world', 'area', 'pity', 'playTime', 'stats'] as const;
 
 const RESOURCE: Record<ClassId, { name: string; max: number; regen: number; start: number; color: number }> = {
   sword: { name: '剑意', max: 100, regen: 0, start: 40, color: 0x6fb4ff }, talisman: { name: '灵力', max: 200, regen: 14, start: 200, color: 0x5fb8a0 }, monk: { name: '血怒', max: 100, regen: -2.5, start: 0, color: 0xc8321e },
 };
 export const resourceInfo = (c: ClassId) => RESOURCE[c];
 
+/** 丹药随境界自动换成当前最好的一种。 */
+export const potionOf = (h: Hero): PotionDef => [...DB.potions.values()].filter((p) => p.unlockRealm <= h.realm).reduce((a, b) => (b.unlockRealm > a.unlockRealm ? b : a));
 /** 由等级/装备/被动/境界重算主角全部能力。换装、升级、换技能后调用。 */
 export function refreshHero(sim: Sim): void {
-  const h = sim.hero, a = sim.player, s = a.stats; const ratio = a.life / Math.max(1, a.maxLife); a.level = h.level;
+  const h = sim.hero, a = sim.player, s = a.stats; h.gearVer++; const ratio = a.life / Math.max(1, a.maxLife); a.level = h.level;
   s.setBase('maxLife', heroLife(h.level)); s.setBase('main', 10 + h.level * 3); s.setBase('vit', 0); s.setBase('critChance', 0.06); s.setBase('critDamage', 0.5); s.setBase('attackSpeed', 1); s.setBase('moveSpeed', 6.3); s.setBase('lifeRegen', 1 + h.level * 0.5);
-  s.setBase('dodgeCharges', 2); s.setBase('dodgeRecharge', 4); const pot = DB.potions.get(h.potionId); s.setBase('potionCharges', pot?.charges ?? 4); s.setBase('blockAmount', heroLife(h.level) * 0.12); s.setBase('pickupRadius', 2.2); s.setBase('armor', 10 + h.level * 5); const R = RESOURCE[h.cls]; s.setBase('maxResource', R.max); s.setBase('resourceRegen', R.regen);
-  removePowers(a, 'gear:'); removePowers(a, 'passive:'); removePowers(a, 'set:'); removePowers(a, 'codex:'); removePowers(a, 'realm:'); removePowers(a, 'rune:'); removePower(a, 'paragon'); removePower(a, 'potion'); if (pot?.power) setPower(a, 'potion', pot.power);
-  let wd = weaponBase(1) * 0.8, aps = 1.3; const sets = new Map<string, number>(); const sockets: PowerDef[] = [];
+  s.setBase('dodgeCharges', 2); s.setBase('dodgeRecharge', 4); const pot = potionOf(h); s.setBase('potionCharges', pot.charges); s.setBase('blockAmount', heroLife(h.level) * 0.12); s.setBase('armor', 10 + h.level * 5); const R = RESOURCE[h.cls]; s.setBase('maxResource', R.max); s.setBase('resourceRegen', R.regen);
+  removePowers(a, 'gear:'); removePowers(a, 'passive:'); removePowers(a, 'set:'); removePowers(a, 'codex:'); removePowers(a, 'realm:'); removePowers(a, 'rune:'); removePower(a, 'paragon'); removePower(a, 'potion'); if (pot.power) setPower(a, 'potion', pot.power);
+  let wd = weaponBase(1) * 0.8, aps = 1.3; const sets = new Map<string, number>();
   for (const slot of SLOTS) {
-    const it = h.equip[slot]; if (!it) continue; const base = need(DB.itemBases, it.base); const mods: NonNullable<PowerDef['mods']> = [];
+    const it = h.equip[slot]; if (!it) continue; const base = need(DB.itemBases, it.base); const mods: NonNullable<PowerDef['mods']> = temperMods(slot, h.temper[slot] ?? 0);
     if (it.damage) { wd = (it.damage[0] + it.damage[1]) / 2; aps = base.aps ?? 1.3; } if (it.armor) mods.push({ stat: 'armor', value: it.armor });
     for (const im of it.implicits ?? []) mods.push({ stat: im.stat, value: im.value, ...(im.kind ? { kind: im.kind } : {}) });
     for (const af of it.affixes) { const d = DB.affixes.get(af.id); if (d) mods.push({ stat: d.stat, value: af.value, ...(d.kind ? { kind: d.kind } : {}) }); }
-    for (const g of it.sockets ?? []) { if (!g) continue; if (g.legendary) { const lg = DB.legendaryGems.get(g.gem); if (lg) { sockets.push(lg.power(g.tier)); if (g.tier >= 25 && lg.rank25) sockets.push(lg.rank25.power); } } else { const e = DB.gems.get(g.gem)?.effects.find((x) => x.slots.includes(base.slot)); if (e) mods.push({ stat: e.stat, value: e.values[g.tier] ?? 0, ...(e.kind ? { kind: e.kind } : {}) }); } }
+    for (const g of it.sockets ?? []) { if (!g) continue; const e = DB.gems.get(g.gem)?.effects.find((x) => x.slots.includes(base.slot)); if (e) mods.push({ stat: e.stat, value: e.values[g.tier] ?? 0, ...(e.kind ? { kind: e.kind } : {}) }); }
     setPower(a, 'gear:' + slot, { mods }); if (it.legendary) { const L = DB.legendaries.get(it.legendary); if (L) setPower(a, 'gear:L:' + it.legendary, L.power(it.roll ?? 0)); } if (it.set) sets.set(it.set, (sets.get(it.set) ?? 0) + 1);
   }
-  sockets.forEach((p, i) => setPower(a, 'gear:gem' + i, p)); s.setBase('weaponDamage', wd); s.setBase('attackSpeed', aps / 1.3);
+  s.setBase('weaponDamage', wd); s.setBase('attackSpeed', aps / 1.3);
   for (const id of h.codexActive) { const L = id ? DB.legendaries.get(id) : undefined; if (L && id && !a.powers.has('gear:L:' + id)) setPower(a, 'codex:' + id, L.power(h.codex[id] ?? L.roll?.min ?? 0)); }
   for (const [id, n] of sets) for (const b of DB.sets.get(id)?.bonuses ?? []) if ((n >= 2 ? n + (a.flags.setMinus ?? 0) : n) >= b.count) setPower(a, `set:${id}:${b.count}`, b.power);
   const inn = DB.passives.get(h.cls + '_innate'); if (inn) setPower(a, 'passive:innate', inn.power);
@@ -92,12 +102,12 @@ export function setPassive(sim: Sim, slot: number, id: string | null): void { co
 /** 把新解锁的技能自动放进合适的空位。 */
 export function autoSlot(sim: Sim, ids: string[]): void { const h = sim.hero; for (const id of ids) { if (h.slots.some((s) => s?.skill === id)) continue; const c = need(DB.skills, id).category; const cand = c === 'primary' ? [0] : c === 'core' ? [1] : [2, 3, 4, 5]; const s = cand.find((i) => !h.slots[i]); if (s !== undefined) h.slots[s] = { skill: id, rune: h.runes[id] ?? null }; } }
 
-export function grantXp(sim: Sim, amount: number): void {
 // ───── 道行 ─────
 /** 升到下一重道行所需经验。 */
 export const paragonNeed = (n: number): number => 40000 * Math.pow(1.03, n);
 
-  const h = sim.hero; amount = Math.round(amount * (1 + sim.player.stats.get('xpGain'))); if (h.level >= MAX_LEVEL) { h.paragonXp += amount; let need2 = paragonNeed(h.paragonLevel); while (h.paragonXp >= need2) { h.paragonXp -= need2; h.paragonLevel++; need2 = paragonNeed(h.paragonLevel); sim.bus.emit('player:level', { level: MAX_LEVEL + h.paragonLevel, unlockedSkills: [], unlockedRunes: [] }); } sim.bus.emit('player:xp', { amount, total: h.paragonXp, need: need2 }); return; }
+export function grantXp(sim: Sim, amount: number): void {
+  const h = sim.hero; amount = Math.round(amount); if (h.level >= MAX_LEVEL) { h.paragonXp += amount; let need2 = paragonNeed(h.paragonLevel); while (h.paragonXp >= need2) { h.paragonXp -= need2; h.paragonLevel++; need2 = paragonNeed(h.paragonLevel); sim.bus.emit('player:level', { level: MAX_LEVEL + h.paragonLevel, unlockedSkills: [], unlockedRunes: [] }); } sim.bus.emit('player:xp', { amount, total: h.paragonXp, need: need2 }); return; }
   h.xp += amount; let up = false;
   while (h.level < MAX_LEVEL && h.xp >= xpNeed(h.level)) {
     h.xp -= xpNeed(h.level); h.level++; up = true; const sk = [...DB.skills.values()].filter((s) => s.cls === h.cls); const ns = sk.filter((s) => s.unlock === h.level).map((s) => s.id), nr = sk.flatMap((s) => s.runes).filter((r) => r.unlock === h.level).map((r) => r.id);

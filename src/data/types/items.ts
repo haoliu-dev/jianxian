@@ -30,8 +30,6 @@ export interface AffixDef {
   group: string;
   weight: number;
   cls?: ClassId;
-  /** 主词缀/副词缀。 */
-  tier: 'major' | 'minor';
   /** 随物等的 roll 区间，取 ilvl 不超过物等的最后一档，档间线性插值。 */
   rolls: { ilvl: number; min: number; max: number }[];
 }
@@ -68,14 +66,6 @@ export interface GemDef {
   tiers: string[];                  // 8 个阶名
   effects: { slots: ItemSlot[]; stat: StatId; kind?: StatMod['kind']; pct?: boolean; text: string; values: number[] }[];
 }
-export interface LegendaryGemDef {
-  id: string; name: string; icon: string; color: number; lore?: string;
-  maxLevel: number;
-  desc: (level: number) => string;
-  power: (level: number) => PowerDef;
-  /** 25 级解锁的第二效果。 */
-  rank25?: { desc: string; power: PowerDef };
-}
 
 // ───── 实例（进存档，必须是纯 JSON） ─────
 export interface RolledAffix { id: string; value: number; min: number; max: number; reforged?: boolean }
@@ -94,4 +84,4 @@ export interface ItemInstance {
   /** 洗炼：已付费待选的候选词缀(进存档，防止读档重掷)；reforges 累计次数(抬价)。 */
   reforge?: { index: number; options: RolledAffix[] }; reforges?: number;
 }
-export interface GemInstance { gem: string; tier: number; legendary?: boolean }
+export interface GemInstance { gem: string; tier: number }

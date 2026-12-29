@@ -40,7 +40,7 @@ function refreshCC(t: Actor): void {
 export function tickStatuses(sim: Sim, a: Actor, dt: number): void {
   for (let i = a.statuses.length - 1; i >= 0; i--) {
     const s = a.statuses[i]; if (!s) continue; s.t -= dt;
-    if (s.def.dot) { s.acc += dt; if (s.acc >= s.def.dot.interval) { s.acc -= s.def.dot.interval; const src = sim.byId.get(s.src) ?? a; const d = mitigate(src, a, s.dps * s.stacks * s.def.dot.interval, s.def.dot.element, false) * Math.max(0.2, 1 - a.stats.get('dotReduction')); damage(sim, src, a, d, { skill: s.def.id, crit: false, element: s.def.dot.element, weight: 'light', dir: a.facing + Math.PI, x: a.x, z: a.z, dot: true, blocked: false, combo: 0, byPlayer: s.good, depth: 2 }, 0.3); if (a.dead) return; } }
+    if (s.def.dot) { s.acc += dt; if (s.acc >= s.def.dot.interval) { s.acc -= s.def.dot.interval; const src = sim.byId.get(s.src) ?? a; const d = mitigate(src, a, s.dps * s.stacks * s.def.dot.interval, s.def.dot.element, false); damage(sim, src, a, d, { skill: s.def.id, crit: false, element: s.def.dot.element, weight: 'light', dir: a.facing + Math.PI, x: a.x, z: a.z, dot: true, blocked: false, combo: 0, byPlayer: s.good, depth: 2 }, 0.3); if (a.dead) return; } }
     if (s.t <= 0) removeStatus(sim, a, s.def.id);
   }
 }

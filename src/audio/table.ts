@@ -132,11 +132,15 @@ export const MOB_RELEASE: Rules = [
   [/bolt|shoot|arrow|spit|throw|fire|flame|ice|frost|thunder|lightning/, null],        // 由投射物/区域发声
   [/heavy|sweep|swing|spin|whirl/, 'mob_swing_heavy'], [/./, 'mob_swing'],
 ];
+/** 妖怪材质暂借的命中声（专属素材到位后删去对应项） */
+const HIT_AS: Partial<Record<string, string>> = { fur: 'flesh', pottery: 'stone', spore: 'wood', lantern: 'paper', husk: 'chitin' };
 /** 状态施加音；VOICES = 有专属喉音的怪物（含 Boss），其他 id 用相近的声音代替。 */
 const STATUS: Rules = [[/^freeze|frozen/, 'status_freeze'], [/^stun/, 'status_stun'], [/^fear/, 'status_fear']];
 export const VOICES = ['walking_corpse', 'paper_doll', 'hungry_ghost', 'yin_spearman', 'foxfire_monk', 'bloat_corpse', 'soul_caller', 'tomb_beast', 'bamboo_fiend', 'gu_swarm', 'blood_bat', 'drowned', 'snake_archer', 'puppet_brute', 'venom_toad', 'gu_shaman', 'snow_ape', 'ice_bone_swordsman', 'heaven_remnant', 'thunder_crow', 'fallen_immortal', 'heaven_colossus', 'ember_spirit', 'faceless', 'boss_corpse_immortal', 'boss_nine_infant', 'boss_wuxiang'] as const;
 const VOICE_SET: ReadonlySet<string> = new Set(VOICES);
 const VOICE_RULES: Rules = [
+  // 幕一妖怪暂借的喉音（专属素材到位后加入 VOICES 并删去本行）
+  [/bandit/, 'yin_spearman'], [/weasel/, 'hungry_ghost'], [/mushroom/, 'foxfire_monk'], [/boar|stone_guardian/, 'tomb_beast'], [/lantern_spirit|ge_husk/, 'paper_doll'], [/terracotta/, 'yin_spearman'],
   [/wuxiang|emperor|avatar/, 'boss_wuxiang'], [/infant|gu_mother|hydra/, 'boss_nine_infant'], [/corpse_immortal|ge_xuan/, 'boss_corpse_immortal'],
   [/paper|doll/, 'paper_doll'], [/ghost|wraith/, 'hungry_ghost'], [/beast|lion|golem|stone/, 'tomb_beast'], [/monk/, 'foxfire_monk'], [/spear|soldier|guard/, 'yin_spearman'],
   [/swarm|insect|larva|worm/, 'gu_swarm'], [/bat/, 'blood_bat'], [/snake|serpent/, 'snake_archer'], [/toad|frog/, 'venom_toad'], [/shaman|witch/, 'gu_shaman'], [/puppet/, 'puppet_brute'], [/bamboo|tree|wood/, 'bamboo_fiend'], [/drown|water/, 'drowned'],
@@ -156,7 +160,10 @@ export const WEIGHT_HIT: Record<HitWeight, { layer: string | null; gain: number;
   light: { layer: null, gain: 0.8, rate: 1.08 }, medium: { layer: null, gain: 1, rate: 1 }, heavy: { layer: 'hit_heavy', gain: 1, rate: 0.94 }, massive: { layer: 'hit_massive', gain: 1, rate: 0.88 },
 };
 export const EQUIP: Record<SlotId, string> = { weapon: 'equip_metal', offhand: 'equip_jade', head: 'equip_metal', chest: 'equip_cloth', bracer: 'equip_metal', belt: 'equip_cloth', boots: 'equip_cloth', amulet: 'equip_jade', ring1: 'equip_jade', ring2: 'equip_jade' };
-export const LAND = { common: 'land_common', magic: 'land_magic', rare: 'land_rare', legendary: 'land_legendary', set: 'land_set' } as const;
+/** 连续入袋的音调：沿五声音阶上行两个八度封顶。 */
+const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+export const rise = (chain: number): number => 2 ** (PENTA[Math.min(PENTA.length - 1, Math.max(0, chain))]! / 12) * 0.8;
+export const LAND = { magic: 'land_magic', rare: 'land_rare', legendary: 'land_legendary', set: 'land_set' } as const;
 
 /** 每个音效的播放策略，按 id 前缀匹配，先中先用。pri 越大越不会被抢占。 */
 export interface Meta { pri: number; /** 同 id 最多并发 */ max: number; /** 同 id 最小间隔秒 */ gap: number; /** 音高随机幅度 */ jit: number; /** 半衰距离(米) */ ref: number; /** 混响送出 */ rev: number; /** 对音乐/环境的压低 dB 与秒数 */ duck?: [number, number]; ui?: boolean }
@@ -228,7 +235,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
     if (!fall) return null;
     const el = ELEMENT_HIT[e.element];
     return [
-      at(e.blocked ? 'block' : 'hit_' + e.surface, e, w.gain * fall * (e.byPlayer ? 1 : 0.6), w.rate),
+      at(e.blocked ? 'block' : 'hit_' + (HIT_AS[e.surface] ?? e.surface), e, w.gain * fall * (e.byPlayer ? 1 : 0.6), w.rate),
       e.combo === 0 && w.layer && at(w.layer, e),
       e.combo < 2 && el && at(el, e, 0.9 * fall),
       e.crit && e.combo < 2 && at('crit', e),
@@ -246,7 +253,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
     const big = e.tier !== 'trash' && e.tier !== 'minion_of_gold';
     return [
       at(voiceOf(e.def) + '_death', e, big ? 1.4 : 1, big ? 0.92 : 1),
-      e.style === 'shatter' && at(e.surface === 'ice' || e.element === 'cold' ? 'status_shatter' : e.surface === 'paper' ? 'break_paper' : 'break_stone', e, 0.8),
+      e.style === 'shatter' && at(e.surface === 'ice' || e.element === 'cold' ? 'status_shatter' : e.surface === 'paper' ? 'break_paper' : e.surface === 'pottery' ? 'break_jar' : 'break_stone', e, 0.8),
       e.style === 'burst' && at('mob_explode', e, 0.7), e.style === 'ash' && at('fire_hit', e, 0.6),
       e.style === 'launch' && at('hit_heavy', e, 0.7), big && at('hit_massive', e, 0.8),
     ];
@@ -257,7 +264,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'stagger': (e) => at('stagger', e, e.heavy ? 1 : 0.6),
   'step': (e, c) => {
     const g = stepSfx(e.ground), v = e.kind === 'player' ? 1 : e.kind === 'npc' ? 0.5 : 0.35;
-    return [at(e.def.includes('colossus') || e.def.includes('tomb_beast') ? 'giant_step' : g, e, v), e.wet > 0.55 && g !== 'step_water' && c.rnd() < e.wet * 0.6 && at('step_water', e, v * 0.45)];
+    return [at(/colossus|stone_guardian|boar/.test(e.def) ? 'giant_step' : g, e, v), e.wet > 0.55 && g !== 'step_water' && c.rnd() < e.wet * 0.6 && at('step_water', e, v * 0.45)];
   },
   'projectile:spawn': (e) => rule(PROJECTILE_SPAWN, e.visual, e),
   'projectile:hit': (e) => rule(PROJECTILE_HIT, e.visual, e, e.wall ? 0.6 : 1),
@@ -283,12 +290,13 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'player:loadout': null,
 
   'drop:spawn': (e) => at('drop_toss', { x: e.fromX, z: e.fromZ }, e.kind === 'gold' ? 0.5 : 1),
-  'drop:land': (e) => (e.kind === 'item' ? at(e.ancient ? 'land_ancient' : LAND[e.quality ?? 'common'], e) : e.kind === 'orb' ? null : at(`land_${e.kind}`, e)),
-  'drop:pickup': (e) => (e.kind === 'item' ? (e.quality === 'legendary' || e.quality === 'set' ? 'pick_legendary' : 'pick_item') : `pick_${e.kind}`),
+  'drop:land': (e) => (e.kind === 'item' ? at(e.ancient ? 'land_ancient' : LAND[e.quality ?? 'magic'], e) : e.kind === 'orb' ? null : at(e.kind === 'ember' ? 'land_material' : `land_${e.kind}`, e)),
+  'drop:fly': null,
+  'drop:pickup': (e) => (e.kind === 'item' ? (e.ember ? { id: 'pick_material', gain: 1, rate: 1.1 } : e.quality === 'legendary' || e.quality === 'set' ? 'pick_legendary' : 'pick_item') : { id: e.kind === 'ember' ? 'pick_material' : `pick_${e.kind}`, gain: 1, rate: rise(e.chain) }),
   'item:equip': (e) => [EQUIP[e.slot], (e.quality === 'legendary' || e.quality === 'set') && { id: 'power_full', gain: 0.7, delay: 0.1 }],
   'item:salvage': () => 'salvage',
-  'item:craft': (e) => `craft_${e.kind}`,
-  'bag:full': () => 'ui_bagfull',
+  'item:craft': (e) => (e.kind === 'temper' ? 'craft_forge' : `craft_${e.kind}`),
+  'gem:fuse': (e) => ({ id: 'craft_upgrade', gain: 0.7, rate: 1 + e.tier * 0.05 }),
 
   'area:enter': (e) => (e.first ? { id: 'ui_notice_epic', gain: 0.6, delay: 0.4 } : null),
   'area:leave': null,

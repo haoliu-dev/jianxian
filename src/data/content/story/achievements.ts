@@ -19,7 +19,7 @@ export default defineContent({
     a('asheng', '青瓦', '把阿生活着送回镇上', 'flag:asheng_saved', 1, 10, true), a('password', '头一个', '答对北门口令', 'flag:guard_password', 1),
     a('event1', '爱管闲事', '完成 10 次随机事件', 'events', 10), a('event2', '闲事管尽', '完成 60 次随机事件', 'events', 60, 20), a('thief', '物归原主', '追上 10 只搬财小鬼', 'event:ev_thief', 10, 15),
     a('bounty1', '临时工', '完成 5 张悬赏', 'bounties', 5), a('bounty2', '第十八号', '完成 100 张悬赏', 'bounties', 100, 20),
-    a('rift1', '往下走', '走通一次烬渊秘境', 'rifts', 1), a('rift20', '不见底', '大秘境到达第 20 层', 'grift_best', 20, 20), a('rift50', '没人上来说', '大秘境到达第 50 层', 'grift_best', 50, 40),
-    a('gamble', '押了半个仙', '在钱半仙处开箱 100 次', 'gambles', 100), a('socket', '镶金嵌玉', '镶嵌 20 次宝石', 'sockets', 20), a('extract', '入录', '向万宝录提取 10 种仙器能力', 'extracts', 10, 20),
+    a('rift1', '往下走', '走通一次烬渊秘境', 'rifts', 1), a('rift20', '不见底', '烬渊通过第 20 层', 'rift_best', 20, 20), a('rift50', '没人上来说', '烬渊通过第 50 层', 'rift_best', 50, 40),
+    a('socket', '镶金嵌玉', '镶嵌 20 次宝石', 'sockets', 20), a('extract', '入录', '向万宝录提取 10 种仙器能力', 'extracts', 10, 20),
   ],
 });

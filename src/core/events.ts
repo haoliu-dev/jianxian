@@ -14,6 +14,7 @@ export type ActorId = number;
 export type ActorKind = 'player' | 'monster' | 'minion' | 'npc';
 export type Tier = 'trash' | 'blue' | 'gold' | 'minion_of_gold' | 'miniboss' | 'boss';
 
+export type DropKind = 'item' | 'gold' | 'ember' | 'gem' | 'orb';
 export interface EventMap {
   // ───── 战斗 ─────
   /** 动作开始（前摇第一帧）。actorDef: 职业 id 或怪物 id。stage: 连段序号 0 起。rate: 播放倍率(攻速)。 */
@@ -80,14 +81,18 @@ export interface EventMap {
   'player:loadout': { reason: 'skill' | 'rune' | 'equip' | 'passive' | 'level' };
 
   // ───── 掉落/物品 ─────
-  'drop:spawn': { id: number; kind: 'item' | 'gold' | 'orb' | 'material' | 'gem'; quality: ItemQuality | null; ancient: boolean; x: number; z: number; fromX: number; fromZ: number };
+  'drop:spawn': { id: number; kind: DropKind; quality: ItemQuality | null; ancient: boolean; x: number; z: number; fromX: number; fromZ: number };
   /** 掉落物落地（弹跳结束第一下触地），品质落地音在这里播。 */
-  'drop:land': { id: number; kind: 'item' | 'gold' | 'orb' | 'material' | 'gem'; quality: ItemQuality | null; ancient: boolean; x: number; z: number };
-  'drop:pickup': { id: number; kind: 'item' | 'gold' | 'orb' | 'material' | 'gem'; quality: ItemQuality | null; amount: number; name: string; x: number; z: number };
+  'drop:land': { id: number; kind: DropKind; quality: ItemQuality | null; ancient: boolean; x: number; z: number };
+  /** 停留结束，起飞扑向主角。 */
+  'drop:fly': { id: number; kind: DropKind; quality: ItemQuality | null; x: number; z: number };
+  /** 飞抵主角入身。chain：连续拾取同类的序号(音调上行)。物品带 uid；upgrade 比身上强；ember > 0 表示没有留下，已化为余烬。 */
+  'drop:pickup': { id: number; kind: DropKind; quality: ItemQuality | null; amount: number; name: string; x: number; z: number; chain: number; uid: number; upgrade: boolean; ember: number };
+  /** 同阶三枚自动合成，tier 为新阶。 */
+  'gem:fuse': { gem: string; tier: number };
   'item:equip': { slot: SlotId; quality: ItemQuality };
   'item:salvage': { count: number };
-  'item:craft': { kind: 'reforge' | 'forge' | 'socket' | 'extract' | 'gamble' | 'upgrade'; quality: ItemQuality | null };
-  'bag:full': Record<string, never>;
+  'item:craft': { kind: 'temper' | 'reforge' | 'socket' | 'extract'; quality: ItemQuality | null };
 
   // ───── 世界/任务 ─────
   'area:enter': { area: string; name: string; first: boolean };

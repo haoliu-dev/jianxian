@@ -1,22 +1,26 @@
-import type { ItemQuality, ItemSlot } from './types';
+import type { ItemQuality, ItemSlot, SlotId, StatMod } from './types';
 import type { Tier } from '../core/events';
 /** 掉落总表。改掉率只改这里；分布见 tools/sim/loot_report.ts。 */
 export const LOOT = {
-  /** 单件品质权重（boost=1、凡尘、气运 0）。 */
-  quality: { common: 44, magic: 38, rare: 16, legendary: 0.72, set: 0.28 } as Record<ItemQuality, number>,
+  /** 单件品质权重（boost=1、一层）。 */
+  quality: { magic: 62, rare: 34, legendary: 5, set: 2 } as Record<ItemQuality, number>,
   setFromLevel: 20,
   /** 怪阶：boost 抬高品质；min/max 件数下上限；chance 每 1 倍 TIER.drops 的掉落期望件数。 */
-  chance: 0.13,
+  chance: 0.009,
+  /** 初入江湖时多给：1 级 ×3.5，线性降到 15 级 ×1，尽快凑齐一身。 */
+  early: (lv: number): number => 1 + 2.5 * Math.max(0, (15 - lv) / 14),
   tier: {
-    trash: { boost: 1, min: 0, max: 2 }, minion_of_gold: { boost: 1.2, min: 0, max: 2 }, blue: { boost: 1.7, min: 1, max: 3 }, gold: { boost: 3, min: 3, max: 5 }, miniboss: { boost: 4, min: 4, max: 6 }, boss: { boost: 6, min: 6, max: 9 },
+    trash: { boost: 1, min: 0, max: 1 }, minion_of_gold: { boost: 1, min: 0, max: 1 }, blue: { boost: 1.2, min: 0, max: 1 }, gold: { boost: 1.8, min: 1, max: 2 }, miniboss: { boost: 2.6, min: 3, max: 4 }, boss: { boost: 4, min: 5, max: 7 },
   } as Record<Tier, { boost: number; min: number; max: number }>,
+  /** 余烬：chance 掉落几率，k 总量(乘 1+物等/12)，n 分成几团喷出来。 */
+  ember: { trash: { chance: 0.1, k: 0.5, n: 1 }, minion_of_gold: { chance: 0.2, k: 0.8, n: 1 }, blue: { chance: 1, k: 3, n: 3 }, gold: { chance: 1, k: 8, n: 5 }, miniboss: { chance: 1, k: 14, n: 7 }, boss: { chance: 1, k: 40, n: 12 } } as Record<Tier, { chance: number; k: number; n: number }>,
   /** 精英首件保底品质。 */
-  floor: { blue: 'magic', gold: 'rare', miniboss: 'rare', boss: 'rare' } as Partial<Record<Tier, ItemQuality>>,
+  floor: { gold: 'rare', miniboss: 'rare', boss: 'rare' } as Partial<Record<Tier, ItemQuality>>,
   /** 怜悯：连续 start 件无橙青后，每件使橙青权重 +step；到 cap 件必出。 */
-  pity: { start: 40, step: 0.05, cap: 200 },
-  /** 上古：60 级以下 / 60 级 / 每层难度追加。 */
-  ancient: { low: 0.03, base: 0.08, perTier: 0.01 },
-  /** 宝石：每次击杀几率，随怪阶；难度抬高阶数。 */
+  pity: { start: 12, step: 0.12, cap: 40 },
+  /** 上古：60 级以下 / 60 级 / 每层秘境追加。 */
+  ancient: { low: 0.03, base: 0.08, perLayer: 0.006, max: 0.25 },
+  /** 宝石：每次击杀几率，随怪阶；秘境层数抬高阶数。 */
   gem: { from: 10, chance: { trash: 0.006, minion_of_gold: 0.02, blue: 0.12, gold: 0.4, miniboss: 1, boss: 1 } as Record<Tier, number> },
   /** 未见过的仙器权重倍率：前期每次出橙尽量是新东西。 */
   unseen: 1.6,
@@ -27,8 +31,17 @@ export const LOOT = {
 /** 每种部位孔位上限；其余部位不能开孔。 */
 export const SOCKET_CAP: Partial<Record<ItemSlot, number>> = { weapon: 1, offhand: 1, head: 1, chest: 2, amulet: 1, ring: 1 };
 
-export const MATERIAL_NAME: Record<string, string> = { dust: '灵尘', essence: '灵髓', ember: '仙烬' };
-/** 赌装：钱半仙。灵石价 = base × (10 + 等级×12)。 */
-export const GAMBLE = { price: { weapon: 1.6, offhand: 1.4, head: 1, chest: 1, bracer: 1, belt: 1, boots: 1, amulet: 2.4, ring: 1.8 } as Record<ItemSlot, number>, quality: { common: 0, magic: 58, rare: 36, legendary: 4.4, set: 1.6 } as Record<ItemQuality, number> };
-/** 秘境传说宝石升级成功率：层数比宝石等级高越多越稳。 */
-export const gemUpgradeChance = (level: number, layer: number): number => { const d = layer - level; return d >= 10 ? 1 : d >= 0 ? 0.6 + d * 0.04 : Math.max(0.01, 0.6 * Math.pow(0.62, -d)); };
+/** 自动拾取：停留秒数（让光柱与落地音炸完）；飞行时长随距离，clamp 到 [min,max]。 */
+export const PICKUP = { hold: { misc: 0.25, magic: 0.25, rare: 0.45, high: 0.9 }, fly: { base: 0.24, perM: 0.022, max: 0.55 }, /** 多久内算连续拾取 */ chain: 0.8, /** 气血已满时精血在地上等多久 */ orbLife: 20 };
+/** 余烬价值：分解一件所得 = v × (1+物等/12)。 */
+export const EMBER: Record<ItemQuality, number> = { magic: 1, rare: 3, legendary: 25, set: 25 };
+/** 自动保留的最低品质随修为提高。 */
+export const autoKeep = (lv: number): 'rare' | 'legendary' => (lv < 20 ? 'rare' : 'legendary');
+
+// ───── 部位强化 ─────
+export const TEMPER = { weapon: 0.03, damage: 0.01, life: 0.006, armor: 0.006 };
+export const temperCapAt = (lv: number): number => 5 + Math.floor(lv / 3);
+export function temperMods(slot: SlotId, n: number): StatMod[] {
+  if (n <= 0) return []; if (slot === 'weapon') return [{ stat: 'weaponDamage', kind: 'inc', value: n * TEMPER.weapon }]; if (slot === 'offhand' || slot === 'amulet' || slot === 'ring1' || slot === 'ring2') return [{ stat: 'damage', value: n * TEMPER.damage }];
+  return [{ stat: 'maxLife', kind: 'inc', value: n * TEMPER.life }, { stat: 'armor', kind: 'inc', value: n * TEMPER.armor }];
+}
