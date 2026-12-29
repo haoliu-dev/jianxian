@@ -1,0 +1,54 @@
+import type { Element } from '../../data/types';
+import { EL, circle, dmg } from '../../data/monsterkit';
+import { dirOf, dx, dz, hyp } from '../../core/math';
+import { damage, push } from '../combat';
+import { runEffects } from '../effects';
+import { castMonster } from '../ai';
+import { spawnDrop } from '../loot';
+import type { Actor } from '../actor';
+import type { Sim } from '../sim';
+import type { Behavior } from './index';
+
+/** 怪物喊话（头顶气泡）。同一句式全场隔一阵才说一次，免得吵。 */
+const BARK: Record<string, string[]> = {
+  gang_rally: ['弟兄们，肥羊！', '并肩子上！', '大哥看着呢，都卖点力！'],
+  gang_rout: ['大哥没了！风紧，扯呼——', '跑啊！账还没分呢！', '我上有老下有小！'],
+  chief_whirl: ['都让开！我自己也停不住！', '看斧！——哪个是前头？'],
+  weasel_beg: ['您看我，像人，还是像神？', '劳驾，您瞧我像不像个人？'],
+  weasel_blessed: ['承您吉言！', '没骂我，就是夸我。'],
+  weasel_spurn: ['三百年道行！你赔！', '不说就不说，打人做什么！'],
+};
+const said = new WeakMap<Sim, Map<string, number>>();
+function bark(sim: Sim, a: Actor, key: string, gap = 9): void { let m = said.get(sim); if (!m) said.set(sim, (m = new Map())); if ((m.get(key) ?? -99) + gap > sim.time) return; m.set(key, sim.time); sim.bus.emit('bark', { x: a.x, z: a.z, text: sim.rng.pick(BARK[key]!) }); }
+/** 从 (x,z) 朝 u 走到不撞墙的最远处，至多 d */
+function reach(sim: Sim, x: number, z: number, u: number, d: number): { x: number; z: number } { let k = 0; while (k < d && sim.map.grid.dist(x + dx(u) * (k + 0.4), z + dz(u) * (k + 0.4)) > 0.35) k += 0.4; return { x: x + dx(u) * k, z: z + dz(u) * k }; }
+const puff = (sim: Sim, id: string, a: Actor, scale = 1): void => sim.bus.emit('fx', { id, x: a.x, z: a.z, y: 0, dir: a.facing, scale, actor: a.id });
+
+export const behaviors: Record<string, Behavior> = {
+  /** 把主角拖向自己；闪避中的主角拖不动 */
+  pull_player(sim, c, a) { const p = c.target?.good ? c.target : sim.player, s = c.src; if (p.invuln > 0 || p.dead) return; const x = a.origin ? c.x : s.x, z = a.origin ? c.z : s.z, L = hyp(x - p.x, z - p.z); if (L < 0.5 || L > Number(a.max ?? 99)) return; push(p, (x - p.x) / L, (z - p.z) / L, Math.max(0, Math.min(Number(a.dist), L - (a.origin ? 0.3 : 1.4)))); if (a.link) s.links.push({ to: p, kind: String(a.link), until: sim.time + 0.45 }); },
+  /** 不分敌我的爆炸：主角按倍率受伤，怪按最大气血比例受伤（记在主角名下） */
+  bomb(sim, c, a) { const r = Number(a.r), el = String(a.el ?? 'poison') as Element; runEffects(sim, [{ kind: 'fx', id: String(a.fx ?? 'mob_burst'), anchor: 'origin', scale: r, params: { el, ...EL[el] } }, { kind: 'strike', anchor: 'origin', shape: circle(r), damage: dmg(Number(a.coef), el, { knock: 2.2 }) }, { kind: 'shake', strength: 0.3 }], c); for (const o of sim.alliesIn(c.src, c.x, c.z, r + 0.6)) if (o !== c.src && !o.boss && o.kind === 'monster') damage(sim, sim.player, o, o.maxLife * Number(a.pct) * (o.elite ? 0.2 : 1), { skill: 'bomb', crit: false, element: el, weight: 'heavy', dir: dirOf(o.x - c.x, o.z - c.z), x: o.x, z: o.z, dot: false, blocked: false, combo: 2, byPlayer: true, depth: 2 }, 2.4); },
+  /** 场上同类召唤物不超过 max，才召 count 个到 r 处 */
+  summon_cap(sim, c, a) { const have = sim.actors.filter((o) => !o.dead && o.owner === c.src.id && o.defId === String(a.unit)).length; const n = Math.min(Number(a.n), Number(a.max) - have); if (n > 0) runEffects(sim, [{ kind: 'summon', unit: String(a.unit), count: n, radius: Number(a.r ?? 2), anchor: a.at === 'origin' ? 'origin' : 'self' }], c); },
+  /** 自尽（自爆前摇走完） */
+  suicide(sim, c) { const s = c.src; if (!s.dead) { s.shield = 0; sim.kill(s, s, { skill: 'suicide', crit: false, element: 'poison', weight: 'heavy', dir: s.facing, x: s.x, z: s.z, dot: false, blocked: false, combo: 0, byPlayer: false, depth: 3 }, 1, 1); } },
+  bark(sim, c, a) { bark(sim, c.src, String(a.key)); },
+  /** 立刻放出自己的某一招（受击反应用）：打断手上的动作；被控时放不出 */
+  cast_skill(sim, c, a) { const s = c.src, k = s.def?.skills.find((q) => q.id === a.id); if (!k || !s.canAct || s.spawnT > 0 || s.dash) return; sim.cancelAction(s, true); castMonster(sim, s, k, sim.player); },
+  /** 头目倒下：同伙扔下铜钱四散而逃，几秒后才回过神。还有别的头目在场就不散 */
+  gang_rout(sim, c) {
+    const s = c.src; if (!s.elite && !s.status('gang_leader')) return; const l = sim.actors.filter((o) => !o.dead && o !== s && o.defId === s.defId && o.pack === s.pack && !o.good && hyp(o.x - s.x, o.z - s.z) < 18); if (!l.length || l.some((o) => o.elite || o.status('gang_leader'))) return;
+    bark(sim, l[0]!, 'gang_rout', 4); for (const o of l) sim.after(sim.rng.range(0.05, 0.4), () => { if (o.dead) return; sim.addStatus(o, o, 'rout', sim.rng.range(3.6, 5)); if (!o.noLoot && sim.rng.chance(0.5)) spawnDrop(sim, { kind: 'gold', name: '灵石', amount: Math.max(1, Math.round(2 + o.level * 0.8)) }, o.x, o.z); });
+  },
+  /** 讨封：立起来作揖。等它说完，得谢礼（按击杀结算，另送一颗灵珠与一把钱）；打它就翻脸 */
+  weasel_beg(sim, c, a) { sim.addStatus(c.src, c.src, 'begging', Number(a.time)); bark(sim, c.src, 'weasel_beg', 5); },
+  weasel_blessed(sim, c) { const s = c.src; if (s.dead || !s.status('begging')) return; sim.removeStatus(s, 'begging'); bark(sim, s, 'weasel_blessed', 3); puff(sim, 'weasel_thanks', s); if (!s.noLoot) { spawnDrop(sim, { kind: 'orb', name: '精血' }, s.x, s.z); for (let i = 0; i < 3; i++) spawnDrop(sim, { kind: 'gold', name: '灵石', amount: Math.round(4 + s.level * 2) }, s.x, s.z, i + 1); } sim.kill(s, sim.player, { skill: 'blessing', crit: false, element: 'holy', weight: 'light', dir: s.facing + Math.PI, x: s.x, z: s.z, dot: false, blocked: false, combo: 0, byPlayer: true, depth: 3 }, 0, 0); s.deadT = 2e8; },
+  weasel_spurn(sim, c) { const s = c.src; if (s.dead || !s.status('begging')) return; sim.removeStatus(s, 'begging'); sim.cancelAction(s, true); sim.addStatus(s, s, 'spurned'); bark(sim, s, 'weasel_spurn', 3); puff(sim, 'shout', s, 3); },
+  /** 死后化回原形：一阵白烟，地上只剩一只小兽/一朵蘑菇 */
+  true_form(sim, c, a) { c.src.scale *= Number(a.k); puff(sim, 'true_form', c.src); },
+  /** 灯笼：被打死时顺着力道飞出去再炸；自爆则原地炸 */
+  lantern_fling(sim, c, a) { const s = c.src, self = s.lastSkill === 'suicide' || !c.target?.good, T = Number(a.time), r = Number(a.r); const p = self ? { x: s.x, z: s.z } : reach(sim, s.x, s.z, s.deathDir, Number(a.dist)), t = self ? 0.12 : T; sim.bus.emit('fx', { id: 'lantern_fly', x: s.x, z: s.z, y: 0, dir: 0, scale: r, actor: s.id, params: { tx: p.x, tz: p.z, time: t } }); runEffects(sim, [{ kind: 'telegraph', anchor: 'origin', shape: circle(r), time: t, lethal: true, do: [{ kind: 'call', fn: 'bomb', args: { r, coef: Number(a.coef), pct: Number(a.pct), el: 'fire', fx: 'lantern_blast' } }] }], { ...c, x: p.x, z: p.z }); },
+  /** 折纸：先在地上撒出纸样（看得见落点），片刻后站起来 */
+  fold_dolls(sim, c, a) { const s = c.src, unit = String(a.unit), have = sim.actors.filter((o) => !o.dead && o.owner === s.id && o.defId === unit).length, n = Math.min(Number(a.n), Number(a.max) - have), T = Number(a.time), P = sim.player, u0 = sim.rng.range(0, 6.28); for (let i = 0; i < n; i++) { const u = u0 + (i / n) * 6.283, g = sim.map.grid.nearest(P.x + dx(u) * Number(a.r), P.z + dz(u) * Number(a.r), 0.4, 4); if (!g) continue; sim.bus.emit('fx', { id: 'paper_fold', x: g.x, z: g.z, y: 0, dir: u, scale: 1, actor: s.id, params: { time: T } }); sim.after(T, () => { if (!s.dead) runEffects(sim, [{ kind: 'summon', unit, count: 1, radius: 0, anchor: 'origin' }], { ...c, x: g.x, z: g.z }); }); } },
+};

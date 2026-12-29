@@ -1,6 +1,6 @@
 /**
  * 截图/取样工具。用法（自动排队互斥）：
- *   npm run shot -- --name corpse --eval "G.along(.2);G.spawn('walking_corpse',8)" --wait 1.5
+ *   npm run shot -- --name gang --eval "G.along(.2);G.spawn('bandit_blade',8)" --wait 1.5
  * 参数: --name 文件名  --out 目录(默认 .tmp/shots)  --eval 进游戏后执行的 JS(G=window.__game，可 await)  --wait 截图前等待秒
  *       --size 1600x900  --quality high|medium|low  --seed 7  --frames n --every 秒 (连拍)  --clip x,y,w,h  --perf 秒(输出帧率/drawcall)  --bot 秒(先自动打怪)  --script 脚本.mjs(export default async(g)=>{}，g 见 tools/browser.mjs)
  */
