@@ -20,7 +20,7 @@ window.__game (仅 dev 或 ?debug)：teleport/spawn/give/setLevel/setSeed/godmod
 - 提交信息写明"玩家得到什么"。
 - **三问（每个功能/数据/资产/界面都要过）**：①可玩性在哪里？②更好玩还是更易用？③删掉它玩家会想念吗？汇报里须逐项写一句"玩家得到什么"，并列出本轮删掉了什么。
 ## 协作规约(每个 agent 必读)
-- 机器只有 8GB 内存、磁盘余 25GB。浏览器测试与 Blender 用 `tools/lock.sh <cmd>` 串行执行；用完立即关闭浏览器/dev server；不留后台进程。
+- 机器只有 8GB 内存、磁盘余 25GB。浏览器测试与 Blender 用 `tools/lock.sh <cmd>` 串行执行；锁分两条道：Blender 一条、浏览器一条，各限一个；包了 Blender 的自写脚本请用 `LOCK_NAME=blender tools/lock.sh …`。单次占锁 ≤3 分钟，长跑拆段；能用 node 无头 sim 测的不要开浏览器；精确测帧率时确认没有 Blender 在跑。用完立即关闭浏览器/dev server；不留后台进程。
 - 分支 develop，直接提交到本地；只 `git add` 自己负责的路径；小步提交；不 push、不改 git 配置。别的 agent 同时在同一工作树写代码：不碰别人的文件，确需改动时做最小修改并在汇报里说明。禁止 git stash / reset --hard / checkout 覆盖他人改动。
 - 完成标准：`npm run check`(tsc+vitest+build)通过；且**亲眼看过截图**并对照 ART.md 批判过。汇报要如实：未做、未验证、已知问题写清。
 - 不留占位文案、"TODO" 假功能、无效果的词缀/符纹。描述与效果必须一致。

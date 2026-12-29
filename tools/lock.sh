@@ -1,11 +1,12 @@
 #!/bin/bash
 # 全机互斥地运行一个重命令（浏览器 / Blender）。用法: tools/lock.sh <cmd> [args...]
 #   LOCK_WAIT  最长排队秒数(默认 2400)   LOCK_MAX  命令最长运行秒数(默认 900，超时杀掉)
-#   LOCK_NAME  锁名(默认 heavy)
+#   LOCK_NAME  锁名(默认：命令含 Blender 走 blender 道，其余走 heavy 道)
 # 锁是 .tmp/locks/<name>/ 目录(mkdir 原子)；持有者每 5s 写心跳，心跳停 60s 视为陈旧，自动清理。
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DIR="$ROOT/.tmp/locks"; LOCK="$DIR/${LOCK_NAME:-heavy}"
+DIR="$ROOT/.tmp/locks"; LANE=heavy; case "$*" in *Blender*) LANE=blender; renice -n 10 $$ >/dev/null 2>&1;; esac  # 两条道：Blender 与浏览器各限一个
+LOCK="$DIR/${LOCK_NAME:-$LANE}"
 WAIT="${LOCK_WAIT:-2400}"; MAX="${LOCK_MAX:-900}"; STALE=60
 [ $# -gt 0 ] || { echo "usage: tools/lock.sh <cmd> [args...]" >&2; exit 64; }
 # 已在锁内(嵌套调用)则直接执行
