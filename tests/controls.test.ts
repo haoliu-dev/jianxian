@@ -16,7 +16,7 @@ const STATES: Record<string, (a: Arena, n: number) => void> = {
   出招顿帧: (a, n) => { a.cast('mo_quake', 0, 3, { wait: 0 }); a.sim.step(press(a, { pressed: slot(1) })); a.p.hitstop = n; },
   受击硬直: (a) => { a.p.staggerT = 0.3; },
   眩晕: (a) => { a.sim.addStatus(a.dummy(0, 9), a.p, 'stun', 1.2); },
-  位移中: (a) => { beginDash(a.p, { dist: 3, time: 0.28, dir: 0, iframe: false, through: false, visual: '' }); },
+  位移中: (a) => { beginDash(a.p, { dist: 3, time: 0.28, dir: 0, iframe: false, through: false, visual: 'dash' }); },
   过场: (a) => { a.sim.cine = { until: a.sim.time + 1 } as never; },
 };
 
