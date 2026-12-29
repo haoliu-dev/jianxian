@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export interface ClipInfo { name: string; duration: number; loop: boolean; events: Record<string, number[]>; speed?: number }
-export interface ModelInfo { file: string; clips?: ClipInfo[]; sockets?: string[]; height?: number; radius?: number; kind?: string; tier?: number; tip?: [number, number, number]; base?: [number, number, number]; attach?: Record<string, string>; tiers?: { common: string[]; parts: string[]; pattern: string } }
+export interface ModelInfo { file: string; clips?: ClipInfo[]; sockets?: string[]; height?: number; radius?: number; kind?: string; shade?: string; tier?: number; tip?: [number, number, number]; base?: [number, number, number]; attach?: Record<string, string>; tiers?: { common: string[]; parts: string[]; pattern: string } }
 export interface Model { id: string; info: ModelInfo; scene: THREE.Group; clips: Map<string, { clip: THREE.AnimationClip; info: ClipInfo }> }
 
 /** 资产清单 + GLB 缓存。清单里没有的模型返回 null，调用方换占位体。 */

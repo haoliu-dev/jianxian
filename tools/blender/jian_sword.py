@@ -17,4 +17,4 @@ def sword(t):
     c = V(0, -.136, 0); o += [tube([c, c + V(0, -.018, .012), c + V(0, -.035, .018)], [.0018] * 3, 4, R), tube([c + V(0, -.035, .018), c + V(0, -.050, .019)], [.0075, .0060], 6, J if r else G), strand([c + V(0, -.048, .019), c + V(0, -.10, .024), c + V(0, -.25, .030)], .022, .7, 3, 6, R, taper=(.4, .9, 1., .8))]; return join(o)
 if __name__ == '__main__':
     for t in (1, 2):
-        n = f'weapon_sword_v2_t{t}'; m = finalize(sword(t)); a = Atlas(n, 512, q=90, ao=.2); a.parts = [m]; a.bake(aodist=.05, ground=False, aores=256); export(n, [(a, {n: m})], height=1.1, radius=.1, meta=dict(kind='weapon', tier=t, shade='toon', tip=[0, 1.02, 0], base=[0, .12, 0]))
+        n = f'weapon_sword_t{t}'; m = finalize(sword(t)); a = Atlas(n, 512, q=90, ao=.2); a.parts = [m]; a.bake(aodist=.05, ground=False, aores=256); export(n, [(a, {n: m})], height=1.1, radius=.1, meta=dict(kind='weapon', tier=t, shade='toon', tip=[0, 1.02, 0], base=[0, .12, 0]))
