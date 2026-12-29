@@ -3,7 +3,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); 
 from yao_lib import *
 import jian as J_
 C0 = J_.C0
-def bandit(fem):
+def bandit(fem, big=0.):
     sk, hu = humanoid(shw=.150 if fem else .185, hipw=.085 if fem else .10, arm=(.265, .25), leg=(.945, .515, .088), neck=1.482, fingers=False, handscale=.95 if fem else 1.12); J = sk.p; id = 'bandit_blade_f' if fem else 'bandit_blade'; n_ = 'bf_' if fem else 'bm_'
     for sd, sg in (('l', 1), ('r', -1)): sk.chain('hb_' + sd, 'head', [C0 + V(.075 * sg * .4 + (.06 if not fem else 0), .02 if not fem else .05, -.10), C0 + V(sg * .05 + (.09 if not fem else 0), -.05, -.17), C0 + V(sg * .06 + (.11 if not fem else 0), -.19 if not fem else -.24, -.19)], stiff=(.25, .12), drag=.08, grav=.6, rad=.01, coll=False)
     sk.chain('sash', 'hips', [V(.10, 1.0, .11), V(.13, .82, .15), V(.13, .62, .16)], stiff=(.22, .12), drag=.08, grav=.7, rad=.02)
@@ -17,11 +17,11 @@ def bandit(fem):
     MT.reg(n_ + 'face', face)
     hsd = (lambda P_: J_.headsdf(P_ - C0)) if fem else (lambda P_: smin(smin(J_.headsdf(P_ - C0), ell(mirX(P_ - C0), (.034, -.062, .030), (.034, .034, .040)), .02), cap(P_ - C0, (0, -.086, .055), (0, -.084, .064), .020), .018))
     m = sculpt(lambda P_: smax(hsd(P_), (C0[1] - .185) - P_[:, 1], .003), C0 + V(-.12, -.20, -.13), C0 + V(.12, .14, .14), .0065, 900, M_(n_ + 'face'), 1.9, imp=lambda p: ss(.02, .06, (p - C0)[:, 2])); J_.cust(m, C0 + V(0, 0, -.01), k=.6); m.W = skin(sk, m.P, [('head', C0 + V(0, -.02, 0), C0 + V(0, .05, 0), .085), ('neck', sk.p('neck'), sk.p('neck') + V(0, .045, 0), .045)], .05); P = [m]
-    CL = (.36, .52, .47) if not fem else (.76, .30, .24); CS = CL * V(.55, .58, .72) if 0 else tuple(np.array(CL) * V(.56, .56, .70)); PT = (.42, .34, .36) if not fem else (.30, .34, .44); BL = 1. if fem else 1.22
+    CL = (.36, .52, .47) if not fem else (.76, .30, .24); CS = CL * V(.55, .58, .72) if 0 else tuple(np.array(CL) * V(.56, .56, .70)); PT = (.42, .34, .36) if not fem else (.30, .34, .44); BL = 1. if fem else 1.22 + big * .34
     def bp(c, b, o):
         P_ = c.P; x, y, z = P_.T; ax = np.abs(x); leg = ss(1.02, 1.0, y) * ss(.30, .27, ax); b = mix(b, TN, 1 - leg); n = fbm(P_, (14, 5, 14), 2, 3); b = mix(b, SH, (ss(.05, .18, n) * .4 + np.clip(-c.cv, 0, 1) * .5) * (1 - leg)); w = ss(.34, .33, y); b = mix(b, (.88, .80, .64), w); b = mix(b, (.55, .44, .36), w * ss(.6, .9, np.abs(((y + .3 * x + .2 * z) / .035) % 1 - .5) * 2)); b = mix(b, (.25, .18, .20), ss(.105, .10, y)); E, W = J('foarm_l'), J('wrist_l'); t = ((mirX(P_) - E) @ (W - E)) / ((W - E) @ (W - E)); g = (t > .28) * (t < .98) * (ax > .30); b = mix(b, (.88, .80, .64), g); return mix(b, (.55, .44, .36), g * ss(.6, .9, np.abs((t / .13) % 1 - .5) * 2))
     pm(n_ + 'body', PT, None, None, bp, fold=.7, f=(12, 4, 12)); arm, leg = limbs(sk, (.040 * BL, .033 * BL, .034 * BL, .025 * BL), (.098, .092, .058, .040) if not fem else (.088, .078, .052, .036), (.040, .038, .026), .042 * BL, toe=.02)
-    tor = lambda Q: smin(smin(smin(ell(Q, (0, 1.275, -.010), (.128 * (1.25 if not fem else 1), .165, .092 * (1.18 if not fem else 1))), ell(Q, (0, 1.11, 0), (.098 * (1.3 if not fem else 1), .14, .078 * (1.35 if not fem else 1))), .05), ell(Q, (0, .975, -.005), (.145, .105, .110)), .06), path(Q, [(0, 1.44, -.022), (.07, 1.418, -.018), J('uparm_l')], [.045, .042, .040 * BL], .03), .035)
+    tor = lambda Q: smin(smin(smin(ell(Q, (0, 1.275, -.010), (.128 * (1.25 + big * .22 if not fem else 1), .165, .092 * (1.18 + big * .30 if not fem else 1))), ell(Q, (0, 1.11, 0), (.098 * (1.3 + big * .42 if not fem else 1), .14, .078 * (1.35 + big * .75 if not fem else 1))), .05), ell(Q, (0, .975, -.005), (.145, .105, .110)), .06), path(Q, [(0, 1.44, -.022), (.07, 1.418, -.018), J('uparm_l')], [.045, .042, .040 * BL], .03), .035)
     if fem: t0 = tor; tor = lambda Q: smin(t0(Q), ell(Q, (.050, 1.29, .052), (.056, .053, .046)), .03)
     f = lambda P_: (lambda Q: smin(smin(tor(Q), arm(Q), .025), leg(Q), .03))(mirX(P_)); P.append(pw(sk, sculpt(f, (-.75, 0, -.2), (.75, 1.50, .28), .0125, 1500, M_(n_ + 'body'), .95), blend=.075))
     # 坎肩/短褐

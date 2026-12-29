@@ -40,6 +40,7 @@ def npc(name):
         cf = lambda q_: (lambda q: smax(smax(ell(mirX(q), (0, .031, -.017), (.089, .099, .104)), -ell(mirX(q), (0, -.046, .112), (.079, .130, .099)), .01), -(q[:, 1] + .058 - .42 * (q[:, 2] + .09)), .006))(q_ - C0); H.append(sculpt(cf, C0 + V(-.12, -.13, -.15), C0 + V(.12, .16, .12), .0085, 380, HM, .9)); lk = lambda p, w, up: H.append(J_.lock(L(*p), w, HM, .4, 5, 2, (.35, 1., .8, .05), up))
         if fem and not old: lk(((.010, .124, .012), (-.040, .104, .092), (-.074, .020, .084), (-.082, -.040, .066)), .046, (-.4, .3, 1)); lk(((.012, .124, .012), (.046, .104, .088), (.078, .020, .080), (.084, -.050, .062)), .046, (.4, .3, 1)); lk(((.010, .124, .016), (.004, .106, .102), (-.010, .046, .110)), .030 if not kid else .055, (0, .2, 1))
         if g('style') in ('top', 'bun'): z_, y_ = (-.040, .118) if g('style') == 'top' else (-.095, .085); r_ = .036 if g('style') == 'top' else .050; H.append(lathe([(0, -r_), (r_ * .8, -r_ * .5), (r_, 0), (r_ * .8, r_ * .7), (0, r_)], 9, HM, 1.).tf(t=C0 + V(0, y_ + r_ * .5, z_)))
+        if kid: [lk(((x * .5, .126, .010), (x, .112, .084), (x * 1.12, .040, .112 - abs(x) * .30)), .034, (0, .25, 1)) for x in (-.062, -.034, -.006, .022, .050)]
         if g('style') == 'twin': H += [lathe([(0, -.036), (.032, -.018), (.040, .004), (.030, .028), (0, .038)], 9, HM, 1.).tf(t=C0 + V(sg * .078, .112, -.030)) for sg in (1, -1)]
         if g('style') == 'tail': q = chn(sk, 'hr')['pts']; P.append(cw(sk, strand([C0 + V(0, .08, -.10), q[0] + V(0, .02, -.05), q[1], q[2]], .085, .6, 3, 6, HM, taper=(.4, 1., .9, .05), up=(0, .1, -1)), 'hr', 'head', .12))
     b_ = g('beard', 0)
@@ -118,9 +119,8 @@ def npc(name):
     C.append(Clip('talk', 4., [(0, {})], True, base=BA, proc=talk, fps=20)); SP = 1.9 if not kid else 1.6; gt = gait(.86 if not kid else .62, SP, duty=.60, zf=.34 if not kid else .24, lift=.09, kick=30, wid=.075, yaw=6, rise=.014, crouch=.03, hipyaw=6, tw=6); gt.arm = lambda t, o, c, up: o.__setitem__('L', o['L'] + V(0, .02 * up, .09 * c)); D = .86 if not kid else .62; C.append(Clip('run', D, [(0, {})], True, base=dict(BA, hr=(3, 0, 0)), proc=gt, speed=SP, vel=lambda t: V(0, 0, SP), ev=dict(step=[.03, D * .53])))
     HT = dict(hp=(0, -.05, -.06), sp=(-10, 12, 0), hd=(-14, 8, 8)); C.append(Clip('hit', .4, [K(0), K(.06, HT), K(.4, BA)], base=BA)); DN = dict(hp=(0, -.60, -.04), hr=(16, 0, 0), sp=(34, 0, 0), hd=(26, 0, 6), fr=(-.12, .02, -.36), rr=(80, -6, 0), fl=(.12, .02, -.34), rl=(80, 6, 0), R=(-.20, -.44, .24), L=(.18, -.44, .26)); C.append(Clip('death', 1.4, [K(0), K(.12, HT), K(.6, DN), K(1.4, DN)], base=BA, ev=dict(step=[.6])))
     sc = .90 if kid else .95 if old else .97 if fem else 1.02 if B > 1 else 1.
-    if kid:     # 大头身比例
-        ih = sk.i('head')
-        for m in P: m.P = m.P + (m.P - V(0, 1.50, -.02)) * .78 * m.W[:, ih][:, None]
-    out('npc_' + name, sk, hu, P, C, 512, 1.8 * sc, .38, scale=sc)
+    def big(m):      # 大头身比例(下巴处权重混了颈骨：按高度补满)
+        w = m.W[:, sk.i('head')]; q = (np.abs(m.P[:, 0]) < .16) * (np.abs(m.P[:, 2]) < .2); w = np.maximum(w, ss(1.475, 1.515, m.P[:, 1]) * q); m.P = m.P + (m.P - V(0, 1.50, -.02)) * .78 * w[:, None]
+    out('npc_' + name, sk, hu, P, C, 512, 1.8 * sc, .38, scale=sc, post=big if kid else None)
 if __name__ == '__main__':
     for k in (ARGV or S): npc(k.replace('npc_', ''))

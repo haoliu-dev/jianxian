@@ -3,7 +3,8 @@ import bpy, json, os, struct, subprocess, tempfile, time
 import numpy as np
 from .core import *
 from .rig import limit4, m2q
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..')); MODELS = ROOT + '/public/assets/models'; TEX = ROOT + '/public/assets/textures'; MAN = ROOT + '/public/assets/manifest.json'
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..')); MODELS = ROOT + '/public/assets/models'; TEX = ROOT + '/public/assets/textures'; MAN = ROOT + '/public/assets/manifest.json'; HI = int(os.environ.get('FX_HI', 1))
+if HI > 1: MODELS = ROOT + '/.tmp/hires/models'; MAN = ROOT + '/.tmp/hires/manifest.json'; os.makedirs(MODELS, exist_ok=True)      # 头像用高清烘焙，不进包
 TMP = os.environ.get('FXTMP', '/tmp/claude-501/fx'); os.makedirs(TMP, exist_ok=True)
 SDFS = [None]
 MATS = {}
@@ -85,7 +86,7 @@ def pack(rects, size, pad=5):
     assert best, 'pack failed'; return best
 class Ctx: pass
 class Atlas:
-    def __init__(s, name, size=1024, q=86, ao=.42, wet=0.): s.name = name; s.size = size; s.parts = []; s.q = q; s.ao = ao; s.half = ()
+    def __init__(s, name, size=1024, q=86, ao=.42, wet=0.): s.name = name; s.size = size * HI; s.parts = []; s.q = q; s.ao = ao; s.half = ()
     def bake(s, occ=(), aores=512, aodist=.35, ground=True):
         t0 = time.time(); S = s.size; ch = []; info = []
         for p in s.parts:

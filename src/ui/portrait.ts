@@ -34,11 +34,13 @@ function body(g: Ink, p: P): void {
     case 'official': g.solid('M28 41q-1-26 22-26t22 26q-22-9-44 0', 0x1a1c22, { edge: 1.6 }); g.solid('M4 32q12-7 24-1v6q-12-6-24-5', 0x1a1c22, { edge: 1 }); g.solid('M96 32q-12-7-24-1v6q12-6 24-5', 0x1a1c22, { edge: 1 }); g.dot(50, 28, 3.6, 0xc8321e); break; case 'crown': g.solid(cap, hair, { edge: 1.4 }); g.solid('M40 22l3-15 7 6 7-6 3 15z', 0xc9a35a, { edge: 1.4 }); g.line([32, 13, 68, 15], 1.8, '#e8cf94', { p: 'even' }); g.line([31, 40, 27, 66, 30, 84], 4, tone(hair, 0)); g.line([69, 40, 73, 66, 70, 84], 4, tone(hair, 0)); break; case 'helm': g.solid('M26 54q-3-40 24-40t24 40l-7-2q-1-14-7-18h-20q-6 4-7 18z', 0x8a93a0, { edge: 1.8 }); g.solid('M46 15q4-13 8 0z', 0xc8321e, { edge: 1 }); g.line([30, 38, 50, 33, 70, 38], 2, '#c9a35a', { p: 'even' }); break; case 'veil': g.solid(cap, 0x141012, { edge: 1.4 }); for (let i = 0; i < 6; i++) g.dot(33 + i * 7, 27 - Math.sin((i / 5) * 3.14) * 6, 2.6, 0xc9a35a); break; }
   p.prop?.(g);
 }
+/** 有 3D 半身像的角色(tools/blender/portraits.py 渲染)，其余退回水墨像 */
+const ART = new Set('wumu ouyecan baizhi qianbanxian weidu hanshiqi xiaoman aheng asheng villager yapo hero_sword hero_talisman hero_monk boss_corpse_immortal mb_bandit mb_papermaker mb_terracotta'.split(' '));
 const cache = new Map<string, string>(); const ALIAS: Record<string, string> = {};
 export const setPortrait = (id: string, url: string): void => { cache.set(id, url); };
 export function portrait(who: string): string {
-  const id = ALIAS[who] ?? who; const hit = cache.get(id); if (hit) return hit; const p = WHO[id]; if (!p) return ''; const W = 360, H = 432, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d')!, g = new Ink(c, W, 'pt' + id);
+  const id = ALIAS[who] ?? who; const hit = cache.get(id); if (hit) return hit; if (ART.has(id)) { const u = `${import.meta.env.BASE_URL}assets/portraits/${id}.webp`; cache.set(id, u); return u; } const p = WHO[id]; if (!p) return ''; const W = 360, H = 432, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d')!, g = new Ink(c, W, 'pt' + id);
   g.glow(50, 56, 66, p.c, 0.34); g.blot(50, 60, 50, tone(p.c, -0.55), 0.5, 0.26); g.blot(30 + g.r() * 40, 34, 30, '#14110f', 0.35, 0.4); g.splat(50, 60, 56, 30, alpha(p.c, 0.3)); body(g, p);
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-in'; const f = c.createLinearGradient(0, H * 0.72, 0, H); f.addColorStop(0, '#000'); f.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = f; c.fillRect(0, 0, W, H); const u = cv.toDataURL('image/webp', 0.92); cache.set(id, u); return u;
 }
-export const hasPortrait = (id: string): boolean => cache.has(id) || id in WHO; export const heroPortraitId = (c: ClassId): string => 'hero_' + c;
+export const hasPortrait = (id: string): boolean => cache.has(id) || ART.has(id) || id in WHO; export const heroPortraitId = (c: ClassId): string => 'hero_' + c;

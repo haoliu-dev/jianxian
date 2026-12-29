@@ -6954,6 +6954,342 @@
     ]
    ],
    "tall": true
+  },
+  "mb_papermaker": {
+   "file": "models/mb_papermaker.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 3.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "run",
+     "duration": 0.62,
+     "loop": true,
+     "events": {
+      "step": [
+       0.03,
+       0.33
+      ]
+     },
+     "speed": 2.7
+    },
+    {
+     "name": "attack1",
+     "duration": 0.7,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.55
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 1.2,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.54
+      ]
+     }
+    },
+    {
+     "name": "special",
+     "duration": 1.5,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.7
+      ]
+     }
+    },
+    {
+     "name": "cast_point",
+     "duration": 1.9,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.4
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 1.6,
+     "loop": false,
+     "events": {
+      "step": [
+       0.55,
+       1.15
+      ]
+     }
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.05
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 1.8,
+   "radius": 0.45,
+   "shade": "toon"
+  },
+  "mb_bandit": {
+   "file": "models/mb_bandit.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 4.8,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "run",
+     "duration": 0.6,
+     "loop": true,
+     "events": {
+      "step": [
+       0.02,
+       0.32
+      ]
+     },
+     "speed": 3.3659999999999997
+    },
+    {
+     "name": "spin",
+     "duration": 0.4,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "attack1",
+     "duration": 0.75,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.6
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 1.75,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.85
+      ]
+     }
+    },
+    {
+     "name": "leap",
+     "duration": 1.9,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.4
+      ],
+      "step": [
+       1.2
+      ]
+     }
+    },
+    {
+     "name": "special",
+     "duration": 1.3,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.8
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.38,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 1.7,
+     "loop": false,
+     "events": {
+      "step": [
+       0.5,
+       1.25
+      ]
+     }
+    },
+    {
+     "name": "spawn",
+     "duration": 0.7,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.05
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 1.8,
+   "radius": 0.55,
+   "shade": "toon"
+  },
+  "mb_terracotta": {
+   "file": "models/mb_terracotta.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 3.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "run",
+     "duration": 0.74,
+     "loop": true,
+     "events": {
+      "step": [
+       0.03,
+       0.4
+      ]
+     },
+     "speed": 2.12
+    },
+    {
+     "name": "hit",
+     "duration": 0.36,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 1.1,
+     "loop": false,
+     "events": {
+      "step": [
+       0.52
+      ]
+     }
+    },
+    {
+     "name": "spawn",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.3
+      ]
+     }
+    },
+    {
+     "name": "attack1",
+     "duration": 0.95,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.75
+      ]
+     }
+    },
+    {
+     "name": "thrust",
+     "duration": 1.6,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.7
+      ]
+     }
+    },
+    {
+     "name": "cast_slam",
+     "duration": 2.45,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.55
+      ],
+      "step": [
+       0.55,
+       1.3
+      ]
+     }
+    },
+    {
+     "name": "special",
+     "duration": 1.6,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.9
+      ]
+     }
+    },
+    {
+     "name": "stun",
+     "duration": 1.6,
+     "loop": true,
+     "events": {}
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 1.96,
+   "radius": 0.62,
+   "shade": "toon"
   }
  },
  "audio": {
