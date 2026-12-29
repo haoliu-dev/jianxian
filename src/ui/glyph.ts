@@ -12,7 +12,7 @@ export function padGlyph(i: number, set: 'xbox' | 'ps'): string {
   if (i >= 12 && i < 16) return `<svg class="pb" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#14161a" stroke="#b8ad94" stroke-width="1.4"/><path d="${DP[i - 12]}" fill="#f0dca8"/></svg>`;
   return `<b class="pt${i >= 10 ? ' st' : ''}">${(set === 'ps' ? P : X)[i] ?? '?'}</b>`;
 }
-const stick = (l: string): string => `<b class="pt st">${l}</b>`;
+const stick = (l: string): string => `<b class="pt stk">${l}</b>`;
 let inp: Input | null = null;
 export function glyphOf(id: GlyphId): string {
   if (!inp) return ''; const pad = inp.device === 'pad', s = inp.glyphSet;
