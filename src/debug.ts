@@ -22,6 +22,8 @@ export function debugApi(g: Game) {
     drop(q: ItemQuality, n = 1) { const p = s().player; for (let i = 0; i < n; i++) dropItem(s(), s().hero.level, q, p.x + 2, p.z, i); },
     setLevel(n: number) { const h = s().hero; h.level = n; h.xp = 0; autoSlot(s(), [...DB.skills.values()].filter((d) => d.cls === h.cls && d.unlock <= n).map((d) => d.id)); refreshHero(s()); s().player.life = s().player.maxLife; },
     xp(n: number) { grantXp(s(), n); }, slot(i: number, id: string, rune?: string) { setSlot(s(), i, id); if (rune) setRune(s(), id, rune); }, resource(v = 999) { s().addResource(s().player, v); },
+    /** 换门派重开（截图/平衡用） */
+    async cls(c: 'sword' | 'talisman' | 'monk', level = 60, area?: string, seed = 7) { s().newHero(c); this.setLevel(level); await g.enter(area ?? 'qingming_road', seed); g.audio.setClass(c); },
     async setSeed(seed: number, area?: string) { await g.enter(area ?? s().map.def.id, seed); }, god(on = true) { s().debug.god = on; }, freeze(on = true) { s().debug.freezeAI = on; }, clear() { for (const a of s().actors) if (!a.good && !a.dead) s().despawn(a); },
     timeScale(k: number) { s().slowmo(k, k === 1 ? 0 : 1e9); }, manual(on = true) { g.manual = on; },
     /** 手动推进 n 个 tick（先 manual()），每 tick 都绘制 */

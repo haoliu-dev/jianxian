@@ -86,12 +86,18 @@ export function isUnlocked(sim: Sim, id: string): boolean { const d = DB.skills.
 
 export function setSlot(sim: Sim, slot: number, skill: string | null): void { const h = sim.hero; if (skill) { if (!isUnlocked(sim, skill)) return; const old = h.slots.findIndex((s) => s?.skill === skill); if (old >= 0 && old !== slot) h.slots[old] = h.slots[slot] ?? null; } h.slots[slot] = skill ? { skill, rune: h.runes[skill] ?? null } : null; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'skill' }); }
 export function setRune(sim: Sim, skill: string, rune: string | null): void { const h = sim.hero; const r = DB.skills.get(skill)?.runes.find((x) => x.id === rune); if (rune && (!r || h.level < r.unlock)) return; h.runes[skill] = rune; const s = h.slots.find((x) => x?.skill === skill); if (s) s.rune = rune; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'rune' }); }
-export function setPassive(sim: Sim, slot: number, id: string | null): void { const h = sim.hero; if (id) { const p = DB.passives.get(id); if (!p || h.level < p.unlock) return; const o = h.passives.indexOf(id); if (o >= 0) h.passives[o] = null; } h.passives[slot] = id; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'passive' }); }
+/** 心法槽数：炼气 1 格，此后每境 1 格，至多 4 格。 */
+const passiveSlots = (realm: number): number => Math.min(4, 1 + realm);
+export function setPassive(sim: Sim, slot: number, id: string | null): void { const h = sim.hero; if (slot < 0 || slot >= passiveSlots(h.realm)) return; if (id) { const p = DB.passives.get(id); if (!p || h.level < p.unlock) return; const o = h.passives.indexOf(id); if (o >= 0) h.passives[o] = null; } h.passives[slot] = id; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'passive' }); }
 /** 把新解锁的技能自动放进合适的空位。 */
 export function autoSlot(sim: Sim, ids: string[]): void { const h = sim.hero; for (const id of ids) { if (h.slots.some((s) => s?.skill === id)) continue; const c = need(DB.skills, id).category; const cand = c === 'primary' ? [0] : c === 'core' ? [1] : [2, 3, 4, 5]; const s = cand.find((i) => !h.slots[i]); if (s !== undefined) h.slots[s] = { skill: id, rune: h.runes[id] ?? null }; } }
 
 export function grantXp(sim: Sim, amount: number): void {
-  const h = sim.hero; amount = Math.round(amount * (1 + sim.player.stats.get('xpGain'))); if (h.level >= MAX_LEVEL) { h.paragonXp += amount; const need2 = 40000 * Math.pow(1.03, h.paragonLevel); if (h.paragonXp >= need2) { h.paragonXp -= need2; h.paragonLevel++; sim.bus.emit('player:level', { level: MAX_LEVEL + h.paragonLevel, unlockedSkills: [], unlockedRunes: [] }); } sim.bus.emit('player:xp', { amount, total: h.paragonXp, need: need2 }); return; }
+// ───── 道行 ─────
+/** 升到下一重道行所需经验。 */
+export const paragonNeed = (n: number): number => 40000 * Math.pow(1.03, n);
+
+  const h = sim.hero; amount = Math.round(amount * (1 + sim.player.stats.get('xpGain'))); if (h.level >= MAX_LEVEL) { h.paragonXp += amount; let need2 = paragonNeed(h.paragonLevel); while (h.paragonXp >= need2) { h.paragonXp -= need2; h.paragonLevel++; need2 = paragonNeed(h.paragonLevel); sim.bus.emit('player:level', { level: MAX_LEVEL + h.paragonLevel, unlockedSkills: [], unlockedRunes: [] }); } sim.bus.emit('player:xp', { amount, total: h.paragonXp, need: need2 }); return; }
   h.xp += amount; let up = false;
   while (h.level < MAX_LEVEL && h.xp >= xpNeed(h.level)) {
     h.xp -= xpNeed(h.level); h.level++; up = true; const sk = [...DB.skills.values()].filter((s) => s.cls === h.cls); const ns = sk.filter((s) => s.unlock === h.level).map((s) => s.id), nr = sk.flatMap((s) => s.runes).filter((r) => r.unlock === h.level).map((r) => r.id);

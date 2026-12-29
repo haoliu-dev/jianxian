@@ -6,7 +6,7 @@ import { Rng } from '../core/rng';
 import { clamp, dirOf, dx, dz, hyp, turnTo } from '../core/math';
 import { AreaMap, FlowField, generateArea, type Marker, type PackSpawn } from '../world';
 import { Actor, type Ctx } from './actor';
-import { KNOCK_K, type DmgInfo } from './combat';
+import { KNOCK_K, push, type DmgInfo } from './combat';
 import { beginDash, finish, tickAction, tickDash, type DashOpt } from './actions';
 import { runEffects } from './effects';
 import { fire, setPower, tickIntervals, updatePowers } from './powers';
@@ -126,7 +126,8 @@ export class Sim {
   get timeScale(): number { return this.slowT > 0 ? this.slowK : 1; }
   tickSlow(real: number): void { if (this.slowT > 0) this.slowT -= real; }
   count(stat: string, n = 1): void { this.hero.stats[stat] = (this.hero.stats[stat] ?? 0) + n; }
-  cheatDeath(a: Actor): boolean { if (!(a.flags.cheatDeath && this.time > this.cheatT)) return false; this.cheatT = this.time + a.flags.cheatDeath; a.invuln = Math.max(a.invuln, 1.5); this.bus.emit('fx', { id: 'cheat_death', x: a.x, z: a.z, y: 0, dir: 0, scale: 1, actor: a.id }); return true; }
+  cheatDeath(a: Actor): boolean { if (!(a.flags.cheatDeath && this.time > this.cheatT)) return false; this.cheatT = this.time + a.flags.cheatDeath; a.invuln = Math.max(a.invuln, 1.5); this.bus.emit('fx', { id: 'cheat_death', x: a.x, z: a.z, y: 0, dir: 0, scale: 1, actor: a.id });
+    const k = a.flags.cheatHeal; if (k) this.after(0, () => { a.life = Math.max(a.life, a.maxLife * k); for (const t of this.enemiesIn(a, a.x, a.z, 5)) push(t, t.x - a.x, t.z - a.z, 3); }); return true; }
   /** 敌方投射物是否被己方区域挡下。 */
   blocked(p: Projectile): boolean { if (p.ctx.src.good) return false; for (const z of this.zones) if (z.def.blocksProjectiles && z.ctx.src.good && z.armed && z.def.shape.kind === 'circle' && hyp(p.x - z.x, p.z - z.z) < z.def.shape.r * z.size) return true; return false; }
 

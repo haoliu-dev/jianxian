@@ -106,7 +106,7 @@ const CASES: Record<string, (r: string) => void> = {
   mo_drag_c(r) { const a = arena(r); a.dummy(0, 5); a.cast('mo_drag', 0, 5, { wait: 0.4 }); a.hits = []; a.cast('mo_quake', 0, 5); near(coefs(a, 'mo_quake')[0]!, 2.8 * 1.4); a.cast('mo_quake', 0, 5); near(coefs(a, 'mo_quake')[1]!, 2.8); },
   mo_drag_d(r) { const a = arena(r); expect(cdOf(a.sim, 'mo_drag').max).toBe(2); },
   mo_avatar_a(r) { const a = arena(r); slotRune(a, r); const v = a.p.stats.get('attackSpeed'); a.cast('mo_avatar', 0, 2, { wait: 0.5 }); near(a.p.stats.get('attackSpeed') / v, 1.35); a.hits = []; a.dummy(0, 4.4); a.cast('mo_fist', 0, 4); expect(a.by('mo_fist').length).toBeGreaterThan(0); },
-  mo_avatar_b(r) { const a = arena(r); slotRune(a, r); a.cast('mo_avatar', 0, 2, { wait: 0.5 }); const m = a.dummy(0, 3); near(a.p.stats.get('damageReduction'), 0.6); a.sim.addStatus(m, a.p, 'stun', 1); expect(a.p.stunned).toBe(false); },
+  mo_avatar_b(r) { const a = arena(r); slotRune(a, r); a.cast('mo_avatar', 0, 2, { wait: 0.5 }); const m = a.dummy(0, 3); near(a.p.stats.get('damageReduction') - 0.15 * (a.p.resource / a.p.stats.get('maxResource')), 0.6, 0.02); a.sim.addStatus(m, a.p, 'stun', 1); expect(a.p.stunned).toBe(false); },
   mo_avatar_c(r) { const a = arena(r); slotRune(a, r); a.cast('mo_avatar', 0, 2, { wait: 0.5 }); expect(skillDef(a.sim, 'mo_quake').cost).toBe(0); a.run(12); expect(skillDef(a.sim, 'mo_quake').cost).toBe(30); },
   mo_avatar_d(r) { const a = arena(r); a.dummy(0, 7); a.cast('mo_avatar'); a.run(13); near(Math.max(...coefs(a, 'mo_avatar')), 18, 0.06); },
 };

@@ -16,7 +16,7 @@ function rebuild(a: Actor): void {
   const old = a.triggers; a.triggers = []; a.flags = {}; a.auras = []; a.hasDynamic = false;
   for (const [key, { power, n }] of a.powers) {
     power.triggers?.forEach((def) => { const o = old.find((t) => t.def === def && t.key === key); a.triggers.push(o ?? { def, key, ready: 0, n: 0, acc: 0 }); });
-    if (power.flags) for (const [f, v] of Object.entries(power.flags)) a.flags[f] = (a.flags[f] ?? 0) + v * n;
+    if (power.flags) for (const [f, v] of Object.entries(power.flags)) a.flags[f] = f === 'cheatDeath' && a.flags[f] ? Math.min(a.flags[f]!, v) : (a.flags[f] ?? 0) + v * n;
     power.aura?.forEach((u) => a.auras.push({ key, radius: u.radius, to: u.to, id: u.status.id, duration: u.status.duration ?? 0.6 }));
     if (power.dynamic) a.hasDynamic = true;
   }
@@ -54,4 +54,4 @@ export function fire(sim: Sim, a: Actor, on: TriggerDef['on'], e: FireArgs = {})
     runEffects(sim, d.do, { ...ctx, skill: t.key });
   }
 }
-export function tickIntervals(sim: Sim, a: Actor, dt: number): void { for (const t of a.triggers) if (t.def.on === 'interval') { t.acc += dt; const ev = t.def.every ?? 1; if (t.acc >= ev) { t.acc -= ev; const x: FireArgs = {}; const c: Ctx = { src: a, skill: t.key, tags: [], x: a.x, z: a.z, dir: a.facing, aimX: a.x, aimZ: a.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }; void x; if (t.def.if && !testCond(sim, t.def.if, c)) continue; if (t.def.chance !== undefined && !sim.rng.chance(t.def.chance)) continue; runEffects(sim, t.def.do, c); } } }
+export function tickIntervals(sim: Sim, a: Actor, dt: number): void { if (a.kind === 'monster' && (a.ai?.mode === 'idle' || a.hidden)) return; for (const t of a.triggers) if (t.def.on === 'interval') { t.acc += dt; const ev = t.def.every ?? 1; if (t.acc >= ev) { t.acc -= ev; const x: FireArgs = {}; const c: Ctx = { src: a, skill: t.key, tags: [], x: a.x, z: a.z, dir: a.facing, aimX: a.x, aimZ: a.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }; void x; if (t.def.if && !testCond(sim, t.def.if, c)) continue; if (t.def.chance !== undefined && !sim.rng.chance(t.def.chance)) continue; runEffects(sim, t.def.do, c); } } }
