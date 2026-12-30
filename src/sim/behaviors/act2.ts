@@ -16,6 +16,8 @@ const coins = (sim: Sim, a: Actor, n: number, x = a.x, z = a.z): void => { if (!
 const boss = (a: Actor): boolean => !!a.boss || a.defId.startsWith('nine_');
 
 // ───────── 九婴 ─────────
+/** 齐噬够得着的半径 = 颈长 4.7 + 前扑 6.5 + 头长 */
+const BITE_R = 13;
 type Slot = { u: number; el: 'water' | 'fire' | 'poison'; wake: number; st: 'sleep' | 'head' | 'stump' | 'sealed'; a: Actor | null; t: number };
 interface Nest { slots: Slot[]; told: number; open: boolean }
 const nests = new WeakMap<Actor, Nest>();
@@ -100,7 +102,7 @@ export const behaviors: Record<string, Behavior> = {
     const s = c.src, n = nestOf(s), dt = Number(a.dt), phase = Number(a.phase);
     for (const k of n.slots) {
       if (k.st === 'sleep') { if (k.wake <= phase) { k.st = 'head'; const o = grow(sim, s, k, 'nine_head_' + k.el, 1); emit(sim, 'head_rise', o.x, o.z, k.u, 1, o.id, { el: k.el }); } continue; }
-      if (k.st === 'head' && k.a!.dead) { const o = k.a!; k.st = 'stump'; emit(sim, 'neck_sever', o.x, o.z, o.deathDir, 1, s.id, { el: k.el }); sim.despawn(o); grow(sim, s, k, 'nine_stump', 1); hurtCore(sim, s, 0.02, k.u); spawnDrop(sim, { kind: 'orb', name: '精血' }, o.x + dx(k.u) * 1.6, o.z + dz(k.u) * 1.6); sim.bus.emit('shake', { strength: 0.4, duration: 0.3, x: o.x, z: o.z }); tell(sim, n, 1, '断颈正在重生——引火首的火来灼它，或趁早捣烂', 'info'); continue; }
+      if (k.st === 'head' && k.a!.dead) { const o = k.a!; k.st = 'stump'; for (const t of sim.telegraphs) if (t.src === s && !t.dead && t.skill === 'nine_devour_all' && Math.abs(t.dir - k.u) < 0.01) { t.dead = true; emit(sim, 'nine_safe', s.x, s.z, k.u, BITE_R, 0, { angle: 38, time: t.time - t.t }); } /* 斩了正要咬的头，那一瓣当场变生路 */ emit(sim, 'neck_sever', o.x, o.z, o.deathDir, 1, s.id, { el: k.el }); sim.despawn(o); grow(sim, s, k, 'nine_stump', 1); hurtCore(sim, s, 0.02, k.u); spawnDrop(sim, { kind: 'orb', name: '精血' }, o.x + dx(k.u) * 1.6, o.z + dz(k.u) * 1.6); sim.bus.emit('shake', { strength: 0.4, duration: 0.3, x: o.x, z: o.z }); tell(sim, n, 1, '断颈正在重生——引火首的火来灼它，或趁早捣烂', 'info'); continue; }
       if (k.st === 'stump') { if (k.a!.dead) { seal(sim, s, k, 'crush'); continue; } if (k.a!.status('burn')) { seal(sim, s, k, 'fire'); continue; } if ((k.t += dt) > REGROW) { const o = k.a!; sim.despawn(o); k.st = 'head'; const h = grow(sim, s, k, 'nine_head_' + k.el, 0.6); emit(sim, 'head_rise', h.x, h.z, k.u, 1, h.id, { el: k.el }); } else k.a!.ai!.mem.regrow = k.t / REGROW; }
       if (k.a && !k.a.dead) { const o = k.a, w = k.st === 'head' ? Math.sin(sim.time * 1.3 + k.u * 3) * 0.05 : 0; o.x = s.x + dx(k.u + w) * NECK; o.z = s.z + dz(k.u + w) * NECK; o.kx = o.kz = 0; }
     }
@@ -108,11 +110,15 @@ export const behaviors: Record<string, Behavior> = {
   },
   /** 火首吐息扫过断颈，顺手替你灼了 */
   nine_sear(sim, c, a) { const b = sim.byId.get(c.src.owner); if (!b) return; for (const k of nestOf(b).slots) if (k.st === 'stump' && k.a && inShape(line(Number(a.len), Number(a.width)), c.src.x, c.src.z, c.dir, k.a.x, k.a.z, 0.7)) seal(sim, b, k, 'fire'); },
-  /** 歌声骤停，九首齐噬：每颗醒着的头咬自己那一瓣，断了头的方位就是生路。头太多时分两拨 */
+  /** 歌声骤停，九首齐噬：每颗醒着的头咬自己那一瓣，断了头的方位就是生路。头太多时分两拨，头一拨咬完、头收回去了才亮第二拨 */
   nine_devour(sim, c, a) {
-    const s = c.src, l = nestOf(s).slots.filter((k) => k.st === 'head'), two = l.length >= 7, T = Number(a.time); emit(sim, 'nine_hush', s.x, s.z, 0, 1, s.id, { time: T });
-    // 生路亮冷青：分两拨时先亮头一拨的空当，咬完再亮第二拨的
-    const bites = (k: Slot, w: number): boolean => l.includes(k) && (!two || (nestOf(s).slots.indexOf(k) & 1) === w), show = (w: number, time: number): void => { if (l.length > 3) for (const k of nestOf(s).slots) if (!bites(k, w)) emit(sim, 'nine_safe', s.x, s.z, k.u, 14, 0, { angle: 38, time }); }; show(0, T); if (two) sim.after(T, () => { if (!s.dead) show(1, 1.2); });
-    l.forEach((k) => { const w = two && nestOf(s).slots.indexOf(k) & 1 ? 1 : 0; const o = k.a!; sim.cancelAction(o, true); o.ai!.cds.fill(T + w * 1.2 + 1.4); runEffects(sim, [{ kind: 'telegraph', anchor: 'origin', shape: arc(14, 40), time: T, delay: w * 1.2, lethal: true, do: [{ kind: 'fx', id: 'nine_bite', anchor: 'origin', scale: 14, params: { angle: 40, ...EL[k.el === 'water' ? 'cold' : k.el] } }, { kind: 'strike', anchor: 'origin', shape: arc(14, 40), damage: dmg(4.4, 'physical', { knock: 2 }) }, { kind: 'shake', strength: 0.5 }] }], { ...c, x: s.x, z: s.z, dir: k.u }); });
+    const s = c.src, n = nestOf(s), awake = n.slots.filter((k) => k.st === 'head'), two = awake.length >= 7, T = Number(a.time), GAP = 0.95, T2 = 1.35, all = two ? T + GAP + T2 : T; emit(sim, 'nine_hush', s.x, s.z, 0, 1, s.id, { time: T }); s.ai!.mem.gap = Math.max(s.ai!.mem.gap ?? 0, sim.time + all + 0.8);
+    for (const k of awake) { sim.cancelAction(k.a!, true); k.a!.ai!.cds.fill(all + 0.9); }
+    const volley = (w: number, time: number): void => {
+      if (s.dead) return; const l = n.slots.filter((k, i) => k.st === 'head' && (!two || (i & 1) === w)); if (!l.length) return;
+      if (awake.length > 3) for (const k of n.slots) if (!l.includes(k)) emit(sim, 'nine_safe', s.x, s.z, k.u, BITE_R, 0, { angle: 38, time });
+      for (const k of l) runEffects(sim, [{ kind: 'telegraph', anchor: 'origin', shape: arc(BITE_R, 40), time, lethal: true, do: [{ kind: 'fx', id: 'nine_bite', anchor: 'origin', scale: BITE_R, params: { angle: 40, ...EL[k.el === 'water' ? 'cold' : k.el] } }, { kind: 'strike', anchor: 'origin', shape: arc(BITE_R, 40), exact: true, damage: dmg(4.4, 'physical', { knock: 2 }) }, { kind: 'shake', strength: 0.5 }] }], { ...c, x: s.x, z: s.z, dir: k.u });
+    };
+    volley(0, T); if (two) sim.after(T + GAP, () => volley(1, T2));
   },
 };

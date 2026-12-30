@@ -46,5 +46,7 @@ export const eliteLife = (tier: Tier, lv: number) => tier === 'blue' || tier ===
 export interface Diff { layer: number; life: number; damage: number; loot: number; xp: number; gold: number; legendary: number }
 export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1); return { layer, life: 1.16 ** n, damage: 1.065 ** n, loot: Math.min(1.6, 1 + n * 0.03), xp: 1.07 ** n, gold: 1.07 ** n, legendary: 1 + n * 0.15 }; };
 
+/** 打死大家伙的慢放：k 倍速，持续 t 真实秒 */
+export const SLOW = { gold: { k: 0.25, t: 0.3 }, miniboss: { k: 0.2, t: 0.45 } } as const;
 /** 主角顿帧额度：一口气最多 cap 帧，每秒回 rate 帧；密集命中也不会连成一片卡顿。 */
-export const STOP = { cap: 9, rate: 6 };
+export const STOP = { cap: 8, rate: 5 };

@@ -74,7 +74,7 @@ interface Base {
 export interface StrikeEffect extends Base {
   kind: 'strike'; shape: Shape; damage: DamageSpec;
   anchor?: Anchor; forward?: number; turn?: number;       // forward 前移, turn 相对朝向旋转角
-  maxTargets?: number;
+  maxTargets?: number; exact?: boolean;                   // exact 按脚下中心点判，不算身宽(有生路提示的招)
   onHit?: Effect[];                                       // 每个命中目标，origin=目标
   onFirstHit?: Effect[];                                  // 有命中时一次
 }

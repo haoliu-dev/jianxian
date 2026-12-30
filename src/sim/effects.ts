@@ -58,7 +58,7 @@ type Exec = { [K in EffectKind]: (sim: Sim, e: Extract<Effect, { kind: K }>, c: 
 const EXEC: Exec = {
   strike(sim, e, c) {
     const p = anchorPos(c, e.anchor, e.forward), x = p.x, z = p.z, dir = c.dir + (e.turn ?? 0) * DEG; const size = c.size * (1 + c.src.stats.get('areaSize'));
-    let list = sim.enemiesIn(c.src, x, z, shapeReach(e.shape) * size + 1.5).filter((t) => inShape(e.shape, x, z, dir, t.x, t.z, t.radius, size));
+    let list = sim.enemiesIn(c.src, x, z, shapeReach(e.shape) * size + 1.5).filter((t) => inShape(e.shape, x, z, dir, t.x, t.z, e.exact ? 0 : t.radius, size));
     if (e.maxTargets && list.length > e.maxTargets) list = list.sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z)).slice(0, e.maxTargets);
     const melee = isMelee(c, e.anchor); let n = 0;
     for (const t of list) {
@@ -137,7 +137,7 @@ const EXEC: Exec = {
   random(sim, e, c) { const o = sim.rng.shuffle([...e.options]).slice(0, e.pick ?? 1); for (const l of o) runEffects(sim, l, c); },
   telegraph(sim, e, c) {
     const p = anchorPos(c, e.anchor, e.forward); let x = p.x, z = p.z; if (e.lead && c.target) { x += c.target.vx * e.lead; z += c.target.vz * e.lead; } const dir = c.dir + (e.turn ?? 0) * DEG;
-    sim.addTelegraph({ shape: e.shape, x, z, dir, time: e.time, src: c.src, skill: c.skill, lethal: e.lethal ?? false, heavy: e.heavy ?? false, follow: false }); const cc = at(c, x, z, { dir, aimX: x, aimZ: z }); sim.after(e.time, () => { if (!c.src.dead || c.force) runEffects(sim, e.do, cc); });
+    const g = sim.addTelegraph({ shape: e.shape, x, z, dir, time: e.time, src: c.src, skill: c.skill, lethal: e.lethal ?? false, heavy: e.heavy ?? false, follow: false }); const cc = at(c, x, z, { dir, aimX: x, aimZ: z }); sim.after(e.time, () => { if (g.dead && g.t < e.time - 0.05) return; /* 圈被撤了(转阶段/斩首)就不许再落招 */ if (!c.src.dead || c.force) runEffects(sim, e.do, cc); });
   },
   corpses(sim, e, c) {
     const list = sim.corpsesIn(c.x, c.z, e.radius).slice(0, e.max);

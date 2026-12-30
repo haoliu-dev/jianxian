@@ -15,7 +15,7 @@ const NINE: BossDef = {
   ai: { brain: 'hold', aggro: 14, leash: 999, wander: false }, gap: [1.2, 2], rest: { heat: 9, time: 3 }, arenaR: 14, arena: 'nine_nest', enrage: 260, music: 'boss2', intro: { time: 4.4 }, lore: '她捡来九个没人要的孩子，喂不活，便把他们缝在了一处。', drops: { guaranteed: 2 },
   phases: [{ at: 1, name: '三首' }, { at: 0.66, name: '五首', transition: { time: 1.8, anim: 'cast_up' } }, { at: 0.34, name: '九首', transition: { time: 2.2, anim: 'cast_up' }, power: { mods: [{ stat: 'attackSpeed', kind: 'inc', value: 0.1 }] } }],
   skills: [
-    { id: 'nine_devour_all', name: '九首齐噬', range: [0, 20], cooldown: 17, initialCooldown: 11, weight: 6, heat: 3, action: move('cast_up', 0.35, 3.6, [call('nine_devour', { time: 1.7 })]) },
+    { id: 'nine_devour_all', name: '九首齐噬', range: [0, 20], cooldown: 17, initialCooldown: 11, weight: 6, heat: 3, action: move('cast_up', 0.35, 4.4, [call('nine_devour', { time: 1.7 })]) },
     { id: 'nine_rattle', name: '摇铃', range: [0, 20], cooldown: 7, initialCooldown: 5, heat: 2, action: move('special', 0.6, 1.6, [rain(1.7, 7, 6, 0.22, 1.05, dmg(1.25, 'poison'), { seek: 0.4 })]) },
     { id: 'nine_cradle', name: '摇篮', range: [0, 6.6], cooldown: 12, initialCooldown: 8, heat: 2, telegraph: { shape: circle(7.2) }, action: move('cast_slam', 1.2, 1, [hitSelf(circle(7.2), dmg(1.4, 'physical', { knock: 4 })), fx('ground_slam', 7.2), shake(0.5)]) },
   ],
