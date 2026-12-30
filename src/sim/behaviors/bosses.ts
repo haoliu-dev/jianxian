@@ -21,11 +21,12 @@ export const behaviors: Record<string, Behavior> = {
   to_center(sim, c, a) { const H = home(c.src); runEffects(sim, [{ kind: 'leap', time: Number(a.time), height: 5, iframe: true }], { ...c, aimX: H.x, aimZ: H.z }); },
   /** 蝉蜕：原地留下一具壳独立作战，真身退到远处 */
   shed_husk(sim, c, a) {
-    const s = c.src, H = home(s), P = sim.player; const x = s.x, z = s.z; const h = add(sim, s, String(a.unit), x, z); if (h) sim.addStatus(h, h, 'husk'); sim.bus.emit('fx', { id: 'shed_husk', x, z, y: 0, dir: s.facing, scale: 1, actor: s.id });
+    const s = c.src, H = home(s), P = sim.player; const x = s.x, z = s.z; const h = add(sim, s, String(a.unit), x, z); if (h) { sim.addStatus(h, h, 'husk'); sim.addStatus(s, s, 'husk_bond'); if (!s.ai!.mem.bond) { s.ai!.mem.bond = 1; sim.bus.emit('notice', { text: '旧壳替他挡着，先打碎壳', tone: 'info' }); } } sim.bus.emit('fx', { id: 'shed_husk', x, z, y: 0, dir: s.facing, scale: 1, actor: s.id });
     let best = { x, z, d: -1 }; for (let i = 0; i < 12; i++) { const u = (i / 12) * 6.283, q = { x: H.x + dx(u) * H.R * 0.6, z: H.z + dz(u) * H.R * 0.6 }; if (sim.map.grid.dist(q.x, q.z) < s.radius) continue; const d = Math.min(hyp(q.x - P.x, q.z - P.z), hyp(q.x - x, q.z - z)); if (d > best.d) best = { ...q, d }; } s.teleport(best.x, best.z); s.facing = s.pfacing = dirOf(P.x - s.x, P.z - s.z);
   },
+  husk_bond_check(sim, c) { const s = c.src; if (!sim.actors.some((o) => !o.dead && o.owner === s.id && o.status('husk'))) sim.removeStatus(s, 'husk_bond'); },
   /** 壳碎：真身受创，破绽大开 */
-  husk_broken(sim, c, a) { const o = sim.byId.get(c.src.owner); if (!o || o.dead || o.boss?.trans! > 0) return; sim.cancelAction(o, true); sim.addStatus(o, o, 'exposed', Number(a.time)); o.ai!.mem.gap = sim.time + Number(a.time); o.ai!.mem.chain = 0; sim.bus.emit('fx', { id: 'husk_backlash', x: o.x, z: o.z, y: 0, dir: 0, scale: 1, actor: o.id, params: { tx: c.src.x, tz: c.src.z } }); sim.bus.emit('shake', { strength: 0.5, duration: 0.4, x: o.x, z: o.z }); },
+  husk_broken(sim, c, a) { const o = sim.byId.get(c.src.owner); if (!o || o.dead) return; sim.removeStatus(o, 'husk_bond'); if (o.boss?.trans! > 0) return; sim.cancelAction(o, true); sim.addStatus(o, o, 'exposed', Number(a.time)); o.ai!.mem.gap = sim.time + Number(a.time); o.ai!.mem.chain = 0; sim.bus.emit('fx', { id: 'husk_backlash', x: o.x, z: o.z, y: 0, dir: 0, scale: 1, actor: o.id, params: { tx: c.src.x, tz: c.src.z } }); sim.bus.emit('shake', { strength: 0.5, duration: 0.4, x: o.x, z: o.z }); },
   /** 登天三震之后，残翼撑不住，坠地 */
   wings_fail(sim, c, a) { const s = c.src; sim.cancelAction(s, true); sim.addStatus(s, s, 'exposed', Number(a.time)); s.ai!.mem.gap = sim.time + Number(a.time); s.ai!.mem.heat = 0; s.ai!.mem.chain = 0; s.dash = null; sim.bus.emit('fx', { id: 'ground_slam', x: s.x, z: s.z, y: 0, dir: 0, scale: 2, actor: s.id }); },
 };

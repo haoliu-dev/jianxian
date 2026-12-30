@@ -45,6 +45,14 @@ export type SK = MonsterSkillDef;
 type TO = Partial<Extract<Effect, { kind: 'telegraph' }>> & { also?: Effect[]; shake?: number };
 /** 一串圆依次向前推进 */
 export const march = (r: number, n: number, step: number, gap: number, time: number, d: DamageSpec, o: TO & { from?: number } = {}): Effect[] => { const { from = step, ...q } = o; return Array.from({ length: n }, (_, i) => blast(circle(r), time, d, { ...q, forward: from + step * i, delay: (q.delay ?? 0) + gap * i })); };
+/**
+ * 蓄势：站定蓄 time 秒，普攻敲上去只剩两成；一记范围招或绝技就能打散，当场露出大破绽。没打散就炸开 r 米，护身顶得住、闪避躲得过。
+ * 蓝圈收拢 = 范围键的颜色。全游戏同一个样子，学一次就会。
+ */
+export const brace = (id: string, o: { name?: string; r: number; time: number; coef: number; el?: Element; tail?: number; then?: Effect[]; windup?: Effect[] } & Omit<Partial<MonsterSkillDef>, 'action' | 'windup' | 'id' | 'name'>): MonsterSkillDef => {
+  const { name, r, time, coef, el = 'physical', tail = 0.8, then = [], windup = [], ...rest } = o;
+  return { id, ...(name ? { name } : {}), range: [0, r], cooldown: 14, token: 'none', ...rest, windup: [{ kind: 'status', to: 'self', id: 'brace', duration: time + 0.1 }, fx('brace_ring', r, { time }, { attach: true }), call('brace_tip'), ...windup], action: move('cast_up', time, tail, [call('brace_burst', { r, coef, el }), ...then], { poise: true, speed: 'none' }) };
+};
 /** 从中心放射 n 条直线 */
 export const spokes = (n: number, len: number, width: number, time: number, d: DamageSpec, o: TO & { offset?: number } = {}): Effect[] => { const { offset = 0, ...q } = o; return Array.from({ length: n }, (_, i) => blast(line(len, width), time, d, { ...q, turn: offset + (360 / n) * i })); };
 /** 同心圆环：inner 起，每环宽 w，依次炸开（往里走或往外走） */

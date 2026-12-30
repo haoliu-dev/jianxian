@@ -1,5 +1,5 @@
 import { defineContent } from '../../types';
-import { arc, blast, call, circle, dmg, fx, hitSelf, line, move, shake, tele } from '../../monsterkit';
+import { arc, blast, brace, call, circle, dmg, fx, hitSelf, line, move, shake, tele } from '../../monsterkit';
 /**
  * 幕一八种妖怪（GDD §12）。前摇全部 ≥0.4s；每种有一个「个性时刻」：
  * 山贼溃逃 / 黄大仙讨封 / 山菇合伞 / 野猪撞晕 / 纸人怕火 / 灯笼被拍飞去炸同伙 / 陶俑碎盾 / 石像苏醒。
@@ -12,7 +12,7 @@ export default defineContent({
       skills: [
         { id: 'bandit_chop', range: [0, 1.5], cooldown: 1.6, action: { anim: 'attack1', duration: 0.95, timeline: [{ at: 0.5, do: [hitSelf(arc(2, 100), dmg(1))] }], lunge: { dist: 0.7, from: 0.34, to: 0.5 } } },
         { id: 'bandit_lunge', range: [2.4, 4.6], cooldown: 9, initialCooldown: 2, weight: 0.8, action: move('attack2', 0.7, 0.9, [{ kind: 'dash', distance: 4.2, time: 0.22, width: 1.2, stopOnHit: true, damage: dmg(0.95, 'physical', { knock: 0.8 }) }]) },
-        { id: 'bandit_rally_call', range: [0, 14], cooldown: 12, initialCooldown: 0.6, weight: 5, token: 'none', if: { selfStatus: 'gang_leader', alliesNear: { radius: 10, count: 2 } }, windup: [call('bark', { key: 'gang_rally' })], action: move('special', 0.7, 0.4, [fx('shout', 5, { color: 0xd0482a }), { kind: 'status', to: 'allies', radius: 10, id: 'gang_spirit' }]) },
+        brace('bandit_rally_call', { r: 4.2, time: 2.4, coef: 2.6, cooldown: 13, initialCooldown: 0.8, weight: 6, if: { selfStatus: 'gang_leader', alliesNear: { radius: 10, count: 2 } }, windup: [call('bark', { key: 'gang_rally' })], then: [{ kind: 'status', to: 'allies', radius: 10, id: 'gang_spirit' }] }),
       ],
       onDeath: [call('gang_rout')],
     },
@@ -50,7 +50,8 @@ export default defineContent({
     { // 杂兵成群：围一圈，轮番扑；着了火会乱跑，还引燃别的纸人
       id: 'paper_doll', name: '纸扎人', act: 1, role: 'trash', surface: 'paper', life: 0.62, damage: 0.7, xp: 0.7, speed: 4.1, radius: 0.36, height: 1.6, mass: 0.6, poise: 6, tint: 0xd8cfc0, resist: { fire: -0.6, physical: 0.05, poison: 0.8 }, immune: ['poison'], deathStyle: 'shatter',
       ai: { brain: 'swarm', aggro: 12 }, lore: '眼睛是后来才点上的。',
-      skills: [{ id: 'doll_cut', range: [0, 1.3], cooldown: 1.3, action: { anim: 'attack1', duration: 0.8, timeline: [{ at: 0.42, do: [hitSelf(arc(1.7, 90), dmg(1, 'physical'))] }], lunge: { dist: 0.6, from: 0.28, to: 0.42 } } }],
+      skills: [{ id: 'doll_cut', range: [0, 1.3], cooldown: 1.3, action: { anim: 'attack1', duration: 0.8, timeline: [{ at: 0.42, do: [hitSelf(arc(1.7, 90), dmg(1, 'physical'))] }], lunge: { dist: 0.6, from: 0.28, to: 0.42 } } },
+        brace('doll_puff', { r: 4.2, time: 2.4, coef: 3.4, el: 'holy', cooldown: 13, initialCooldown: 1.2, weight: 9, if: { selfStatus: 'pack_lead' } })],
     },
     { // 自爆：飘过来贴脸点着；打死它会顺着力道飞出去再炸，拍向同伙正好
       id: 'lantern_spirit', name: '灯笼妖', act: 1, role: 'bomber', surface: 'lantern', life: 0.75, damage: 1, xp: 1.2, speed: 3.3, radius: 0.42, height: 1.1, mass: 0.35, poise: 10, fly: 0.95, tint: 0xc8321e, glow: 0xff8a30, resist: { fire: 0.6, cold: -0.2 }, deathStyle: 'burst', corpse: false,
@@ -64,6 +65,7 @@ export default defineContent({
       skills: [
         { id: 'terracotta_spear', range: [0, 3], cooldown: 2.8, initialCooldown: 0.6, lockBefore: 0.3, telegraph: { shape: line(3.8, 0.9) }, action: move('attack1', 0.72, 0.7, [hitSelf(line(3.8, 0.9), dmg(1.25, 'physical', { knock: 0.6 })), fx('spear_line', 1, { len: 3.8, color: 0xe8b070 }), { kind: 'status', to: 'self', id: 'shield_down', duration: 0.65 }], { lunge: { dist: 0.4, from: 0.6, to: 0.74 } }) },
         { id: 'terracotta_shield_bash', range: [0, 1.1], cooldown: 6, initialCooldown: 2, weight: 0.8, action: move('attack2', 0.5, 0.6, [hitSelf(arc(1.9, 100), dmg(0.7, 'physical', { knock: 2.4 }))]) },
+        brace('terracotta_stomp', { r: 4.4, time: 2.4, coef: 2.4, cooldown: 14, initialCooldown: 1.5, weight: 9, if: { selfStatus: 'pack_lead' } }),
       ],
     },
     { // 巨力：看着就是一尊石像；走近了才睁眼。跃起压顶，落地露出石心

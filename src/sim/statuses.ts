@@ -13,6 +13,8 @@ export function addStatus(sim: Sim, src: Actor, t: Actor, id: string, duration?:
     if (t.stats.get('ccReduction') >= 1) return;
     dur *= Math.max(0.1, 1 - t.stats.get('ccReduction')); if (t.elite) dur *= t.tier === 'boss' ? 0 : t.tier === 'blue' ? 0.6 : 0.4;
     if (t.kind === 'player') dur = Math.min(dur, 1.8); if (dur < 0.08) return;
+    // 小头目定过一回，五秒内再也定不住；蓄势时也定不住：不能靠普攻附带的眩晕一直按着打
+    if (t.tier === 'miniboss' && t.ai && def.cc !== 'root' && def.cc !== 'silence' && def.cc !== 'taunt') { if (t.flags.braced || sim.time < (t.ai.mem.ccAt ?? -9)) return; t.ai.mem.ccAt = sim.time + 5; }
   }
   const dps = def.dot ? offense(src, id, [], def.dot.element) * def.dot.coef * (1 + src.stats.get('dotDamage')) : 0;
   const cur = t.status(id);

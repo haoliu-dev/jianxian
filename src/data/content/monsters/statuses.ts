@@ -4,6 +4,8 @@ import { call } from '../../monsterkit';
 export default defineContent({
   statuses: [
     { id: 'winded', name: '力竭', desc: '停手喘息，受到的伤害提高 25%', kind: 'debuff', duration: 2.4, vulnerable: 0.25, slow: 0.6, fx: 'winded', tint: 0x6a7a88 },
+    { id: 'brace', name: '蓄势', desc: '普攻几乎敲不动。用范围招或绝技打散它', kind: 'buff', duration: 3, power: { flags: { braced: 1 } }, fx: 'brace' },
+    { id: 'pack_lead', name: '领头', desc: '领头的', kind: 'buff', duration: 1e6, hidden: true },
     { id: 'exposed', name: '破绽', desc: '受到的伤害提高 40%', kind: 'debuff', duration: 1.6, vulnerable: 0.4, fx: 'winded', tint: 0xffc46a },
     { id: 'dizzy', name: '撞晕', desc: '动弹不得，受到的伤害提高 40%', kind: 'cc', cc: 'stun', duration: 2.4, vulnerable: 0.4, fx: 'winded' },
     { id: 'guard_broken', name: '碎盾', desc: '盾已碎裂，受到的伤害提高 25%', kind: 'debuff', duration: 1e6, vulnerable: 0.25, power: { flags: { noShield: 1 } }, fx: 'guard_broken' },
@@ -19,6 +21,7 @@ export default defineContent({
     { id: 'spurned', name: '恼羞成怒', desc: '伤害提高 40%，移动与出手加快', kind: 'buff', duration: 1e6, power: { mods: [{ stat: 'damage', value: 0.4 }, { stat: 'attackSpeed', kind: 'inc', value: 0.25 }, { stat: 'moveSpeed', kind: 'inc', value: 0.15 }] }, fx: 'mb_fury', tint: 0xc03a18 },
     { id: 'umbrella', name: '合伞', desc: '缩在伞里，几乎打不动；伞开时喷一蓬孢子', kind: 'buff', duration: 1.5, power: { mods: [{ stat: 'damageReduction', value: 0.85 }] }, fx: 'umbrella' },
     { id: 'husk', name: '空壳', desc: '里头没有人。打碎它，真身受创', kind: 'buff', duration: 1e6, fx: 'husk', tint: 0xc08a3a, hidden: true },
+    { id: 'husk_bond', name: '壳在人在', desc: '旧壳替他挡着，受到的伤害降低 80%。先打碎壳', kind: 'buff', duration: 1e6, power: { mods: [{ stat: 'damageReduction', value: 0.8 }], triggers: [{ on: 'interval', every: 0.5, do: [call('husk_bond_check')] }] }, fx: 'mob_shield' },
     { id: 'cicada_wings', name: '残翼', desc: '背生蝉翼，来去如风', kind: 'buff', duration: 1e6, power: { flags: { fly: 1 }, mods: [{ stat: 'moveSpeed', kind: 'inc', value: 0.35 }] }, fx: 'cicada_wings', hidden: true },
     // ── 小头目 / 首领 ──
     { id: 'mb_presence', name: '气焰', desc: '小头目', kind: 'buff', duration: 1e6, fx: 'mb_presence', hidden: true },

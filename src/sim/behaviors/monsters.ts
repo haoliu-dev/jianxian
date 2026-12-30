@@ -35,6 +35,8 @@ export const BARK: Record<string, string[]> = {
   lamp_crave: ['亮……好亮……', '就看一眼……就一眼……'],
   weasel_spurn: ['三百年道行！你赔！', '不说就不说，打人做什么！'],
 };
+/** 三派护身留在身上的状态：有任何一个就算顶住了 */
+const GUARDS = ['sw_ward', 'sw_ward2', 'ta_ward', 'ta_ward2', 'mo_iron', 'mo_roar'];
 const said = new WeakMap<Sim, Map<string, number>>();
 export function bark(sim: Sim, a: Actor, key: string, gap = 9): void { let m = said.get(sim); if (!m) said.set(sim, (m = new Map())); if ((m.get(key) ?? -99) + gap > sim.time) return; m.set(key, sim.time); sim.bus.emit('bark', { x: a.x, z: a.z, text: sim.rng.pick(BARK[key]!) }); }
 /** 从 (x,z) 朝 u 走到不撞墙的最远处，至多 d */
@@ -53,6 +55,13 @@ export const behaviors: Record<string, Behavior> = {
   summon_cap(sim, c, a) { const have = sim.actors.filter((o) => !o.dead && o.owner === c.src.id && o.defId === String(a.unit)).length; const n = Math.min(Number(a.n), Number(a.max) - have); if (n > 0) runEffects(sim, [{ kind: 'summon', unit: String(a.unit), count: n, radius: Number(a.r ?? 2), anchor: a.at === 'origin' ? 'origin' : 'self' }], c); },
   /** 自尽（自爆前摇走完） */
   suicide(sim, c) { const s = c.src; if (!s.dead) { s.shield = 0; sim.kill(s, s, { skill: 'suicide', crit: false, element: 'poison', weight: 'heavy', dir: s.facing, x: s.x, z: s.z, dot: false, blocked: false, combo: 0, byPlayer: false, depth: 3 }, 1, 1); } },
+  /** 蓄势走完：炸开。开着护身只吃三成半，也不会被掀翻 */
+  brace_burst(sim, c, a) {
+    const s = c.src, p = sim.player, r = Number(a.r), el = String(a.el) as Element, held = GUARDS.some((g) => p.status(g)) && hyp(p.x - s.x, p.z - s.z) < r + p.radius, coef = Number(a.coef) * (held ? 0.35 : 1); sim.removeStatus(s, 'brace');
+    runEffects(sim, [{ kind: 'fx', id: 'brace_blast', scale: r, params: { el, ...EL[el] } }, { kind: 'strike', shape: circle(r), damage: { ...dmg(coef, el, { knock: held ? 0 : 2.6 }), weight: held ? 'medium' : 'massive' } }, { kind: 'shake', strength: 0.6 }], c); if (held && !p.dead) sim.bus.emit('fx', { id: 'ward_open', x: p.x, z: p.z, y: 0, dir: 0, scale: 3, actor: p.id });
+  },
+  /** 头一回见蓄势：一句话说清怎么破 */
+  brace_tip(sim) { const h = sim.hero; if ((h.seen['tip:brace'] as unknown as number) || sim.player.dead) return; h.seen['tip:brace'] = true; sim.bus.emit('notice', { text: '它在蓄势，普攻敲不动：按 {core} 用范围招打散，或按 {guard} 护身顶住', tone: 'info' }); },
   bark(sim, c, a) { bark(sim, c.src, String(a.key)); },
   /** 立刻放出自己的某一招（受击反应用）：打断手上的动作；被控时放不出 */
   cast_skill(sim, c, a) { const s = c.src, k = s.def?.skills.find((q) => q.id === a.id); if (!k || !s.canAct || s.spawnT > 0 || s.dash) return; sim.cancelAction(s, true); castMonster(sim, s, k, sim.player); },

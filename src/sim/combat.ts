@@ -4,7 +4,7 @@ import { angDiff, clamp, dirOf, dx, dz, hyp } from '../core/math';
 import type { Actor, Ctx } from './actor';
 import type { Sim } from './sim';
 import { fire } from './powers';
-import { push, react } from './impact';
+import { push, react, unbrace } from './impact';
 export { KNOCK_K, push } from './impact';
 
 const D_STAT = { physical: 'dmg:physical', fire: 'dmg:fire', lightning: 'dmg:lightning', cold: 'dmg:cold', poison: 'dmg:poison', holy: 'dmg:holy' } as const satisfies Record<Element, StatId>;
@@ -33,8 +33,10 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   dmg *= cond;
   const crit = sim.rng.chance(as.get('critChance') + (spec.crit ?? 0) + cv); if (crit) dmg *= 1 + as.get('critDamage') + (spec.critDamage ?? 0);
   dmg *= sim.rng.range(0.92, 1.08);
+  // 蓄势：范围招、绝技一记打散，其余只剩两成
+  let braced = false; if (byPlayer && t.flags.braced && t.action) { if (ctx.tags.includes('core') || ctx.tags.includes('ultimate')) unbrace(sim, t); else { braced = true; dmg *= 0.2; } }
   // 防御
-  const dir = opt.dir ?? dirOf(t.x - (opt.x ?? a.x), t.z - (opt.z ?? a.z)); let blocked = false;
+  const dir = opt.dir ?? dirOf(t.x - (opt.x ?? a.x), t.z - (opt.z ?? a.z)); let blocked = braced;
   if (t.def?.shield && !t.flags.noShield && !t.stunned && t.staggerT <= 0 && Math.abs(angDiff(t.facing, dir + Math.PI)) < (t.def.shield.arc * Math.PI) / 360 && w !== 'massive') { dmg *= 1 - (t.flags.phalanx ? 0.92 : t.def.shield.reduce); blocked = true; t.guard += W.stagger * (crit ? 1.4 : 1); if (t.guard >= (t.def.shield.guard ?? 60) * (t.elite ? 2.5 : 1)) { t.guard = 0; sim.bus.emit('shield:break', { target: t.id, x: t.x, z: t.z }); sim.cancelAction(t, true); t.staggerT = Math.max(t.staggerT, 0.7); sim.addStatus(t, t, t.def.shield.broken ?? 'guard_broken'); } }
   if (ts.get('blockChance') > 0 && sim.rng.chance(Math.min(0.75, ts.get('blockChance')))) { dmg = Math.max(dmg * 0.2, dmg - ts.get('blockAmount')); blocked = true; }
   dmg = mitigate(a, t, dmg, el, opt.melee ?? false);
@@ -81,6 +83,8 @@ export function damage(sim: Sim, a: Actor, t: Actor, amount: number, i: DmgInfo,
   if (t.dead || amount <= 0) return; if (t.kind === 'player' && sim.debug.god) amount = 0;
   let left = amount;
   if (t.shield > 0) { const s = Math.min(t.shield, left); t.shield -= s; left -= s; if (t.shield <= 0) { sim.bus.emit('shield:break', { target: t.id, x: t.x, z: t.z }); fire(sim, t, 'shieldBreak', { target: a, depth: i.depth }); } }
+  // 一下掉掉四分之一以上：给一口气的工夫，免得满血被一串大招连着带走
+  if (t.kind === 'player' && !i.dot && left > t.maxLife * 0.25 && left < t.life) t.invuln = Math.max(t.invuln, 1);
   const before = t.life; t.life -= left; if (!i.dot) { t.hurtT = 0; t.flash++; t.flashCrit = i.crit; t.hurtDir = i.dir; t.hurtF = { light: 0.5, medium: 0.8, heavy: 1.2, massive: 1.5 }[i.weight]; }
   t.lastSkill = i.skill; if (t.kind === 'player' && t.life <= 0 && sim.cheatDeath(t)) t.life = 1;
   // Boss 锁阶段血线

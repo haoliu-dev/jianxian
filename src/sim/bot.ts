@@ -10,12 +10,12 @@ import type { Sim } from './sim';
 
 /** 自动打怪机器人：供烟测、平衡与截图脚本使用。沿主路推进，遇敌战斗、躲预警、换装强化。 */
 export class Bot {
-  private way = 0; private t = 0; private stuck = 0; private lx = 0; private lz = 0; autoEquip = true; useSkills = true; dodge = true;
+  private way = 0; private t = 0; private stuck = 0; private lx = 0; private lz = 0; autoEquip = true; useSkills = true; dodge = true; /** 不会闪也肯挪步：走出脚下的圈 */ walk = false;
   next(sim: Sim): Intent {
     const it = emptyIntent(), p = sim.player, h = sim.hero, mv = h.slots[SLOT.mobility]; this.t++; if (p.dead) return it; const foe = this.foe(sim);
     if (this.autoEquip && this.t % 60 === 0) { equipBest(sim); temperAll(sim); }
     if (this.dodge && mv && cdOf(sim, mv.skill).charges > 0) for (const g of sim.telegraphs) if (!g.src.good && g.time - g.t < 0.25 && hyp(g.x - p.x, g.z - p.z) < 3.2) { it.dodge = true; it.aimX = p.x + (p.x - g.x) * 5; it.aimZ = p.z + (p.z - g.z) * 5 + 0.5; return it; }
-    if (this.dodge && this.sidestep(sim, it)) return it;
+    if ((this.dodge || this.walk) && this.sidestep(sim, it)) return it;
     if (p.life / p.maxLife < 0.4 && h.potions > 0) it.potion = true;
     if (foe) { it.aimX = foe.x; it.aimZ = foe.z; it.hover = foe.id; it.smart = true; if (!sim.control.lock || sim.byId.get(sim.control.lock)?.dead !== false) it.smartPressed = true; if (this.useSkills && this.t % 8 === 0) this.fight(sim, it, foe); return it; }
     const sp = sim.map.spine; if (!sp.length) return it; if (this.way >= sp.length) this.way = 0; for (let i = this.way; i < Math.min(sp.length, this.way + 40); i++) if (hyp(sp[i]!.x - p.x, sp[i]!.z - p.z) < 6) this.way = i; while (this.way < sp.length - 1 && hyp(sp[this.way]!.x - p.x, sp[this.way]!.z - p.z) < 3.5) this.way++; const g = sp[this.way]!; it.smart = true; it.aimX = g.x; it.aimZ = g.z; it.smartPressed = this.t % 30 === 0;
@@ -32,6 +32,9 @@ export class Bot {
   private fight(sim: Sim, it: Intent, foe: Actor): void {
     const h = sim.hero, p = sim.player, far = hyp(foe.x - p.x, foe.z - p.z), near = sim.countEnemies(p, p.x, p.z, 4.5), pack = sim.countEnemies(p, foe.x, foe.z, 4), hard = foe.elite || !!foe.boss, soft = h.cls === 'talisman';
     const can = (s: number): boolean => { const l = h.slots[s]; return !!l && cdOf(sim, l.skill).charges > 0 && p.resource >= costOf(sim, l.skill); }, go = (s: number): void => { it.pressed[s] = it.held[s] = true; };
+    // 蓄势：够得着就用范围招或绝技打散，来不及就护身，再不行闪开那一下
+    const br = sim.enemiesIn(p, p.x, p.z, 16).find((a) => a.flags.braced && a.action); if (br) { const a = br.action!, left = ((a.def.timeline[0]?.at ?? 0) - a.t) / a.rate, d = hyp(br.x - p.x, br.z - p.z), s = can(SLOT.core) ? SLOT.core : can(SLOT.ultimate) && h.momentum >= MOMENTUM.max ? SLOT.ultimate : -1; it.aimX = br.x; it.aimZ = br.z; it.hover = br.id;
+      if (s >= 0 && d < Math.min(8, skillDef(sim, h.slots[s]!.skill).range)) return go(s); if (left < 0.5 && d < 16) { if (can(SLOT.guard)) return go(SLOT.guard); if (left < 0.22 && can(SLOT.mobility)) { it.dodge = true; it.aimX = p.x + (p.x - br.x) * 5; it.aimZ = p.z + (p.z - br.z) * 5 + 0.5; } } return; }
     if (can(SLOT.ultimate) && h.momentum >= MOMENTUM.max && far < 8 && (hard || pack >= 4)) return go(SLOT.ultimate);
     if (can(SLOT.guard) && (near >= 3 || (near >= 1 && (hard || p.life < p.maxLife * 0.7)))) return go(SLOT.guard);
     if (can(SLOT.core) && far < skillDef(sim, h.slots[SLOT.core]!.skill).range) return go(SLOT.core);

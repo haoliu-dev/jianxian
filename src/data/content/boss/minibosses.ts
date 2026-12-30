@@ -1,5 +1,5 @@
 import { defineContent, type MonsterDef } from '../../types';
-import { arc, blast, call, circle, dmg, fx, hitSelf, line, move, shake, spokes, swing } from '../../monsterkit';
+import { arc, blast, brace, call, circle, dmg, fx, hitSelf, line, move, shake, spokes, swing } from '../../monsterkit';
 /**
  * 幕一小头目（三区各一），各一套看家本领。base 为原怪，spawnMonster(base,{tier:'miniboss'}) 自动换成这里的定义。
  * 台词在 story/voices.ts。phases:[1] 为半血后才用的招；连招 chain，压迫值满 rest.heat 必喘息。
@@ -20,11 +20,12 @@ export default defineContent({
       onDeath: [call('gang_rout')],
     }),
     mb({ // 荒祠·折纸：满地撒纸，纸落处站起新的纸人；纸人站在你身边久了越来越多。火一烧一片
-      id: 'mb_papermaker', model: 'mb_papermaker', base: 'paper_doll', area: 'huangci_village', name: '纸扎匠·裘三', title: '还差一张纸', role: 'ranged', surface: 'flesh', life: 1.35, damage: 2.9, power: { triggers: [{ on: 'hurt', do: [call('mob_gate', { unit: 'paper_doll', n: 6, r: 4.4, key: 'paper_shield' })] }] }, xp: 1, speed: 3.6, radius: 0.45, height: 1.85, mass: 3, tint: 0xe0d0b0, glow: 0xf0e0c0, resist: { fire: -0.25 }, ai: { brain: 'ranged', prefer: 5, flee: 2, strafe: 0.4 },
+      id: 'mb_papermaker', model: 'mb_papermaker', base: 'paper_doll', area: 'huangci_village', name: '纸扎匠·裘三', title: '还差一张纸', role: 'ranged', surface: 'flesh', life: 2.2, damage: 2.9, power: { triggers: [{ on: 'hurt', do: [call('mob_gate', { unit: 'paper_doll', n: 7, r: 4.4, key: 'paper_shield' })] }] }, xp: 1, speed: 3.6, radius: 0.45, height: 1.85, mass: 3, tint: 0xe0d0b0, glow: 0xf0e0c0, resist: { fire: -0.25 }, ai: { brain: 'ranged', prefer: 5, flee: 2, strafe: 0.4 },
       skills: [
         { id: 'maker_fold_summon', name: '折人', range: [0, 14], cooldown: 6, initialCooldown: 0.8, weight: 5, action: move('special', 0.7, 0.8, [fx('paper_toss', 1), call('fold_dolls', { unit: 'paper_doll', n: 5, max: 12, r: 2.8, time: 1 })]) },
         { id: 'maker_scissor_bolt', name: '剪', range: [2, 12], cooldown: 4, chain: [{ to: 'maker_scissor_bolt2', chance: 0.7 }], action: move('attack1', 0.55, 0.15, [{ kind: 'projectile', visual: 'paper_blade', speed: 10, radius: 0.3, range: 14, count: 3, spread: 40, hitsOnce: true, damage: dmg(0.9) }]) },
         { id: 'maker_scissor_bolt2', range: [0, 99], cooldown: 0, chainOnly: true, action: move('attack2', 0.45, 0.6, [{ kind: 'projectile', visual: 'paper_blade', speed: 10, radius: 0.3, range: 14, count: 4, spread: 60, hitsOnce: true, damage: dmg(0.9) }]) },
+        brace('maker_effigy', { name: '扎替身', r: 9, time: 2.8, coef: 2.6, cooldown: 13, initialCooldown: 4, weight: 8, heat: 3, then: [call('fold_dolls', { unit: 'paper_doll', n: 5, max: 12, r: 2.8, time: 1 })] }),
         // 贴身：大剪一合，剪完往后飘，落脚处撒纸
         { id: 'maker_snip', name: '裁', range: [0, 2.6], cooldown: 3.4, weight: 3, telegraph: { shape: arc(3.4, 110) }, action: move('attack2', 0.6, 0.7, [...swing(3.4, 110, dmg(1.3, 'physical', { knock: 1.2 }), 0xfff0d0), { kind: 'dash', distance: 4.5, time: 0.28, back: true, delay: 0.15 }]) },
         { id: 'maker_horse_charge', name: '纸马', range: [3, 14], cooldown: 6.5, initialCooldown: 2.5, weight: 1.6, heat: 2, action: move('cast_point', 0.4, 1.5, [-1, 0, 1].map((i) => blast(line(15, 2.1), 0.95, dmg(1.7, 'physical', { knock: 2.4 }), { delay: Math.abs(i) * 0.45, turn: i * 24, also: [fx('paper_horse', 1, { len: 15 }, { anchor: 'origin' })] }))) },
