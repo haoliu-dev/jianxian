@@ -52,7 +52,7 @@
 | collect | 从 drop.from 以 chance 掉落，自动拾取；建议 3 次不掉必掉 |
 | talk / choice | dialogue 整条链（含 goto）播完 |
 | escort | target 走/漂到 at。target 是 NPC 或物体（river_lamp），主角离开 12 米则停下 |
-| defend / survive | 守住物体 / 存活 time 秒，每 waves.every 秒一波 |
+| defend / survive | 守住物体 / 存活 time 秒，清完歇 1.5 秒就来下一波，至多隔 waves.every 秒；defend 离开 24 米倒数 10 秒，超时须重新触碰，波数保留 |
 | chase | target 只逃不打（赶不上时会停顿），time 秒内击倒 |
 | puzzle | 按 order 触碰；摆放打乱；错则清零并刷 fail.spawn |
 | boss / event | boss:end 胜利 / rift 通关 |
