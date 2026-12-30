@@ -1,3 +1,5 @@
+import { grantXp } from '../src/sim/hero';
+import { MOMENTUM, xpNeed } from '../src/data/curves';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventBus } from '../src/core/events';
 import type { ClassId } from '../src/data/types';
@@ -104,6 +106,10 @@ it('六格旧档读进来：各招归位，同键留玩家排在前面的，没�
 describe('势', () => {
   const fight = (cls: ClassId, sec: number, mods: { stat: 'momentumGain'; value: number }[] = []): number[] => { const a = new Arena(cls); if (mods.length) setPower(a.p, 'x', { mods }); autoSlot(a.sim, [...DB.skills.values()].filter((d) => d.cls === cls).map((d) => d.id)); a.refresh(); for (let i = 0; i < 5; i++) a.dummy(i - 2, 1.8); const at: number[] = []; let t = 0, last = 0; for (let i = 0; i < sec * 60; i++) { t++; a.sim.addResource(a.p, 999); a.sim.step(press(a, { pressed: slot(a.sim.hero.momentum >= 100 ? SLOT.ultimate : -1), held: slot(i % 90 < 60 ? 0 : 1) })); if (a.p.action?.skill?.category === 'ultimate' && t - last > 60) { at.push((t - last) / 60); last = t; } } return at.slice(1); };
   it('装备再怎么叠，两次绝技之间至少 8 秒', () => { for (const cls of ['sword', 'talisman', 'monk'] as const) { const g = fight(cls, 60, [{ stat: 'momentumGain', value: 50 }]); expect(g.length, cls).toBeGreaterThan(2); expect(Math.min(...g), cls).toBeGreaterThanOrEqual(8); } });
+  it('斩妖涨势，精英更多；刚学会绝技先送一半', () => {
+    const a = new Arena('sword', 0.5, 5); a.sim.hero.slots[SLOT.ultimate] = null; a.sim.hero.level = 5; a.sim.hero.xp = 0; grantXp(a.sim, xpNeed(5)); expect(a.sim.hero.level).toBe(6); expect(a.sim.hero.slots[SLOT.ultimate]).toBeTruthy(); expect(a.sim.hero.momentum).toBe(MOMENTUM.gift);
+    a.run(3); const by = (o: Parameters<Arena['dummy']>[2], skill = 'probe'): number => { const v = a.sim.hero.momentum; a.hit(a.dummy(0, 2, { life: 1, ...o }), { skill }); return a.sim.hero.momentum - v; }; expect(by({})).toBeCloseTo(MOMENTUM.kill); expect(by({ tier: 'blue' })).toBeCloseTo(MOMENTUM.elite); expect(by({}, 'sw_heaven')).toBe(0);
+  });
   it('绝技自己打中不涨势；打空不涨；不足不放并说明', () => { const a = new Arena('sword'); const no: string[] = []; a.bus.on('skill:denied', (e) => no.push(e.reason)); a.sim.hero.slots[SLOT.ultimate] = { skill: 'sw_heaven', rune: 'sw_heaven_b' }; a.sim.hero.runes.sw_heaven = 'sw_heaven_b'; a.refresh(); a.dummy(0, 3); a.cast('sw_heaven', 0, 3); a.run(4); expect(a.sum('sw_heaven')).toBeGreaterThan(0); expect(a.sim.hero.momentum).toBe(0); a.sim.step(press(a, { pressed: slot(3) })); expect(no).toEqual(['momentum']); const b = new Arena('sword'); for (let i = 0; i < 6; i++) b.cast('sw_wave', 0, 3); expect(b.sim.hero.momentum).toBe(0); });
 });
 

@@ -2,7 +2,7 @@ import { newSeals, type SealSave } from './world/seals';
 import type { ClassId, ItemInstance, PotionDef, PowerDef, SkillCategory, SkillDef, SlotId, StatId } from '../data/types';
 import { SLOT_CATS, SLOTS } from '../data/types';
 import { DB, need } from '../data/registry';
-import { heroLife, weaponBase, xpNeed, MAX_LEVEL } from '../data/curves';
+import { heroLife, weaponBase, xpNeed, MAX_LEVEL, MOMENTUM } from '../data/curves';
 import { temperMods } from '../data/loot_tables';
 import type { Actor } from './actor';
 import type { Sim } from './sim';
@@ -132,7 +132,7 @@ export function grantXp(sim: Sim, amount: number): void {
   h.xp += amount; let up = false;
   while (h.level < MAX_LEVEL && h.xp >= xpNeed(h.level)) {
     h.xp -= xpNeed(h.level); h.level++; up = true; const sk = [...DB.skills.values()].filter((s) => s.cls === h.cls); const ns = sk.filter((s) => s.unlock === h.level).map((s) => s.id), nr = sk.flatMap((s) => s.runes).filter((r) => r.unlock === h.level).map((r) => r.id);
-    autoSlot(sim, ns); const ar = autoRune(sim); refreshHero(sim); if (ar.length) sim.bus.emit('player:loadout', { reason: 'rune' }); sim.bus.emit('player:level', { level: h.level, unlockedSkills: ns, unlockedRunes: nr, autoRunes: ar });
+    const had = !!h.slots[SLOT.ultimate]; autoSlot(sim, ns); if (!had && h.slots[SLOT.ultimate]) h.momentum = MOMENTUM.gift; const ar = autoRune(sim); refreshHero(sim); if (ar.length) sim.bus.emit('player:loadout', { reason: 'rune' }); sim.bus.emit('player:level', { level: h.level, unlockedSkills: ns, unlockedRunes: nr, autoRunes: ar });
   }
   if (up) { const a: Actor = sim.player; a.life = a.maxLife; h.potions = Math.round(a.stats.get('potionCharges')); }
   sim.bus.emit('player:xp', { amount, total: h.xp, need: xpNeed(h.level) });
