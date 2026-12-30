@@ -9,6 +9,7 @@ import type { CameraRig } from '../render/camera';
 import { potionOf, cdOf, cooldownOf, costOf, resourceInfo, skillDef, variantsOf } from '../sim/hero';
 import { REALM_NAMES } from '../sim/world_api';
 import type { Sim } from '../sim/sim';
+import type { Actor } from '../sim/actor';
 import type { Action, Input } from '../input/input';
 import { add, cls, css, esc, html, mmss, num, pulse, text } from './dom';
 import { Ui } from './core';
