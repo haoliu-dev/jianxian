@@ -5,9 +5,10 @@ import type { Tier } from '../src/core/events';
 import { packsOf } from '../src/data/packs';
 import { Sim } from '../src/sim/sim';
 import { emptyIntent } from '../src/sim/player';
-import { STAND } from '../src/sim/world/spawn';
 import { castMonster } from '../src/sim/ai';
-import { damage, type DmgInfo } from '../src/sim/combat';
+import { damage, strike, type DmgInfo } from '../src/sim/combat';
+import { react } from '../src/sim/impact';
+import { makeCtx } from '../src/sim/actions';
 import type { Actor } from '../src/sim/actor';
 import { generateArea } from '../src/world';
 
@@ -55,9 +56,34 @@ describe('幕二敌人', () => {
   });
 });
 
+describe('幕三敌人', () => {
+  const still = (a: Actor): Actor => { a.stats.setBase('moveSpeed', 0); a.ai!.cds.fill(99); return a; };
+  const face = (sim: Sim, a: Actor): void => { a.facing = Math.atan2(sim.player.x - a.x, sim.player.z - a.z); };
+  it('雪猿落地门闩卡住；站开就打不着；冰面被它砸裂', () => {
+    const { sim } = make(), a = still(put(sim, 'snow_ape', 6)), p = sim.player; face(sim, a); castMonster(sim, a, skill(a, 'ape_leap'), p); run(sim, 0.3); const x = p.x, z = p.z; expect(sim.telegraphs.some((g) => g.src === a)).toBe(true); p.teleport(x + 5, z); sim.map.hazards.push({ kind: 'ice', x, z, r: 2.4, st: 0, t: 0, load: 0 } as (typeof sim.map.hazards)[number]);
+    const bus: number[] = []; sim.bus.on('hit', (e) => { if (e.target === p.id) bus.push(e.amount); }); run(sim, 1); expect(Math.hypot(a.x - x, a.z - z)).toBeLessThan(2.6); expect(bus.length).toBe(0); expect(a.status('bar_stuck')).toBeTruthy(); expect(sim.map.hazards.at(-1)!.st + sim.map.hazards.at(-1)!.load).toBeGreaterThanOrEqual(1); sim.map.hazards.pop();
+  });
+  it('空甲：举盾时正面打不动，齐刺方向一致，刺完垂盾', () => {
+    const { bus, sim } = make(); const p = sim.player, l = [0, 1, 2, 3].map((i) => put(sim, 'heaven_remnant', 5, { dx: i * 1.2 - 2 })); const dirs: number[] = []; bus.on('telegraph', () => { const g = sim.telegraphs.at(-1)!; if (g.skill === 'remnant_thrust') dirs.push(g.dir); }); run(sim, 0.4);
+    const a = l[0]!, d0 = a.life; a.facing = Math.atan2(p.x - a.x, p.z - a.z); strike(sim, makeCtx(p, 'x', [], a.facing + Math.PI, a.x, a.z, a), a, { coef: 0.2, element: 'physical', weight: 'light' }); const front = d0 - a.life; sim.addStatus(a, a, 'shield_down', 0.5); const d1 = a.life; strike(sim, makeCtx(p, 'x', [], a.facing + Math.PI, a.x, a.z, a), a, { coef: 0.2, element: 'physical', weight: 'light' }); expect(d1 - a.life).toBeGreaterThan(front * 3);
+    for (let i = 0; i < 360 && dirs.length < 3; i++) run(sim, 1 / 60); expect(dirs.length).toBeGreaterThanOrEqual(3); expect(Math.max(...dirs) - Math.min(...dirs)).toBeLessThan(0.05); run(sim, 1.2); expect(l.filter((o) => o.status('shield_down')).length).toBeGreaterThanOrEqual(3);
+  });
+  it('铜镜妖照着你上一招还手；抬手时打碎它，反伤同伙', () => {
+    const { sim } = make(), p = sim.player, a = still(put(sim, 'mirror_spirit', 6)); face(sim, a); const shapes: string[] = [];
+    for (const [k, want] of [[1, 'line'], [3, 'circle'], [4, 'arc']] as const) { a.ai!.mem.saw = k; castMonster(sim, a, skill(a, 'mirror_copy'), p); shapes.push(sim.telegraphs.filter((g) => g.src === a).at(-1)!.shape.kind); expect(shapes.at(-1)).toBe(want); run(sim, 2.5); }
+    const b = still(put(sim, 'crane_swordsman', 6, { dx: 1.5 })), n = b.life; castMonster(sim, a, skill(a, 'mirror_copy'), p); run(sim, 0.3); kill(sim, a); run(sim, 0.2); expect(b.dead || b.life < n * 0.6).toBe(true);
+  });
+  it('坠仙：先到墨迹上它就摔；没人管就站稳了', () => {
+    for (const catchIt of [true, false]) { const { bus, sim } = make(), p = sim.player, a = still(put(sim, 'fallen_immortal', 4)); let x = 0, z = 0; bus.on('fx', (e) => { if (e.id === 'ink_mark') { x = e.x; z = e.z; } }); face(sim, a); castMonster(sim, a, skill(a, 'fallen_blink'), p); expect(Math.hypot(x - p.x, z - p.z)).toBeGreaterThan(3); run(sim, 0.75); expect(a.hidden).toBe(true); if (catchIt) p.teleport(x, z); run(sim, 0.7); expect(a.hidden).toBe(false); expect(!!a.status('fallen_down')).toBe(catchIt); }
+  });
+  it('巨灵一锤：脚边是空的，外圈挨打；接着跺脚反过来', () => {
+    for (const [d, first] of [[1.6, false], [4.5, true]] as const) { const { bus, sim } = make(), p = sim.player, a = still(put(sim, 'heaven_colossus', 5)); const hits: string[] = []; bus.on('hit', (e) => { if (e.target === p.id) hits.push(e.skill); }); face(sim, a); castMonster(sim, a, skill(a, 'colossus_hammer'), p); run(sim, 0.2); p.teleport(a.x, a.z - d); run(sim, 1.2); expect(hits.includes('colossus_hammer')).toBe(first); hits.length = 0; p.teleport(a.x, a.z - d); run(sim, 1.7); expect(hits.includes('colossus_stomp')).toBe(!first); }
+  });
+});
+
 describe('幕一敌人', () => {
   it('怪包/小头目/秘境引用齐全，小头目有台词', () => {
-    for (const p of DB.packs.values()) for (const m of p.members) expect(DB.monsters.has(m.monster) || m.monster in STAND, `${p.id} ${m.monster}`).toBe(true);
+    for (const p of DB.packs.values()) for (const m of p.members) expect(DB.monsters.has(m.monster), `${p.id} ${m.monster}`).toBe(true);
     for (const a of ['qingming_road', 'huangci_village', 'zhenhun_tomb']) { expect(packsOf(a).length).toBeGreaterThan(5); for (const i of packsOf(a)) expect(DB.packs.has(i)).toBe(true); const b = [...DB.monsters.values()].find((m) => m.base && m.area === a); expect(b, a).toBeTruthy(); expect(DB.voices.has(b!.id), b!.id).toBe(true); }
     for (const t of DB.riftThemes.values()) { for (const i of t.packs) expect(DB.packs.has(i), i).toBe(true); for (const g of t.guardians) expect(DB.bosses.has(g), g).toBe(true); }
   });

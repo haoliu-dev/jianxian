@@ -2,6 +2,8 @@ import type { Brain } from '../index';
 import { dirOf, dx, dz, hyp } from '../../../core/math';
 import type { Actor } from '../../actor';
 import type { Sim } from '../../sim';
+import { castMonster } from '../index';
+import { bark } from '../../behaviors/monsters';
 import { melee } from './core';
 
 /** 同包同种、仍站着的伙伴，按 id 排（含自己） */
@@ -26,5 +28,15 @@ export const brains: Record<string, Brain> = {
     ai.mem.dive = (ai.mem.dive ?? b.sim.rng.range(0.5, 2.5)) - b.dt; if (b.dist > 6) { b.approach(1); return; }
     if (ai.mem.dive! < 0) { if (b.dist > b.near * 0.7 + t.radius) b.approach(1.25); else b.hold(); if (ai.mem.dive! < -1.6) ai.mem.dive = b.sim.rng.range(1.2, 2.6); return; }
     const w = (a.id * 2.399) % 6.283 + b.sim.time * 0.5; b.goto(t.x + dx(w) * 2.5, t.z + dz(w) * 2.5, 0.95);
+  },
+  /** 操典：举盾压到一杆枪的距离，领头的喊口令，全排同一方向齐刺，刺完盾都垂着。落单的自己给自己喊 */
+  drill(b) {
+    const { sim, a, ai, t } = b, l = squad(sim, a), n = l.length, i = l.indexOf(a), lead = l[0] ?? a; let cx = 0, cz = 0; for (const o of l) { cx += o.x / n; cz += o.z / n; } const u = dirOf(t.x - cx, t.z - cz), D = hyp(t.x - cx, t.z - cz);
+    if (b.dist > 9 || a.status('guard_broken')) { b.approach(1); return; }
+    const row = Math.min(n, 5), r = Math.floor(i / row), c = i % row, w = Math.min(row, n - r * row), side = (c - (w - 1) / 2) * 1.2, go = Math.max(-1, Math.min(2, D - 3.3)), gx = cx + dx(u) * (go - r * 1.6) + dz(u) * side, gz = cz + dz(u) * (go - r * 1.6) - dx(u) * side;
+    if (hyp(gx - a.x, gz - a.z) > 0.3 && sim.map.grid.dist(gx, gz) > a.radius) { const q = dirOf(gx - a.x, gz - a.z), v = a.stats.get('moveSpeed') * (1 - a.slow); a.wantX = dx(q) * v; a.wantZ = dz(q) * v; } b.hold();
+    if (a !== lead || D > 5.4) return; ai.mem.beat = (ai.mem.beat ?? sim.rng.range(0.3, 0.9)) - b.dt; if (ai.mem.beat! > 0) return; ai.mem.beat = sim.rng.range(3.1, 4);
+    const sk = a.def!.skills.find((s) => s.id === 'remnant_thrust')!; sim.bus.emit('fx', { id: 'shout', x: a.x, z: a.z, y: 0, dir: u, scale: 2.4, actor: a.id, params: { color: 0xffd070 } }); bark(sim, a, 'drill_thrust', 5);
+    let k = 0; for (const o of l) { if (k >= 5 || o.action || o.dash || o.stunned || o.staggerT > 0 || o.spawnT > 0 || hyp(o.x - t.x, o.z - t.z) > 6.6) continue; k++; o.facing = u; castMonster(sim, o, sk, t); }
   },
 };

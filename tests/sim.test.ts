@@ -4,7 +4,6 @@ import { DB } from '../src/data/registry';
 import { Sim } from '../src/sim/sim';
 import { Bot } from '../src/sim/bot';
 import { emptyIntent } from '../src/sim/player';
-import { STAND } from '../src/sim/world/spawn';
 import { deserialize, serialize } from '../src/sim/save';
 import { refreshHero, setRune, setVariant, skillDef, SLOT } from '../src/sim/hero';
 import { behavior } from '../src/sim/behaviors';
@@ -45,7 +44,7 @@ describe('数据完整性', () => {
   const chk = (w: string) => (e: Effect) => { if (e.kind === 'status') expect(DB.statuses.has(e.id), `${w}: 状态 ${e.id}`).toBe(true); if (e.kind === 'summon') expect(DB.monsters.has(e.unit), `${w}: 单位 ${e.unit}`).toBe(true); if (e.kind === 'call') expect(() => behavior(e.fn), w).not.toThrow(); const d = (e as { damage?: { statuses?: { id: string }[] } }).damage; for (const s of d?.statuses ?? []) expect(DB.statuses.has(s.id), `${w}: 状态 ${s.id}`).toBe(true); };
   it('引用都存在', () => {
     for (const m of DB.monsters.values()) { for (const s of m.skills) for (const t of s.action.timeline) walk(t.do, chk(m.id)); walk(m.onDeath, chk(m.id)); }
-    for (const p of DB.packs.values()) for (const m of p.members) expect(DB.monsters.has(m.monster) || m.monster in STAND, p.id).toBe(true);
+    for (const p of DB.packs.values()) for (const m of p.members) expect(DB.monsters.has(m.monster), p.id).toBe(true);
     for (const a of DB.areas.values()) { for (const p of a.packs) expect(DB.packs.has(p), a.id + p).toBe(true); for (const p of a.props) expect(DB.props.has(p.prop), a.id + p.prop).toBe(true); for (const l of a.lore ?? []) expect(DB.lore.has(l)).toBe(true); }
     for (const l of DB.legendaries.values()) { expect(DB.itemBases.has(l.base), l.id).toBe(true); for (const a of l.affixes ?? []) expect(DB.affixes.has(a), l.id + a).toBe(true); const w = l.power(l.roll?.min ?? 0); for (const t of w.triggers ?? []) walk(t.do, chk(l.id)); expect(l.desc(l.roll?.min ?? 0)).not.toMatch(/NaN|undefined/); }
     for (const s of DB.shrines.values()) expect(DB.statuses.has(s.status)).toBe(true); for (const e of DB.eliteAffixes.values()) for (const t of e.power.triggers ?? []) walk(t.do, chk(e.id));

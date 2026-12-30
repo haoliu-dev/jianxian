@@ -25,6 +25,13 @@ export const BARK: Record<string, string[]> = {
   bamboo_cut: ['才砍一节？我有一千节！', '疼。……还剩好多。', '别看我矮，根还在！'],
   liu_cups: ['三杯。一杯都不许剩。', '不喝？那便泼在你身上。'],
   liu_drunk: ['都……喝了？你、你好酒量……'],
+  ape_stuck: ['吱？拔、拔不出来……', '门闩！我的门闩！'],
+  ape_ice: ['……脚下怎么响？', '吱——？'],
+  drill_thrust: ['刺——！', '一、二，刺！', '听令！'],
+  mirror_copy: ['这一招，我见过。', '你看，是不是你？'],
+  mirror_break: ['还没、还没照完——', '碎了……哪一片是我？'],
+  immortal_fall: ['谁占了我的云头！', '我是仙……我是……哎哟。'],
+  colossus_one: ['一。'], colossus_two: ['二。'], colossus_three: ['三——'],
   lamp_crave: ['亮……好亮……', '就看一眼……就一眼……'],
   weasel_spurn: ['三百年道行！你赔！', '不说就不说，打人做什么！'],
 };
