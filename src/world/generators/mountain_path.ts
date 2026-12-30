@@ -1,7 +1,7 @@
 import { Rng } from '../../core/rng';
 import { TAU, dirOf, hyp } from '../../core/math';
 import { AreaMap, type Generator } from '../map';
-import { clearVeg, dressValley, placeLandmark } from '../valley';
+import { clearVeg, dressValley, lip, placeLandmark } from '../valley';
 import { addProp, carve, finishGrid, paintTerrain, placePacks, placeRewards, scatterProps, shapeTerrain, spline, type PathPoint } from '../build';
 
 /**
@@ -49,7 +49,7 @@ const gen: Generator = (def, seed) => {
   if (P.lantern) { let acc = 0, side = 1; for (let i = 6; i < main.length - 4; i++) { acc += hyp(main[i]!.x - main[i - 1]!.x, main[i]!.z - main[i - 1]!.z); if (acc < 15) continue; const d = dirAt(i), p = main[i]!; const off = p.w * 0.62; const x = p.x + Math.cos(d) * off * side, z = p.z - Math.sin(d) * off * side; if (map.grid.dist(x, z) > 0.4 && !map.streams.some((s) => s.some((o) => hyp(o.x - x, o.z - z) < o.w + 1)) && !map.markers.some((m) => hyp(m.x - x, m.z - z) < 3)) { addProp(map, String(P.lantern), x, z, d + (side > 0 ? -1 : 1) * 1.57); acc = rng.range(-3, 3); side = -side; } } }
   scatterProps(map, def.props, rng); placePacks(map, paths, rng);
   for (let i = 0; i < (def.theme.sky ? 24 : 130); i++) { const p = rng.pick(rng.pick(paths)); const a = rng.next() * TAU, q = rng.next() * p.w; map.decals.push({ id: rng.pick(def.theme.sky ? ['stain'] : ['leaves', 'leaves', 'stain', 'scorch']), x: p.x + Math.sin(a) * q, z: p.z + Math.cos(a) * q, rot: rng.next() * TAU, scale: rng.range(1, 2.8) }); }
-  return map;
+  if (vale) lip(map); return map;
 };
 const ends0 = (b: PathPoint[][]): PathPoint[] => b.map((l) => l[l.length - 1]!);
 export default gen;

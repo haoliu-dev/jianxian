@@ -6,7 +6,7 @@ export default defineContent({
     id: 'qingming_road', name: '青冥山道', subtitle: '雨霁 · 茶田 · 无主之坟', act: 1, kind: 'field', level: [1, 9],
     theme: {
       // 雨后初晴的清晨：崖壁、茶田、溪瀑，坡外是云海奇峰；烬灾处焦黑冒烬
-      ground: ['meadow', 'warmslab', 'scorched', 'karst'], sun: { color: 0xffeed2, intensity: 2.7, azimuth: -1.0, elevation: 0.86 }, hemi: { sky: 0xaccbe8, ground: 0x66745a, intensity: 1.0 }, heroLight: { color: 0xffe8c8, intensity: 5, radius: 9 },
+      ground: ['meadow', 'warmslab', 'scorched', 'valecliff'], sun: { color: 0xffeed2, intensity: 2.7, azimuth: -1.0, elevation: 0.86 }, hemi: { sky: 0xaccbe8, ground: 0x66745a, intensity: 1.0 }, heroLight: { color: 0xffe8c8, intensity: 5, radius: 9 },
       fog: { color: 0xa8cede, high: 0xeef6f6, density: 0.004, height: 1.4, start: 22, mist: 0.12 }, grade: { tint: 0xfffcf6, shadow: 0x10203a, saturation: 1.04, contrast: 1.06, exposure: 0.96, vignette: 0.1 },
       weather: 'none', weatherIntensity: 0, wetness: 0.12, wind: 0.8, grass: { density: 1.5, color: 0x44702a, color2: 0x7c9c44, height: 0.42, main: true }, edge: 'vale', relief: 0.4, backdrop: 'mountains',
       sky: { top: 0x5c9ee0, horizon: 0xe4f0f4, glow: 0xffe4b8, intensity: 0.38 }, cloud: 0.55, shafts: { color: 0xffecc8, strength: 0.04 }, lampK: 0.18, propGain: 1.35, leaf: { color: 0x5f8a34, mix: 0.6 },

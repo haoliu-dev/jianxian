@@ -1,6 +1,6 @@
 import { need, DB } from '../data/registry';
 import { fbm2, hyp, smooth } from '../core/math';
-import type { Rng } from '../core/rng';
+import { Rng } from '../core/rng';
 import { addProp, type PathPoint } from './build';
 import type { AreaMap } from './map';
 
@@ -43,6 +43,17 @@ export function dressValley(map: AreaMap, main: PathPoint[], clear: PathPoint[],
   let n = 0; const peaks: { x: number; z: number }[] = []; for (let t = 0; t < 900 && n < 16; t++) { const x = rng.range(-map.width / 2 - 14, map.width / 2 + 14), z = rng.range(-map.depth / 2, map.depth / 2 + 16); const inside = Math.abs(x) < map.width / 2 && Math.abs(z) < map.depth / 2; if ((inside && (map.height(x, z) > -11 || g.dist(x, z) > -8)) || peaks.some((p) => hyp(p.x - x, p.z - z) < 17)) continue; peaks.push({ x, z }); const hi = rng.chance(0.55), s = rng.range(0.7, 1.05); outer(map, hi ? 'vale_peak_a' : 'vale_peak_b', x, z, rng.next() * 6.28, s, -(hi ? 26 : 17) * s - rng.range(0.5, 4)); n++; }
 }
 
+const SUNK = -1.6;
+/** 崖口(布完景后收尾)：崖下与崖坡上的花草撤掉；沿走得到的边沿(没有崖壁靠背处)错落压一圈灌木山石，里外一眼分得清。只摆样子，不另占路。 */
+export function lip(map: AreaMap): void {
+  const g = map.grid, keep = map.props.filter((p) => p.y !== undefined || /cliff|terr|water|peak/.test(p.def) || (map.height(p.x, p.z) > SUNK && (map.height(p.x, p.z) < 1 || map.paintAt(p.x, p.z, 2) < 0.4))); keep.forEach((p, i) => { p.id = i + 1; }); map.props.splice(0, map.props.length, ...keep);
+  const rng = new Rng(`lip:${map.seed}`), put: { x: number; z: number; r: number }[] = [], cliffs = keep.filter((p) => /cliff|terr/.test(p.def));
+  for (let z = -map.depth / 2 + 4; z < map.depth / 2 - 4; z += 0.7) for (let x = -map.width / 2 + 4; x < map.width / 2 - 4; x += 0.7) {
+    const d = g.dist(x, z); if (d > -0.1 || d < -0.7) continue; let nx = g.dist(x - 0.6, z) - g.dist(x + 0.6, z), nz = g.dist(x, z - 0.6) - g.dist(x, z + 0.6); const l = hyp(nx, nz); if (l < 0.3) continue; nx /= l; nz /= l;
+    if (Math.abs(map.height(x + nx * 3.6, z + nz * 3.6)) < 2.8 || cliffs.some((o) => hyp(o.x - x, o.z - z) < 4.4) || g.dist(x - nx * 1.8, z - nz * 1.8) < 0.3 || put.some((o) => hyp(o.x - x, o.z - z) < o.r) || wet(map, x, z, 0.6) || map.decks.some((o) => hyp(o.x - x, o.z - z) < o.hx + 0.6)) continue;
+    const k = rng.next(), id = k < 0.5 ? 'vale_bush' : k < 0.85 ? 'vale_rock' : ''; put.push({ x, z, r: id ? 1.9 : 1.3 }); if (id) outer(map, id, x, z, rng.next() * 6.28, id === 'vale_rock' ? rng.range(0.42, 0.66) : rng.range(0.6, 0.9), Math.min(map.height(x, z), map.height(x - nx * 1.3, z - nz * 1.3)) - 0.1);
+  }
+}
 const wet = (map: AreaMap, x: number, z: number, r: number): boolean => map.streams.some((s) => s.some((q) => hyp(q.x - x, q.z - z) < q.w + r));
 /** 沿路每五六米一处小景，左右交替：花树、茶垄、山石、花丛。路面与会战处留空。 */
 function dressPath(map: AreaMap, line: PathPoint[], main: PathPoint[], rng: Rng): void {

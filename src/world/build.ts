@@ -50,11 +50,13 @@ export function shapeTerrain(map: AreaMap, seed: number): void {
       const north = smooth(-1.2, 1.2, gz);                       // 1 = 内侧在 +Z，即此处位于路的北侧(远离镜头)
       const rough = 0.7 + fbm2(x * 0.13, z * 0.13, seed + 9, 3) * 0.8;
       if (edge === 'hill') h += (Math.min(o, 14) * 0.95 * rough) * north - (Math.min(o, 9) * 0.75 * rough) * (1 - north);
-      else if (edge === 'vale') h += smooth(1.4, 3.4, o) * 5 * north * (0.75 + rough * 0.3) - smooth(0.8, 6, o) * 17 * (1 - north);
+      else if (edge === 'vale') h += smooth(1.4, 3.4, o) * 5 * north * (0.75 + rough * 0.3) - (smooth(1.7, 3.1, o) * 7 + smooth(2.6, 7.6, o) * 11) * (1 - north); // 出界先陡降成崖，再缓缓沉进云里
       else if (edge === 'cliff') h += Math.min(o, 3) * 0.7 * north * rough - Math.min(o * 2.2, 16) * (1 - north * 0.9);
       else if (edge === 'void') h -= Math.min(o * o * 1.5, 30);
       else if (edge === 'water') h -= Math.min(o * 0.45, 2.2);
       else if (edge === 'cave') h += (Math.min(o, 5) * 1.5 * rough) * north - Math.min(o * 0.8, 3) * (1 - north);
+      // 图幅四边：未到直边就参差断崖、沉进云雾，看不见地面被一刀切平
+      if (edge === 'vale') { const rim = Math.min(i, j, hc - 1 - i, hr - 1 - j) + (fbm2(x * 0.16, z * 0.16, seed + 13, 3) - 0.5) * 9; h -= (1 - smooth(1.5, 8, rim)) * smooth(0.8, 3.5, o) * 24; }
     }
     H[j * hc + i] = h;
   }
