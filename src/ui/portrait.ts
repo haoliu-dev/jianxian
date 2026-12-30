@@ -35,7 +35,7 @@ function body(g: Ink, p: P): void {
   p.prop?.(g);
 }
 /** 有 3D 半身像的角色(tools/blender/portraits.py 渲染)，其余退回水墨像 */
-const ART = new Set('wumu ouyecan baizhi qianbanxian weidu hanshiqi xiaoman aheng asheng villager yapo hero_sword hero_talisman hero_monk boss_corpse_immortal boss_nine_infant mb_bandit mb_papermaker mb_terracotta'.split(' '));
+const ART = new Set('wumu ouyecan baizhi qianbanxian weidu hanshiqi xiaoman aheng asheng villager yapo hero_sword hero_talisman hero_monk boss_corpse_immortal boss_nine_infant mb_bandit mb_papermaker mb_terracotta boss_wuxiang boss_wuxiang_b boss_wuxiang_c'.split(' '));
 const cache = new Map<string, string>(); const ALIAS: Record<string, string> = {};
 export const setPortrait = (id: string, url: string): void => { cache.set(id, url); };
 /** 有 3D 半身像才给；水墨像不配做小头像 */
