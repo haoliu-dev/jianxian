@@ -12,6 +12,9 @@ import type { Guide } from '../world_api';
 import type { World } from './world';
 
 interface Pt { x: number; z: number }
+/** 守一处：离开多远算出圈，出圈多少秒中断；清完一波喘多久。 */
+export const BOUND = 24, GRACE = 10; const BREATH = 1.5;
+const waveCount = (st: QuestStep): number => Math.max(3, Math.round((st.time! - 4) / (st.waves?.every ?? 12)));
 /** 当前区内一个任务步骤的运行状态；离区即弃（护送/计时重来，计数保留在 hero.quests）。 */
 export interface Run { quest: QuestDef; si: number; step: QuestStep; objs: WorldObject[]; units: Set<number>; spots: Pt[]; t: number; waveT: number; on: boolean; miss: number; tries: number; order: number; home: Pt; unit: Actor | null; nav: { path: Pt[] | null }; supplyT: number; flee: number; talked: boolean }
 
@@ -128,7 +131,7 @@ export class Quests {
     if (st.kind === 'interact') { o.used = true; if (st.time && !r.on) { r.on = true; r.t = 0; } s.bus.emit('sfx', { id: 'quest_touch', x: o.x, z: o.z }); this.progress(r.quest); const t = r.objs.some((k) => !k.used) && this.target(id); if (t) this.ambush(t); }
     else if (st.kind === 'track') this.pick(r, r.objs.indexOf(o));
     else if (st.kind === 'puzzle') { if (key === st.order![S.progress]) { o.used = true; s.bus.emit('sfx', { id: 'quest_touch', x: o.x, z: o.z }); this.progress(r.quest); } else { for (const q of r.objs) q.used = false; S.progress = 0; if (st.fail) { s.bus.emit('voice', { id: 'narrator', name: '', text: st.fail.text }); if (st.fail.spawn) spawnWave(s, st.fail.spawn, o.x, o.z, { r0: 5, r1: 9 }); } this.emit(r.quest, 'progress'); } }
-    else if (st.kind === 'defend' && !r.on) { r.on = true; r.t = 0; r.waveT = 3; o.used = true; r.unit = spawnUnit(s, { id: st.target, name: st.label ?? '', x: o.x, z: o.z, hits: 90, radius: 0.9, fixed: true }); r.units.add(r.unit.id); if (st.onStart?.dialogue) this.w.say(st.onStart.dialogue); this.emit(r.quest, 'progress'); }
+    else if (st.kind === 'defend' && !r.on) { const again = r.order > 0; r.on = true; r.miss = 0; r.waveT = BREATH; o.used = true; r.unit = spawnUnit(s, { id: st.target, name: st.label ?? '', x: o.x, z: o.z, hits: 90, radius: 0.9, fixed: true }); r.units.add(r.unit.id); if (st.onStart?.dialogue && !again) this.w.say(st.onStart.dialogue); this.emit(r.quest, 'progress'); }
     return true;
   }
   /** 拾起第 i 处踪迹（连同前头漏掉的），下一处随即亮起。 */
@@ -163,12 +166,26 @@ export class Quests {
   private wave(r: Run, x: number, z: number, dt: number, cap = 26): void {
     const w = r.step.waves; if (!w || (r.waveT -= dt) > 0) return; r.waveT = w.every; const s = this.sim; if (s.enemiesIn(s.player, x, z, 20).length > cap) return; spawnWave(s, w.spawn, x, z);
   }
-  /** 守一处：清得快，下一波就来得快，时钟跟着拨快；越往后越多，末波带精英，清完提前收工。 */
+  /** 守一处：清完就来下一波，时钟跟着拨快；波数固定，越往后越多，末波带精英，清完收工。
+   *  只数自己放出来的怪：墙那头没醒的、追丢了的都不算，免得空等。 */
   private rush(r: Run, x: number, z: number, dt: number, cap = 26): void {
-    const w = r.step.waves, T = r.step.time!, s = this.sim; if (!w) return; const near = s.enemiesIn(s.player, x, z, 22).length, N = Math.max(3, Math.round((T - 4) / w.every)); r.waveT -= dt;
-    if (r.order >= N) { if (near === 0 && r.waveT < w.every - 1.5) r.t = T; return; }
-    if (near <= 2 && r.waveT > 0.9) { r.t += r.waveT - 0.9; r.waveT = 0.9; } r.t = Math.min(r.t, T - 0.5); if (r.waveT > 0) return; r.waveT = w.every; if (near > cap) return;
-    r.order++; spawnWave(s, w.spawn, x, z); if (r.order > 2) spawnWave(s, `any:${Math.min(8, r.order + 1)}`, x, z); if (r.order === N) spawnWave(s, 'blue:1', x, z);
+    const w = r.step.waves, T = r.step.time!, s = this.sim, P = s.player; if (!w) return; const N = waveCount(r.step); r.waveT -= dt; const fresh = r.waveT > w.every - 4;
+    let left = 0; for (const id of r.units) { const a = s.byId.get(id); if (a && !a.dead && !a.good && (fresh || Math.min(hyp(a.x - x, a.z - z), hyp(a.x - P.x, a.z - P.z)) < 16)) left++; }
+    if (r.order >= N) { if (!left) r.t = T; return; }
+    if (left <= 2 && r.waveT > BREATH) { r.t += r.waveT - BREATH; r.waveT = BREATH; } r.t = Math.min(r.t, T - 0.5); if (r.waveT > 0) return; r.waveT = w.every; if (left > cap) return;
+    r.order++; const add = (spec: string): void => { for (const a of spawnWave(s, spec, x, z)) r.units.add(a.id); }; add(w.spawn); if (r.order > 2) add(`any:${Math.min(8, r.order + 1)}`); if (r.order === N) add('blue:1');
+  }
+  /** 出圈太久：钟停了，守过的几波照算，回来再敲便接着守。 */
+  private lapse(r: Run): void {
+    const s = this.sim, o = r.objs[0]; r.on = false; r.miss = 0; if (r.unit) s.despawn(r.unit); r.unit = null; if (o) o.used = false;
+    s.bus.emit('notice', { text: `${r.step.label ?? ''}停了，回去再点一次，接着守`, tone: 'bad' }); this.emit(r.quest, 'progress');
+  }
+  /** 正在守的那一处：圈心、半径；出圈时 left 为余下秒数。 */
+  hold(): { x: number; z: number; r: number; left: number | null; label: string } | null { for (const r of this.runs.values()) if (r.step.kind === 'defend' && r.on) return { ...r.home, r: BOUND, left: r.miss > 0 ? Math.max(0, GRACE - r.miss) : null, label: r.step.label ?? '' }; return null; }
+  /** 守一处的任务栏文字：第几波、出圈倒数、停了怎么接。 */
+  holdText(id: string): string | null {
+    const r = this.runs.get(id), st = r?.step; if (!r || st?.kind !== 'defend') return null; const l = st.label ?? '', N = waveCount(st); if (r.on && r.miss > 0) return `回到${l}旁的圈里，${Math.ceil(GRACE - r.miss)} 秒后中断`;
+    return r.on ? `守在${l}旁，别出圈　第 ${Math.max(1, r.order)} / ${N} 波` : r.order ? `回去再点一次${l}，接着守第 ${r.order} 波` : null;
   }
   private one(r: Run, dt: number): void {
     const s = this.sim, st = r.step, P = s.player, q = r.quest; if (P.dead) return; const d = (p: Pt): number => hyp(p.x - P.x, p.z - P.z);
@@ -178,7 +195,7 @@ export class Quests {
         if (!r.on) { if ((r.t += dt) > 2.5) { r.on = true; r.t = 0; r.waveT = 0; this.emit(q, 'progress'); } return; }
         r.t += dt; this.rush(r, P.x, P.z, dt, 34); if (r.t >= st.time!) this.progress(q); break;
       case 'defend': {
-        if (!r.on) return; r.t += dt; this.rush(r, r.home.x, r.home.z, dt); if (r.unit && !r.unit.dead && d(r.home) > 26) { r.miss += dt; if (r.miss > 8) { r.miss = 0; this.fail(r); return; } } else r.miss = 0; if (r.t >= st.time!) this.progress(q, st.count ?? 1); break;
+        if (!r.on) return; if (d(r.home) > BOUND) { if (!r.miss) s.bus.emit('notice', { text: `离${st.label ?? '这里'}太远，${GRACE} 秒内回到圈里`, tone: 'bad' }); if ((r.miss += dt) > GRACE) this.lapse(r); return; } r.miss = 0; r.t += dt; this.rush(r, r.home.x, r.home.z, dt); if (r.t >= st.time!) this.progress(q, st.count ?? 1); break;
       }
       case 'escort': {
         const a = r.unit; if (!a || a.dead) return; const L = d(a); const o = r.objs[0]; if (o) { o.x = a.x; o.z = a.z; } const threat = s.enemiesIn(P, a.x, a.z, 4.5).length > 0;
@@ -235,7 +252,7 @@ export class Quests {
     const foe = (d: string): string => (d === 'any' ? '妖怪' : DB.monsters.get(monsterOf(d))?.name ?? DB.bestiary.get(d)?.name ?? '敌人');
     const label = st.kind === 'talk' || st.kind === 'choice' ? DB.npcs.get(st.target)?.name ?? st.label : st.kind === 'escort' ? (r?.on && r.unit?.defId !== 'river_lamp' ? '目的地' : DB.npcs.get(st.target)?.name ?? st.label) : st.kind === 'survive' ? '守在这里' : st.kind === 'collect' ? foe(st.drop?.from ?? 'any') : st.kind === 'puzzle' ? `${st.label ?? ''}·${st.order?.[prog] ?? ''}` : st.name ?? (st.kind === 'kill' || st.kind === 'boss' ? (st.tier === 'gold' ? '金名精英' : foe(st.target)) : st.label);
     const hunt = st.kind === 'interact' && st.at === 'branch', kind: Guide['kind'] = many || st.kind === 'event' ? 'kill' : st.kind === 'talk' || st.kind === 'choice' ? 'npc' : st.kind === 'escort' ? 'escort' : st.kind === 'survive' || st.kind === 'defend' && r?.on ? 'hold' : hunt ? 'search' : st.kind === 'kill' || st.kind === 'boss' || st.kind === 'chase' ? 'boss' : 'point';
-    if (t) { const near = at(t.x, t.z), a = (t.id * 2.4) % 6.28, c = hunt ? at(near.x + dx(a) * 4, near.z + dz(a) * 4) : near; return { kind, ...(hyp(c.x - near.x, c.z - near.z) < 8 && m.grid.clear(c.x, c.z, near.x, near.z, 0.4) ? c : near), near, id: t.id, r: hunt ? 9 : many ? 10 : t.what === 'stay' ? (st.kind === 'defend' ? 14 : st.kind === 'survive' ? 12 : 0) : 0, what: t.what, area, label: label ?? '目标' }; }
+    if (t) { const near = at(t.x, t.z), a = (t.id * 2.4) % 6.28, c = hunt ? at(near.x + dx(a) * 4, near.z + dz(a) * 4) : near; return { kind, ...(hyp(c.x - near.x, c.z - near.z) < 8 && m.grid.clear(c.x, c.z, near.x, near.z, 0.4) ? c : near), near, id: t.id, r: hunt ? 9 : many ? 10 : t.what === 'stay' ? (st.kind === 'defend' ? BOUND : st.kind === 'survive' ? 12 : 0) : 0, what: st.kind === 'defend' && r?.on && r.miss > 0 ? 'go' : t.what, area, label: label ?? '目标' }; }
     // 没有现成的目标：有定点给定点，要杀的给前头路上会刷怪的一段
     if (st.at && !many) { const k = this.spotsFor(st.at, 1, q.id + this.state(q.id)!.step)[0]!, near = at(k.x, k.z); return { kind, ...near, near, id: 0, r: 6, what: 'go', area, label: label ?? '目标' }; }
     const sp = m.spine, i = this.alongSpine(P); let j = i, L = 0; while (j + 1 < sp.length && (L < 26 || j % 12)) { L += hyp(sp[j + 1]!.x - sp[j]!.x, sp[j + 1]!.z - sp[j]!.z); j++; } if (L < 8) j = Math.max(0, Math.floor(sp.length * 0.6)); let p = at(sp[j]!.x, sp[j]!.z); while (j > 0 && !this.w.reachable(p.x, p.z)) { j--; p = at(sp[j]!.x, sp[j]!.z); }
@@ -248,6 +265,6 @@ export class Quests {
     let n: Actor | null = null, bd = 1e9; const was = this.aim.get(id); for (const a of s.actors) if (a.kind === 'monster' && !a.dead && !a.good && this.w.reachable(a.x, a.z)) { const d = this.walk(a.x, a.z) - (a.id === was ? 3 : 0); if (d < bd) { bd = d; n = a; } }
     if (!n) return null; this.aim.set(id, n.id); return to(n, { kind: 'kill', r: 10, what: 'kill', area: 'rift', label: '妖怪' });
   }
-  timeLeft(id: string): number | undefined { const r = this.runs.get(id), t = r?.step.time; return r && t && r.on ? Math.max(0, t - r.t) : undefined; }
+  timeLeft(id: string): number | undefined { const r = this.runs.get(id), t = r?.step.time; return r && t && r.step.kind !== 'defend' && r.on ? Math.max(0, t - r.t) : undefined; }
   life(id: string): number | undefined { const u = this.runs.get(id)?.unit; return u?.good ? clamp(u.life / u.maxLife, 0, 1) : undefined; }
 }

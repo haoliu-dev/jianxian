@@ -124,8 +124,10 @@ export class World extends BasicWorld {
   }
 
   // ═════ 契约：只读视图 ═════
-  override quests(): QuestView[] { return super.quests().map((v) => { const t = v.done ? null : this.q.target(v.def.id), left = this.q.timeLeft(v.def.id), st = v.def.steps[Math.min(v.step, v.def.steps.length - 1)]; const goal = st?.order?.length ?? st?.count ?? 1; return { ...v, text: st?.kind === 'event' ? this.q.riftText(st.text) : v.text, goal, target: t ? { x: t.x, z: t.z } : null, ...(left !== undefined ? { timeLeft: left } : {}) }; }); }
+  override quests(): QuestView[] { return super.quests().map((v) => { const t = v.done ? null : this.q.target(v.def.id), left = this.q.timeLeft(v.def.id), st = v.def.steps[Math.min(v.step, v.def.steps.length - 1)]; const goal = st?.order?.length ?? st?.count ?? 1; return { ...v, text: st?.kind === 'event' ? this.q.riftText(st.text) : (!v.done && this.q.holdText(v.def.id)) || v.text, goal, target: t ? { x: t.x, z: t.z } : null, ...(left !== undefined ? { timeLeft: left } : {}) }; }); }
   override guides(): Guide[] { return this.q.guides(); }
+  /** 正守着的圈（画面画边界、界面报倒数）。 */
+  hold(): ReturnType<Quests['hold']> { return this.q.hold(); }
   override event(): EventView | null { const T0 = this.sim.trial; if (T0) return { id: 'trial', name: `天劫·${T0.realm.name}`, text: T0.demon && !T0.demon.dead ? '把落雷引到心魔头上' : T0.left < 14 ? '撑过最后一阵' : '躲开落雷', progress: Math.floor(T0.t), goal: T0.T, timeLeft: T0.left }; const e = this.ev.current(); if (!e) return null; const T = e.def.time; return { id: e.def.id, name: e.def.name, text: e.def.desc, progress: e.prog, goal: e.goal, ...(T && T < 1e4 ? { timeLeft: Math.max(0, T - e.t) } : {}) }; }
   override waypoints(): Waypoint[] { const seen = this.sim.hero.seen; return super.waypoints().map((w) => ({ ...w, unlocked: DB.areas.get(w.area)?.kind === 'town' ? !!seen['area:' + w.area] : !!seen['wp:' + w.area] })); }
 
