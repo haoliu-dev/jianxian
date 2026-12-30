@@ -9,7 +9,7 @@ interface Hint { id: string; text: () => string; ok?: () => boolean; max?: numbe
 const KEY = 'jinxiaolu.hints';
 /** 情境教程：碰到什么讲什么，每条只出现一次，做到了就收。不打断操作。 */
 export class Tutorial {
-  enabled = true; /** 渡劫按钮亮着：提示先让位，正讲的那条放回队首，按钮收起后再讲 */ hold = false; private seen: Record<string, 1> = {}; private cur: Hint | null = null; private t = 0; private wait = 1.5; private queue: Hint[] = []; private done = new Set<string>(); private moved = 0; private lx = 0; private lz = 0;
+  enabled = true; /** 头目战中，或渡劫按钮刚亮起的一会儿：提示先让位，正讲的那条放回队首，随后再讲 */ hold = false; private seen: Record<string, 1> = {}; private cur: Hint | null = null; private t = 0; private wait = 1.5; private queue: Hint[] = []; private done = new Set<string>(); private moved = 0; private lx = 0; private lz = 0;
   constructor(private e: HTMLElement, bus: EventBus, private input: Input, private sim: () => Sim) {
     try { this.seen = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, 1>; } catch { /* 读不到就从头教 */ } const pad = (): boolean => input.device === 'pad', D = (k: string) => () => this.done.has(k); const use = (): void => { this.done.add('use'); };
     bus.on('skill:cast', (e) => { if (e.kind !== 'player') return; this.done.add('cast'); if (DB.skills.get(e.skill)?.category === 'core') this.done.add('core'); }); bus.on('player:dodge', () => { this.done.add('dodge'); }); bus.on('player:potion', () => { this.done.add('potion'); }); bus.on('ui:panel', (e) => { if (e.open) this.done.add('ui:' + e.panel); }); bus.on('object:interact', use); bus.on('shrine:use', use); bus.on('chest:open', use);
