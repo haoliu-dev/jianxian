@@ -1,6 +1,8 @@
 #ui{position:fixed;inset:0;pointer-events:none}
 .hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 1px 2px #000,0 0 .4rem #000c;transition:opacity .25s}.hud.off{display:none}
 .hud .sl,.hud .mini,.hud .better,.hud .trialb,.hud .buffs>div{pointer-events:auto}
+/* 进度数字不拆行 */.tq u{text-decoration:none;white-space:nowrap}
+/* 交战中点到小地图照常当作出招或走路 */.hud.infight .mini{pointer-events:none}
 .hud.dim .notices{z-index:8;bottom:4rem}.hud.dim .prompt,.hud.dim .hints,.hud.dim .better,.hud.dim .streak,.hud.dim .target,.hud.dim .boss{opacity:0!important}
 .hud.dim .bark,.hud.dim .side,.hud.dim .bar,.hud.dim .voice,.hud.dim .stage,.hud.dim .title{opacity:0!important}
 .hud.cine .bar,.hud.cine .side,.hud.cine .prompt,.hud.cine .target,.hud.cine .feed,.hud.cine .better{opacity:0}

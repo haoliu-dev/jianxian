@@ -12,7 +12,7 @@ export default defineContent({
     { id: 'ev_altar', name: '借寿坛', kind: 'altar', script: 'ev_altar', desc: '献出三成气血，换一分钟的增益',
       params: { cost: 0.3, buff: 'random_shrine', duration: 60, elite: 1 }, rewards: R(0.05, 0),
       lines: { offer: '坛上刻着：可借，不赊。', success: '你听见有人在旁边落了一笔账。' } },
-    { id: 'ev_thief', name: '搬财小鬼', kind: 'chase', script: 'ev_thief', desc: '追着小鬼打，打一下漏一把灵石',
+    { id: 'ev_thief', name: '搬财小鬼', kind: 'chase', script: 'ev_thief', desc: '追打小鬼，打漏它的口袋',
       params: { model: 'paper_doll', speed: 6.4, life: 9, dropEvery: 0.08, portalAt: 32 }, time: 32, rewards: R(0.12, 40),
       lines: { offer: '口袋比它人还大，里头叮当响。', start: '它看见你看见它了。', success: '口袋破了。它抱着破口袋，很伤心。', fail: '它钻回地里，伸出手把鞋也拿走了。' } },
   ],

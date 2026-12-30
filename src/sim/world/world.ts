@@ -116,8 +116,10 @@ export class World extends BasicWorld {
     const d = need(DB.dialogues, id); const cap = !d.choices && (d.npc === 'narrator' || this.sim.combatT > 0); if (!cap) { this.asking = id; this.sim.bus.emit('ui:open', { panel: 'dialogue', arg: id }); return; }
     this.sim.hero.seen['dlg:' + id] = true; for (const l of d.lines) this.voice(l.who, l.who === 'hero' ? this.sim.hero.name : DB.npcs.get(l.who)?.name ?? '', l.text);
   }
-  override dialogueFor(npc: string): DialogueDef | null { return this.q.scripted(npc) ?? super.dialogueFor(npc); }
-  override hasNews(npc: string): boolean { return !!this.q.scripted(npc) || super.hasNews(npc); }
+  /** 开铺子的镇民出了镇：只说任务里的话，镇上的闲话留到镇上说。 */
+  private away(npc: string): boolean { return this.sim.map?.def.kind !== 'town' && !!DB.npcs.get(npc)?.services?.some((k) => k === 'smith' || k === 'waypoint' || k === 'rift'); }
+  override dialogueFor(npc: string): DialogueDef | null { return this.q.scripted(npc) ?? (this.away(npc) ? null : super.dialogueFor(npc)); }
+  override hasNews(npc: string): boolean { return !!this.q.scripted(npc) || (!this.away(npc) && super.hasNews(npc)); }
   override finishDialogue(d: DialogueDef, choice: number): string | null {
     if (this.next !== d.id) this.root = d.id; this.asking = null; const had = new Set(Object.keys(this.sim.hero.quests)); const n = super.finishDialogue(d, choice); this.next = n ?? '';
     const act = d.choices?.[choice]?.action; if (act?.startsWith('spawn:')) spawnWave(this.sim, act.slice(6), this.sim.player.x, this.sim.player.z, { r0: 5, r1: 9 }); if (d.onEnd?.startQuest && !had.has(d.onEnd.startQuest)) this.q.wake(d.onEnd.startQuest); if (!n) this.q.dialogueDone(this.root); return n;

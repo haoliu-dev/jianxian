@@ -72,7 +72,7 @@ describe('评审 A：不空跑', () => {
   });
   it('搬财小鬼：进度是漏了几成；漏空算成，没漏空也不报未成', () => {
     const go = (left: number) => { const sim = make('qingming_road'), P = sim.player, seen: string[] = []; sim.debug.noSpawn = false; sim.bus.on('event:state', (e) => seen.push(e.state)); const e = sim.world.ev.put(DB.events.get('ev_thief')!, P.x, P.z); run(sim, 1); e.unit!.life = e.unit!.maxLife * left; run(sim, 0.1); return { sim, seen, v: sim.world.event()! }; };
-    const a = go(0.4); expect(a.v.text).toContain('已漏 60%'); expect(a.v.goal).toBe(1); run(a.sim, 34); expect(a.seen).toContain('ended'); expect(a.seen).not.toContain('failed');
+    const a = go(0.4); expect(a.v.text).toBe('追打小鬼，打漏它的口袋　已漏 60%'); expect(a.v.goal).toBe(1); run(a.sim, 34); expect(a.seen).toContain('ended'); expect(a.seen).not.toContain('failed');
     const b = go(0.003); run(b.sim, 34); expect(b.seen).toContain('success'); expect(b.seen).not.toContain('failed');
   });
 });
