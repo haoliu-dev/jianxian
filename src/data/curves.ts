@@ -21,7 +21,7 @@ export const goldDrop = (lv: number) => 4 + lv * 2.2;
 export const TIER: Record<Tier, { life: number; damage: number; xp: number; scale: number; poise: number; kb: number; drops: number }> = {
   trash:          { life: 1,   damage: 1,    xp: 1,  scale: 1,    poise: 1, kb: 1,    drops: 1 },
   blue:           { life: 6.5,  damage: 1.25, xp: 5,  scale: 1.12, poise: 3, kb: 0.45, drops: 4 },
-  gold:           { life: 9,   damage: 1.5,  xp: 14, scale: 1.32, poise: 7, kb: 0.2,  drops: 10 },
+  gold:           { life: 13,  damage: 1.5,  xp: 14, scale: 1.32, poise: 7, kb: 0.2,  drops: 10 },
   minion_of_gold: { life: 2.4, damage: 1.1,  xp: 2,  scale: 1.04, poise: 1.5, kb: 0.8, drops: 1.4 },
   miniboss:       { life: 60,  damage: 1.7,  xp: 40, scale: 1.4,  poise: 14, kb: 0.05, drops: 18 },
   boss:           { life: 1,   damage: 1,    xp: 1,  scale: 1,    poise: 40, kb: 0,   drops: 40 },
