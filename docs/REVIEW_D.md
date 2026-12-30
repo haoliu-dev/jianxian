@@ -23,7 +23,7 @@
 |---|---|
 | 我的存档（三派，按“任务#步”取） | `.tmp/review/ck_{sword,talisman,monk}.json` |
 | 主线存档（bestiary 生成） | `.tmp/herogen/hero_{sword,talisman,monk}.json` |
-| 头目模拟 | `.tmp/review/g6/tools/sim/bossd.ts`，原始结果 `.tmp/review/out/d_{ck,hg,mb}.txt` |
+| 头目模拟 | `.tmp/review/bossd.ts`（拷进副本的 `tools/sim/` 里跑），原始结果 `.tmp/review/out/d_{ck,hg,mb}.txt` |
 | 实玩记录与截图 | `.tmp/review/out/{d,e}_*/` |
 
 我的存档里：葛玄同 `m1_3#5`，九婴 `m2_3#3`，无相 `m3_3#4`，竹王 `m2_1#4`，柳氏 `m2_2#3`，灯婆 `m2_3#1`，巨灵 `m3_1#5`，仙官 `m3_2#3`，“你” `m3_3#2`。
