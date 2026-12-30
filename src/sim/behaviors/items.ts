@@ -33,8 +33,10 @@ export const behaviors: Record<string, Behavior> = {
   it_minion_volley(sim, c, a) { const t = c.target; if (!t) return; for (const m of sim.minionsOf(c.src)) sim.spawnProjectile({ kind: 'projectile', visual: 'foxfire', speed: 16, radius: 0.4, range: 16, homing: 200, damage: { coef: Number(a.coef), element: 'fire', weight: 'light' } }, { ...c, x: m.x, z: m.z, dir: dirOf(t.x - m.x, t.z - m.z), aimX: t.x, aimZ: t.z }); },
   /** 每个召唤物替主角施放一次指定技能 */
   it_minion_cast(sim, c, a) { const s = skillDef(sim, String(a.skill)); for (const m of sim.minionsOf(c.src)) { const t = sim.nearestEnemy(c.src, m.x, m.z, 12); if (t) echoSkill(sim, c, s, 0, Number(a.mult), { x: m.x, z: m.z }, { x: t.x, z: t.z }, 0.1); } },
-  /** 以气血支付，不会致死 */
-  it_pay_life(_sim, c, a) { const s = c.src; s.life = Math.max(1, s.life - s.maxLife * Number(a.pct)); },
+  /** 以气血支付；最多扣到 floor 成，低于它就不再扣，不把自己扣到一碰就死 */
+  it_pay_life(_sim, c, a) { const s = c.src, low = s.maxLife * Number(a.floor); s.life = Math.max(Math.min(s.life, low), s.life - s.maxLife * Number(a.pct)); },
+  /** 积血迸发：周围每多一名敌人伤害越高，封顶 max */
+  it_blood_burst(sim, c, a) { const s = c.src, R = Number(a.r), n = sim.enemiesIn(s, s.x, s.z, R).length; if (n) runEffects(sim, [{ kind: 'strike', shape: { kind: 'circle', r: R }, damage: { coef: Math.min(Number(a.max), Number(a.base) + Number(a.per) * (n - 1)), element: 'physical', weight: 'massive', knock: 0 } }], c); },
   /** 对周围所有敌人造成荆棘值 × mult 的伤害 */
   it_thorns_nova(sim, c, a) { const s = c.src, v = thornsOf(c) * Number(a.mult); if (v <= 0) return; sim.bus.emit('fx', { id: 'gold_nova', x: s.x, z: s.z, y: 0, dir: 0, scale: Number(a.r), actor: 0 }); for (const t of sim.enemiesIn(s, s.x, s.z, Number(a.r))) damage(sim, s, t, v, { skill: c.skill, crit: false, element: 'holy', weight: 'medium', dir: dirOf(t.x - s.x, t.z - s.z), x: s.x, z: s.z, dot: false, blocked: false, combo: 0, byPlayer: true, depth: 2 }, 0.8); },
   /** 延长自身状态，剩余时间不超过 max */
