@@ -7,7 +7,7 @@ export default defineContent({
     theme: {
       // 朝霞：低斜金光，粉紫云海，玉台近白
       ground: ['skytile', 'skytile', 'skytile', 'skytile'], sun: { color: 0xffd8a8, intensity: 2.3, azimuth: -1.0, elevation: 0.7 }, hemi: { sky: 0xb0c0ff, ground: 0xe0a8c0, intensity: 0.85 }, heroLight: { color: 0xffecd0, intensity: 3, radius: 9 },
-      fog: { color: 0x98acff, high: 0xccd4ff, density: 0.004, height: 1.4, start: 26, mist: 0.08 }, grade: { tint: 0xfff8f2, shadow: 0x30245c, saturation: 1.1, contrast: 1.12, exposure: 0.76, vignette: 0.12 },
+      fog: { color: 0x6480d8, high: 0xf0a8ba, density: 0.004, height: 1.4, start: 26, mist: 0.08 }, grade: { tint: 0xfff8f2, shadow: 0x30245c, saturation: 1.1, contrast: 1.12, exposure: 0.76, vignette: 0.12 },
       weather: 'petals', weatherIntensity: 0.35, wetness: 0, wind: 0.5, edge: 'void', cloudsea: { y: -13, color: 0xc8d2f6 }, relief: 0, backdrop: 'none',
       sky: { top: 0x7aa8f0, horizon: 0xffd8c8, glow: 0xffc890, intensity: 0.42 }, cloud: 0.25, lampK: 0.15, propGain: 0.68,
     },

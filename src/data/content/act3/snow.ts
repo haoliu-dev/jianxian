@@ -6,7 +6,7 @@ export default defineContent({
     id: 'duantian_ridge', name: '断天雪岭', subtitle: '晴雪 · 塌下来的北门', act: 3, kind: 'field', level: [32, 39],
     theme: {
       // 晴雪：暖日照亮面，影子是天蓝；金顶与蓝冰是仅有的两处重色
-      ground: ['snowfield', 'frostslab', 'snowfield', 'snowrock'], sun: { color: 0xfff0d4, intensity: 2.0, azimuth: -0.85, elevation: 0.82 }, hemi: { sky: 0x86b4ff, ground: 0x7f9ad0, intensity: 0.72 }, heroLight: { color: 0xfff4e0, intensity: 2.5, radius: 9 },
+      ground: ['snowfield', 'frostslab', 'icedrift', 'snowrock'], sun: { color: 0xfff0d4, intensity: 2.0, azimuth: -0.85, elevation: 0.82 }, hemi: { sky: 0x86b4ff, ground: 0x7f9ad0, intensity: 0.72 }, heroLight: { color: 0xfff4e0, intensity: 2.5, radius: 9 },
       fog: { color: 0x9cbcec, high: 0xd8e8ff, density: 0.004, height: 1.4, start: 24, mist: 0.12 }, grade: { tint: 0xfcfdff, shadow: 0x12285c, saturation: 1.08, contrast: 1.14, exposure: 0.64, vignette: 0.14 },
       weather: 'snow', weatherIntensity: 0.3, wetness: 0, wind: 0.6, edge: 'cliff', relief: 0.3, backdrop: 'mountains',
       sky: { top: 0x4f94e0, horizon: 0xdcecff, glow: 0xfff0d0, intensity: 0.42 }, cloud: 0.4, lampK: 0.3, propGain: 0.95,

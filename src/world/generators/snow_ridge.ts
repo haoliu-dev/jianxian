@@ -1,5 +1,5 @@
 import { Rng } from '../../core/rng';
-import { hyp } from '../../core/math';
+import { fbm2, hyp, smooth } from '../../core/math';
 import { DB } from '../../data/registry';
 import { AreaMap, type Generator } from '../map';
 import { addProp, carve, finishGrid, paintTerrain, placePacks, placeRewards, scatterProps, shapeTerrain, spline, type PathPoint } from '../build';
@@ -17,7 +17,9 @@ const gen: Generator = (def, seed) => {
   // 岔谷：往坪外侧拐，尽头一小块雪窝
   const pockets: PathPoint[][] = []; for (let k = 1; k < nF - 1 && pockets.length < Number(P.pockets ?? 3); k++) { const p = F[k]!, s = Math.sign(p.x) || 1, x = p.x + s * rng.range(24, 28), z = p.z + rng.range(-7, 5); if (Math.abs(x) > W / 2 - 15) continue; const l = spline([{ x: p.x, z: p.z, w: 4.2 }, { x: (p.x + x) / 2, z: (p.z + z) / 2 + rng.range(-3, 3), w: 4 }, { x, z, w: 5 }]); for (const q of l) carve(map, q.x, q.z, q.w, ns, 0.2); carve(map, x, z, 8.4, ns + 9, 0.2); pockets.push(l); }
   // 东西相邻的坪之间一条近道
-  const s0 = F[0]!, e = F[nF - 1]!; finishGrid(map, s0.x, s0.z); shapeTerrain(map, ns); paintTerrain(map, ns, [main, ...pockets], 0.5); for (let i = 1; i < map.paint.length; i += 4) map.paint[i] = 0;
+  const s0 = F[0]!, e = F[nF - 1]!; finishGrid(map, s0.x, s0.z); shapeTerrain(map, ns); paintTerrain(map, ns, [main, ...pockets], 0.56);
+  // 风吹出来的蓝冰带：雪面有深有浅，边沿一圈压深，不至于一片纯白
+  for (let j = 0; j < map.hr; j++) for (let i = 0; i < map.hc; i++) { const x = i - W / 2, z = j - D / 2, k = (j * map.hc + i) * 4, d = g.dist(x, z), v = fbm2(x * 0.045 + z * 0.02, z * 0.13 - x * 0.05, ns + 71, 3); map.paint[k + 1] = Math.max(smooth(0.5, 0.6, v), (1 - smooth(0.2, 1.8, d)) * 0.8) * (1 - map.paint[k]! / 255) * 235; }
   map.spine = main; map.branches = pockets; const m = map.markers, mid = F[Math.floor((nF - 1) / 2)]!;
   m.push({ id: 'start', kind: 'start', x: s0.x, z: s0.z + 3, dir: Math.PI }, { id: 'end', kind: 'end', x: e.x, z: e.z + 1, dir: Math.PI }, { id: 'exit', kind: 'exit', x: e.x + 6.5, z: e.z - 9, dir: 0 }, { id: 'lm0', kind: 'landmark', x: mid.x, z: mid.z + 3, dir: 0 }); if (def.waypoint) m.push({ id: 'waypoint', kind: 'waypoint', x: s0.x + 4.6, z: s0.z + 1, dir: 0 });
   for (const [i, k] of [Math.floor(nF * 0.4), nF - 2].entries()) m.push({ id: 'cp' + i, kind: 'checkpoint', x: F[k]!.x - 5, z: F[k]!.z + 5, dir: 0 }); pockets.forEach((l, k) => { const q = l[l.length - 1]!; m.push({ id: 'br' + k, kind: 'branch', x: q.x, z: q.z, dir: 0 }); });
@@ -31,6 +33,12 @@ const gen: Generator = (def, seed) => {
   if (has('snow_cliff')) for (let x = -W / 2 + 6; x < W / 2 - 6; x += 7) for (let z = -D / 2 + 6; z < D / 2 - 6; z += 0.5) { if (!(g.dist(x, z) > 0.2 && g.dist(x, z - 0.5) <= 0.2)) continue; const nx = g.dist(x + 2, z - 0.4) - g.dist(x - 2, z - 0.4), nz = g.dist(x, z + 0.9) - g.dist(x, z - 1.8), r = Math.atan2(nx, Math.max(0.01, nz)); if (nz < 0.8 || Math.abs(r) > 1 || !free(x, z, 3.4) || map.props.some((q) => q.def === 'snow_palace' && hyp(q.x - x, q.z - z) < 8)) continue; map.props.push({ id: map.props.length + 1, def: 'snow_cliff', x: x - Math.sin(r) * 1.4, z: z - Math.cos(r) * 1.4, rot: r, scale: rng.range(0.95, 1.2), y: map.height(x, z + 1) - 0.3 }); }
   // ── 雪松：崖上成林，南沿只留矮的 ──
   for (let i = 0; i < 2600; i++) { const x = rng.range(-W / 2 + 4, W / 2 - 4), z = rng.range(-D / 2 + 4, D / 2 - 4), d = g.dist(x, z); if (d > -0.4 || d < -9) continue; const south = [2, 4, 6].some((k) => g.dist(x, z - k) > 0.3); if (south && (d < -2.4 || !rng.chance(0.22))) continue; if (map.props.some((q) => /^snow_(pine|head|hand|palace)/.test(q.def) && hyp(q.x - x, q.z - z) < (/palace|head/.test(q.def) ? 5.5 : 2.6))) continue; addProp(map, south || rng.chance(0.4) ? 'snow_pine_b' : 'snow_pine', x, z, rng.next() * 6.28, rng.range(0.8, 1.15), false); }
+  // ── 南面临空：崖下的林子只露树梢，一层低过一层 ──
+  const deco = new Rng(`${def.id}:${seed}:deco`), low = map.props.length; for (let i = 0; i < 9000; i++) { const x = deco.range(-W / 2 + 4, W / 2 - 4), z = deco.range(-D / 2 + 4, D / 2 - 4), d = g.dist(x, z); if (d > -1.2 || d < -11) continue; const big = d < -3.4 || deco.chance(0.35), s = deco.range(0.75, 1.1), top = map.height(x, z) + (big ? 6.8 : 4.2) * s; let ok = map.height(x, z) < -1.5; /* 树梢在镜头里不许盖住能走的地 */ for (let k = 0; k < 10 && ok; k++) for (const e of [-1.8, 0, 1.8]) if (g.dist(x + e, z - k) > 0 && top > map.height(x + e, z - k) + k * 1.28 + 0.6) ok = false; for (let q = low; q < map.props.length && ok; q++) ok = hyp(map.props[q]!.x - x, map.props[q]!.z - z) > (big ? 2.6 : 1.8); if (ok) addProp(map, big ? 'snow_pine' : 'snow_pine_b', x, z, deco.next() * 6.28, s, false); }
+  // ── 仙道两侧的断玉柱：隔十来步一根，全在路沿外，不占打架的地方 ──
+  { let run = 6, e = 1; for (let i = 1; i < main.length; i++) { const p = main[i]!, o = main[i - 1]!, L = hyp(p.x - o.x, p.z - o.z) || 1; run += L; if (run < 11) continue; e = -e; const nx = (-(p.z - o.z) / L) * e, nz = ((p.x - o.x) / L) * e; let t = 0; while (t < 16 && g.dist(p.x + nx * t, p.z + nz * t) > -0.7) t += 0.4; const x = p.x + nx * t, z = p.z + nz * t; if (t >= 16 || map.props.some((q) => hyp(q.x - x, q.z - z) < (/palace|cliff/.test(q.def) ? 4.5 : 2.4))) continue; if (has('snow_pillar')) { addProp(map, 'snow_pillar', x, z, deco.next() * 6.28, deco.range(0.85, 1.1), false); run = 0; } } }
+  // 雪窝尽头各有一尊石像
+  pockets.forEach((l, k) => { const q = l[l.length - 1]!; for (let t = 0; t < 16; t++) { const x = q.x + deco.range(-3, 3), z = q.z - deco.range(6.2, 8.6); if (map.props.some((o) => /head|hand|palace/.test(o.def) && hyp(o.x - x, o.z - z) < 6)) continue; if (g.dist(x, z) < 1.4 && put(k % 2 ? 'snow_head' : 'snow_hand', x, z, deco.range(-0.3, 0.3), 0.95)) break; } });
   for (let i = 0; i < 900; i++) { const x = rng.range(-W / 2 + 4, W / 2 - 4), z = rng.range(-D / 2 + 4, D / 2 - 4), d = g.dist(x, z); if (d < -0.5 || d > 1.8 || !free(x, z, 3) || map.props.some((q) => q.def === 'snow_rock' && hyp(q.x - x, q.z - z) < 4.5)) continue; put('snow_rock', x, z, rng.next() * 6.28, rng.range(0.6, 1.1)); }
   placeRewards(map, [main, ...pockets], rng, pockets.map((l) => l[l.length - 1]!)); scatterProps(map, def.props.filter((r) => has(r.prop)), rng); placePacks(map, [main, ...pockets], rng); return map;
 };
