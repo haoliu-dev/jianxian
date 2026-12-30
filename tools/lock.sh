@@ -1,7 +1,7 @@
 #!/bin/bash
 # 全机互斥地运行一个重命令（浏览器 / Blender）。用法: tools/lock.sh <cmd> [args...]
 #   LOCK_WAIT  最长排队秒数(默认 2400)   LOCK_MAX  命令最长运行秒数(默认 900，超时杀掉)
-#   安静时段: date -v+12M +%s > .tmp/quiet 后，除 QUIET_OK=1 的命令外，新命令都等到该时刻过去(过期自动失效)，用于测帧率
+#   安静时段: date -v+12M +%s > .tmp/quiet.new && mv .tmp/quiet.new .tmp/quiet 后，除 QUIET_OK=1 的命令外，新命令都等到该时刻过去(过期自动失效)，用于测帧率
 #   LOCK_NAME  锁名(默认：命令含 Blender 走 blender 道，其余走 heavy 道)
 # 锁是 .tmp/locks/<name>/ 目录(mkdir 原子)；持有者每 5s 写心跳，心跳停 60s 视为陈旧，自动清理。
 set -u
@@ -19,7 +19,7 @@ QUEUE="$DIR/queue.${LOCK_NAME:-$LANE}"; mkdir -p "$QUEUE"; TICKET="$start.$$"
 trap 'rm -f "$QUEUE/$TICKET"' EXIT; trap 'exit 130' INT; trap 'exit 143' TERM HUP
 my_turn() {
   local t b n q; n=$(date +%s)
-  if [ -z "${QUIET_OK:-}" ]; then q=$(cat "$ROOT/.tmp/quiet" 2>/dev/null); case "$q" in ''|*[!0-9]*) ;; *) if [ "$n" -lt "$q" ]; then rm -f "$QUEUE/$TICKET"; return 1; fi;; esac; fi
+  if [ -z "${QUIET_OK:-}" ]; then q=; if [ -f "$ROOT/.tmp/quiet" ]; then q=$(cat "$ROOT/.tmp/quiet" 2>/dev/null); [ -n "$q" ] || return 1; fi; case "$q" in ''|*[!0-9]*) ;; *) if [ "$n" -lt "$q" ]; then rm -f "$QUEUE/$TICKET"; return 1; fi;; esac; fi
   echo "$n" > "$QUEUE/$TICKET"
   for t in $(ls "$QUEUE" | sort -t. -k1,1n -k2,2n); do
     [ "$t" = "$TICKET" ] && return 0
