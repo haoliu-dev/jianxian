@@ -3,6 +3,7 @@ import { EventBus } from '../src/core/events';
 import { DB } from '../src/data/registry';
 import { emptyIntent } from '../src/sim/player';
 import { Sim, type WorldObject } from '../src/sim/sim';
+import { isWard } from '../src/ui/ally';
 
 const make = (area: string, spawn = false): Sim => { const sim = new Sim(new EventBus(), 7); sim.debug.noSpawn = !spawn; sim.newHero('sword'); sim.enterArea(area, 7); if (spawn) sim.actors = sim.actors.filter((a) => a === sim.player); sim.debug.god = true; return sim; };
 const smash = (sim: Sim, o: WorldObject, dir = 0): void => { for (let i = 0; i < 12 && !o.used; i++) sim.hitObjects(o.x, o.z, (k) => k === o, dir); };
@@ -81,9 +82,25 @@ describe('评审 A：不空跑', () => {
     const m = sim.spawnMonster('bamboo_fiend', o.x + Math.sin(o.dir) * 2.5, o.z + Math.cos(o.dir) * 2.5, {}), life = m.life; smash(sim, o, o.dir); run(sim, 0.6); expect(m.dead || m.life < life * 0.7).toBe(true); expect(sim.map.grid.dist(o.x, o.z)).toBeGreaterThan(0);
     for (let i = 0; i < 400 && Q.m2_1!.step === 3; i++) { for (const a of sim.actors) if (a.kind === 'monster' && !a.dead) { a.life = 0.01; a.dead = true; a.deadT = 0; } run(sim, 0.25); } expect(Q.m2_1!.step).toBe(4); expect(sim.objects.some((k) => k.data === 'grown')).toBe(false);
   });
+  it('竹花落尽：对完话约三秒，第一波就到跟前；之后仍隔十秒一波', () => {
+    const { sim } = at('xuezhu_sea', 'm2_1', 3), P = sim.player, r = sim.world.q.runs.get('m2_1')!, t0 = sim.time; let near = 0, first = 0, second = 0; for (let i = 0; i < 80 && !second; i++) { run(sim, 0.2); const t = sim.time - t0; if (!first && r.order > 0) first = t; if (r.order > 1) second = t; if (!near && [...r.units].some((k) => { const a = sim.byId.get(k); return a && Math.hypot(a.x - P.x, a.z - P.z) < 3; })) near = t; }
+    expect(first).toBeLessThan(1.2); expect(near).toBeGreaterThan(1.5); expect(near).toBeLessThan(3.6); expect(second - first).toBeGreaterThan(9); expect(second - first).toBeLessThan(11);
+  });
   it('陪末班交班：路上两处遭遇，掉队他自己跟上来', () => {
     const { sim, Q } = at('tiangong_ruin', 'm3_2', 2), P = sim.player, r = sim.world.q.runs.get('m3_2')!, u = r.unit!, e = r.spots[0]!; P.teleport(u.x + 1.5, u.z); run(sim, 0.2); expect(r.on).toBe(true); expect(r.order).toBe(0);
     const path = sim.map.grid.findPath(P.x, P.z, e.x, e.z, 0.5, 400000)!; let far = 0; for (const k of path) { P.teleport(k.x, k.z); run(sim, 0.15); far = Math.max(far, Math.hypot(u.x - P.x, u.z - P.z)); if (Q.m3_2!.step !== 2) break; } expect(r.order).toBe(2); expect(far).toBeLessThan(18); run(sim, 4); expect(Q.m3_2!.step).toBe(3);
+  });
+  it('要护送的人等你时不会被围死：打不着、没人盯；走到跟前才算数', () => {
+    for (const [area, quest] of [['tiangong_ruin', 'm3_2'], ['qingming_road', 'm1_1'], ['chenshui_city', 'm2_2']] as const) {
+      const { sim } = at(area, quest, DB.quests.get(quest)!.steps.findIndex((k) => k.kind === 'escort')), u = sim.world.q.runs.get(quest)!.unit!, l = [0, 1, 2, 3, 4, 5].map((i) => sim.spawnMonster('bandit_blade', u.x + Math.sin(i) * 1.6, u.z + Math.cos(i) * 1.6, { level: 40 })); const P = sim.player;
+      let q = u as { x: number; z: number }; for (let k = 0; k < 24 && q === u; k++) { const c = { x: u.x + Math.sin(k * 0.26) * 13, z: u.z + Math.cos(k * 0.26) * 13 }; if (sim.map.grid.dist(c.x, c.z) > 0.6) q = c; } expect(q).not.toBe(u); P.teleport(q.x, q.z); for (const m of l) sim.wake(m);
+      for (let i = 0; i < 20; i++) { run(sim, 0.5); expect(sim.world.q.runs.get(quest)!.unit).toBe(u); expect(u.dead).toBe(false); expect(u.life).toBe(u.maxLife); for (const m of sim.actors) if (m.kind === 'monster') expect(m.ai?.target).not.toBe(u.id); }
+      expect(isWard(u)).toBe(true); P.teleport(u.x + 1.2, u.z); run(sim, 0.1); expect(sim.world.q.runs.get(quest)!.on).toBe(true); expect(sim.goods).toContain(u);
+    }
+  });
+  it('交完班的末班停在窄桥正中也不堵路：朝他身上走能挤过去', () => {
+    const { sim, Q } = at('tiangong_ruin', 'm3_2', 2), P = sim.player, r = sim.world.q.runs.get('m3_2')!, e = r.spots[0]!; P.teleport(r.unit!.x + 1, r.unit!.z); run(sim, 0.1); r.order = 2; P.teleport(e.x, e.z); r.unit!.teleport(-27.3, 23.2); for (let i = 0; i < 20 && Q.m3_2!.step === 2; i++) { P.teleport(e.x, e.z); r.unit!.teleport(-27.3, 23.2); run(sim, 0.1); } expect(Q.m3_2!.step).toBe(3);
+    const g = sim.actors.find((a) => a.defId === 'last_guard' && !a.dead)!, x = g.x, z = g.z; expect(g.kind).toBe('npc'); for (const a of sim.actors) if (a.kind === 'monster') sim.despawn(a); P.teleport(x + 0.6, z + 2.5); let d = 9; for (let i = 0; i < 180; i++) { const l = Math.hypot(x - P.x, z - P.z) || 1; sim.step({ ...emptyIntent(), moveX: (x - P.x) / l, moveZ: (z - P.z) / l }); d = Math.min(d, Math.hypot(x - P.x, z - P.z)); } expect(d).toBeLessThan(0.45);
   });
   it('路上不空：身边没怪时，远处一队没醒的挪到前头路上，怪的总数不变', () => {
     const { sim } = at('duantian_ridge', 'm3_1', 5), P = sim.player; const live = () => sim.actors.filter((a) => a.kind === 'monster' && !a.dead); run(sim, 0.1); const g = sim.world.guides().find((k) => k.tracked)!, path = sim.map.grid.findPath(P.x, P.z, g.near.x, g.near.z, 0.5, 400000)!;

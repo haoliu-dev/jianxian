@@ -68,7 +68,7 @@ export class Sim {
   }
   add(a: Actor): void { this.actors.push(a); this.byId.set(a.id, a); }
   private refreshLists(): void {
-    this.goods = this.actors.filter((a) => a.good && !a.dead && a.kind !== 'npc'); this.hash.clear(); for (const a of this.actors) { if (a.dead) continue; const k = key(a.x, a.z); const l = this.hash.get(k); if (l) l.push(a); else this.hash.set(k, [a]); }
+    this.goods = this.actors.filter((a) => a.good && !a.dead && !a.waiting && a.kind !== 'npc'); this.hash.clear(); for (const a of this.actors) { if (a.dead) continue; const k = key(a.x, a.z); const l = this.hash.get(k); if (l) l.push(a); else this.hash.set(k, [a]); }
   }
 
   // ═════ 生成 ═════
@@ -113,7 +113,7 @@ export class Sim {
 
   // ═════ 查询 ═════
   /** 以 a 的立场，圆内敌人（含体积前的中心判定，调用者自行加半径）。返回新数组。 */
-  enemiesIn(a: Actor, x: number, z: number, r: number): Actor[] { return this.query(x, z, r, (o) => o.good !== a.good && !o.hidden && o.kind !== 'npc'); }
+  enemiesIn(a: Actor, x: number, z: number, r: number): Actor[] { return this.query(x, z, r, (o) => o.good !== a.good && !o.hidden && !o.waiting && o.kind !== 'npc'); }
   alliesIn(a: Actor, x: number, z: number, r: number): Actor[] { return this.query(x, z, r, (o) => o.good === a.good && o.kind !== 'npc'); }
   countEnemies(a: Actor, x: number, z: number, r: number): number { return this.enemiesIn(a, x, z, r).length; }
   private query(x: number, z: number, r: number, f: (o: Actor) => boolean): Actor[] { const out: Actor[] = []; const c0 = Math.floor((x - r) / H), c1 = Math.floor((x + r) / H), r0 = Math.floor((z - r) / H), r1 = Math.floor((z + r) / H); for (let j = r0; j <= r1; j++) for (let i = c0; i <= c1; i++) { const l = this.hash.get(i * 4096 + j); if (l) for (const o of l) if (!o.dead && hyp(o.x - x, o.z - z) <= r && f(o)) out.push(o); } return out; }

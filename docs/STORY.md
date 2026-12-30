@@ -51,7 +51,7 @@
 | interact / track | 触碰 count 处；interact 有 time 则限时；track 从主角脚下沿路铺到下一步的所在，走近自动拾起，只有当前一处亮着。步骤文案必须说清去哪、做什么；去处由 World.guides() 给出，机器人只读它走完主线（tests/quest_guide：日常 2 种子，发版前 `npm run test:guide` 跑 10 种子） |
 | collect | 从 drop.from 以 chance 掉落，自动拾取；建议 3 次不掉必掉 |
 | talk / choice | dialogue 整条链（含 goto）播完 |
-| escort | target 走/漂到 at。target 是 NPC 或物体（river_lamp），主角离开 12 米则停下；陪走的人会自己跟上，掉队 3 秒或 16 米便到身边。waves.every 写 0 表示路上只有两处固定遭遇（三分之一、三分之二处） |
+| escort | target 走/漂到 at。target 是 NPC 或物体（river_lamp），主角离开 12 米则停下；主角走到跟前之前他打不着、也不被盯上；陪走的人会自己跟上，掉队 3 秒或 16 米便到身边。waves.every 写 0 表示路上只有两处固定遭遇（三分之一、三分之二处） |
 | defend / survive | 守住物体 / 存活（波数由 time ÷ waves.every 定），清完歇 1.5 秒就来下一波，至多隔 waves.every 秒；defend 离开 24 米倒数 10 秒，超时须重新触碰，波数保留 |
 | chase | target 只逃不打（赶不上时会停顿），time 秒内击倒 |
 | puzzle | 按 order 触碰；摆放打乱；错则清零并刷 fail.spawn |

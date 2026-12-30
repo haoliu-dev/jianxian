@@ -84,6 +84,7 @@ export class Actor {
   guard = 0;
   /** 可见的连线（增益/锁魂/火链），render 逐帧画；until 为 sim 时间 */
   links: { to: Actor; kind: string; until: number }[] = [];
+  /** 要护送的人还在原地等你：打不着，也没人盯 */ waiting = false;
   constructor(readonly id: ActorId, readonly kind: ActorKind, readonly defId: string, readonly def: MonsterDef | null, public name: string, readonly good: boolean) {}
   get maxLife(): number { return this.stats.get('maxLife'); }
   get busy(): boolean { return this.action !== null || this.dash !== null; }

@@ -17,7 +17,7 @@ export function offense(a: Actor, skill: string, tags: readonly string[], el: El
 }
 /** 一次直接命中。返回实际伤害，0=未命中。 */
 export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?: number; z?: number; dir?: number; melee?: boolean; mult?: number } = {}): number {
-  const a = ctx.src; if (t.dead || t.good === a.good || t.hidden || t.flags.swallowed) return 0;
+  const a = ctx.src; if (t.dead || t.good === a.good || t.hidden || t.waiting || t.flags.swallowed) return 0;
   const el = spec.element, w = spec.weight ?? 'medium', W = WEIGHT[w]; const F = a.kind === 'player' ? FEEL[sim.hero.cls] : FEEL.sword; const byPlayer = a.kind === 'player' || (a.good && a.owner !== 0);
   if ((t.invuln > 0 || t.flags.warded) && !(spec.unavoidable && t.kind === 'player')) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: t.dash ? 'iframe' : 'immune' }); return 0; }
   if (!spec.unavoidable && t.stats.get('dodgeChance') > 0 && sim.rng.chance(Math.min(0.6, t.stats.get('dodgeChance')))) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: 'dodge' }); return 0; }

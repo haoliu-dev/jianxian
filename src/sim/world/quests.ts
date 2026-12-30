@@ -102,7 +102,8 @@ export class Quests {
     const old = s.actors.find((a) => a.kind === 'npc' && a.defId === st.target && !a.dead); let p: Pt | null = old ? { x: old.x, z: old.z } : null; if (old) this.w.removeNpc(old);
     if (!lamp && old) { const sp = s.map.spine, a = this.alongSpine(old), b = this.alongSpine(end), k = sp[Math.round((a + b) / 2)]!; r.spots = [s.map.grid.nearest(k.x, k.z, 0.8, 8) ?? k]; }
     if (!p) { const sp = s.map.spine, e = this.alongSpine(end); let k = e, L = 0; const step = e > sp.length / 2 ? -1 : 1; while (k + step >= 0 && k + step < sp.length && L < 70) { L += hyp(sp[k]!.x - sp[k + step]!.x, sp[k]!.z - sp[k + step]!.z); k += step; } p = s.map.grid.nearest(sp[k]!.x, sp[k]!.z, 0.8, 8) ?? sp[k]!; }
-    r.home = p; const n = DB.npcs.get(st.target); r.unit = spawnUnit(s, { id: st.target, name: n?.name ?? st.label ?? '', ...(n ? { model: n.model, ...(this.w.npcScale(st.target)) } : { radius: 0.3, height: 0.6 }), x: p.x, z: p.z, hits: 70, speed: 3.6 }); r.units.add(r.unit.id); if (lamp) { const o = this.object(r, p, '', 'follow', st.prop ?? 'river_lamp'); o.radius = 0; o.used = false; } r.on = false; r.waveT = 6; r.nav.path = null;
+    // 等你的时候打不着，也没人盯；走到跟前才算数
+    r.home = p; const n = DB.npcs.get(st.target); r.unit = spawnUnit(s, { id: st.target, name: n?.name ?? st.label ?? '', ...(n ? { model: n.model, ...(this.w.npcScale(st.target)) } : { radius: 0.3, height: 0.6 }), x: p.x, z: p.z, hits: 70, speed: 3.6 }); r.unit.waiting = true; r.units.add(r.unit.id); if (lamp) { const o = this.object(r, p, '', 'follow', st.prop ?? 'river_lamp'); o.radius = 0; o.used = false; } r.on = false; r.waveT = 6; r.nav.path = null;
   }
 
   // ═════ 推进 ═════
@@ -113,7 +114,7 @@ export class Quests {
     if (s.step >= q.steps.length) { s.done = true; this.reward(q); this.emit(q, 'done'); this.sim.count('quest:' + q.id); this.w.questDone(q); this.auto(); } else { this.emit(q, 'step'); this.begin(q); const nx = q.steps[s.step]!, P = this.sim.player, m = this.sim.map; if (nx.area && nx.area !== m.def.id && DB.areas.get(nx.area)?.kind === 'town') { const g = m.grid.nearest(P.x + 2.6, P.z - 1.4, 1, 8) ?? P; this.w.homeGate(g.x, g.z); } } this.w.refreshGates(); this.w.maybeBoss();
   }
   private clear(r: Run): void {
-    const s = this.sim; if (r.step.target === 'bamboo_bloom') this.w.field.wilt(); removeObjects(s, r.objs); for (const id of r.units) { const a = s.byId.get(id); if (!a || a.dead || !a.good) continue; if (a.kind === 'minion') { const n = DB.npcs.get(a.defId); if (n) { s.despawn(a); this.w.addNpc(n.id, a.x, a.z, a.facing); } else s.despawn(a); } }
+    const s = this.sim; if (r.step.target === 'bamboo_bloom') this.w.field.wilt(); removeObjects(s, r.objs); for (const id of r.units) { const a = s.byId.get(id); if (!a || a.dead || !a.good) continue; if (a.kind === 'minion') { const n = DB.npcs.get(a.defId); if (n) { s.despawn(a); const g = this.w.addNpc(n.id, a.x, a.z, a.facing); if (g) g.mass = 2; /* 到站的人常停在窄桥上：挤得开，不当柱子 */ } else s.despawn(a); } }
   }
   private reward(q: QuestDef): void {
     const s = this.sim, h = s.hero, R = q.rewards, p = s.player, k = R.scaled ? xpNeed(h.level) : 1; if (R.xp) grantXp(s, Math.round(R.xp * k)); const gold = Math.round((R.gold ?? 0) * (R.scaled ? goldDrop(h.level) : 1)); if (gold) { h.gold += gold; s.count('gold', gold); }
@@ -197,14 +198,14 @@ export class Quests {
     switch (st.kind) {
       case 'track': for (let i = r.objs.length - 1; i >= 0; i--) if (d(r.objs[i]!) < 2.8) { this.pick(r, i); break; } break;
       case 'survive':
-        if (!r.on) { if ((r.t += dt) > 2.5) { r.on = true; r.t = 0; r.waveT = 0; this.emit(q, 'progress'); } return; }
+        if (!r.on) { if ((r.t += dt) > (st.target === 'bamboo_bloom' ? 0.8 : 2.5)) { r.on = true; r.t = 0; r.waveT = 0; this.emit(q, 'progress'); } return; }
         r.t += dt; this.rush(r, P.x, P.z, dt, 34); if (r.t >= st.time!) this.progress(q); break;
       case 'defend': {
         if (!r.on) return; if (d(r.home) > BOUND) { if (!r.miss) s.bus.emit('notice', { text: `离${st.label ?? '这里'}太远，${GRACE} 秒内回到圈里`, tone: 'bad' }); if ((r.miss += dt) > GRACE) this.lapse(r); return; } r.miss = 0; r.t += dt; this.rush(r, r.home.x, r.home.z, dt); if (r.t >= st.time!) this.progress(q, st.count ?? 1); break;
       }
       case 'escort': {
         const a = r.unit; if (!a || a.dead) return; const L = d(a); const o = r.objs[0]; if (o) { o.x = a.x; o.z = a.z; } const threat = s.enemiesIn(P, a.x, a.z, 4.5).length > 0;
-        if (!r.on) { a.wantX = a.wantZ = 0; if (L < 7) { r.on = true; r.waveT = 5; if (!st.waves?.every) { r.home = { x: a.x, z: a.z }; this.calm(P, r.spots[0]!); } this.emit(q, 'progress'); } return; }
+        if (!r.on) { a.wantX = a.wantZ = 0; if (L < 7) { r.on = true; a.waiting = false; r.waveT = 5; if (!st.waves?.every) { r.home = { x: a.x, z: a.z }; this.calm(P, r.spots[0]!); } this.emit(q, 'progress'); } return; }
         a.life = a.maxLife; const e = r.spots[0]!;
         // 人跟着你走，你到她就到；灯自己漂，路上有怪会等你
         if (a.defId !== 'river_lamp') { if (st.waves?.every) this.wave(r, a.x, a.z, dt, 18); else this.halts(r, e); r.supplyT = L > 6 ? r.supplyT - dt : 3; if (L > 16 || r.supplyT < 0) { r.supplyT = 3; const g = s.map.grid.nearest(P.x - dx(P.facing) * 3, P.z - dz(P.facing) * 3, 0.4, 5); if (g) a.teleport(g.x, g.z); r.nav.path = null; } if (L > 2.6) { if ((r.miss -= dt) <= 0) { r.miss = 0.3; r.nav.path = null; } walkTo(s, a, r.nav, P.x, P.z, Math.max(5.6, P.stats.get('moveSpeed')) * (L > 5 ? 1.35 : 1), dt); } else a.wantX = a.wantZ = 0; if (hyp(P.x - e.x, P.z - e.z) < 5 && L < 9) this.progress(q); break; }
