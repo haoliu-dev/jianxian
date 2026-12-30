@@ -29,6 +29,14 @@ describe('往来', () => {
   it('回城引导后到镇，光门回原地', () => {
     const { s, run } = start(); s.hero.seen['area:qixia_town'] = true; s.debug.god = true; for (const a of s.actors) if (a.kind === 'monster') s.despawn(a); run(1); const p = { x: s.player.x, z: s.player.z }; const r = s.world.recall(); expect(r.ok, JSON.stringify(r)).toBe(true); run(3); expect(s.map.def.id).toBe('qixia_town'); const o = s.objects.find((q) => q.data === 'return'); expect(o).toBeTruthy(); s.world.interact(o!); run(0.2); expect(s.map.def.id).toBe('qingming_road'); expect(Math.hypot(s.player.x - p.x, s.player.z - p.z)).toBeLessThan(6);
   });
+  it('回程门不挡路：落点去镇上每个人、渡石、祭坛和各出口，沿途按交互都碰不到它', () => {
+    const { s, run } = start(); s.hero.seen['area:qixia_town'] = true; s.debug.god = true; for (const a of s.actors) if (a.kind === 'monster') s.despawn(a); run(1); s.world.recall(); run(3); expect(s.map.def.id).toBe('qixia_town');
+    const P = { x: s.player.x, z: s.player.z }, gate = s.objects.find((o) => o.data === 'return')!, near = (x: number, z: number): number => Math.hypot(x - gate.x, z - gate.z); expect(gate).toBeTruthy();
+    expect(Math.abs(gate.x - P.x)).toBeLessThan(6); expect(gate.z - P.z).toBeGreaterThan(-6); expect(gate.z - P.z).toBeLessThan(3.5); // 落地就在画面里
+    const to = [...s.map.markersOf('npc').map((k) => ({ x: k.x, z: k.z, id: k.id, room: 4 })), ...s.objects.filter((o) => o.id !== gate.id && ['npc', 'waypoint', 'exit', 'custom'].includes(o.kind)).map((o) => ({ x: o.x, z: o.z, id: o.label || o.def, room: o.kind === 'exit' ? 3 : 4 }))];
+    expect(to.length).toBeGreaterThan(10); s.refreshSolids();
+    for (const t of to) { const path = [P, ...s.map.grid.findPath(P.x, P.z, t.x, t.z, 0.42, 400000)!]; let min = 99, hit = 0; for (let i = 1; i < path.length; i++) { const a = path[i - 1]!, b = path[i]!, n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.2) || 1; for (let k = 0; k <= n; k++) { const x = a.x + ((b.x - a.x) * k) / n, z = a.z + ((b.z - a.z) * k) / n; min = Math.min(min, near(x, z)); if (s.nearestInteract(x, z, 3)?.id === gate.id) hit++; } } expect(min, `${t.id} 离门`).toBeGreaterThan(t.room); expect(hit, `${t.id} 误触`).toBe(0); }
+  });
   it('挨打会打断回城', () => { const { s, run } = start(); s.hero.seen['area:qixia_town'] = true; run(0.5); s.world.recall(); run(0.3); expect(s.world.channeling).not.toBeNull(); s.player.vx = 0; run(0.1, () => { const i = emptyIntent(); i.moveX = 1; return i; }); expect(s.world.channeling).toBeNull(); });
   describe('按下回城就不会丢', () => {
     const ready = () => { const w = start(), { s, bus, run } = w; s.hero.seen['area:qixia_town'] = true; s.debug.god = true; run(0.5); for (const a of s.actors) if (a.kind === 'monster') s.despawn(a); const log: string[] = []; bus.on('portal', (e) => log.push(e.phase + (e.reason ? ':' + e.reason : ''))); const hold = (o: object) => () => Object.assign(emptyIntent(), { aimX: s.player.x, aimZ: s.player.z + 3 }, o); return { ...w, log, hold }; };
