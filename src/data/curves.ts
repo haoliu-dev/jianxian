@@ -59,4 +59,4 @@ export const SLOW = { gold: { k: 0.25, t: 0.3 }, miniboss: { k: 0.2, t: 0.45 } }
 /** 主角顿帧额度：一口气最多 cap 帧，每秒回 rate 帧；密集命中也不会连成一片卡顿。 */
 export const STOP = { cap: 8, rate: 5 };
 /** 势：打完一套普攻（hits 下命中）涨 set；范围攻击命中，按它原价占资源上限的比例涨，花满一管涨 core。rate/burst 是所有来源合计的上限，保证放完绝技至少 8 秒才可能再满。 */
-export const MOMENTUM = { max: 100, set: 4, hits: 3, core: 20, rate: 12, burst: 24 };
+export const MOMENTUM = { max: 100, set: 3, hits: 3, core: 20, rate: 12, burst: 24 };
