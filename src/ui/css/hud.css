@@ -21,7 +21,9 @@
 .sl .cd{position:absolute;inset:0;background:conic-gradient(#000c calc(var(--k)*360deg),#0000 0);transform:scaleX(-1)}.sl .cd.soft{opacity:.4}
 .sl.cool .ic{filter:grayscale(.7) brightness(.6)}.sl.poor .ic{filter:grayscale(.8) brightness(.5)}.sl.poor:not(.po):not(.empty){border-color:#4a5a78}.sl.empty{opacity:.6;border-style:dashed}
 .sl .num{position:absolute;inset:0;display:grid;place-items:center;font-size:1.5rem;color:#fff}.sl .ch{position:absolute;right:.2rem;top:-.1rem;font-weight:700;font-size:max(14px,1rem);color:#ffe6aa}
-.sl kbd{position:absolute;left:50%;bottom:-.75rem;transform:translateX(-50%);height:1.25rem;font-size:max(12px,.72rem)}
+.sl kbd{position:absolute;z-index:2;left:50%;bottom:-.75rem;transform:translateX(-50%);height:1.25rem;font-size:max(12px,.72rem)}
+/* 喝不了药：药瓶灰掉、画斜杠、数倒计时 */
+.sl.ban{border-color:#a03a22}.sl.ban .ic{filter:grayscale(1) brightness(.75)}.sl.ban .ch{opacity:0}.sl.ban .num{color:#ffb48a;text-shadow:0 0 .3rem #000,0 0 .3rem #000}.sl.ban .ic:after{content:"";position:absolute;left:-6%;right:-6%;top:47%;height:3px;background:#d8482c;transform:rotate(-45deg)}
 .sl.held{border-color:#ffe9b0;transform:translateY(1px)}.sl.use{animation:use .18s}.sl.rdy:after{content:"";position:absolute;inset:-2px;border:2px solid #ffe9b0;animation:rdy .5s forwards}.sl.no{animation:no .25s}.sl.need{border-color:#ff5a3c;animation:need .7s infinite alternate}
 @keyframes need{to{box-shadow:0 0 1.2rem #ff4a2a}}@keyframes use{40%{transform:scale(.9);filter:brightness(1.7)}}@keyframes rdy{to{inset:-.9rem;opacity:0}}@keyframes no{25%{transform:translateX(-.25rem)}75%{transform:translateX(.25rem)}}
 .xp{height:.55rem;margin-top:.55rem;background:#050608;border:1px solid #4a3a20;position:relative}.xp i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(90deg,#7a5820,#e8c878)}.xp b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--ink);border:1px solid var(--gold);color:var(--gold2);padding:0 .6rem;font-size:max(12px,.9rem);line-height:1.35}.xp span{position:absolute;right:.2rem;top:-1.4rem;font-size:max(12px,.78rem);opacity:0}
