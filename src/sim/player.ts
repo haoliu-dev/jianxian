@@ -1,11 +1,12 @@
 import type { SkillDef } from '../data/types';
 import { angDiff, dirOf, dx, dz, hyp } from '../core/math';
-import type { Actor } from './actor';
+import type { ActionRun, Actor } from './actor';
 import type { Sim } from './sim';
 import { finish, startAction } from './actions';
 import { cdOf, cooldownOf, costOf, skillDef, SLOT } from './hero';
 import { MOMENTUM } from '../data/curves';
 import { fire } from './powers';
+import { canRush, holdLunge, melee, pick, startRush, type Want } from './aim';
 
 /** 每 tick 的玩家意图。输入层只负责填它；测试脚本/回放也可直接构造。 */
 export interface Intent {
@@ -24,6 +25,8 @@ export interface Intent {
   halt?: boolean;
   /** 手柄：自动锁定 */
   assist: boolean;
+  /** 手柄：正用右摇杆指着方向 */
+  aimed?: boolean;
 }
 export const emptyIntent = (): Intent => ({ moveX: 0, moveZ: 0, smart: false, smartPressed: false, aimX: 0, aimZ: 0, hover: 0, held: [false, false, false, false, false], pressed: [false, false, false, false, false], dodge: false, potion: false, stand: false, interact: null, assist: false });
 
@@ -41,8 +44,10 @@ export class PlayerControl {
   path: { x: number; z: number }[] = []; private repath = 0; private goal: { x: number; z: number } | null = null;
   pending: Intent['interact'] = null;
   /** 可再次施放的技能：截止时间与初次施放处。UI 读它点亮图标。 */
+  /** 当前目标：正在打的，或手柄下一招会打的。UI 在它脚下画淡圈 */
+  mark = 0; private last = 0; private lastT = -9; private markT = 0;
   recasts = new Map<string, { until: number; x: number; z: number }>();
-  reset(): void { this.recasts.clear(); this.buf = null; this.dodgeBuf = this.potionBuf = 0; this.lock = 0; this.mode = 'none'; this.path = []; this.goal = null; this.pending = null; }
+  reset(): void { this.mark = this.last = 0; this.recasts.clear(); this.buf = null; this.dodgeBuf = this.potionBuf = 0; this.lock = 0; this.mode = 'none'; this.path = []; this.goal = null; this.pending = null; }
 
   private canDodge(sim: Sim, id: string): boolean { return cdOf(sim, id).charges > 0 || sim.time < (this.recasts.get(id)?.until ?? 0); }
   /** 收下这一 tick 的按键。闪避与丹药是保命键：此刻用不了就记着，到能用为止。 */
@@ -73,12 +78,12 @@ export class PlayerControl {
       this.cast(sim, a, { ...it, hover: 0, assist: false, aimX: x + dx(dir) * R, aimZ: z + dz(dir) * R }, SLOT.mobility, true); sim.bus.emit('player:dodge', { x, z, dir, charges: c.charges }); return;
     }
     if (!a.canAct) { const s = this.buf && h.slots[this.buf.slot]; if (s && skillDef(sim, s.skill).unstoppable && !a.dash && this.cast(sim, a, it, this.buf!.slot, true)) this.buf = null; return; }
-    this.smart(sim, a, it, dt);
+    this.smart(sim, a, it, dt); this.look(sim, a, it, dt);
     // ── 动作中：更新持续键/瞄准，判断取消窗口 ──
     const r = a.action;
     if (r) {
       const slot = h.slots.findIndex((s) => s?.skill === r.id); r.held = (slot >= 0 && !!it.held[slot]) || (slot === 0 && it.smart);
-      if (!r.lockAim && (!r.released || r.def.channel)) { if (!r.target || r.def.channel) { r.aimX = it.aimX; r.aimZ = it.aimZ; } this.clampAim(a, r); }
+      if (!r.lockAim && (!r.released || r.def.channel)) { this.track(sim, a, it, r); this.clampAim(a, r); }
       const cancel = r.def.cancelAt ?? r.def.duration, mc = r.def.moveCancelAt ?? cancel;
       // 换招：按下别的技能时，这一招打完了就不必等收招；主攻刚起手也直接让位，眼看要打中才等它落下（同一招连发仍按收招节奏）
       const done = r.def.timeline[r.def.timeline.length - 1]?.at ?? 0, b = this.buf, early = !r.released && r.skill?.category === 'primary' && done - r.t > SOON;
@@ -118,6 +123,7 @@ export class PlayerControl {
     for (let i = SLOT.ultimate; i >= 1; i--) if (it.held[i]) { const l = sim.hero.slots[i]; if (l && skillDef(sim, l.skill).repeat !== false && this.cast(sim, a, it, i, false)) return true; }
     if (it.held[0] || (it.smart && it.stand && !this.pending)) return this.cast(sim, a, it, 0, false);
     if (this.mode === 'attack') { const t = sim.byId.get(this.lock); if (t && !t.dead && this.inReach(sim, a, t, 0)) { this.blocked = 0; return this.cast(sim, a, it, 0, false, t); }
+      { const d = t && !t.dead && sim.hero.slots[0] && skillDef(sim, sim.hero.slots[0].skill); if (t && d && melee(d) && canRush(sim, a, t)) return this.cast(sim, a, it, 0, false, t); }
       // 被怪群堵住够不着目标：先砍身前的，杀出一条路
       if (t && !t.dead) { this.blocked = hyp(a.x - a.px, a.z - a.pz) < 0.025 ? this.blocked + 1 : 0; if (this.blocked > 10) { const n = sim.nearestEnemy(a, a.x + dx(dirOf(t.x - a.x, t.z - a.z)), a.z + dz(dirOf(t.x - a.x, t.z - a.z)), 2.6); if (n && this.inReach(sim, a, n, 0)) return this.cast(sim, a, it, 0, false, n); } } }
     return false;
@@ -130,21 +136,28 @@ export class PlayerControl {
     if (a.resource < cost) { if (explicit && it.pressed[slot]) sim.bus.emit('skill:denied', { skill: id, reason: 'resource' }); return false; }
     // ── 目标选择：显式悬停 > 软锁定 ──
     let ax = it.aimX, az = it.aimZ; let t = forced ?? (it.hover ? sim.byId.get(it.hover) : undefined); if (t?.dead) t = undefined;
-    if (!t) t = this.soft(sim, a, d, ax, az, it.assist); if (t && (it.assist || d.targeting !== 'point')) { ax = t.x; az = t.z; }
-    if (t && d.targeting === 'direction' && d.range < 4 && hyp(t.x - a.x, t.z - a.z) > d.range + 3) t = undefined;
+    if (!t && d.category !== 'mobility') t = pick(sim, a, d, this.want(sim, a, it)); if (t && (it.assist || d.targeting !== 'point')) { ax = t.x; az = t.z; }
+    if (t && melee(d) && hyp(t.x - a.x, t.z - a.z) - t.radius > d.range + 3 && !canRush(sim, a, t)) t = undefined; if (t && d.category !== 'guard' && d.category !== 'mobility') { this.mark = this.last = t.id; this.lastT = sim.time; }
     if (d.targeting === 'point') { const L = hyp(ax - a.x, az - a.z); if (L > d.range) { ax = a.x + ((ax - a.x) / L) * d.range; az = a.z + ((az - a.z) / L) * d.range; } }
     if (d.unstoppable && !a.canAct) { for (const st of [...a.statuses]) if (st.def.cc) sim.removeStatus(a, st.def.id); a.staggerT = 0; }
     if (a.action) finish(sim, a, false);
     const stage = a.comboSkill === id && a.comboT > 0 ? a.comboStage % d.stages.length : 0; if (cost > 0) sim.addResource(a, -cost); if (d.gainOnCast) sim.addResource(a, d.gainOnCast);
     if (d.recast) this.recasts.set(id, { until: sim.time + d.recast.window, x: a.x, z: a.z });
     if (d.category === 'ultimate') sim.spendMomentum(); else if (d.cooldown || d.category === 'mobility') { cd.charges--; if (cd.t <= 0) cd.t = cooldownOf(sim, id); }
-    const run = startAction(sim, a, d.stages[stage]!, { id, stage, skill: d, aimX: ax, aimZ: az, target: t }); if (slot === SLOT.mobility) run.lockAim = true; this.path = []; if (this.mode === 'move') this.mode = 'none'; sim.count('cast:' + id);
+    const run = startAction(sim, a, d.stages[stage]!, { id, stage, skill: d, aimX: ax, aimZ: az, target: t }); if (slot === SLOT.mobility) run.lockAim = true; else if (melee(d)) { if (t) startRush(sim, a, run, t); if (!run.rush) holdLunge(sim, a, run, hyp(it.moveX, it.moveZ) > 0.35 && Math.abs(angDiff(run.ctx.dir, dirOf(it.moveX, it.moveZ))) < 1); } this.path = []; if (this.mode === 'move') this.mode = 'none'; sim.count('cast:' + id);
     fire(sim, a, 'cast', { skill: id, tags: d.tags, x: ax, z: az, target: t }); return true;
   }
-  /** 近战吸附/手柄锁定：朝向锥内代价最小的敌人。 */
-  private soft(sim: Sim, a: Actor, d: SkillDef, ax: number, az: number, assist: boolean): Actor | undefined {
-    const melee = d.range < 4; if (!assist && !melee) return undefined; const want = hyp(ax - a.x, az - a.z) > 0.3 ? dirOf(ax - a.x, az - a.z) : a.facing; const R = melee ? d.range + 1.8 : Math.min(d.range, 13); let best: Actor | undefined, bs = 1e9; const cone = assist ? 1.15 : 0.7;
-    for (const t of sim.enemiesIn(a, a.x, a.z, R)) { const L = hyp(t.x - a.x, t.z - a.z); const ad = Math.abs(angDiff(want, dirOf(t.x - a.x, t.z - a.z))); if (ad > cone && L > 1.3) continue; if (!melee && !sim.map.grid.clear(a.x, a.z, t.x, t.z, 0.1)) continue; const s = L * 0.7 + ad * 4 - (t.id === this.lock ? 1.5 : 0) - (t.elite ? 0.8 : 0); if (s < bs) { bs = s; best = t; } } return best;
+  /** 玩家此刻的意思：光标、右摇杆、左摇杆、朝向，依次为准 */
+  private want(sim: Sim, a: Actor, it: Intent): Want { const far = hyp(it.aimX - a.x, it.aimZ - a.z) > 0.3; return { dir: far ? dirOf(it.aimX - a.x, it.aimZ - a.z) : a.facing, x: it.aimX, z: it.aimZ, assist: it.assist, aimed: !!it.aimed, moving: hyp(it.moveX, it.moveZ) > 0.35, hover: it.hover, last: sim.time - this.lastT < 3 ? this.last : 0 }; }
+  /** 出手前目标挪了步就跟着转；它先倒下了，当场换一个够得着的，不空挥。引导招听玩家的。 */
+  private track(sim: Sim, a: Actor, it: Intent, r: ActionRun): void {
+    if (!r.target) { r.aimX = it.aimX; r.aimZ = it.aimZ; return; } const free = r.def.channel && r.released; if (free && (!it.assist || it.aimed || hyp(it.moveX, it.moveZ) > 0.35)) { r.aimX = it.aimX; r.aimZ = it.aimZ; return; } const pt = r.skill?.targeting === 'point' && !it.assist; let t = sim.byId.get(r.target);
+    if ((!t || t.dead || t.hidden) && r.skill) { const n = pick(sim, a, r.skill, this.want(sim, a, it)); if (!n) { if (free) { r.aimX = it.aimX; r.aimZ = it.aimZ; } return; } t = n; r.target = n.id; r.ctx.target = n; this.mark = this.last = n.id; this.lastT = sim.time; if (melee(r.skill) && !free && r.t < 0.04 && !r.rush) startRush(sim, a, r, n); } if (t && !pt) { r.aimX = t.x; r.aimZ = t.z; }
+  }
+  /** 脚下淡圈：战斗中手柄预告下一招打谁；键鼠跟着光标，其余时候留在刚打过的那个身上。 */
+  private look(sim: Sim, a: Actor, it: Intent, dt: number): void {
+    if ((this.markT -= dt) > 0) return; this.markT = 0.1; const s = sim.hero.slots[0]; let t = it.hover ? sim.byId.get(it.hover) : undefined; if (!t && it.assist && sim.combatT > 0 && !a.action && s) t = pick(sim, a, skillDef(sim, s.skill), this.want(sim, a, it));
+    if (t) { this.mark = t.id; return; } const m = sim.byId.get(this.mark); if (!m || m.dead || m.hidden || sim.time - this.lastT > 3 || hyp(m.x - a.x, m.z - a.z) > 15) this.mark = 0;
   }
   private walk(a: Actor, it: Intent, moving: boolean, k: number, _dt: number): void {
     const sp = a.stats.get('moveSpeed') * (1 - a.slow) * k; if (moving) { const L = Math.max(1, hyp(it.moveX, it.moveZ)); a.wantX = (it.moveX / L) * sp; a.wantZ = (it.moveZ / L) * sp; return; }

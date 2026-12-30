@@ -4,6 +4,7 @@ import type { ActionRun, Actor, Ctx, DashRun } from './actor';
 import type { Sim } from './sim';
 import { runEffects } from './effects';
 import { fire } from './powers';
+import { tickRush } from './aim';
 
 let uids = 0;
 export function makeCtx(a: Actor, id: string, tags: Ctx['tags'], dir: number, aimX: number, aimZ: number, target?: Actor): Ctx { return { src: a, skill: id, tags, x: a.x, z: a.z, dir, aimX, aimZ, target, mult: 1, size: 1, depth: 0, gain: 0, gained: { n: 0 } }; }
@@ -15,7 +16,7 @@ export function startAction(sim: Sim, a: Actor, def: ActionDef, o: { id: string;
   sim.bus.emit('skill:cast', { actor: a.id, kind: a.kind, actorDef: a.defId, skill: o.id, stage: run.stage, x: a.x, z: a.z, dir, rate }); return run;
 }
 export function tickAction(sim: Sim, a: Actor, dt: number): void {
-  const r = a.action; if (!r) return; const d = r.def; const first = d.timeline[0]?.at ?? 0;
+  const r = a.action; if (!r) return; if (r.rush && tickRush(sim, a, r, dt)) return; const d = r.def; const first = d.timeline[0]?.at ?? 0;
   // 蓄力：停在出手前
   if (d.charge && !r.released) { const hold = first * 0.6; if (r.t >= hold && r.held && r.charge < 1) { r.charging = true; r.charge = Math.min(1, r.charge + dt / d.charge.time); if (r.charge >= 1 && d.charge.full) runEffects(sim, [{ kind: 'fx', id: 'charge_full', attach: true }], { ...r.ctx, x: a.x, z: a.z }); face(sim, a, r, dt); return; } if (r.charging) { r.charging = false; r.ctx.mult *= 1 + r.charge * d.charge.bonus; r.ctx.size *= 1 + r.charge * (d.charge.size ?? 0); } }
   const pt = r.t; r.t += dt * r.rate;
