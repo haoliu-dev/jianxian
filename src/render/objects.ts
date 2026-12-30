@@ -25,7 +25,7 @@ export class Objects {
   private loaded = false;
   /** 有 GLB 就换掉程序体（单网格单材质）。 */
   async load(): Promise<void> {
-    if (this.loaded) return; this.loaded = true; const M: Record<string, string> = { chest: 'act1_chest', shrine: 'act1_altar', stele: 'act1_stele', checkpoint: 'act1_stone_lantern_lit', checkpoint0: 'act1_stone_lantern_unlit', gate: 'act1_waypoint' };
+    if (this.loaded) return; this.loaded = true; const M: Record<string, string> = { chest: 'act1_chest', shrine: 'act1_altar', stele: 'act1_stele', checkpoint: 'act1_stone_lantern_lit', checkpoint0: 'act1_stone_lantern_unlit', gate: 'exit_gate' };
     await Promise.all(Object.entries(M).map(async ([k, id]) => { const m = await assets.model(id); if (!m) return; m.scene.updateMatrixWorld(true); m.scene.traverse((o) => { const s = o as THREE.Mesh; if (s.isMesh) { const p = this.pools[k]!; p.mesh.geometry = s.geometry.clone().applyMatrix4(s.matrixWorld); p.mesh.material = (Array.isArray(s.material) ? s.material[0]! : s.material); p.mesh.material.onBeforeCompile = tidyUv; p.mesh.material.alphaTest = Math.min(p.mesh.material.alphaTest, 0.1); /* 石身接缝处透明度偏低，阈值高了会漏白点 */ } }); this.glb.add(k); }));
   }
   private glb = new Set<string>();
@@ -52,7 +52,8 @@ export class Objects {
       else if (o.kind === 'shrine') { const col = DB.shrines.get(o.data)?.color ?? 0xffc46a; P.shrine!.put(o.x, y, o.z, 0, o.dir, 0, 0.9, o.used ? 0x55504a : 0xffffff, 1); if (!o.used) { fire(fx, o.x, y + (this.glb.has('shrine') ? 1.22 : 1.45), o.z, col, dt, 1.3); fx.lights.add(o.x, y + 1.9, o.z, col, 26, 8); if (Math.random() < dt) fx.decal('array', o.x, o.z, 1.9, 0xc9a35a, 0.3, 1.8, 0, 1); } }
       else if (o.kind === 'lore') { P.stele!.put(o.x, y, o.z, 0, o.dir, 0, 0.8, o.used ? 0x99958c : 0xffffff, 1); if (!sim.hero.seen['lore:' + o.data]) fx.sprite('rune', o.x, y + 1.08, o.z + 0.2, 0.26, 0xe8dcb8, 0.2 + Math.sin(t * 2) * 0.08, 0.7); }
       else if (o.kind === 'checkpoint') { (o.used ? P.checkpoint! : P.checkpoint0!).put(o.x, y, o.z, 0, o.dir, 0, 1.1, 0xffffff, 1); const col = o.used ? 0xffa040 : 0x4f7a90; fire(fx, o.x, y + (this.glb.has('checkpoint') ? 1.58 : 1.62), o.z, col, dt, o.used ? 0.8 : 0.4); fx.lights.add(o.x, y + 1.9, o.z, col, o.used ? 24 : 7, 8); }
-      else if (o.kind === 'exit' && o.def !== 'portal') { P.gate!.put(o.x, y, o.z, 0, 0, 0, 1, 0xffffff, 1); if (Math.random() < dt * 1.1) fx.shader('column', { x: o.x, z: o.z, scale: 1.3, life: 2.2, color: 0x5fd8b8, color2: 0xd8fff0, bright: 0.9, params: [3.6, 0.05, 0, 0] }); if (Math.random() < dt * 5) fx.emit({ tex: 'smoke', x: o.x, y: y + 0.1, z: o.z, spread: 1.4, up: [0.6, 1.6], size: [0.2, 0.4], grow: 0.4, life: [0.8, 1.5], color: 0x0b1014, add: 0, alpha: 0.4 }); fx.lights.add(o.x, y + 1.5, o.z, 0x5fd8b8, 22, 8); if (Math.random() < dt * 14) fx.emit({ tex: 'ember', x: o.x, y: y + 0.1, z: o.z, spread: 1.3, up: [0.8, 2.6], size: [0.03, 0.06], life: [0.8, 1.6], color: 0x8fffe0, bright: 3 }); if (Math.random() < dt * 0.9) fx.decal('array', o.x, o.z, 1.7, 0x5fd8b8, 0.6, 2.2, t * 0.3, 1); }
+      else if (o.kind === 'exit' && o.def !== 'portal') { // 出口是一道小牌坊，立在踩点北侧；渡石才是圆阵石碑
+        P.gate!.put(o.x, y, o.z - 1.3, 0, 0, 0, 1, 0xffffff, 1); fx.lights.add(o.x, y + 1.6, o.z, 0xfff0dc, 9, 6); if (Math.random() < dt * 5) fx.emit({ tex: 'smoke', x: o.x, y: y + 0.1, z: o.z - 0.4, spread: 1.1, up: [0.3, 0.8], size: [0.25, 0.5], grow: 0.5, life: [1, 1.8], color: 0xeef4ff, add: 0, alpha: 0.16 }); }
     }
     for (const p of Object.values(P)) p.end(); this.beam.count = this.nb; this.beam.visible = this.nb > 0; this.beam.instanceMatrix.needsUpdate = true; if (this.beam.instanceColor) this.beam.instanceColor.needsUpdate = true;
   }

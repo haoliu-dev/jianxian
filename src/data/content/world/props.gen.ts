@@ -64,6 +64,7 @@ export default defineContent({
     { id: 'dun_wall_door', model: 'dun_wall_door', fallback: 'crate', radius: 0, colliders: [[-1.55,0,0.5,0.45],[1.55,0,0.5,0.45]], tall: true }, // 门洞段 4m，净宽 2.0
     { id: 'dun_wall_low', model: 'dun_wall_low', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.45]] }, // 近侧(屏幕下方)矮墙 4m，不挡视线
     { id: 'dun_wall_mural', model: 'dun_wall_mural', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.45]], tall: true }, // 壁画墙 4m，双面同画
+    { id: 'exit_gate', model: 'exit_gate', fallback: 'lantern', radius: 0, tall: true }, // 出口小牌坊(各区出口通用，引擎摆放，不带碰撞)，门前条石朝 +Z
     { id: 'fate_chain', model: 'fate_chain', fallback: 'lantern', radius: 1, tall: true, sway: 0.01, breakable: { life: 1, surface: 'armor', loot: 0.35 }, lights: [{ x: 0, y: 1.4, z: 0.6, color: 0xffa040, intensity: 8, radius: 5, flicker: 0.22 }] }, // 垂天金锁·整(可击破：断一条，天倾一分/Boss 失一重护)，高 9.5
     { id: 'fate_chain_cut', model: 'fate_chain_cut', fallback: 'crate', radius: 0.95 }, // 垂天金锁·断(同位替换，余锁委地)
     { id: 'fate_column', model: 'fate_column', fallback: 'lantern', radius: 0.85, tall: true }, // 盘龙墨柱(高 6.9)，龙首朝 +Z
