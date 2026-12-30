@@ -20,6 +20,7 @@ type Msg = (t: string, tone: 'info' | 'good' | 'bad') => void;
 
 export function skillsView(ui: Ui, sim: () => Sim, msg: Msg): View {
   let sel = '', psel = 0;
+  const tip = ui.tip.providers.skill!; ui.tip.providers.skill = (a, e) => (ui.showing && e.closest('.skl') ? '' : tip(a, e)); // 手柄下右侧详情就是说明，不再叠一张
   function skills(s: Sim): string {
     const h = s.hero; if (!DB.skills.has(sel) || need(DB.skills, sel).cls !== h.cls) sel = h.slots[1]?.skill ?? h.slots[0]?.skill ?? ''; const cur = need(DB.skills, sel), open = isUnlocked(s, sel), d = skillDef(s, sel), cd = cooldownOf(s, sel), co = Math.round(costOf(s, sel));
     const list = SLOT_CATS.map((c, i) => { const g = variantsOf(s, i); return `<div class="kr" style="--c:${hex(g[0]?.color ?? 0xffffff)}"><div class="kk">${glyph(SLOT_ACT[i]!)}<b>${CAT[c]}</b><small>${HOW[c].replace('资源', resourceInfo(h.cls).name)}</small></div>${g.map((x) => { const ok = h.level >= x.unlock, use = h.slots[i]?.skill === x.id, r = x.runes.find((q) => q.id === h.runes[x.id]); return `<button class="sc${x.id === sel ? ' on' : ''}${use ? ' use' : ''}${ok ? '' : ' lock'}" data-act="sel:${x.id}" data-k="sk_${x.id}"${x.id === sel ? '' : ` data-tip="skill:${x.id}"`}><span class="ic">${skillIcon(x)}</span><span class="nm"><b>${x.name}</b><small>${ok ? (r ? `符·${r.name}` : '未附符纹') : `${x.unlock} 级习得`}</small></span>${use ? '<em>在用</em>' : ''}</button>`; }).join('')}</div>`; }).join('');
@@ -41,12 +42,15 @@ export function skillsView(ui: Ui, sim: () => Sim, msg: Msg): View {
     render: () => { const s = sim(); return v.tab === 'passives' ? passives(s) : v.tab === 'realm' ? realms(s) : v.tab === 'seals' ? sealsHtml(s) : skills(s); },
     open() { sealsShown(); if (v.tab === 'seals' && !sim().world.rift().unlocked) v.tab = 'skills'; },
     act: { ...sealActs(ui, sim, msg),
-      sel: (id) => { sel = id; const s = sim(), d = need(DB.skills, id); if (!isUnlocked(s, id)) { ui.snd('error'); msg(`${d.unlock} 级习得`, 'info'); } else if (!s.hero.slots.some((x) => x?.skill === id)) { setVariant(s, id); ui.snd('confirm'); } },
+      sel: (id) => { sel = id; const s = sim(), d = need(DB.skills, id); if (!isUnlocked(s, id)) { ui.snd('error'); msg(`${d.unlock} 级习得`, 'info'); } else if (!s.hero.slots.some((x) => x?.skill === id)) { setVariant(s, id); ui.snd('confirm'); } else if (ui.showing) { ui.refresh(); ui.focus('.ru.on,.ru'); return false; } return; },
       rune: (r) => { const s = sim(), d = DB.skills.get(sel)?.runes.find((x) => x.id === r); if (!d || !isUnlocked(s, sel)) return; if (s.hero.level < d.unlock) { ui.snd('error'); msg(`${d.unlock} 级参悟`, 'bad'); return; } setRune(s, sel, s.hero.runes[sel] === r ? null : r); ui.snd('confirm'); },
       pslot: (i) => { if (Number(i) < passiveSlots(sim().hero.realm)) psel = Number(i); else { ui.snd('error'); msg(`突破至${REALM_NAMES[Number(i)]}后开启`, 'bad'); } }, pclear: (i) => { setPassive(sim(), Number(i), null); }, pas: (id) => { const s = sim(), h = s.hero, p = DB.passives.get(id)!; if (h.level < p.unlock) { ui.snd('error'); return; } const at = h.passives.indexOf(id); if (at >= 0) { setPassive(s, at, null); return; } const n = passiveSlots(h.realm), free = h.passives.findIndex((x, i) => !x && i < n); setPassive(s, h.passives[psel] && free >= 0 ? free : Math.min(psel, n - 1), id); ui.snd('confirm'); },
       trial: () => { const r = sim().world.startTrial(); if (r.ok) ui.closeAll(); else msg(r.reason, 'bad'); },
     },
-    hints: () => (v.tab === 'skills' ? [['ok', '换招／附符'], ['sub', '换页'], ['tab', '换面板'], ['back', '返回']] : [['ok', '确认'], ['sub', '换页'], ['back', '返回']]) };
+    /** 手柄：详情跟着焦点走；从符纹按左或返回，回到这一招 */
+    frame() { const id = v.tab === 'skills' && ui.showing ? ui.focused?.dataset.act : ''; if (id?.startsWith('sel:') && id.slice(4) !== sel) { sel = id.slice(4); ui.invalidate(); } },
+    key(k, cur) { if (!cur?.closest('.runes') || !ui.showing || (k !== 'left' && k !== 'back')) return false; ui.focus(`[data-k="sk_${sel}"]`); ui.snd(k === 'back' ? 'back' : 'hover'); return true; },
+    hints: () => (v.tab === 'skills' ? [['ok', '换招，再按选符纹'], ['sub', '换页'], ['tab', '换面板'], ['back', '返回']] : [['ok', '确认'], ['sub', '换页'], ['back', '返回']]) };
   return v;
 }
 const GROUP: Record<ParagonDef['group'], [string, string]> = { offense: ['攻', '杀伐'], defense: ['守', '守御'], utility: ['行', '行走'], resource: ['养', '周天'] };

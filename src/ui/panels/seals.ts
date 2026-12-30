@@ -7,7 +7,7 @@ import { SLOT_ACT } from './skills';
 
 type Msg = (t: string, tone: 'info' | 'good' | 'bad') => void;
 const stamp = (d: SealDef): string => `<i class="stp">${d.name}</i>`;
-const key = (i: number): string => `<span class="sk">${glyph(SLOT_ACT[i]!)}<b>${SEAL_KEYS[i]}</b></span>`;
+const key = (i: number): string => `<span class="slk">${glyph(SLOT_ACT[i]!)}<b>${SEAL_KEYS[i]}</b></span>`;
 /** 往下最近一道关，祭坛与渊印页共用 */
 export function gateText(s: Sim): string { const g = s.world.seals().gate; return `${g.left ? `再过 ${g.left} 层，` : ''}第 ${g.layer} 层由${g.name}守关：渊印三选一${g.gift ? '，首通另得仙器' : ''}`; }
 /** 有待选的先三选一；没有则五键各两枚，按一下就换。功法页与祭坛共用。 */
