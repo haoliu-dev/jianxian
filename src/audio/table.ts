@@ -117,6 +117,7 @@ export const FX: Rules = [
   [/^toad_gape/, 'toad_gape'], [/^toad_tongue/, 'toad_tongue'], [/^toad_gulp/, 'toad_gulp'], [/^toad_spit/, 'toad_burst_out'], [/^coin_drop/, 'coin_drop'], [/^crab_spin/, 'crab_roll'], [/^crab_knock/, 'crab_knock'], [/^koi_splash/, 'koi_splash'], [/^wine_drink/, 'wine_gulp'], [/^lantern_blast/, 'lantern_burst'],
   // 九婴：歌停=齐噬倒计时，干咬=落下，上行钟=该冲上去
   [/^neck_sever/, 'neck_sever'], [/^neck_sear/, 'neck_sear'], [/^nine_breath/, 'nine_fire_breath'], [/^head_rise/, 'neck_regrow'], [/^nine_hush/, 'nine_hush'], [/^nine_bite/, 'nine_devour'], [/^(nine_safe|koi_scales|moth_|heavy_tell)/, null],
+  [/^cast_break/, 'cast_break'], [/^poise_break/, 'poise_break'], [/^bowl$/, 'body_bowl'],
   // 幕三：脚下与机关
   [/^ice_warn/, 'ice_warn'], [/^ice_burst/, 'ice_break'], [/^ice_plunge/, 'ice_plunge'], [/^lift_warn/, 'lift_warn'], [/^lift_drop/, 'lift_drop'], [/^void_fall/, 'void_fall'], [/^chain_fall/, 'chain_cut'], [/^lamp_kindle/, 'lamp_kindle'], [/^egg_stir/, 'egg_stir'],
   [/^(shout|dust_puff|boss_|trib_|line_burst|arc_burst|spear_line|claw_arc)/, null],
@@ -183,8 +184,10 @@ export const GROUND: Rules = [
 export const stepSfx = (ground: string): string => match(GROUND, ground) ?? 'step_mud';
 export const ELEMENT_HIT: Record<Element, string | null> = { physical: null, fire: 'elem_fire', lightning: 'elem_lightning', cold: 'elem_cold', poison: 'elem_poison', holy: 'elem_holy' };
 export const WEIGHT_HIT: Record<HitWeight, { layer: string | null; gain: number; rate: number }> = {
-  light: { layer: null, gain: 0.8, rate: 1.08 }, medium: { layer: null, gain: 1, rate: 1 }, heavy: { layer: 'hit_heavy', gain: 1, rate: 0.94 }, massive: { layer: 'hit_massive', gain: 1, rate: 0.88 },
+  light: { layer: 'hit_light', gain: 0.8, rate: 1.08 }, medium: { layer: 'hit_medium', gain: 1, rate: 1 }, heavy: { layer: 'hit_heavy', gain: 1, rate: 0.94 }, massive: { layer: 'hit_massive', gain: 1, rate: 0.88 },
 };
+/** 越打越快意：连斩把命中声往上抬，12 连封顶(+3 个半音)，断连即回原调。hype 为 40 连 = 1。低频重击层不抬，分量不能变轻。 */
+export const heat = (hype = 0): number => 2 ** (3 * Math.min(1, Math.max(0, hype) * 40 / 12) / 12);
 export const EQUIP: Record<SlotId, string> = { weapon: 'equip_metal', offhand: 'equip_jade', head: 'equip_metal', chest: 'equip_cloth', bracer: 'equip_metal', belt: 'equip_cloth', boots: 'equip_cloth', amulet: 'equip_jade', ring1: 'equip_jade', ring2: 'equip_jade' };
 /** 连续入袋的音调：沿五声音阶上行两个八度封顶。 */
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
@@ -192,14 +195,19 @@ export const rise = (chain: number): number => 2 ** (PENTA[Math.min(PENTA.length
 export const LAND = { magic: 'land_magic', rare: 'land_rare', legendary: 'land_legendary', set: 'land_set' } as const;
 
 /** 每个音效的播放策略，按 id 前缀匹配，先中先用。pri 越大越不会被抢占。 */
-export interface Meta { pri: number; /** 同 id 最多并发 */ max: number; /** 同 id 最小间隔秒 */ gap: number; /** 音高随机幅度 */ jit: number; /** 半衰距离(米) */ ref: number; /** 混响送出 */ rev: number; /** 对音乐/环境的压低 dB 与秒数 */ duck?: [number, number]; /** 重击开路：对其余战斗声的瞬时压低 dB */ punch?: number; ui?: boolean }
+export interface Meta { pri: number; /** 同 id 最多并发 */ max: number; /** 同 id 最小间隔秒 */ gap: number; /** 音高随机幅度 */ jit: number; /** 半衰距离(米) */ ref: number; /** 混响送出 */ rev: number; /** 对音乐/环境的压低 dB 与秒数 */ duck?: [number, number]; /** 重击开路：对其余战斗声的瞬时压低 dB */ punch?: number; /** 开路持续秒，缺省 0.09 */ hold?: number; ui?: boolean }
 export const META: readonly (readonly [RegExp, Meta])[] = [
   // 要命的提示：不变调、不被抢占、压住音乐；同一拍多个头/多块冰只响一次
-  [/^nine_hush/, { pri: 10, max: 1, gap: 1, jit: 0, ref: 60, rev: 0.1, duck: [-20, 1.7] }],
-  [/^nine_devour/, { pri: 10, max: 2, gap: 0.2, jit: 0.02, ref: 60, rev: 0.12, duck: [-12, 0.5], punch: -14 }],
-  [/^nine_open/, { pri: 10, max: 1, gap: 1, jit: 0, ref: 60, rev: 0.15, duck: [-10, 2.2] }],
+  [/^nine_hush/, { pri: 10, max: 1, gap: 1, jit: 0, ref: 60, rev: 0.1, duck: [-20, 1.7], punch: -7, hold: 1.6 }],
+  [/^nine_devour/, { pri: 10, max: 2, gap: 0.2, jit: 0.02, ref: 60, rev: 0.12, duck: [-12, 0.5], punch: -16, hold: 0.35 }],
+  [/^nine_open/, { pri: 10, max: 1, gap: 1, jit: 0, ref: 60, rev: 0.15, duck: [-10, 2.2], punch: -8, hold: 0.9 }],
+  [/^poise_break_boss/, { pri: 10, max: 1, gap: 0.4, jit: 0, ref: 60, rev: 0.15, duck: [-14, 1.4], punch: -18, hold: 0.35 }],
+  [/^poise_break/, { pri: 9, max: 2, gap: 0.15, jit: 0.02, ref: 40, rev: 0.12, duck: [-8, 0.6], punch: -14, hold: 0.18 }],
+  [/^cast_break/, { pri: 8, max: 2, gap: 0.11, jit: 0.04, ref: 28, rev: 0.12, punch: -7 }],
+  [/^body_bowl/, { pri: 6, max: 2, gap: 0.09, jit: 0.08, ref: 18, rev: 0.1 }],
+  [/^hit_(light|medium)/, { pri: 6, max: 3, gap: 0.04, jit: 0.06, ref: 18, rev: 0.08 }],
   [/^neck_/, { pri: 9, max: 2, gap: 0.15, jit: 0.02, ref: 40, rev: 0.15, duck: [-5, 0.6], punch: -8 }],
-  [/^(ice|lift)_warn/, { pri: 9, max: 2, gap: 0.25, jit: 0, ref: 30, rev: 0.1, duck: [-8, 0.9] }],
+  [/^(ice|lift)_warn/, { pri: 9, max: 2, gap: 0.25, jit: 0, ref: 30, rev: 0.1, duck: [-8, 0.9], punch: -7, hold: 0.85 }],
   [/^(lamp_kindle|chain_cut)/, { pri: 9, max: 2, gap: 0.1, jit: 0, ref: 40, rev: 0.2, duck: [-5, 0.9], punch: -6 }],
   [/^(nine_(water|fire|poison|rattle|cradle)|bow_tension|toad_(gape|burst|retch)|crab_(clack|flip|knock)|koi_flop)/, { pri: 8, max: 3, gap: 0.12, jit: 0.02, ref: 24, rev: 0.15 }],
   [/^bamboo_topple/, { pri: 8, max: 3, gap: 0.1, jit: 0.05, ref: 22, rev: 0.15, punch: -5 }],
@@ -276,13 +284,13 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
     if (e.dot) return null;
     const w = WEIGHT_HIT[e.weight], fall = e.combo < 3 ? 1 : e.combo < 8 ? 0.6 : 0;      // 一次命中很多目标时只响前几声
     if (!fall) return null;
-    const el = ELEMENT_HIT[e.element], edge = e.byPlayer && e.combo === 0 && !e.blocked && e.element === 'physical' ? CLASS_HIT[c.cls] : undefined;
+    const el = ELEMENT_HIT[e.element], up = e.byPlayer ? heat((e as { hype?: number }).hype) : 1, soft = e.weight === 'light' || e.weight === 'medium', edge = e.byPlayer && e.combo === 0 && !e.blocked && e.element === 'physical' ? CLASS_HIT[c.cls] : undefined;
     return [
-      at(e.blocked ? 'block' : 'hit_' + e.surface, e, w.gain * fall * (e.byPlayer ? 1 : 0.6), w.rate),
-      edge && at(edge, e, e.weight === 'light' ? 0.7 : 1, w.rate),
-      e.combo === 0 && w.layer && at(w.layer, e),
+      at(e.blocked ? 'block' : 'hit_' + e.surface, e, w.gain * fall * (e.byPlayer ? 1 : 0.6), w.rate * up),
+      edge && at(edge, e, e.weight === 'light' ? 0.7 : 1, w.rate * up),
+      e.combo === 0 && w.layer && (!soft || (e.byPlayer && !e.blocked)) && at(w.layer, e, 1, soft ? up : 1),
       e.combo < 2 && el && at(el, e, 0.9 * fall),
-      e.crit && e.combo < 2 && at('crit', e),
+      e.crit && e.combo < 2 && at('crit', e, 1, up),
       !e.killed && e.combo < 2 && c.rnd() < 0.3 && cry(e.targetDef, 'hurt', e, 0.8, pitchOf(e.targetDef)),
     ];
   },
@@ -319,6 +327,9 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
     if (e.id === 'husk_backlash' && e.params?.['tx'] === e.x) return null;                                   // 九婴敞开：由 nine_open 状态发声
     const q = rule(FX, e.id, e);
     if (q && e.id === 'lamp_kindle') { c.lamps = (c.lamps ?? 0) + 1; q.rate = rise(c.lamps - 1) / rise(0); }          // 一盏比一盏高：听得出还差几盏
+    if (q && e.id === 'nine_bite') q.gain = 1.5; if (q && e.id === 'nine_hush') q.gain = 1.4;
+    if (q && e.id === 'poise_break' && e.params?.['boss']) q.id = 'poise_break_boss';
+    if (q && e.id === 'cast_break' && e.params?.['quiet']) q.gain = 0.55;
     if (q && e.id === 'egg_stir') q.gain = 0.4 + 0.8 * Math.min(1, e.scale ?? 1);
     return q;
   },
