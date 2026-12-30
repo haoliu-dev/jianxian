@@ -196,3 +196,6 @@
 ## 怪物 id 更新（2026-12-29）
 以 docs/GDD.md §12 为准。废弃：walking_corpse, hungry_ghost, foxfire_monk, bloat_corpse, soul_caller, yin_spearman, tomb_beast, 及其他未列入 §12 的旧 id；替换落地后删除旧模型与数据。
 新增幕二三 id：gold_toad, crab_general, moth_spirit, koi_spirit, crane_swordsman, mirror_spirit；沿用 bamboo_fiend, snake_archer, snow_ape, heaven_remnant, fallen_immortal, heaven_colossus。小头目 id：mb_bandit, mb_papermaker, mb_terracotta。
+- 幕三已入库(`run.sh yao_h.py <id>`)：crane_swordsman, snow_ape, heaven_remnant, mirror_spirit, fallen_immortal, heaven_colossus；动作 idle run attack1 attack2 special hit stun death spawn，白鹤另有 thrust，空甲另有 guard。Boss 无相三形 boss_wuxiang / _b / _c(`yao_boss3.py`)，按阶段换模型。
+- 任务道具：rabbit_lantern(亮) / rabbit_lantern_off(灭)(`rabbit.py`)，正面 +Z。
+- 体积上限：角色怪物 ≤45MB、场景 ≤35MB、合计 ≤80MB。角色导出时自动瘦身(`fx/slim.py`：法线 int8、UV uint16、合并碎块，贴图与动画不变)；旧文件可单独跑 `python3 fx/slim.py x.glb`(需 numpy，可用 Blender 自带的 python)。
