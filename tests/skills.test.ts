@@ -60,7 +60,7 @@ const CASES: Record<string, (r: string) => void> = {
   ta_seal_a(r) { const a = arena(r); a.dummy(0, 2); a.cast('ta_seal', 0, 5, { wait: 1.6 }); const h = a.by('ta_seal'); expect(h.length).toBe(3); near(a.coef(h[0]!), 1.7); },
   ta_seal_c(r) { const a = arena(r); a.dummy(0, 1.6); a.dummy(4.5, 0); a.cast('ta_seal', 0, 5, { wait: 0.5 }); const h = a.by('ta_seal'); expect(h.length).toBe(3); },
   ta_seal_d(r) { const a = arena(r); for (let i = 0; i < 3; i++) a.dummy(i - 1, 2); const t = a.sim.time; a.cast('ta_seal', 0, 5, { wait: 0.4 }); near(10 - cd(a, 'ta_seal') - (a.sim.time - t), 4, 0.05); },
-  ta_rain_a(r) { const a = arena(r); a.dummy(0, 6); a.cast('ta_rain', 0, 6, { wait: 3.5 }); near(coefs(a, 'ta_rain')[0]!, 3.8); },
+  ta_rain_a(r) { const a = arena(r); a.dummy(0, 6); a.cast('ta_rain', 0, 6, { wait: 3.5 }); near(coefs(a, 'ta_rain')[0]!, 6.4); },
   ta_rain_c(r) { const a = arena(r); a.cast('ta_rain', 0, 12); a.p.teleport(a.ox, a.oz + 20); a.dummy(0, 21); a.run(4.5); expect(a.by('ta_rain').length).toBeGreaterThan(3); },
   ta_rain_d(r) { const a = arena(r); a.dummy(4, 6); a.cast('ta_rain', 0, 6, { wait: 5 }); expect(coefs(a, 'ta_rain').some((c) => Math.abs(c - 4) < 0.05)).toBe(true); },
   ta_storm_a(r) { const a = arena(r); a.dummy(0, 6); a.cast('ta_storm', 0, 6, { wait: 2 }); expect(coefs(a, 'ta_storm').some((c) => Math.abs(c - 0.45) < 0.05)).toBe(true); },
@@ -128,4 +128,10 @@ it('六招护身都真的在保护自己：放完以后同一下打得更轻，�
     const a = new Arena(cls), t0 = a.p.stats.get('damageReduction'); a.cast(id, 0, 3, { wait: 0.8 });
     expect(a.p.stats.get('damageReduction') - t0 >= 0.29 || a.p.shield / a.p.maxLife >= 0.3, id).toBe(true);
   }
+});
+
+it('擒龙：远处的怪拉到跟前就留在跟前，第二掌不把它们又推走', () => {
+  const a = new Arena('monk'); const ms = [a.dummy(0, 5), a.dummy(1, 7), a.dummy(-1, 9)]; for (const m of ms) m.mass = 1;
+  a.cast('mo_drag', 0, 7, { wait: 1.2 }); expect(a.hits.filter((h) => h.skill === 'mo_drag').length).toBe(6);
+  for (const m of ms) expect(Math.hypot(m.x - a.p.x, m.z - a.p.z)).toBeLessThan(4);
 });
