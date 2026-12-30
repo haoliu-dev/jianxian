@@ -23,12 +23,12 @@ import { Props } from './props';
 import { Terrain, loadGround } from './terrain';
 import { Weather } from './weather';
 
-/** 吃紧时的退让次序 [抗锯齿, 分辨率]：先让抗锯齿，画面还是锐的；再降分辨率。只重建离屏缓冲，画布尺寸不动(改画布要等显卡把活干完，混战里会顿 0.1 秒) */
-const LADDER: readonly (readonly [number, number])[] = [[4, 1], [2, 1], [2, 0.85], [0, 0.8], [0, 0.65]];
+/** 吃紧时的退让次序 [抗锯齿, 分辨率]：实测单降抗锯齿几乎不省时，省在分辨率上，所以一起让。只重建离屏缓冲，画布尺寸不动(改画布要等显卡把活干完，混战里会顿 0.1 秒) */
+const LADDER: readonly (readonly [number, number])[] = [[4, 1], [2, 0.85], [0, 0.8], [0, 0.65]];
 /** 渲染总装：订阅事件 + 每帧读 sim 插值绘制，绝不回写 sim。 */
 export class Renderer {
   readonly gl: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly rig = new CameraRig(); readonly lights: Lights; readonly fx: Fx; readonly post: Post; readonly hero = new HeroView(); readonly monsters = new Monsters(); readonly objects = new Objects(); readonly customs = new Customs(); readonly guide = new GuideView(); private water: (Water | CloudSea)[] = []; readonly numbers = new Numbers(); readonly weather = new Weather();
-  terrain: Terrain | null = null; props: Props | null = null; quality: Quality; private resK = 1; private slow = 0; private ema = 1 / 60; private fast = 0; dynamicRes = true; private thunderT = 9; private hurt = 0; private low = 0; private dead = 0; private sim!: Sim; drawCalls = 0; triangles = 0; private rainy = false; /** 离屏画面的实际分辨率 */ w = 0; h = 0; private dir = new THREE.Vector3();
+  terrain: Terrain | null = null; props: Props | null = null; quality: Quality; private resK = 1; private slow = 0; private miss = 0; private ema = 1 / 60; private fast = 0; dynamicRes = true; private thunderT = 9; private hurt = 0; private low = 0; private dead = 0; private sim!: Sim; drawCalls = 0; triangles = 0; private rainy = false; /** 离屏画面的实际分辨率 */ w = 0; h = 0; private dir = new THREE.Vector3();
   constructor(canvas: HTMLCanvasElement, private bus: EventBus, q: Quality) {
     this.quality = q; const Q = QUALITY[q]; this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.toneMapping = THREE.NoToneMapping; this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; this.gl.info.autoReset = false; U.uNoise.value = makeNoiseTexture();
     this.box = { w: canvas.clientWidth, h: canvas.clientHeight }; new ResizeObserver(() => { this.box = { w: canvas.clientWidth, h: canvas.clientHeight }; }).observe(canvas);
@@ -57,7 +57,7 @@ export class Renderer {
     return () => back.forEach((f) => f());
   }
   /** 帧时间持续超标就降分辨率，宽裕再升回。 */
-  private adapt(real: number): void { if (!this.dynamicRes || real > 0.2) return; this.ema += (Math.min(real, 1 / 30) - this.ema) * 0.05; /* 偶尔顿一帧不算吃紧 */ if (this.ema > 1 / 57) { this.slow += real; this.fast = 0; } else { this.fast += real; this.slow = 0; } if (this.slow > 0.7 && this.rung < LADDER.length - 1) { if (this.rose) { this.hold = Math.min(120, this.hold * 3); this.rose = false; } this.step(this.rung + 1); this.slow = 0; } else if (this.fast > this.hold && this.rung) { this.rose = true; this.step(this.rung - 1); this.fast = 0; } }
+  private adapt(real: number): void { if (!this.dynamicRes || real > 0.2) return; this.ema += (Math.min(real, 1 / 30) - this.ema) * 0.05; /* 偶尔顿一帧不算吃紧 */ this.miss = Math.max(0, this.miss - real * 0.5) + (real > 0.024 ? 1 : 0); /* 平均还够、但两三秒内漏了几拍，说明贴着上限，也让一档 */ if (this.ema > 1 / 57) { this.slow += real; this.fast = 0; } else { this.fast += real; this.slow = 0; } if ((this.slow > 0.7 || this.miss > 3) && this.rung < LADDER.length - 1) { if (this.rose) { this.hold = Math.min(120, this.hold * 3); this.rose = false; } this.step(this.rung + 1); this.slow = 0; this.miss = 0; } else if (this.fast > this.hold && this.rung) { this.rose = true; this.step(this.rung - 1); this.fast = 0; } }
   /** 升回去又撑不住，下次就多等三倍再试，免得在两档之间来回顿 */
   private rung = 0; private hold = 12; private rose = false;
   private step(i: number): void { this.rung = i; const [aa, k] = LADDER[i]!; this.resK = k; this.post.setMsaa(Math.min(QUALITY[this.quality].msaa, aa)); }
