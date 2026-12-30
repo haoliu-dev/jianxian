@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { ClassId } from '../src/data/types';
 import { EventBus } from '../src/core/events';
-import { guarded, HOLD_GUARD } from '../src/sim/autoguard';
+import { AUTO_POWER, guarded, HOLD_GUARD, weak } from '../src/sim/autoguard';
 import { behaviors } from '../src/sim/behaviors/bosses';
-import { cdOf, setGuardAuto, SLOT } from '../src/sim/hero';
+import { cdOf, setGuardAuto, skillDef, SLOT } from '../src/sim/hero';
 import { emptyIntent, type Intent } from '../src/sim/player';
 import { deserialize, serialize } from '../src/sim/save';
 import { Sim } from '../src/sim/sim';
 import { Arena } from './helpers/arena';
 import { makeCtx } from '../src/sim/actions';
+import { DB } from '../src/data/registry';
 
 const WARD: Record<string, string> = { sw_wheel: 'sw_ward', sw_array: 'sw_ward2', ta_doll: 'ta_ward', ta_seal: 'ta_ward2', mo_iron: 'mo_iron', mo_roar: 'mo_roar' };
 const ALL: [ClassId, string][] = [['sword', 'sw_wheel'], ['sword', 'sw_array'], ['talisman', 'ta_doll'], ['talisman', 'ta_seal'], ['monk', 'mo_iron'], ['monk', 'mo_roar']];
@@ -46,5 +47,16 @@ describe('护身自动施放', () => {
   it('四下无敌时按住切换，护身不白费；交战中护身正挡着刀，不退', () => {
     const a = at('mo_iron', 'monk'); a.sim.combatT = 0; key(a, 0.6); a.run(0.1); expect(a.sim.hero.guardAuto).toBe(false); expect(ready(a, 'mo_iron')).toBe(true);
     const b = at('mo_iron', 'monk'); b.sim.combatT = 9; key(b, 0.6); b.run(0.1); expect(b.sim.hero.guardAuto).toBe(false); expect(ready(b, 'mo_iron')).toBe(false);
+  });
+  for (const d of [...DB.skills.values()].filter((x) => x.category === 'guard')) it(`${d.name} 自动张开只有七成：每种符纹都有东西可打折`, () => {
+    // 新护身若既无护盾也无持续时间，会在这里报错：到 autoguard.ts 的 weak() 里给它定个打折的办法
+    for (const rune of [null, ...d.runes.map((r) => r.id)]) { const a = at(d.id, d.cls); a.sim.hero.slots[SLOT.guard] = { skill: d.id, rune }; a.refresh(); const all = skillDef(a.sim, d.id).stages[0]!.timeline.flatMap((t) => t.do); expect(all.some((e) => weak(e) !== e), `${d.id} ${rune ?? '无符纹'}`).toBe(true); }
+    const last = (hand: boolean): number => { const a = at(d.id, d.cls), b = a.dummy(3, 0); if (hand) key(a, 0.02); else a.hurt(b, { melee: true, coef: 3 }); let n = 0; for (let i = 0; i < 9 * 60; i++) { a.idle(1); if (a.p.status(WARD[d.id]!)) n++; } return n / 60; };
+    const h = last(true), k = last(false) / h; expect(h).toBeGreaterThan(3); expect(k).toBeGreaterThan(AUTO_POWER - 0.05); expect(k).toBeLessThan(AUTO_POWER + 0.05);
+  });
+  it('铁布衫自动张开时护盾也是七成，炸罡在护盾到时那一刻炸', () => {
+    const top = (hand: boolean): number => { const a = at('mo_iron', 'monk'), b = a.dummy(3, 0); if (hand) key(a, 0.02); else a.hurt(b, { melee: true, coef: 0.5 }); if (!a.p.shield && !hand) a.sim.ward.hurt(a.sim, b, a.p.maxLife * 0.05, makeCtx(b, 'z', [], 0, 0, 0)); a.run(0.4); return a.p.shield; };
+    expect(top(false) / top(true)).toBeCloseTo(AUTO_POWER, 2);
+    const d = weak({ kind: 'call', fn: 'mo_burst', args: { coef: 4.5, r: 5, dur: 5.9 } }); expect(d.kind === 'call' && Number(d.args!.dur) < 6 * AUTO_POWER).toBe(true);
   });
 });

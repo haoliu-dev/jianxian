@@ -1,3 +1,5 @@
+import type { Effect } from '../data/types';
+import { DB, need } from '../data/registry';
 import { dirOf, dx, dz, hyp } from '../core/math';
 import type { Actor, Ctx } from './actor';
 import type { Sim } from './sim';
@@ -20,6 +22,16 @@ const TINY = 0.02;
 /** 身不由己或正在冲刺时，替玩家记多久 */
 const WAIT = 0.8;
 
+/** 自动张开的护身有几成效力：护盾量与持续时间同打这个折，手动放是十成。说明文字也读它，保持整成 */
+export const AUTO_POWER = 0.7;
+/** 打折只看护盾、留在自己身上的状态、剑轮剑阵一类的场；伤害、震晕、纸人都不打折 */
+export const weak = (e: Effect): Effect => {
+  if (e.kind === 'shield') return { ...e, pct: e.pct * AUTO_POWER, duration: e.duration * AUTO_POWER };
+  if (e.kind === 'zone') return { ...e, duration: e.duration * AUTO_POWER };
+  if (e.kind === 'status' && e.to === 'self') return { ...e, duration: (e.duration ?? need(DB.statuses, e.id).duration) * AUTO_POWER };
+  if (e.kind === 'call' && typeof e.args?.dur === 'number') return { ...e, args: { ...e.args, dur: e.args.dur * AUTO_POWER } }; // 炸罡等着护盾到时才炸
+  return e;
+};
 /** 护身自动施放：挨了实在的一下，护身自己张开，不摆架势、不打断手上的招。按住护身键切换。 */
 export class AutoGuard {
   /** 身上这层护身是自动放的 */
@@ -53,7 +65,7 @@ export class AutoGuard {
     this.wait = 0; this.auto = true; cd.charges--; if (cd.t <= 0) cd.t = cooldownOf(sim, id); if (d.gainOnCast) sim.addResource(p, d.gainOnCast); if (d.recast) sim.control.recasts.set(id, { until: sim.time + d.recast.window, x: p.x, z: p.z });
     const R = Math.max(1, d.range), ax = p.x + dx(this.dir) * R, az = p.z + dz(this.dir) * R, c = makeCtx(p, id, d.tags, this.dir, ax, az); c.gain = d.gain ?? 0;
     sim.bus.emit('skill:cast', { actor: p.id, kind: p.kind, actorDef: p.defId, skill: id, stage: 0, x: p.x, z: p.z, dir: this.dir, rate: 1, auto: true });
-    d.stages[0]!.timeline.forEach((s, i) => sim.after(s.at, () => { if (p.dead || sim.player !== p) return; c.x = p.x; c.z = p.z; if (!i) sim.bus.emit('skill:release', { actor: p.id, kind: p.kind, actorDef: p.defId, skill: id, stage: 0, x: p.x, z: p.z, dir: c.dir }); runEffects(sim, s.do, c); }));
+    d.stages[0]!.timeline.forEach((s, i) => sim.after(s.at, () => { if (p.dead || sim.player !== p) return; c.x = p.x; c.z = p.z; if (!i) sim.bus.emit('skill:release', { actor: p.id, kind: p.kind, actorDef: p.defId, skill: id, stage: 0, x: p.x, z: p.z, dir: c.dir }); runEffects(sim, s.do.map(weak), c); }));
     sim.count('cast:' + id); sim.count('autoguard'); fire(sim, p, 'cast', { skill: id, tags: d.tags, x: ax, z: az });
   }
 }
