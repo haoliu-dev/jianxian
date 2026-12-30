@@ -18,3 +18,5 @@
 - 第一幕复评(critic)推迟到五键落地后。幕二布景通过(634daa5)；无相 c、白鹤通过(986c392)，a/b 返工中，五妖在做。
 
 - 12-29 21:48 第二版试玩已交用户（标签 trial-2=e41c830，.tmp/demo，localhost:5188）。用户说要开玩时：先写 .tmp/quiet 停重任务。critic 正做第一幕复评→docs/REVIEW_B.md。进行中：bestiary 幕三六怪→无相；audio 幕三嗓音+减体积；art 铜镜妖/天兵/雪猿小改、主角贴图减重；env_art 出口与渡石区分、幕三精修；engine 60 怪帧率(沉水/断天岭)、切区放显存。体积口径：角色≤45MB、场景≤35MB。下一步派工：loot 重写 BUILDS+装备强度复测、narrative 三结局实看、ui 功法页小屏字号。
+- 12-30 00:20 汇报。trial-2 之后已提交并验收：六怪与无相三形、幕三三区布景及收尾、头目镜头(f8fff55)、三结局并一(6096c34)、烬渊每五层守关+十枚渊印(72c64b5,3b8b1a1,3c6e57f)、小屏字号(c709850)、流派平衡(055dcf3,e100bfb)、装备不断档(38d7220)。场景组无遗留。
+- **下一版(trial-3)打包条件**：① narrative 提交烬渊爆栈修复(World.rift↔Quests.riftText，6096c34 引入)；② engine 三派 60 秒最长帧 ≤33ms(剑修已 33.0，符体补测中)；③ critic 交 docs/REVIEW_B.md，严重项修掉；④ 干净副本跑 .tmp/lead/verify.sh 全过，再跑 .tmp/demo/t/{prod,pad,fight}.mjs。未齐：渊印带/不带层数数据(loot)、守关头目数值(bestiary)、幕三与无相声音(audio，上限 24MB)、场景模型瘦身(art)。用户还没反馈 trial-2。
