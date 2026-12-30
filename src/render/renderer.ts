@@ -1,9 +1,7 @@
 import * as THREE from 'three';
 import type { EventBus } from '../core/events';
 import type { Sim } from '../sim/sim';
-import { monsterOf } from '../sim/world/spawn';
 import type { AreaTheme } from '../data/types';
-import { DB } from '../data/registry';
 import './shading';
 import { assets } from './assets';
 import { CameraRig } from './camera';
@@ -18,6 +16,8 @@ import { Lights } from './lights';
 import { Monsters } from './monsters';
 import { Numbers } from './numbers';
 import { Objects, fire } from './objects';
+import type { MonsterDef } from '../data/types/monsters';
+import { castOf } from './cast';
 import { Post } from './post';
 import { Props } from './props';
 import { Terrain, loadGround } from './terrain';
@@ -36,15 +36,22 @@ export class Renderer {
   /** 极简天光环境：冷天顶 + 暖地平线，给湿地与金属一点反射。 */
   private environment(t: AreaTheme): void { const k = t.sky ?? { top: 0x81a0b8, horizon: 0x404042, glow: 0xffc890, intensity: 0.5 }, C = (c: number) => ({ value: new THREE.Color(c) }), old = this.scene.environment;  const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { a: C(k.top), b: C(k.horizon), g: C(k.glow), s: { value: this.lights.dir } }, vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 d; uniform vec3 a; uniform vec3 b; uniform vec3 g; uniform vec3 s; void main(){ vec3 c = mix(b * .75, mix(b, a, smoothstep(0., .7, d.y)), smoothstep(-.35, .05, d.y)); float m = dot(normalize(d), s); c += g * (smoothstep(.93, 1., m) * 2.2 + smoothstep(.3, 1., m) * .35); gl_FragColor = vec4(c, 1.); }' }))); const g = new THREE.PMREMGenerator(this.gl); this.scene.environment = g.fromScene(s, 0.02).texture; this.scene.environmentIntensity = k.intensity; this.scene.background = new THREE.Color(t.fog.high); old?.dispose(); g.dispose(); }
   /** 换区：重建地形/场景件/主题，预载怪物，并预热着色器避免首战卡顿。 */
-  async load(sim: Sim, onProgress: (k: number, text: string) => void): Promise<void> {
+  async load(sim: Sim, onProgress: (k: number, text: string) => void, sounds: (cast: readonly MonsterDef[]) => Promise<void> = async () => {}): Promise<void> {
     this.sim = sim; const m = sim.map, t = m.def.theme; onProgress(0.1, '铺展山河'); await loadGround(t.ground); await this.objects.load(); this.terrain?.dispose(); this.props?.dispose(); this.numbers.clear(); this.objects.reset(); this.terrain = new Terrain(this.gl, m); this.scene.add(this.terrain.group); this.terrain.group.visible = !t.cloudsea; for (const w of this.water) w.dispose(); this.water = [...(t.water ? [new Water(m, t.water)] : []), ...(t.cloudsea ? [new CloudSea(m, t.cloudsea)] : []), ...m.streams.map((s) => new Water(m, { y: 0, color: 0x74c4bc, deep: 0x2f8a92 }, Water.ribbon(s)))]; for (const w of this.water) this.scene.add(w.mesh); this.props = new Props(m, QUALITY[this.quality].grass); this.scene.add(this.props.group); for (const o of sim.objects) if (o.used && o.prop) this.props.hide(o.prop); this.fx.setMap(m); this.setTheme(t);
-    onProgress(0.3, '点灯'); const ids = new Set<string>(sim.actors.map((a) => a.defId)); ids.delete(sim.player.defId); for (const p of m.def.packs) for (const k of DB.packs.get(p)?.members ?? []) ids.add(monsterOf(k.monster)); this.hero.setClass(sim.player.defId); await Promise.all([this.hero.ready, this.monsters.preload(ids)]); this.monsters.retain(ids); await this.monsters.preload(ids); onProgress(0.75, '招魂');
-    const p = sim.player, y = m.height(p.x, p.z); U.uHero.value.set(p.x, y + 1, p.z); this.rig.snap(p.x, y, p.z); this.props.update(p.x, p.z); this.fx.warm(); await new Promise((r) => setTimeout(r, 0)); this.resize(); for (let i = 0; i < 3; i++) { this.frame(sim, 1, 1 / 60, p.x, p.z); await new Promise((r) => setTimeout(r, 0)); } onProgress(1, '');
+    onProgress(0.3, '点灯'); const cast = castOf(sim); this.monsters.retain(cast); this.hero.setClass(sim.player.defId); await Promise.all([this.hero.ready, this.props.ready, this.monsters.preload(cast), sounds(cast)]); onProgress(0.75, '招魂');
+    const p = sim.player, y = m.height(p.x, p.z); U.uHero.value.set(p.x, y + 1, p.z); this.rig.snap(p.x, y, p.z); this.props.update(p.x, p.z); this.fx.warm(); await new Promise((r) => setTimeout(r, 0)); this.resize(); this.numbers.add(p.x, y, p.z, '0123456789', 0xffffff, 0.01, { life: 0.02 }); for (let i = 0; i < 3; i++) { this.warming = i === 0; this.frame(sim, 1, 1 / 60, p.x, p.z); await new Promise((r) => setTimeout(r, 0)); } onProgress(1, '');
   }
   /** 环境预设热切换：灯光、天光、雾、云影、光束、天气、调色一次换齐（剧情变天也走这里）。 */
   setTheme(t: AreaTheme): void { this.lights.setTheme(t); this.environment(t); this.post.setTheme(t); (this.post.mix.uniforms.sunD!.value as THREE.Vector3).copy(this.lights.dir); this.weather.set(t); U.uWet.value = t.wetness; this.rainy = t.weather === 'rain' || t.weather === 'storm'; U.uRain.value = this.rainy ? t.weatherIntensity : 0; U.uWind.value = t.wind; U.uPropK.value = t.propGain ?? 1; const l = t.leaf, c = new THREE.Color(l?.color ?? 0xffffff); U.uLeaf.value.set(c.r, c.g, c.b, l?.mix ?? 0); }
   setQuality(q: Quality): void { this.quality = q; const Q = QUALITY[q]; this.lights.setCount(Q.lights); this.lights.setShadow(Q.shadow); this.fx.density = Q.particles; this.post.setMsaa(Q.msaa); this.post.useAO = Q.ao; this.resK = 1; this.w = 0; if (this.props) { this.props.dispose(); this.props = new Props(this.sim.map, Q.grass); this.scene.add(this.props.group); for (const o of this.sim.objects) if (o.used && o.prop) this.props.hide(o.prop); } }
   private resize(): void { const c = this.gl.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; const Q = QUALITY[this.quality]; const pr = Math.min(devicePixelRatio, 2, Q.pixelRatio, Math.sqrt(Q.maxPixels / (w * h))) * this.resK; const pw = Math.round(w * pr), ph = Math.round(h * pr); if (pw === this.w && ph === this.h) return; this.w = pw; this.h = ph; this.gl.setPixelRatio(1); this.gl.setSize(pw, ph, false); this.post.setSize(pw, ph); this.rig.resize(w / h); }
+  private warming = false;
+  /** 预热帧：把眼下藏着的、裁掉的、数目为零的统统画一遍，让显卡把管线与贴图都备好。返回复原函数。 */
+  private showAll(): () => void {
+    const h = U.uHero.value, back: (() => void)[] = []; this.monsters.warm(h.x, h.y - 1, h.z);
+    this.scene.traverse((o) => { const v = o.visible, f = o.frustumCulled; o.frustumCulled = false; const k = o as THREE.InstancedMesh, g = k.geometry as THREE.InstancedBufferGeometry | undefined; if (!(o as THREE.Light).isLight) o.visible = true; if (k.isInstancedMesh && k.count === 0) { k.count = 1; back.push(() => { k.count = 0; }); } else if (g?.isInstancedBufferGeometry && g.instanceCount === 0) { g.instanceCount = 1; back.push(() => { g.instanceCount = 0; }); } back.push(() => { o.visible = v; o.frustumCulled = f; }); });
+    return () => back.forEach((f) => f());
+  }
   /** 帧时间持续超标就降分辨率，宽裕再升回。 */
   private adapt(real: number): void { if (!this.dynamicRes || real > 0.2) return; this.ema += (real - this.ema) * 0.05; if (this.ema > 1 / 54) { this.slow += real; this.fast = 0; } else { this.fast += real; this.slow = 0; } if (this.slow > 0.7 && this.resK > 0.6) { this.resK = Math.max(0.6, this.resK - 0.1); this.slow = 0; } else if (this.fast > 12 && this.resK < 1) { this.resK = Math.min(1, this.resK + 0.1); this.fast = 0; } }
   /** al: 插值系数；dt: 受慢动作影响的表现时间；real: 真实帧时间 */
@@ -54,7 +61,7 @@ export class Renderer {
     this.rig.cine = sim.cine; this.rig.foe = p.dead ? null : (sim.actors.find((a) => a.boss?.started && !a.dead && !a.hidden) ?? null); this.rig.update(h.x, h.y, h.z, p.dead ? h.x : aimX, p.dead ? h.z : aimZ, real); { const c = this.rig.cam; c.updateMatrixWorld(); const a = this.dir.set(h.x, this.hero.root.position.y, h.z).project(c); U.uHS.value.x = (a.x * 0.5 + 0.5) * this.w; U.uHS.value.y = (a.y * 0.5 + 0.5) * this.h; a.set(h.x, this.hero.root.position.y + 1.85, h.z).project(c); U.uHS.value.z = (a.x * 0.5 + 0.5) * this.w; U.uHS.value.w = (a.y * 0.5 + 0.5) * this.h; } this.lights.update(h.x, h.y, h.z, dt); this.props?.occlude(this.rig.cam.position, U.uHero.value, real); this.props?.update(h.x, h.z); fx.end(dt);
     if (this.rainy && (this.thunderT -= dt) < 0) { this.thunderT = 14 + Math.random() * 22; const k = 0.5 + Math.random() * 0.5; this.lights.flash = k; this.bus.emit('thunder', { x: h.x + (Math.random() - 0.5) * 60, z: h.z - 40, delay: 0.5 + Math.random() * 1.6, intensity: k }); }
     const M = this.post.mix.uniforms; this.hurt = Math.max(0, this.hurt - real * 1.7); this.dead += ((p.dead ? 0.85 : 0) - this.dead) * Math.min(1, real * 2); M.hurt!.value = this.hurt; M.low!.value = this.low && !p.dead ? 0.45 : 0; M.dead!.value = this.dead;
-    this.gl.info.reset(); this.post.render(this.scene, this.rig.cam); this.numbers.render(this.gl, this.rig.cam, real, this.w / this.h); this.drawCalls = this.gl.info.render.calls; this.triangles = this.gl.info.render.triangles;
+    const undo = this.warming ? this.showAll() : null; this.gl.info.reset(); this.post.render(this.scene, this.rig.cam); undo?.(); this.numbers.render(this.gl, this.rig.cam, real, this.w / this.h); this.drawCalls = this.gl.info.render.calls; this.triangles = this.gl.info.render.triangles;
   }
   /** 屏幕像素 → 地面点与悬停敌人。 */
   pick(sim: Sim, px: number, py: number, out: { x: number; z: number; hover: number }): void {

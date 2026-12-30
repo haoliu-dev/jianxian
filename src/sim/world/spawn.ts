@@ -18,7 +18,7 @@ export function ringSpot(sim: Sim, x: number, z: number, r0: number, r1: number,
   }
   return alt ?? g.nearest(x, z, radius, 8) ?? { x, z };
 }
-/** 展开刷怪串。any=本区怪组随机成员，blue/gold=本区精英。返回新怪；它们已进入战斗。 */
+/** 展开刷怪串。一批里每两帧现身三只，出场的动静不挤在同一帧。any=本区怪组随机成员，blue/gold=本区精英。返回新怪；它们已进入战斗。 */
 export function spawnWave(sim: Sim, spec: SpawnSpec, x: number, z: number, o: { r0?: number; r1?: number; idle?: boolean; pack?: number } = {}): Actor[] {
   const out: Actor[] = [], rng = sim.rng, r0 = o.r0 ?? 9, r1 = o.r1 ?? 13, packs = sim.map.def.packs.map((p) => DB.packs.get(p)).filter((p) => !!p);
   const member = (): string => { const p = rng.weighted(packs, (q) => q.weight); return rng.weighted(p.members, (m) => m.count[0] + m.count[1]).monster; };
@@ -29,7 +29,7 @@ export function spawnWave(sim: Sim, spec: SpawnSpec, x: number, z: number, o: { 
     for (let i = 0; i < c; i++) {
       const h = hubs[i % hubs.length]!, q = sim.map.grid.nearest(h.x + rng.range(-1.8, 1.8), h.z + rng.range(-1.8, 1.8), 0.5, 5) ?? h; const elite = id === 'gold' || id === 'blue' ? id : null;
       const a = sim.spawnMonster(elite || id === 'any' ? member() : monsterOf(id), q.x, q.z, { ...(elite ? { tier: elite, affixes: sim.rollAffixes(elite === 'gold' ? (sim.hero.level >= 10 ? 3 : 2) : 1, elite) } : {}), pack: o.pack ?? 0 });
-      if (o.idle) { a.facing = Math.atan2(x - q.x, z - q.z); } else rouse(sim, a); out.push(a);
+      if (o.idle) { a.facing = Math.atan2(x - q.x, z - q.z); } else if (out.length < 3) rouse(sim, a); else { a.hidden = true; sim.after((Math.floor(out.length / 3) * 2) / 60, () => { if (!a.dead) rouse(sim, a); }); } out.push(a);
     }
   }
   return out;

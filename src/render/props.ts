@@ -24,12 +24,14 @@ interface Batch { def: PropDef; list: PropInstance[]; meshes: THREE.InstancedMes
 /** 全图场景件：每种一个(或每材质一个)实例化网格，镜头移动时在 CPU 侧重新压实可见实例。 */
 export class Props {
   readonly group = new THREE.Group(); private batches: Batch[] = []; private hidden = new Set<number>(); private lastX = 1e9; private lastZ = 1e9; private dirty = true; private alive = true;
+  /** 全部场景件就位(加载画面等它，免得开打了还在往里冒) */
+  private jobs: Promise<void>[] = []; get ready(): Promise<unknown> { return Promise.all(this.jobs); }
   readonly lights: { x: number; y: number; z: number; color: number; intensity: number; radius: number; flicker: number; flame: boolean }[] = []; private grass: Grass | null = null; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private UP = new THREE.Vector3(0, 1, 0); radius = 27;
   /** 正在淡出/淡入的高件：prop id → 不透明度。整件一个值，不会碎。 */
   private fade = new Map<number, { p: PropInstance; b: Batch; a: number; on: boolean }>(); private near: { p: PropInstance; b: Batch }[] = []; private tick = 0; private eye = new THREE.Vector3(); private occ = new THREE.Vector3(); private ray = new THREE.Ray();
   constructor(readonly map: AreaMap, grassK: number) {
     const by = new Map<string, PropInstance[]>(); for (const p of map.props) (by.get(p.def) ?? by.set(p.def, []).get(p.def)!).push(p);
-    for (const [id, list] of by) { const def = need(DB.props, id); for (const l of [...(def.light ? [{ flame: true, ...def.light }] : []), ...(def.lights ?? [])]) for (const p of list) { const s = Math.sin(p.rot) * p.scale, c = Math.cos(p.rot) * p.scale, lx = l.x ?? 0, lz = l.z ?? 0; this.lights.push({ x: p.x + lx * c + lz * s, y: (p.y ?? map.height(p.x, p.z)) + l.y * p.scale, z: p.z + lz * c - lx * s, color: l.color, intensity: l.intensity, radius: l.radius, flicker: l.flicker, flame: l.flame ?? false }); } const b: Batch = { def, list, meshes: [], ghosts: [], box: new THREE.Box3(), cast: def.radius > 0 || !!def.tall || (def.sway ?? 0) > 0.8 && def.id === 'bush' }; this.batches.push(b); void this.build(b); }
+    for (const [id, list] of by) { const def = need(DB.props, id); for (const l of [...(def.light ? [{ flame: true, ...def.light }] : []), ...(def.lights ?? [])]) for (const p of list) { const s = Math.sin(p.rot) * p.scale, c = Math.cos(p.rot) * p.scale, lx = l.x ?? 0, lz = l.z ?? 0; this.lights.push({ x: p.x + lx * c + lz * s, y: (p.y ?? map.height(p.x, p.z)) + l.y * p.scale, z: p.z + lz * c - lx * s, color: l.color, intensity: l.intensity, radius: l.radius, flicker: l.flicker, flame: l.flame ?? false }); } const b: Batch = { def, list, meshes: [], ghosts: [], box: new THREE.Box3(), cast: def.radius > 0 || !!def.tall || (def.sway ?? 0) > 0.8 && def.id === 'bush' }; this.batches.push(b); this.jobs.push(this.build(b)); }
     if (map.def.theme.grass && grassK > 0) { this.grass = new Grass(map, grassK); this.group.add(this.grass.mesh); }
   }
   private async build(b: Batch): Promise<void> {

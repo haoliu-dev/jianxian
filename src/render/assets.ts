@@ -14,6 +14,8 @@ class Assets {
   info(id: string): ModelInfo | undefined { return this.manifest.models[id]; }
   /** 地表贴图（manifest.textures），原始数值不做色彩转换。 */
   async texture(id: string): Promise<THREE.Texture | null> { const t = this.manifest.textures?.[id]; if (!t) return null; try { const x = await new THREE.TextureLoader().loadAsync(this.base + t.col); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.premultiplyAlpha = false; return x; } catch (e) { console.warn(`[assets] 贴图 ${id} 加载失败`, e); return null; } }
+  /** 放掉一个模型的贴图与缓存；再用时重新载入。主角模型与装扮共用，不放。 */
+  release(id: string): void { const p = this.cache.get(id); if (!p || id.startsWith('hero_')) return; this.cache.delete(id); void p.then((m) => m?.scene.traverse((o) => { const k = o as THREE.Mesh; if (!k.isMesh) return; k.geometry.dispose(); for (const mt of Array.isArray(k.material) ? k.material : [k.material]) { for (const v of Object.values(mt)) if (v instanceof THREE.Texture) { v.dispose(); (v.image as ImageBitmap | undefined)?.close?.(); } mt.dispose(); } })); }
   model(id: string): Promise<Model | null> {
     let p = this.cache.get(id); if (p) return p; const info = this.manifest.models[id]; if (!info) return Promise.resolve(null); this.total++;
     p = this.loader.loadAsync(this.base + info.file).then((g): Model => { this.loaded++; const clips = new Map<string, { clip: THREE.AnimationClip; info: ClipInfo }>(); for (const c of g.animations) { const ci = info.clips?.find((x) => x.name === c.name); clips.set(c.name, { clip: c, info: ci ?? { name: c.name, duration: c.duration, loop: /idle|run|channel|stun/.test(c.name), events: {} } }); } return { id, info, scene: g.scene, clips }; }).catch((e: unknown) => { console.warn(`[assets] ${id} 加载失败，使用占位体`, e); return null; });

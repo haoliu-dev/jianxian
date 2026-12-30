@@ -199,6 +199,7 @@ export class Fx {
     this.tele.update(sim.telegraphs, this.hints);
   }
   end(dt: number): void { for (const h of this.hints) h.t += dt; if (this.hints.some((h) => h.t >= h.time)) this.hints = this.hints.filter((h) => h.t < h.time); this.swords.end(); this.ghosts.end(); for (const q of this.solids.values()) q.end(); this.shadows.end(); this.sh.update(dt); this.particles.update(dt); }
-  warm(): void { this.sh.warm(); }
+  /** 预热：每种面片与预警圈各亮一下，首次见到时不再现编着色器 */
+  warm(): void { this.sh.warm(); const P = U.uHero.value; this.tele.update([], [{ shape: { kind: 'circle', r: 1 }, x: P.x, z: P.z, dir: 0, t: 0, time: 1 }]); }
   get particleCount(): number { return this.particles.count; }
 }

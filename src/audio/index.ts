@@ -19,6 +19,8 @@ export interface GameAudio {
   setListener(x: number, z: number, rightX?: number, rightZ?: number): void;
   update(dt: number): void;
   setClass(cls: string): void;
+  /** 进区时预解码这些怪的音色；至多等 4 秒，没解锁就先记着。 */
+  prepare(defs: readonly string[]): Promise<void>;
   setVolume(bus: Bus, v: number): void;
   getVolume(bus: Bus): number;
   play(id: string, opts?: { x?: number; z?: number; gain?: number; rate?: number }): void;
@@ -43,6 +45,8 @@ export function createAudio(bus: EventBus, opts: { base?: string } = {}): GameAu
 
   /** 手柄按键在 Safari 不算手势、切后台回来可能停在 interrupted：凡没在响就再请一次，请不动不报错。 */
   let live: AudioContext | null = null, nudge = 0; const wake = (): void => { if (live && live.state !== 'running' && live.state !== 'closed' && !document.hidden) live.resume().catch(() => {}); };
+  /** 本区要出场的怪的嗓子，进区时一并解码 */
+  let cast: string[] = []; const packs = async (): Promise<void> => { const e = eng; if (!e) return; const l = new Set<string>(); for (const d of cast) { const p = e.manifest.audio[voiceOf(d) + '_attack']?.pack; if (p) l.add(p); if (/^(boss|mb)_/.test(d)) l.add('boss'); } await Promise.all([...l].map((p) => e.loadPack(p))); };
   const start = async (): Promise<void> => {
     if (live) { wake(); if (eng || starting) return; }
     if (starting || disposed) return; starting = true;
@@ -58,7 +62,7 @@ export function createAudio(bus: EventBus, opts: { base?: string } = {}): GameAu
       if (lastMusic) music.apply(lastMusic);
       await Promise.all([eng.loadPack('ui'), eng.loadPack('common')]);
       await Promise.all([eng.loadPack(CLASS_PACK[ctx.cls] ?? 'sword'), eng.loadPack('loot')]);
-      await eng.loadPack('world'); await eng.loadPack('mob');
+      await eng.loadPack('world'); await eng.loadPack('mob'); await packs();
     } catch (e) { console.warn('[audio] 初始化失败', e); starting = false; }
   };
   const GESTURES = ['pointerdown', 'keydown', 'touchend', 'gamepadconnected'] as const;
@@ -96,6 +100,7 @@ export function createAudio(bus: EventBus, opts: { base?: string } = {}): GameAu
     setVolume(b, v) { vol[b] = v; eng?.setVolume(b, v); },
     getVolume(b) { return eng?.getVolume(b) ?? vol[b] ?? 0.8; },
     play(id, o) { eng?.play({ id, ...o }); },
+    async prepare(defs) { cast = [...new Set(defs)]; await Promise.race([packs(), new Promise((r) => setTimeout(r, 4000))]); },
     preloadMusic(t) { music?.preload(t); },
     debug: () => ({ state: eng?.ctx.state ?? 'locked', ready: eng?.ready ?? false, voices: eng?.activeVoices ?? 0, ...(eng ? { played: eng.stats.played, dropped: eng.stats.dropped, stolen: eng.stats.stolen, unknown: [...eng.stats.unknown] } : {}), ...(music?.debug ?? {}) }),
     dispose() { disposed = true; for (const f of offs) f(); for (const g of GESTURES) window.removeEventListener(g, gesture, { capture: true }); document.removeEventListener('visibilitychange', visibility); eng?.stopAll(); void eng?.ctx.close(); eng = null; music = null; },
