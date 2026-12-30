@@ -10,7 +10,7 @@ import { cn, num } from '../dom';
 import { glyph } from '../glyph';
 import { hex, icon, passiveIcon, runeIcon, skillIcon } from '../icons';
 import { fmtStat, tagName } from '../statname';
-import { hitHtml } from '../tooltip';
+import { guardNote, hitHtml } from '../tooltip';
 import { sealActs, sealsHtml, sealsShown } from './seals';
 
 export const SLOT_ACT = ['primary', 'core', 'guard', 'ultimate', 'dodge'] as const;
@@ -26,7 +26,7 @@ export function skillsView(ui: Ui, sim: () => Sim, msg: Msg): View {
     const list = SLOT_CATS.map((c, i) => { const g = variantsOf(s, i); return `<div class="kr" style="--c:${hex(g[0]?.color ?? 0xffffff)}"><div class="kk">${glyph(SLOT_ACT[i]!)}<b>${CAT[c]}</b><small>${HOW[c].replace('资源', resourceInfo(h.cls).name)}</small></div>${g.map((x) => { const ok = h.level >= x.unlock, use = h.slots[i]?.skill === x.id, r = x.runes.find((q) => q.id === h.runes[x.id]); return `<button class="sc${x.id === sel ? ' on' : ''}${use ? ' use' : ''}${ok ? '' : ' lock'}" data-act="sel:${x.id}" data-k="sk_${x.id}"${x.id === sel ? '' : ` data-tip="skill:${x.id}"`}><span class="ic">${skillIcon(x)}</span><span class="nm"><b>${x.name}</b><small>${ok ? (r ? `符·${r.name}` : '未附符纹') : `${x.unlock} 级习得`}</small></span>${use ? '<em>在用</em>' : ''}</button>`; }).join('')}</div>`; }).join('');
     const runes = cur.runes.map((r) => { const ok = h.level >= r.unlock && open, on = h.runes[sel] === r.id; return `<button class="ru${on ? ' on' : ''}${ok ? '' : ' lock'}" data-act="rune:${r.id}"><span class="ic">${runeIcon(sel, r.id, r.name)}</span><span><b>${r.name}</b>${ok ? '' : `<em>${r.unlock} 级参悟</em>`}<p>${r.desc}</p></span></button>`; }).join('');
     return `<div class="skl"><div class="lst" data-scroll="lst">${list}</div><div class="det" data-scroll="det"><div class="dh"><span class="ic" style="--c:${hex(cur.color)}">${skillIcon(cur)}</span><div><h3>${cur.name}</h3><p class="fl">${cur.flavor ?? ''}</p><p class="tags"><i>${CAT[cur.category]}</i>${cur.tags.filter((t) => t !== cur.category).map((t) => `<i>${tagName(t)}</i>`).join('')}</p></div></div>
-<div class="nums">${co ? `<span><small>消耗</small><b>${co}</b>${resourceInfo(cur.cls).name}</span>` : ''}${d.gain ? `<span><small>命中得</small><b>${d.gain}</b>${resourceInfo(cur.cls).name}</span>` : ''}${cd ? `<span><small>冷却</small><b>${cd.toFixed(1)}</b>秒</span>` : ''}${(d.charges ?? 1) > 1 ? `<span><small>充能</small><b>${d.charges}</b>次</span>` : ''}${d.range > 1 && d.targeting !== 'self' ? `<span><small>距离</small><b>${d.range}</b>米</span>` : ''}</div><p class="ds">${d.desc(d)}</p>${hitHtml(s, sel)}
+<div class="nums">${co ? `<span><small>消耗</small><b>${co}</b>${resourceInfo(cur.cls).name}</span>` : ''}${d.gain ? `<span><small>命中得</small><b>${d.gain}</b>${resourceInfo(cur.cls).name}</span>` : ''}${cd ? `<span><small>冷却</small><b>${cd.toFixed(1)}</b>秒</span>` : ''}${(d.charges ?? 1) > 1 ? `<span><small>充能</small><b>${d.charges}</b>次</span>` : ''}${d.range > 1 && d.targeting !== 'self' ? `<span><small>距离</small><b>${d.range}</b>米</span>` : ''}</div><p class="ds">${d.desc(d)}</p>${guardNote(s, sel)}${hitHtml(s, sel)}
 <h5>符纹<small>同时附一枚，随时可换</small></h5><div class="runes">${runes}</div></div></div>`;
   }
   function passives(s: Sim): string {
