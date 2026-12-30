@@ -4,6 +4,7 @@ import type { Sim } from '../sim';
 import { angDiff, dirOf, turnTo } from '../../core/math';
 import { testCond } from '../effects';
 import { castMonster } from './index';
+import { gateOf, signOf } from '../combat';
 
 /**
  * Boss / 小头目选招。规律：连招(chain) → 间隔(gap) → 再出招；压迫值(heat)累计满后必喘息(rest)，喘息时受伤 +25%。
@@ -28,6 +29,11 @@ export function chooseBoss(sim: Sim, a: Actor, ai: AIState, t: Actor, dist: numb
   const to = dirOf(t.x - a.x, t.z - a.z); if (Math.abs(angDiff(a.facing, to)) > 1.4) { a.facing = turnTo(a.facing, to, 0.7); return false; }
   return cast(sim, a, ai, t, i, d.skills[i]!);
 }
+/** 逼出招牌招：眼下的招、喘息、破绽都放下，立刻起手，预警照常 */
+export function castSign(sim: Sim, a: Actor, id: string): void {
+  const i = a.def!.skills.findIndex((s) => s.id === id), ai = a.ai!; if (i < 0) { gateOf(a)!.signed = true; return; } if (sim.player.dead) return; sim.cancelAction(a, true); for (const s of ['winded', 'exposed']) sim.removeStatus(a, s); a.staggerT = 0; a.dash = null; a.facing = dirOf(sim.player.x - a.x, sim.player.z - a.z); cast(sim, a, ai, sim.player, i, a.def!.skills[i]!);
+}
 function cast(sim: Sim, a: Actor, ai: AIState, t: Actor, i: number, s: MonsterSkillDef): boolean {
-  const m = ai.mem; castMonster(sim, a, { ...s, token: 'none' }, t); ai.cds[i] = s.cooldown * sim.rng.range(0.9, 1.15); m.last = i; m.chain = 1; m.heat = (m.heat ?? 0) + (s.heat ?? 1); return true;
+  const m = ai.mem, G = gateOf(a), sg = G && signOf(G); if (sg && sg.id === s.id && !G.signAt) G.signAt = sim.time + (s.action.timeline[0]?.at ?? 0) / Math.max(0.6, a.stats.get('attackSpeed')) + (sg.after ?? 0) + 0.05;
+  castMonster(sim, a, { ...s, token: 'none' }, t); ai.cds[i] = s.cooldown * sim.rng.range(0.9, 1.15); m.last = i; m.chain = 1; m.heat = (m.heat ?? 0) + (s.heat ?? 1); return true;
 }

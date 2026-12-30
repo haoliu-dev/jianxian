@@ -118,7 +118,7 @@ export const FX: Rules = [
   [/^paper_burst/, 'doll_poof'], [/^inferno/, 'meteor_hit'], [/^burn_spread/, 'elem_fire'],
   // 幕一：一听就知道该做什么
   [/^weasel_thanks/, 'weasel_thanks'], [/^fart_puff/, 'weasel_fart'], [/^spore_pop/, 'spore_pop'], [/^lantern_swell/, 'lantern_fuse'], [/^lantern_fly/, 'lantern_fly'], [/^mob_burst/, 'lantern_burst'], [/^statue_wake/, 'statue_wake'], [/^emerge/, 'mob_burrow'],
-  [/^paper_(fold|toss)/, 'maker_fold'], [/^paper_horse/, 'paper_horse'], [/^chain_throw/, 'ge_hook'], [/^cocoon_drop/, 'ge_cocoon'], [/^wing_gust/, 'ge_dive'], [/^shed_husk/, 'ge_shed'], [/^husk_backlash/, 'ge_husk_break'],
+  [/^paper_(fold|toss)/, 'maker_fold'], [/^paper_horse/, 'paper_horse'], [/^chain_throw/, 'ge_hook'], [/^cocoon_drop/, 'ge_cocoon'], [/^wing_gust/, 'ge_dive'], [/^shed_husk/, 'ge_shed'], [/^husk_backlash/, 'ge_husk_break'], [/^boss_payback/, 'ge_husk_break'], [/^boss_cornered/, 'affix_vortex'],
   // 幕二：起手一声(何时躲) + 破绽一声(何时打)，其余不占耳朵
   [/^bamboo_topple/, 'bamboo_topple'], [/^bamboo_/, 'mob_slam'], [/^bow_draw/, 'bow_tension'], [/^(bow_loose|arrow_drop)/, 'mob_arrow'], [/^arrow_clang/, 'reflect'], [/^arrow_back/, null],
   [/^toad_gape/, 'toad_gape'], [/^toad_tongue/, 'toad_tongue'], [/^toad_gulp/, 'toad_gulp'], [/^toad_spit/, 'toad_burst_out'], [/^coin_drop/, 'coin_drop'], [/^crab_spin/, 'crab_roll'], [/^crab_knock/, 'crab_knock'], [/^koi_splash/, 'koi_splash'], [/^wine_drink/, 'wine_gulp'], [/^lantern_blast/, 'lantern_burst'],
@@ -142,7 +142,7 @@ export const FX: Rules = [
 ];
 // ───────── 怪物招式（按技能 id 关键词） ─────────
 export const MOB_CAST: Rules = [
-  [/^(bamboo_whip|king_(sweep$|roots|topple))/, 'bamboo_bend'], [/^crab_scuttle/, 'crab_clack'], [/^moth_dive/, 'moth_flutter'], [/^koi_leap/, 'koi_gather'],
+  [/^(bamboo_whip|bamboo_root_hold|king_(sweep$|roots|topple))/, 'bamboo_bend'], [/^crab_(scuttle|raise)/, 'crab_clack'], [/^toad_swell/, 'toad_gape'], [/^ape_roar_up/, 'ape_leap'], [/^(mirror_gather|double_ult)/, 'mirror_copy'], [/^moth_dive/, 'moth_flutter'], [/^koi_leap/, 'koi_gather'],
   [/^(mirror_shard|fallen_verdict|ape_sweep|crane_cut|remnant_bash)/, null], [/^colossus_stomp/, 'colossus_stomp'],
   [/^ape_leap/, 'ape_leap'], [/^remnant_thrust/, 'remnant_thrust'], [/^mirror_copy/, 'mirror_copy'], [/^fallen_blink/, 'fallen_blink'], [/^colossus_hammer/, 'colossus_hammer'], [/^crane_draw/, 'crane_draw'],
   [/^wx_borrow/, 'wx_borrow'], [/^wx_decree/, 'wx_decree'], [/^wx_/, 'wx_windup'],   // 余烬的蓄势声由 fx wx_lamp 按落下时刻对齐

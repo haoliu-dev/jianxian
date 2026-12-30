@@ -3,7 +3,7 @@ import { FLINCH, POISE, POISE_CALM, POISE_GUARD, TIER } from '../data/curves';
 import type { HitWeight } from '../data/types';
 import type { Actor } from './actor';
 import type { Sim } from './sim';
-import { damage } from './combat';
+import { damage, gateOf } from './combat';
 
 /** 受击反应：小怪一碰就缩、起手被打就断招；精英头目看韧性，打空才垮；飞出去的会撞倒同伙。只管姿态，不碰伤害。 */
 export const KNOCK_K = 9;
@@ -76,7 +76,7 @@ function shatter(sim: Sim, t: Actor): void {
 /** 蓄势被打散：招断、门户大开；领头的小怪还会把憋着的劲泄在同伙身上 */
 export function unbrace(sim: Sim, t: Actor): void {
   const big = t.tier === 'boss' || t.tier === 'miniboss', T = big ? 2.6 : 1.6; sim.removeStatus(t, 'brace'); cut(sim, t, true); t.staggerT = Math.max(t.staggerT, T); t.hitstop = Math.max(t.hitstop, 9); sim.addStatus(t, t, 'exposed', T);
-  if (t.ai) { t.ai.mem.gap = Math.max(t.ai.mem.gap ?? 0, sim.time + T + 0.3); t.ai.mem.chain = 0; t.ai.mem.heat = 0; }
+  const G = gateOf(t); if (G?.signAt) G.signAt = sim.time; /* 招牌招被打散，也算出过了 */ if (t.ai) { t.ai.mem.gap = Math.max(t.ai.mem.gap ?? 0, sim.time + T + 0.3); t.ai.mem.chain = 0; t.ai.mem.heat = 0; }
   if (big) sim.slowmo(0.35, 0.16); else for (const o of sim.alliesIn(t, t.x, t.z, 4.2)) { if (o === t || o.elite || o.dead || o.kind !== 'monster') continue; const u = dirOf(o.x - t.x, o.z - t.z); push(o, dx(u), dz(u), 1.8 / Math.max(0.7, o.mass)); if (cuttable(o)) cut(sim, o, false); o.staggerT = Math.max(o.staggerT, FLINCH.massive); damage(sim, sim.player, o, o.maxLife * 0.7, { skill: 'brace_break', crit: false, element: 'physical', weight: 'heavy', dir: u, x: o.x, z: o.z, dot: false, blocked: false, combo: 0, byPlayer: true, depth: 2 }, 1.6); }
   sim.bus.emit('fx', { id: 'brace_break', x: t.x, z: t.z, y: 0, dir: t.hurtDir, scale: big ? 1.7 : 1.1, actor: t.id, params: { boss: big ? 1 : 0 } }); sim.bus.emit('fx', { id: 'poise_break', x: t.x, z: t.z, y: 0, dir: t.hurtDir, scale: big ? 1.7 : 1.1, actor: t.id, params: { boss: big ? 1 : 0 } });
 }

@@ -8,6 +8,8 @@ import { behavior } from './behaviors';
 import { makeCtx } from './actions';
 import { removePowers, setPower } from './powers';
 import { dropFor } from './loot';
+import { damage, floorOf, signOf } from './combat';
+import { castSign } from './ai/boss_choose';
 
 const quiet = (a: Actor): boolean => !!a.boss?.def.quiet;
 const voiceOf = (a: Actor): VoiceDef | undefined => quiet(a) ? undefined : DB.voices.get(a.def!.id) ?? DB.voices.get(a.defId);
@@ -15,10 +17,11 @@ const voiceOf = (a: Actor): VoiceDef | undefined => quiet(a) ? undefined : DB.vo
 export function say(sim: Sim, a: Actor, lines: readonly string[] | undefined, delay = 0): number { const v = voiceOf(a); let t = delay; for (const text of lines ?? []) { const T = 1.1 + text.length * 0.13; sim.after(t, () => sim.bus.emit('voice', { id: v?.id ?? a.defId, name: v?.name ?? a.name, text, time: T })); t += T + 0.15; } return t; }
 /** 小头目：有台词、有节奏，无封场。首次被惊动时报名号。 */
 export function tickMiniboss(sim: Sim, a: Actor): void {
-  const m = a.ai!.mem; if (a.dead || a.ai!.mode === 'idle' || a.ai!.mode === 'ambush') return; const v = voiceOf(a);
+  const m = a.ai!.mem, g = a.mini; if (a.dead) return; if (a.ai!.mode === 'idle' || a.ai!.mode === 'ambush') { if (g && a.life >= a.maxLife && (g.phase || g.signAt || g.signed)) { g.phase = g.signAt = g.bank = 0; g.signed = false; m.phase = 0; delete m.pressed; sim.removeStatus(a, 'mb_fury'); } return; } const v = voiceOf(a);
   if (!m.met) { m.met = 1; const l = v?.introByClass?.[sim.hero.cls]; m.taunt = sim.time + say(sim, a, l ?? v?.intro, 0.2) + 10; sim.addStatus(a, a, 'mb_presence'); return; }
   if (v?.taunts && sim.time > (m.taunt ?? 0)) { m.taunt = sim.time + sim.rng.range(14, 22); say(sim, a, [sim.rng.pick(v.taunts)]); }
-  if (!m.phase && a.life < a.maxLife * 0.5) { m.phase = 1; m.heat = 0; sim.addStatus(a, a, 'mb_fury'); sim.bus.emit('fx', { id: 'shout', x: a.x, z: a.z, y: 0, dir: 0, scale: 5, actor: a.id, params: { color: 0xff6a30 } }); }
+  const pend = !!g && !g.signed; if (g) press(sim, a, g, a.def!.glow ?? 0xff6a30, g.phase === 1);
+  if (!m.phase && a.life <= a.maxLife * 0.5 + 1 && !(g && (pend || !g.signed))) { m.phase = 1; m.heat = 0; if (g) { g.phase = 1; g.signAt = 0; g.signed = false; const i = a.def!.skills.findIndex((s) => s.id === signOf(g)?.id); if (i >= 0) a.ai!.cds[i] = Math.min(a.ai!.cds[i]!, 3); } sim.addStatus(a, a, 'mb_fury'); sim.bus.emit('fx', { id: 'shout', x: a.x, z: a.z, y: 0, dir: 0, scale: 5, actor: a.id, params: { color: 0xff6a30 } }); }
 }
 /** Boss：入场、封场、阶段、狂暴、台词、竞技场机制。招式走 MonsterSkillDef（phases 限定），节奏在 ai/boss_choose。 */
 export function tickBoss(sim: Sim, a: Actor, dt: number): void {
@@ -35,9 +38,11 @@ export function tickBoss(sim: Sim, a: Actor, dt: number): void {
   const R = m.R ?? D.arenaR ?? 15; for (const o of [P, a]) { const x = o.x - m.homeX!, z = o.z - m.homeZ!, L = hyp(x, z), lim = R - o.radius; if (L > lim) { if (L > R + 12 && o === P) continue; o.x = m.homeX! + (x / L) * lim; o.z = m.homeZ! + (z / L) * lim; o.kx = o.kz = 0; } }
   if (b.trans > 0) { b.trans -= dt; a.invuln = Math.max(a.invuln, 0.05); return; }
   if (a.spawnT > 0) return; if (D.arena && !P.dead) behavior(D.arena)(sim, ctx(), { dt, phase: b.phase });
-  const next = D.phases[b.phase + 1];
-  if (next && a.life <= next.at * a.maxLife + 1) {
-    b.phase++; m.heat = 0; m.last = -1; m.chain = 0; sim.cancelAction(a, true); sim.removeStatus(a, 'winded'); for (const g of sim.telegraphs) if (g.src === a) g.dead = true;
+  const next = D.phases[b.phase + 1], sign = signOf(b);
+  press(sim, a, b, D.glow ?? 0xff7a2a, !next);
+  if (next && a.life <= next.at * a.maxLife + 1 && (!sign || b.signed)) {
+    b.signed = false; b.signAt = 0; b.phase++; const si = a.def!.skills.findIndex((s) => s.id === next.sign?.id); if (si >= 0) a.ai!.cds[si] = Math.min(a.ai!.cds[si]!, (next.transition?.time ?? 0) + 4);
+    m.heat = 0; m.last = -1; m.chain = 0; sim.cancelAction(a, true); sim.removeStatus(a, 'winded'); for (const g of sim.telegraphs) if (g.src === a) g.dead = true;
     const T = next.transition; b.trans = T?.time ?? 0; if (T) { a.spawnT = T.time; m.transAnim = 1; } m.gap = sim.time + (T?.time ?? 0) + 0.6; if (next.power) setPower(a, 'phase:' + b.phase, next.power);
     sim.bus.emit('boss:phase', { actor: a.id, def: a.defId, phase: b.phase }); sim.slowmo(0.3, 0.5); sim.bus.emit('fx', { id: 'boss_phase', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id, params: { color: D.glow ?? 0xff7a2a, time: T?.time ?? 1 } }); runEffects(sim, [{ kind: 'shake', strength: 0.8, duration: 0.8 }, { kind: 'knock', shape: { kind: 'circle', r: 5 }, dist: 4, dir: 'away' }], ctx());
     m.taunt = sim.time + say(sim, a, v?.phases?.[b.phase], 0.3) + 14; if (next.onEnter) runEffects(sim, next.onEnter, ctx()); return;
@@ -45,7 +50,19 @@ export function tickBoss(sim: Sim, a: Actor, dt: number): void {
   if (v?.taunts && sim.time > (m.taunt ?? 0) && !P.dead) { m.taunt = sim.time + sim.rng.range(15, 24); say(sim, a, [sim.rng.pick(v.taunts)]); }
   const over = sim.time - m.t0! - (D.enrage ?? 240); if (over > (m.rage ?? 0) * 10) { m.rage = (m.rage ?? 0) + 1; sim.addStatus(a, a, 'boss_enrage'); if (m.rage === 1) sim.bus.emit('notice', { text: `${D.name} 狂暴了`, tone: 'bad' }); }
 }
-function reset(sim: Sim, a: Actor): void { const b = a.boss!; b.started = false; b.phase = 0; b.trans = 0; removePowers(a, 'phase:'); for (const s of [...a.statuses]) sim.removeStatus(a, s.def.id); if (!quiet(a)) a.life = a.maxLife; a.hidden = false; a.links = []; for (const o of sim.actors) if (o.owner === a.id && !o.dead) sim.despawn(o); for (const z of sim.zones) if (z.ctx.src === a) z.life = 0; sim.cancelAction(a, true); a.dash = null; a.y = 0; a.staggerAcc = a.staggerT = a.poiseT = 0; for (const k of ['last', 'chain', 'heat', 'gap', 'arena', 'step']) delete a.ai!.mem[k]; }
+type Gate = NonNullable<Actor['mini']>;
+/** 招牌招的账：没出过就打到血线，当场逼出来；出完了（或已转阶段）把记下的伤害发作 */
+function press(sim: Sim, a: Actor, b: Gate, color: number, last: boolean): void {
+  const m = a.ai!.mem, sign = signOf(b), low = a.life <= floorOf(b) * a.maxLife + 1;
+  if (sign && !b.signed) {
+    if (b.signAt && sim.time >= b.signAt) { b.signed = true; if (last) pay(sim, a, b, color); }
+    else if (!b.signAt && low) { if (!m.pressed) { m.pressed = 1; sim.bus.emit('notice', { text: `${a.name.split('·').pop()}被逼急了：打出的伤害先记着，这招一过就发作`, tone: 'info' }); } sim.bus.emit('fx', { id: 'boss_cornered', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id, params: { color } }); castSign(sim, a, sign.id); }
+  }
+  if (b.bank > 0 && !b.signed && !b.signAt && !low) pay(sim, a, b, color);
+}
+/** 逼招时记下的伤害一并发作 */
+function pay(sim: Sim, a: Actor, b: Gate, color: number): void { const n = b.bank; b.bank = 0; if (n <= 0) return; sim.bus.emit('fx', { id: 'boss_payback', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id, params: { color } }); sim.bus.emit('shake', { strength: 0.5, duration: 0.35, x: a.x, z: a.z }); damage(sim, sim.player, a, n, { skill: 'boss_payback', crit: true, element: 'physical', weight: 'massive', dir: a.facing, x: a.x, z: a.z, dot: false, blocked: false, combo: 0, byPlayer: true, depth: 9 }, 0); }
+function reset(sim: Sim, a: Actor): void { const b = a.boss!; b.started = false; b.phase = 0; b.trans = 0; b.signAt = b.bank = 0; b.signed = false; removePowers(a, 'phase:'); for (const s of [...a.statuses]) sim.removeStatus(a, s.def.id); if (!quiet(a)) a.life = a.maxLife; a.hidden = false; a.links = []; for (const o of sim.actors) if (o.owner === a.id && !o.dead) sim.despawn(o); for (const z of sim.zones) if (z.ctx.src === a) z.life = 0; sim.cancelAction(a, true); a.dash = null; a.y = 0; a.staggerAcc = a.staggerT = a.poiseT = 0; for (const k of ['last', 'chain', 'heat', 'gap', 'arena', 'step']) delete a.ai!.mem[k]; }
 /** 死亡演出：慢放 → 数次崩裂 → 终爆 → 掉落喷涌。小怪同时瓦解。 */
 export function bossDeath(sim: Sim, a: Actor): void {
   const v = voiceOf(a), color = a.def!.glow ?? 0xff7a2a, x = a.x, z = a.z; sim.slowmo(0.15, 1.2); say(sim, a, v?.end, 0.3); if (!quiet(a)) sim.bus.emit('boss:end', { def: a.defId, victory: true });

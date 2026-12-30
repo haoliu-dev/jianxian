@@ -79,6 +79,14 @@ export function mitigate(a: Actor, t: Actor, dmg: number, el: Element, melee: bo
   return dmg * (1 + t.vulnerable);
 }
 export interface DmgInfo { skill: string; crit: boolean; element: Element; weight: 'light' | 'medium' | 'heavy' | 'massive'; dir: number; x: number; z: number; dot: boolean; blocked: boolean; combo: number; byPlayer: boolean; depth: number }
+type BossState = NonNullable<Actor['mini']>;
+/** 谁在记招牌招的账：首领或小头目 */
+export const gateOf = (a: Actor): BossState | null => a.boss ?? a.mini;
+export const signOf = (b: BossState): { id: string; after?: number } | undefined => b.def.phases[b.phase]?.sign;
+/** 这一阶段打到哪条血线为止。最后一阶段也要先出过招牌招才肯死 */
+export const floorOf = (b: BossState): number => b.def.phases[b.phase + 1]?.at ?? (signOf(b) && !b.signed ? 0.06 : 0);
+/** 记账上限：下一段血的两成，免得攒一笔又一口气穿过去 */
+const bankCap = (b: BossState): number => 0.2 * (floorOf(b) - (b.def.phases[b.phase + 2]?.at ?? 0));
 export function damage(sim: Sim, a: Actor, t: Actor, amount: number, i: DmgInfo, force: number): void {
   if (t.dead || amount <= 0) return; if (t.kind === 'player' && sim.debug.god) amount = 0;
   let left = amount;
@@ -88,7 +96,7 @@ export function damage(sim: Sim, a: Actor, t: Actor, amount: number, i: DmgInfo,
   const before = t.life; t.life -= left; if (!i.dot) { t.hurtT = 0; t.flash++; t.flashCrit = i.crit; t.hurtDir = i.dir; t.hurtF = { light: 0.5, medium: 0.8, heavy: 1.2, massive: 1.5 }[i.weight]; }
   t.lastSkill = i.skill; if (t.kind === 'player' && t.life <= 0 && sim.cheatDeath(t)) t.life = 1;
   // Boss 锁阶段血线
-  if (t.boss) { const ph = t.boss.def.phases[t.boss.phase + 1]; if (ph && t.life < ph.at * t.maxLife) t.life = Math.max(1, ph.at * t.maxLife); }
+  const G = gateOf(t); if (G) { const f = floorOf(G) * t.maxLife; if (f > 0 && t.life < f) { if (!G.signed && signOf(G)) G.bank = Math.min(G.bank + f - t.life, bankCap(G) * t.maxLife); t.life = Math.max(1, f); } }
   const killed = t.life <= 0;
   sim.bus.emit('hit', { source: a.id, target: t.id, targetKind: t.kind, targetDef: t.defId, skill: i.skill, amount, crit: i.crit, element: i.element, weight: i.weight, surface: t.surface, x: i.x, z: i.z, dir: i.dir, dot: i.dot, killed, blocked: i.blocked, combo: i.combo, byPlayer: i.byPlayer, hype: i.byPlayer ? Math.min(1, sim.hero.streak / 40) : 0 });
   if (i.byPlayer) { sim.hero.stats.damage += amount; if (amount > sim.hero.stats.maxHit) sim.hero.stats.maxHit = amount; }

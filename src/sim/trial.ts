@@ -96,7 +96,7 @@ export class Trial {
 
 const KEEP = new Set(['strike', 'projectile', 'zone', 'dash', 'leap', 'blink', 'chain', 'scatter', 'repeat', 'fx', 'shake', 'knock', 'sfx']);
 /** 把主角的一段招式改写成心魔能用、玩家能读的版本：前摇拉长、伤害归一、控制缩短。 */
-function tame(a: ActionDef, wind: number): ActionDef {
+export function tame(a: ActionDef, wind: number): ActionDef {
   const d = cloneDef(a); let top = 0; const walk = (x: unknown, f: (o: Record<string, unknown>) => void): void => { if (Array.isArray(x)) { for (const y of x) walk(y, f); return; } if (!x || typeof x !== 'object') return; f(x as Record<string, unknown>); for (const y of Object.values(x)) walk(y, f); };
   const prune = (l: Effect[]): Effect[] => l.filter((e) => KEEP.has(e.kind)).map((e) => { const o = e as unknown as Record<string, unknown>; for (const k of ['do', 'onHit', 'onEnd', 'onTick', 'onLand', 'onArrive', 'onLeave', 'onFirstHit', 'onImpact', 'onLast', 'onReturn']) if (Array.isArray(o[k])) o[k] = prune(o[k] as Effect[]); delete o.if; delete o.cage; delete o.tag; return e; });
   const lag = Math.max(0, wind - (d.timeline[0]?.at ?? 0)); d.timeline = d.timeline.map((t) => ({ at: t.at + lag, do: prune(t.do) })); d.duration += lag + 0.25; delete d.cancelAt; delete d.moveCancelAt; delete d.iframe; delete d.charge; if (d.channel) delete d.channel; d.speed = 'none'; if (d.lunge) { d.lunge.from += lag; d.lunge.to += lag; }

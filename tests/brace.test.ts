@@ -32,6 +32,12 @@ describe('蓄势', () => {
     const lead = (id: string, n: number, owner = 0): number => { const s = make(); for (let i = 0; i < n; i++) { const a = put(s, id, 5, 'trash', i - n / 2); a.owner = owner; } run(s, 0.6); return s.actors.filter((o) => o.status('gang_leader')).length; };
     expect(lead('bandit_blade', 7)).toBe(1); expect(lead('paper_doll', 8)).toBe(1); expect(lead('terracotta_guard', 5)).toBe(1); expect(lead('paper_doll', 5)).toBe(0); expect(lead('paper_doll', 8, 999)).toBe(0);
   });
+  it('后两幕每区一种新妖怪也会蓄势：范围招打得散，散了身子缩回原样；一群至多一个会', () => {
+    for (const [id, sk] of [['bamboo_fiend', 'bamboo_root_hold'], ['crab_general', 'crab_raise'], ['gold_toad', 'toad_swell'], ['snow_ape', 'ape_roar_up'], ['heaven_remnant', 'remnant_plant'], ['mirror_spirit', 'mirror_gather']] as const) {
+      const s = make(), a = put(s, id, 2.5), k = a.scale; s.player.invuln = 99; a.stats.setBase('maxLife', 1e5); a.life = 1e5; cast(s, a, sk); run(s, 1.5); expect(a.status('brace'), id).toBeTruthy(); if (id === 'gold_toad') expect(a.scale).toBeGreaterThan(k * 1.15); hit(s, a, 'core'); expect(a.status('exposed'), id).toBeTruthy(); run(s, 0.2); expect(a.scale).toBeCloseTo(k, 5);
+    }
+    const s = make(); for (const [i, id] of ['gold_toad', 'gold_toad', 'crab_general', 'crab_general', 'crab_general'].entries()) put(s, id, 6, 'trash', i * 1.5 - 3); run(s, 0.6); expect(s.actors.filter((o) => o.status('pack_lead')).length).toBe(1);
+  });
   it('首次提示不提没学会的护身；学会后再遇上补说一次，此后不再说', () => {
     const s = make(), said: string[] = []; s.bus.on('notice', (e) => { if (e.text.includes('蓄势')) said.push(e.text); }); const meet = (): void => { const a = put(s, 'bandit_blade', 2.5); s.player.invuln = 99; cast(s, a, 'bandit_rally_call'); run(s, 0.3); s.despawn(a); };
     expect(s.hero.slots[SLOT.guard]).toBeNull(); meet(); meet(); expect(said.length).toBe(1); expect(said[0]).toContain('{core}'); expect(said[0]).not.toContain('{guard}'); while (s.hero.level < 3) grantXp(s, 20); expect(s.hero.slots[SLOT.guard]).toBeTruthy(); meet(); meet(); expect(said.length).toBe(2); expect(said[1]).toContain('{guard}');

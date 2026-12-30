@@ -49,6 +49,10 @@ export interface MonsterAI {
 }
 
 export interface MonsterDef {
+  /** 小头目：半血前、半血后各一招招牌招，没出过就打到血线会当场逼出来（同首领 phases[].sign） */
+  signs?: [{ id: string; after?: number }, { id: string; after?: number }];
+  /** 每群推一个领头的，只有它会蓄势。min = 同种至少几只才推；有 name 的更壮、改名 */
+  lead?: { min: number; name?: string };
   id: string; name: string;
   model?: string;                   // 缺省 = id
   act: 0 | 1 | 2 | 3;               // 0=召唤物/通用
@@ -98,6 +102,8 @@ export interface BossDef extends MonsterDef {
     power?: PowerDef;
     /** 转阶段无敌秒与动画。 */
     transition?: { time: number; anim: ActionDef['anim']; line?: string };
+    /** 这一阶段的招牌招：没出过就到了血线，会当场逼出来；逼招期间的伤害记账，转阶段后一并发作。after = 起手落地后再过几秒算出完 */
+    sign?: { id: string; after?: number };
   }[];
   intro: { line?: string; time: number };
   /** 专属竞技场机制：behaviors 注册的 id，每 tick 调用。 */

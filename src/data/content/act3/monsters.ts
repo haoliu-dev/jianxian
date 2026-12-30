@@ -1,5 +1,5 @@
 import { defineContent, type Effect, type MonsterDef, type MonsterSkillDef } from '../../types';
-import { arc, call, circle, dmg, donut, fx, hitSelf, line, move, blast, rain, shake, spokes, swing } from '../../monsterkit';
+import { arc, brace, call, circle, dmg, donut, fx, hitSelf, line, move, blast, rain, shake, spokes, swing } from '../../monsterkit';
 /**
  * 幕三六种妖怪（GDD §12）。每一只只问玩家一件事，六个答案各不相同：
  * 雪猿——引：它跳哪儿由你站哪儿定，门闩插进雪里拔不出；引到冰上，它自己把自己砸下去。
@@ -32,15 +32,15 @@ const oneBeat = (s: MonsterSkillDef, tail: number): MonsterSkillDef => ({ ...s, 
 const FAN: Effect = { kind: 'projectile', visual: 'mirror_shard', speed: 9, radius: 0.28, range: 15, count: 5, spread: 70, hitsOnce: true, damage: dmg(0.9, 'holy', { knock: 0.3 }) };
 export default defineContent({
   monsters: [
-    { id: 'snow_ape', name: '雪猿', act: 3, role: 'brute', surface: 'fur', life: 15, damage: 1.5, xp: 4.5, speed: 3.6, radius: 0.75, height: 2.2, mass: 3.6, poise: 70, tint: 0xe8f0ff, resist: { cold: 0.4, fire: -0.2 },
-      ai: { brain: 'brute', aggro: 14 }, lore: '仙人养来看门的，喂的是桃子。三百年没人送桃了。', skills: [S.ape_leap, S.ape_sweep] },
+    { id: 'snow_ape', lead: { min: 1 }, name: '雪猿', act: 3, role: 'brute', surface: 'fur', life: 15, damage: 1.5, xp: 4.5, speed: 3.6, radius: 0.75, height: 2.2, mass: 3.6, poise: 70, tint: 0xe8f0ff, resist: { cold: 0.4, fire: -0.2 },
+      ai: { brain: 'brute', aggro: 14 }, lore: '仙人养来看门的，喂的是桃子。三百年没人送桃了。', skills: [/* 捶胸蓄势 */ brace('ape_roar_up', { r: 4.8, time: 2.4, coef: 2.6, cooldown: 14, initialCooldown: 3, weight: 9, if: { selfStatus: 'pack_lead' }, windup: [call('swell', { k: 0.15 }), call('bark', { key: 'ape_beat' })] }), S.ape_leap, S.ape_sweep] },
     { id: 'crane_swordsman', name: '白鹤剑客', act: 3, role: 'trash', surface: 'flesh', life: 1.8, damage: 1.55, xp: 1.4, speed: 4.2, radius: 0.4, height: 1.85, mass: 0.9, poise: 12, tint: 0xf4f8ff,
       ai: { brain: 'charger', aggro: 14 }, lore: '主人御剑，它驮着剑谱，看会了。', skills: [S.crane_draw, S.crane_cut] },
-    { id: 'heaven_remnant', name: '天兵空甲', act: 3, role: 'shield', surface: 'pottery', life: 3.4, damage: 1.45, xp: 1.6, speed: 2.9, radius: 0.46, height: 2, mass: 1.6, poise: 26, tint: 0xd8b868, glow: 0xffc860, armor: 0.1, immune: ['poison'], deathStyle: 'shatter', corpse: false,
-      shield: { arc: 160, reduce: 0.85, guard: 150 }, ai: { brain: 'drill', aggro: 13 }, lore: '甲里没有人了。口令还在，规矩还在，枪还端着。', skills: [S.remnant_bash, S.remnant_thrust] },
-    { id: 'mirror_spirit', name: '铜镜妖', act: 3, role: 'ranged', surface: 'pottery', life: 4, damage: 1.45, xp: 2.2, speed: 3, radius: 0.45, height: 2, mass: 1, poise: 16, fly: 0.15, tint: 0xb8d0c0, glow: 0xc8f0ff, resist: { holy: 0.3 }, deathStyle: 'shatter', corpse: false,
+    { id: 'heaven_remnant', lead: { min: 4, name: '空甲什长' }, name: '天兵空甲', act: 3, role: 'shield', surface: 'pottery', life: 3.4, damage: 1.45, xp: 1.6, speed: 2.9, radius: 0.46, height: 2, mass: 1.6, poise: 26, tint: 0xd8b868, glow: 0xffc860, armor: 0.1, immune: ['poison'], deathStyle: 'shatter', corpse: false,
+      shield: { arc: 160, reduce: 0.85, guard: 150 }, ai: { brain: 'drill', aggro: 13 }, lore: '甲里没有人了。口令还在，规矩还在，枪还端着。', skills: [/* 顿枪蓄势 */ brace('remnant_plant', { r: 4.4, time: 2.4, coef: 2.4, el: 'holy', cooldown: 14, initialCooldown: 2, weight: 9, if: { selfStatus: 'pack_lead' }, windup: [call('bark', { key: 'remnant_plant' })] }), S.remnant_bash, S.remnant_thrust] },
+    { id: 'mirror_spirit', lead: { min: 2 }, name: '铜镜妖', act: 3, role: 'ranged', surface: 'pottery', life: 4, damage: 1.45, xp: 2.2, speed: 3, radius: 0.45, height: 2, mass: 1, poise: 16, fly: 0.15, tint: 0xb8d0c0, glow: 0xc8f0ff, resist: { holy: 0.3 }, deathStyle: 'shatter', corpse: false,
       power: { triggers: [{ on: 'interval', every: 0.1, do: [call('mirror_watch')] }] }, onDeath: [call('mirror_backfire', { r: 4, pct: 0.5, elite: 0.06 })],
-      ai: { brain: 'ranged', aggro: 15, prefer: 7, flee: 2.6, strafe: 0.4 }, lore: '仙人斩去的旧相，有些没落进井里，落进了镜子。', skills: [S.mirror_copy, S.mirror_shard] },
+      ai: { brain: 'ranged', aggro: 15, prefer: 7, flee: 2.6, strafe: 0.4 }, lore: '仙人斩去的旧相，有些没落进井里，落进了镜子。', skills: [/* 聚光蓄势 */ brace('mirror_gather', { r: 4.6, time: 2.4, coef: 2.6, el: 'holy', cooldown: 14, initialCooldown: 2.5, weight: 9, if: { selfStatus: 'pack_lead' }, windup: [fx('mirror_gaze', 1.4, { time: 2.4, color: 0xffe0a0, slot: 1 }), call('bark', { key: 'mirror_gather' })] }), S.mirror_copy, S.mirror_shard] },
     { id: 'fallen_immortal', name: '坠仙', act: 3, role: 'ranged', surface: 'flesh', life: 4.6, damage: 1.5, xp: 2.4, speed: 3.2, radius: 0.42, height: 2, mass: 1, poise: 16, fly: 0.2, tint: 0xd0c8f0, glow: 0xa890ff, resist: { holy: 0.2 },
       power: { triggers: [{ on: 'hurt', if: { selfStatus: 'fallen_landing' }, do: [call('fallen_trip', { down: 3 })] }] },
       ai: { brain: 'ranged', aggro: 15, prefer: 8, flee: 2.4, strafe: 0.35 }, lore: '记得自己是仙，记不得自己是谁。', skills: [S.fallen_blink, S.fallen_verdict] },
@@ -48,7 +48,7 @@ export default defineContent({
       ai: { brain: 'brute', aggro: 14 }, lore: '天宫的柱子原是他们扛着。那夜他们松了手，至今觉得是自己的错。', skills: [S.colossus_hammer, S.colossus_sweep, S.colossus_stomp] },
 
     // ── 小头目：同一问，问得更急 ──
-    mb({ id: 'mb_colossus', base: 'heaven_colossus', area: 'duantian_ridge', name: '北门巨灵', title: '抬柱子的', role: 'brute', surface: 'flesh', life: 1.9, damage: 2.1, xp: 1, speed: 2.8, radius: 1, height: 3.1, mass: 8, tint: 0xc07048, glow: 0xffc060, armor: 0.1,
+    mb({ id: 'mb_colossus', base: 'heaven_colossus', area: 'duantian_ridge', name: '北门巨灵', title: '抬柱子的', role: 'brute', surface: 'flesh', life: 1.9, damage: 2.1, xp: 1, speed: 2.8, radius: 1, height: 3.1, mass: 8, tint: 0xc07048, glow: 0xffc060, armor: 0.1, signs: [{ id: 'colossus_hammer', after: 2.2 }, { id: 'colossus_quake', after: 1.2 }],
       skills: [ // 一二三：里、外、里外连着问
         { ...oneBeat(HAMMER, 0.35), cooldown: 5, weight: 3, chain: [{ to: 'colossus_stomp', chance: 0.65 }, { to: 'colossus_again' }] }, chain(oneBeat(S.colossus_stomp, 0.35), 'colossus_again', 0.45),
         { ...oneBeat(HAMMER, 1.2), id: 'colossus_again', chainOnly: true, cooldown: 0, range: [0, 99], heat: 2, windup: [call('bark', { key: 'colossus_three' })] }, S.colossus_sweep,
@@ -62,17 +62,18 @@ export default defineContent({
         { id: 'lu_chain', name: '拿人', range: [5, 14], cooldown: 9, initialCooldown: 2, heat: 2, lockBefore: 0.3, telegraph: { shape: line(14, 1.1) }, action: move('attack1', 0.85, 0.7, [fx('chain_throw', 1, { len: 14, color: 0x9fd0ff }), { kind: 'strike', shape: line(14, 1.1), damage: dmg(0.7, 'cold', { knock: 0 }), onHit: [call('pull_player', { dist: 12, link: 'chain' })] }]) },
       ] }),
     mb({ id: 'mb_usher', base: 'fallen_immortal', area: 'tiangong_ruin', name: '司礼仙官', title: '客到，奏乐', role: 'ranged', surface: 'flesh', life: 1.5, damage: 2, xp: 1, speed: 3.4, radius: 0.5, height: 2.1, mass: 3, fly: 0.2, tint: 0xe0a0b0, glow: 0xffb0c8,
-      ai: { brain: 'ranged', prefer: 7, flee: 2.5, strafe: 0.4 }, power: { triggers: [{ on: 'hurt', if: { selfStatus: 'fallen_landing' }, do: [call('fallen_trip', { down: 2.6 })] }] },
+      ai: { brain: 'ranged', prefer: 7, flee: 2.5, strafe: 0.4 }, signs: [{ id: 'fallen_blink', after: 1.8 }, { id: 'usher_seat', after: 1.8 }], power: { triggers: [{ on: 'hurt', if: { selfStatus: 'fallen_landing' }, do: [call('fallen_trip', { down: 2.6 })] }] },
       skills: [
         { ...S.fallen_blink, range: [0, 9], cooldown: 7, weight: 4, heat: 2, windup: [call('fallen_mark', { near: 3.5, far: 6.5 })] }, { ...S.fallen_verdict, cooldown: 4, weight: 1.6 },
         { id: 'usher_seat', name: '请上座', range: [0, 16], cooldown: 9, initialCooldown: 3, heat: 2, action: move('attack2', 0.7, 2, [rain(1.6, 10, 5.5, 0.16, 0.95, dmg(1.2, 'holy'), { seek: 0.35, also: [fx('ink_verdict', 1.6, undefined, { anchor: 'origin' })] })]) },
         { id: 'usher_band', name: '奏乐', range: [0, 16], cooldown: 18, initialCooldown: 6, action: move('special', 0.8, 0.6, [call('summon_cap', { unit: 'heaven_remnant', n: 4, max: 4, r: 3 }), fx('shout', 6, { color: 0xffb0c8 })]) },
       ] }),
     mb({ id: 'mb_double', base: 'mirror_spirit', area: 'siming_hall', name: '你', title: '照过你的镇子了', role: 'ranged', surface: 'pottery', life: 1.5, damage: 2, xp: 1, speed: 3.6, radius: 0.5, height: 2.1, mass: 3, fly: 0.15, tint: 0xd0e0d8, glow: 0xc8f0ff, deathStyle: 'shatter',
-      power: { triggers: [{ on: 'interval', every: 0.1, do: [call('mirror_watch')] }] }, ai: { brain: 'ranged', prefer: 5.5, flee: 1.8, strafe: 0.5 },
+      power: { triggers: [{ on: 'interval', every: 0.1, do: [call('mirror_watch')] }] }, ai: { brain: 'ranged', prefer: 5.5, flee: 1.8, strafe: 0.5 }, signs: [{ id: 'mirror_copy', after: 1.2 }, { id: 'double_ult', after: 1.6 }],
       skills: [
         chain({ ...S.mirror_copy, cooldown: 3.6, weight: 4, windup: [call('mirror_copy', { time: 1.05 })], action: move('attack1', 1.05, 0.35, [fx('mirror_split', 1)]) }, 'double_again', 0.6),
         { ...S.mirror_copy, id: 'double_again', name: '还你', range: [0, 99], cooldown: 0, chainOnly: true, heat: 2, windup: [call('mirror_copy', { time: 1.05 })], action: move('attack1', 1.05, 1.1, [fx('mirror_split', 1)]) },
+        { id: 'double_ult', name: '你的绝技', phases: [1], range: [0, 15], cooldown: 14, initialCooldown: 0, weight: 5, heat: 2, windup: [call('double_ult', { time: 1.5 })], action: move('cast_up', 1.5, 2.6, [fx('mirror_split', 1.4)]) },
         { id: 'double_fan', range: [2, 14], cooldown: 4, action: move('attack2', 0.6, 0.8, [FAN, { ...FAN, delay: 0.4 } as Effect]) },
       ] }),
   ],

@@ -10,7 +10,7 @@ export interface Projectile {
   dist: number; pierce: number; bounce: number; hits: Set<number>; back: boolean; t: number; sx: number; sz: number; trailD: number; dead: boolean; tx: number; tz: number; radius: number;
 }
 export interface Zone { id: number; def: ZoneEffect; ctx: Ctx; x: number; z: number; px: number; pz: number; dir: number; pdir: number; life: number; dur: number; t: number; acc: number; size: number; armed: boolean; caged?: Set<number> }
-export interface Telegraph { id: number; shape: Shape; x: number; z: number; dir: number; t: number; time: number; src: Actor; skill: string; lethal: boolean; /** 小怪轻击：判定照旧，不画圈不出声 */ quiet: boolean; follow: boolean; forward: number; dead: boolean }
+export interface Telegraph { id: number; shape: Shape; x: number; z: number; dir: number; t: number; time: number; src: Actor; skill: string; lethal: boolean; /** 小怪轻击：判定照旧，不画圈不出声 */ quiet: boolean; follow: boolean; forward: number; dead: boolean; /** 圈里的生路：这几块不铺红，至多三处 */ holes?: readonly { x: number; z: number; r: number }[] }
 
 export function createProjectile(id: number, def: ProjectileEffect, ctx: Ctx, shared?: Set<number>): Projectile {
   const st = ctx.src.stats; const p: Projectile = { id, def, ctx, x: ctx.x, z: ctx.z, px: ctx.x, pz: ctx.z, y: 1.1, py: 1.1, dir: ctx.dir, speed: def.speed * (1 + st.get('projectileSpeed')), dist: 0, pierce: def.pierce === -1 ? Infinity : (def.pierce ?? 0) + st.get('pierce'), bounce: def.bounce ?? 0, hits: shared ?? new Set(), back: false, t: 0, sx: ctx.x, sz: ctx.z, trailD: 0, dead: false, tx: ctx.aimX, tz: ctx.aimZ, radius: def.radius * ctx.size };

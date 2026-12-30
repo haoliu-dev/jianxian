@@ -48,7 +48,7 @@ export default defineContent({
       onDeath: [call('true_form', { k: 0.75 })],
     },
     { // 杂兵成群：围一圈，轮番扑；着了火会乱跑，还引燃别的纸人
-      id: 'paper_doll', name: '纸扎人', act: 1, role: 'trash', surface: 'paper', life: 0.62, damage: 0.7, xp: 0.7, speed: 4.1, radius: 0.36, height: 1.6, mass: 0.6, poise: 6, tint: 0xd8cfc0, resist: { fire: -0.6, physical: 0.05, poison: 0.8 }, immune: ['poison'], deathStyle: 'shatter',
+      id: 'paper_doll', lead: { min: 7, name: '纸扎头' }, name: '纸扎人', act: 1, role: 'trash', surface: 'paper', life: 0.62, damage: 0.7, xp: 0.7, speed: 4.1, radius: 0.36, height: 1.6, mass: 0.6, poise: 6, tint: 0xd8cfc0, resist: { fire: -0.6, physical: 0.05, poison: 0.8 }, immune: ['poison'], deathStyle: 'shatter',
       ai: { brain: 'swarm', aggro: 12 }, lore: '眼睛是后来才点上的。',
       skills: [{ id: 'doll_cut', range: [0, 1.3], cooldown: 1.3, action: { anim: 'attack1', duration: 0.8, timeline: [{ at: 0.42, do: [hitSelf(arc(1.7, 90), dmg(1, 'physical'))] }], lunge: { dist: 0.6, from: 0.28, to: 0.42 } } },
         brace('doll_puff', { r: 4.2, time: 2.4, coef: 3.4, el: 'holy', cooldown: 13, initialCooldown: 1.2, weight: 9, if: { selfStatus: 'pack_lead' } })],
@@ -60,7 +60,7 @@ export default defineContent({
       onDeath: [call('lantern_fling', { r: 3, coef: 2.2, pct: 0.8, time: 0.75, dist: 4 })],
     },
     { // 盾卫：并肩成阵正面打不动；重手法砸裂盾，碎了就再没有
-      id: 'terracotta_guard', name: '陶俑枪卫', act: 1, role: 'shield', surface: 'pottery', life: 1.6, damage: 1.1, xp: 1.6, speed: 2.9, radius: 0.46, height: 1.9, mass: 1.6, poise: 22, tint: 0xa8704a, armor: 0.2, resist: { poison: 0.6, cold: 0.2 }, immune: ['poison'], deathStyle: 'shatter',
+      id: 'terracotta_guard', lead: { min: 5, name: '陶俑伍长' }, name: '陶俑枪卫', act: 1, role: 'shield', surface: 'pottery', life: 1.6, damage: 1.1, xp: 1.6, speed: 2.9, radius: 0.46, height: 1.9, mass: 1.6, poise: 22, tint: 0xa8704a, armor: 0.2, resist: { poison: 0.6, cold: 0.2 }, immune: ['poison'], deathStyle: 'shatter',
       shield: { arc: 130, reduce: 0.72, guard: 60 }, ai: { brain: 'phalanx', aggro: 12 }, lore: '站了八百年，头一回有人进来检阅。',
       skills: [
         { id: 'terracotta_spear', range: [0, 3], cooldown: 2.8, initialCooldown: 0.6, lockBefore: 0.3, telegraph: { shape: line(3.8, 0.9) }, action: move('attack1', 0.72, 0.7, [hitSelf(line(3.8, 0.9), dmg(1.25, 'physical', { knock: 0.6 })), fx('spear_line', 1, { len: 3.8, color: 0xe8b070 }), { kind: 'status', to: 'self', id: 'shield_down', duration: 0.65 }], { lunge: { dist: 0.4, from: 0.6, to: 0.74 } }) },

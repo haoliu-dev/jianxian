@@ -6,6 +6,9 @@ import { damage, type DmgInfo } from '../combat';
 import { poiseMax, react } from '../impact';
 import { runEffects } from '../effects';
 import { spawnDrop } from '../loot';
+import { DB } from '../../data/registry';
+import { skillDef } from '../hero';
+import { tame } from '../trial';
 import { bark } from './monsters';
 import type { Actor, Ctx } from '../actor';
 import type { Sim } from '../sim';
@@ -44,6 +47,15 @@ export const behaviors: Record<string, Behavior> = {
   mirror_copy(sim, c, a) {
     const s = c.src, m = mem(s), k = m.saw ?? 0, T = Number(a.time), r = s.action; m.copyT = sim.time + T; emit(sim, 'mirror_gaze', s.x, s.z, c.dir, 1, s.id, { color: m.sawC ?? 0xc8f0ff, time: T, slot: k }); bark(sim, s, 'mirror_copy', 12);
     for (const e of COPY[k]!(T, 1)) { const D = e.delay; if (D) { const { delay: _, ...q } = e; void _; sim.after(D, () => { if (!s.dead && s.action === r) runEffects(sim, [q as Effect], { ...c, x: s.x, z: s.z, dir: dirOf(sim.player.x - s.x, sim.player.z - s.z) }); }); } else runEffects(sim, [e], c); }
+  },
+  /** 「你」把你的绝技还给你：脚下先亮一大片，起手慢放给你认；放完它没有你的势，空门大开 */
+  double_ult(sim, c, a) {
+    const s = c.src, r = s.action, T = Number(a.time), P = sim.player, slot = sim.hero.slots.find((q) => q && DB.skills.get(q.skill)?.category === 'ultimate'), d = slot && skillDef(sim, slot.skill); if (!r) return;
+    emit(sim, 'mirror_gaze', s.x, s.z, c.dir, 1.5, s.id, { color: d?.color ?? 0xffd890, time: T, slot: 3 }); emit(sim, 'wx_copy', P.x, P.z, 0, 1.3, s.id, { color: d?.color ?? 0xffd890, time: T * 0.8 }); bark(sim, s, 'double_ult', 1); if (d) sim.bus.emit('notice', { text: `它学了你的绝技：${d.name}`, tone: 'bad' });
+    const act = d && tame(d.stages[0]!, 0), hits = act?.timeline.some((t) => t.do.some((e) => ['strike', 'projectile', 'zone', 'scatter', 'chain', 'repeat', 'dash'].includes(e.kind))); const at = { ...c, target: P, aimX: P.x, aimZ: P.z };
+    runEffects(sim, [blast(circle(4.2), T, dmg(2, 'holy', { knock: 2 }), { anchor: 'target', lethal: true, heavy: true, shake: 0.5 })], at);
+    if (act && hits) for (const t of act.timeline) sim.after(T + Math.min(1.1, t.at), () => { if (!s.dead && s.action === r) runEffects(sim, t.do, { ...at, x: s.x, z: s.z, dir: dirOf(at.aimX - s.x, at.aimZ - s.z) }); });
+    sim.after(T + 1.5, () => { if (!s.dead && s.action === r) spent(sim, c, 3); });
   },
   /** 抬手时被打碎：那一招没处去，落在它自己人头上 */
   mirror_backfire(sim, c, a) {
@@ -107,7 +119,7 @@ export const behaviors: Record<string, Behavior> = {
     const wave = (n: number, time: number, last: boolean): void => {
       if (s.dead || s.action !== r) return; const P = sim.player, lamps: { x: number; z: number }[] = [], u0 = sim.rng.range(0, 6.28);
       for (let i = 0; i < n; i++) { const u = u0 + (i / n) * 6.283, L = n === 1 ? 6.5 : 6 + sim.rng.next() * 2, bx = n === 1 ? P.x + dx(u) * L : X + dx(u) * L, bz = n === 1 ? P.z + dz(u) * L : Z + dz(u) * L, d = hyp(bx - X, bz - Z), q = d > R ? { x: X + ((bx - X) / d) * R, z: Z + ((bz - Z) / d) * R } : { x: bx, z: bz }, g = sim.map.grid.nearest(q.x, q.z, 1, 6) ?? q; lamps.push(g); sim.spawnZone({ kind: 'zone', visual: 'wx_lamp', shape: circle(rr), duration: time + 0.3, interval: 0, tag: 'lamp', anchor: 'origin' }, { ...c, x: g.x, z: g.z }); emit(sim, 'wx_lamp', g.x, g.z, 0, rr, s.id, { time, guide: n === 1 ? P.id : 0 }); }
-      const inLamp = (x: number, z: number): boolean => lamps.some((l) => hyp(l.x - x, l.z - z) < rr + 0.25); sim.addTelegraph({ shape: circle(R + 2.5), x: X, z: Z, dir: 0, time, src: s, skill: 'wx_ember', lethal: true, follow: false });
+      const inLamp = (x: number, z: number): boolean => lamps.some((l) => hyp(l.x - x, l.z - z) < rr + 0.25); sim.addTelegraph({ shape: circle(R + 2.5), x: X, z: Z, dir: 0, time, src: s, skill: 'wx_ember', lethal: true, follow: false, holes: lamps.map((l) => ({ ...l, r: rr })) });
       sim.after(time, () => { if (s.dead || s.action !== r) return; emit(sim, 'wx_ember_burst', X, Z, 0, R + 2.5, s.id); sim.bus.emit('shake', { strength: 0.7, duration: 0.5, x: X, z: Z }); if (!inLamp(P.x, P.z)) runEffects(sim, [{ kind: 'strike', anchor: 'origin', shape: circle(1), maxTargets: 1, damage: dmg(Number(a.coef), 'fire', { knock: 0 }) }], { ...c, x: P.x, z: P.z }); if (last) spent(sim, c, 4); else sim.after(0.35, () => wave(1, 2.3, true)); });
     };
     if (a.one) wave(1, T, true); else wave(3, T, false);

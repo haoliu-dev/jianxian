@@ -5,6 +5,7 @@ import type { Sim } from '../sim';
 import { startAction } from '../actions';
 import { runEffects, testCond } from '../effects';
 import { chooseBoss } from './boss_choose';
+import { squad } from './brains/special';
 
 /** 大脑只决定「想去哪/怎么站位」；选招、令牌、前摇由公共代码处理。返回期望速度比例。 */
 export type Brain = (b: BrainCtx) => void;
@@ -13,6 +14,11 @@ const mods = import.meta.glob<{ brains?: Record<string, Brain> }>('./brains/*.ts
 let table: Map<string, Brain> | null = null;
 function brain(id: string): Brain { if (!table) { table = new Map(); for (const m of Object.values(mods)) for (const [k, f] of Object.entries(m.brains ?? {})) table.set(k, f); } const b = table.get(id); if (!b) throw new Error(`未注册 AI ${id}`); return b; }
 
+/** 一群里推个领头的：只有它会蓄势。一群至多一个，混编的群也一样；已有精英的群不推 */
+function crown(sim: Sim, a: Actor, lead: { min: number; name?: string }): void {
+  const l = squad(sim, a); for (const o of l) o.ai!.mem.led = 1; if (l.length < lead.min || l.some((o) => o.elite) || sim.actors.some((o) => !o.dead && o.pack === a.pack && o.status('pack_lead') && hyp(o.x - a.x, o.z - a.z) < 14)) return;
+  const k = l[0]!; sim.addStatus(k, k, 'pack_lead'); if (!lead.name) return; k.scale *= 1.22; k.height *= 1.22; k.stats.setBase('maxLife', k.maxLife * 2.2); k.life = k.maxLife; k.name = lead.name; sim.addStatus(k, k, 'gang_leader');
+}
 export function newAI(sim: Sim, a: Actor): AIState { return { mode: a.def?.ambush ? 'ambush' : 'idle', t: 0, think: sim.rng.next() * 0.2, homeX: a.x, homeZ: a.z, side: sim.rng.chance(0.5) ? 1 : -1, cds: (a.def?.skills ?? []).map((s) => (s.initialCooldown ?? 0) + sim.rng.next() * 0.4), goalX: a.x, goalZ: a.z, wander: sim.rng.range(1, 5), path: null, pathT: 0, target: 0, mem: {} }; }
 const F = { x: 0, z: 0 };
 export function tickAI(sim: Sim, a: Actor, dt: number): void {
@@ -34,6 +40,7 @@ export function tickAI(sim: Sim, a: Actor, dt: number): void {
   if (!t) { if (a.kind !== 'minion' && !sim.player.flags.swallowed) ai.mode = 'idle'; return; }
   if (ai.mode === 'alert') { a.facing = turnTo(a.facing, dirOf(t.x - a.x, t.z - a.z), 8 * dt); if (ai.t > (ai.mem.react ?? 0.3)) { ai.mode = 'chase'; ai.t = 0; } return; }
   if (a.kind === 'monster' && dist > (d.ai.leash ?? 42) && !a.boss) { ai.mode = 'idle'; ai.homeX = a.x; ai.homeZ = a.z; return; }
+  if (d.lead && !ai.mem.led && !a.owner && a.kind === 'monster') crown(sim, a, d.lead);
   if (a.dash) return; if (a.action) { const m = a.action.def.moveSpeed; if (m && t) { const u = dirOf(t.x - a.x, t.z - a.z); a.wantX = dx(u) * speed * m; a.wantZ = dz(u) * speed * m; } return; }
   if ((ai.think -= dt) <= 0) { ai.think = 0.1 + sim.rng.next() * 0.07; if (a.boss || d.rest ? chooseBoss(sim, a, ai, t, dist) : choose(sim, a, ai, t, dist)) return; }
   let range = 1.4, near = 99; for (const s of d.skills) { if (s.chainOnly) continue; range = Math.max(range, s.range[1]); near = Math.min(near, s.range[1]); } if (near > 90) near = range; const go = (u: number, k: number, face: number) => { a.facing = turnTo(a.facing, face, 9 * dt); a.wantX = dx(u) * speed * k; a.wantZ = dz(u) * speed * k; }; const to = dirOf(t.x - a.x, t.z - a.z);

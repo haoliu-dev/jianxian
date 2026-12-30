@@ -110,12 +110,12 @@ const EXEC: Exec = {
   },
   chain(sim, e, c) {
     if (e.forks && e.forks > 1) { const l = sim.enemiesIn(c.src, c.aimX, c.aimZ, 7).sort((a, b) => hyp(a.x - c.aimX, a.z - c.aimZ) - hyp(b.x - c.aimX, b.z - c.aimZ)); const { forks, ...one1 } = e; for (let i = 0; i < forks; i++) EXEC.chain(sim, one1, { ...c, target: l.length ? l[i % l.length] : undefined }); return; }
-    const seen = new Set<number>(); let from = { x: c.x, z: c.z }; let cur = c.target && !c.target.dead ? c.target : undefined; if (!cur) cur = sim.nearestEnemy(c.src, c.aimX, c.aimZ, 4) ?? sim.nearestEnemy(c.src, c.src.x, c.src.z, e.range ?? 10);
+    const seen = new Set<number>(); let core = 0; /* 同一道雷至多劈头目本体两次，其余去跳它身边的 */ let from = { x: c.x, z: c.z }; let cur = c.target && !c.target.dead ? c.target : undefined; if (!cur) cur = sim.nearestEnemy(c.src, c.aimX, c.aimZ, 4) ?? sim.nearestEnemy(c.src, c.src.x, c.src.z, e.range ?? 10);
     if (c.depth === 0) from = { x: c.src.x, z: c.src.z }; let mult = 1;
     const hop = (n: number) => {
-      if (!cur || (c.src.dead && !c.force)) return; const t = cur; seen.add(t.id); sim.bus.emit('fx', { id: e.visual, x: from.x, z: from.z, y: 1.1, dir: 0, scale: 1, actor: t.id, params: { tx: t.x, tz: t.z, n } });
+      if (!cur || (c.src.dead && !c.force)) return; const t = cur; seen.add(t.id); if (t.boss || t.tier === 'miniboss') core++; sim.bus.emit('fx', { id: e.visual, x: from.x, z: from.z, y: 1.1, dir: 0, scale: 1, actor: t.id, params: { tx: t.x, tz: t.z, n } });
       strike(sim, c, t, e.damage, { x: from.x, z: from.z, mult }); if (e.onHit) runEffects(sim, e.onHit, at(c, t.x, t.z, { target: t })); from = { x: t.x, z: t.z }; mult = Math.min(mult * (e.falloff ?? 1), e.growMax ?? Infinity); const last = () => { if (e.onLast) runEffects(sim, e.onLast, at(c, t.x, t.z, { target: t })); }; if (n >= e.jumps) { last(); return; }
-      const next = sim.enemiesIn(c.src, t.x, t.z, e.radius).filter((o) => (e.rehit ? o !== t : !seen.has(o.id))).sort((a, b) => hyp(a.x - t.x, a.z - t.z) - hyp(b.x - t.x, b.z - t.z))[0]; cur = next; if (next) sim.after(e.interval ?? 0.06, () => hop(n + 1)); else last();
+      const next = sim.enemiesIn(c.src, t.x, t.z, e.radius).filter((o) => (e.rehit ? o !== t && !((o.boss || o.tier === 'miniboss') && core >= 2) : !seen.has(o.id))).sort((a, b) => hyp(a.x - t.x, a.z - t.z) - hyp(b.x - t.x, b.z - t.z))[0]; cur = next; if (next) sim.after(e.interval ?? 0.06, () => hop(n + 1)); else last();
     }; hop(0);
   },
   heal(sim, e, c) { const list = e.to === 'allies' ? sim.alliesIn(c.src, c.x, c.z, e.radius ?? 8) : [c.src]; for (const t of list) sim.heal(t, (e.pct ?? 0) * t.maxLife + (e.flat ?? 0), 'skill'); },
