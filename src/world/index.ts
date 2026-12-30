@@ -20,5 +20,6 @@ function sound(map: AreaMap): boolean {
 function sealPockets(map: AreaMap): void {
   const g = map.grid, R = 0.46, p = map.marker('start') ?? map.markers[0], s = p && g.nearest(p.x, p.z, R, 10); if (!s) return; const seen = new Uint8Array(g.sdf.length), st = [g.cz(s.z) * g.cols + g.cx(s.x)]; seen[st[0]!] = 1;
   while (st.length) { const k = st.pop()!; for (const d of [1, -1, g.cols, -g.cols]) { const q = k + d; if (q >= 0 && q < seen.length && !seen[q] && g.sdf[q]! >= R) { seen[q] = 1; st.push(q); } } }
-  for (let k = 0; k < seen.length; k++) if (!seen[k] && g.sdf[k]! >= R) g.sdf[k] = -0.2;
+  // 主角比怪瘦(0.42)：离主路一格开外、只容得下主角的窄缝也封上。冲刺穿得进，走路却贴着两边挤不出来
+  for (let k = 0; k < seen.length; k++) if (!seen[k] && (g.sdf[k]! >= R || g.sdf[k]! >= 0.42 && !seen[k + 1] && !seen[k - 1] && !seen[k + g.cols] && !seen[k - g.cols])) g.sdf[k] = -0.2;
 }

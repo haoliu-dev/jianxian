@@ -21,6 +21,14 @@ describe('区域', () => {
     for (let seed = 1; seed <= 5; seed++) { const m = generateArea(DB.areas.get(id)!, seed), s = m.marker('start')!, f = m.grid.nearest(s.x, s.z, 0.4, 6)!; const seen = new Uint8Array(m.grid.walk.length), G = m.grid, st = [G.cz(f.z) * G.cols + G.cx(f.x)]; seen[st[0]!] = 1; while (st.length) { const k = st.pop()!; for (const d of [1, -1, G.cols, -G.cols]) { const q = k + d; if (q >= 0 && q < seen.length && !seen[q] && G.walk[q]) { seen[q] = 1; st.push(q); } } }
       const exits = new Set(m.def.exits.map((e) => e.at)); for (const k of m.markers) if (['end', 'boss', 'chest', 'shrine', 'event', 'waypoint', 'npc'].includes(k.kind) || exits.has(k.id)) { const n = G.nearest(k.x, k.z, 0.3, 9); expect(n && seen[G.cz(n.z) * G.cols + G.cx(n.x)], `${id}#${seed} ${k.id}`).toBeTruthy(); } }
   });
+  it('没有只容得下主角的窄口死角：凡站得下人的窄处，八个方向总有一个走得出去', () => {
+    const R = 0.42, bad: string[] = []; let n = 0; for (const d of DB.areas.values()) for (const seed of [1, 470984208]) { const m = generateArea(d, seed), g = m.grid;
+      for (let k = 0; k < g.sdf.length; k++) { const q = g.sdf[k]!; if (q < R || q > 0.5) continue; n++; const x = g.wx(k % g.cols), z = g.wz(Math.floor(k / g.cols)); let far = 0; for (let i = 0; i < 8 && far < 1.2; i++) { const a = (i / 8) * Math.PI * 2, p = { x, z }; for (let t = 0; t < 60 && far < 1.2; t++) { p.x += Math.sin(a) * 0.09; p.z += Math.cos(a) * 0.09; g.resolve(p, R); far = Math.hypot(p.x - x, p.z - z); } } if (far < 1.2) bad.push(`${d.id}#${seed} (${x},${z}) 只挪 ${far.toFixed(2)}`); } }
+    expect(n).toBeGreaterThan(500); expect(bad).toEqual([]);
+  });
+  it('天宫圆台柱后：冲进去也走得出来', () => {
+    const { s } = start('sword', 'qingming_road'); s.debug.noSpawn = true; s.enterArea('tiangong_ruin', 470984208); const p = s.player; for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; p.teleport(3.94, -1.705); let far = 0; for (let t = 0; t < 90; t++) { const i = emptyIntent(); i.moveX = t < 20 ? Math.sin(a) : -0.6; i.moveZ = t < 20 ? Math.cos(a) : 0.8; s.step(i); far = Math.max(far, Math.hypot(p.x - 3.94, p.z + 1.7)); } expect(far, `推杆 ${k * 30}°`).toBeGreaterThan(2); }
+  });
   it('雾与区域种子进存档，回来还是那张图', () => {
     const { s, run } = start(); s.debug.god = true; run(1); const seed = s.map.seed; const n = s.world.fog!.explored; expect(n).toBeGreaterThan(50); s.world.persist(); const d = JSON.parse(JSON.stringify(serialize(s))); const t = new Sim(new EventBus(), 9); deserialize(t, d); t.enterArea('qingming_road'); expect(t.map.seed).toBe(seed); expect(t.world.fog!.explored).toBeGreaterThanOrEqual(n);
   });
