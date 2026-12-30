@@ -2,15 +2,15 @@ import type { EventBus } from '../core/events';
 import { emptyIntent, type Intent } from '../sim/player';
 import type { PadA } from './pad_a';
 
-export type Action = 'primary' | 'core' | 'skill1' | 'skill2' | 'skill3' | 'skill4' | 'dodge' | 'stand' | 'potion' | 'interact' | 'wear' | 'trial' | 'bag' | 'char' | 'skills' | 'map' | 'quests' | 'portal' | 'minimap' | 'menu' | 'up' | 'down' | 'left' | 'right';
+export type Action = 'primary' | 'core' | 'skill1' | 'skill2' | 'skill3' | 'skill4' | 'dodge' | 'stand' | 'potion' | 'interact' | 'wear' | 'guide' | 'trial' | 'bag' | 'char' | 'skills' | 'map' | 'quests' | 'portal' | 'minimap' | 'menu' | 'up' | 'down' | 'left' | 'right';
 export type Keys = Record<Action, string[]>; export type PadMap = Partial<Record<Action, number>>;
 /** 键码 → KeyboardEvent.code；鼠标用 Mouse0/1/2。可在设置里改绑。 */
 export const DEFAULT_KEYS: Keys = {
-  primary: [], core: ['Mouse2'], skill1: ['Digit1'], skill2: ['Digit2'], skill3: ['Digit3'], skill4: ['Digit4'], dodge: ['Space'], stand: ['ShiftLeft', 'ShiftRight'], potion: ['KeyQ'], interact: ['KeyE'], wear: ['KeyF'], trial: ['KeyR'],
+  primary: [], core: ['Mouse2'], skill1: ['Digit1'], skill2: ['Digit2'], skill3: ['Digit3'], skill4: ['Digit4'], dodge: ['Space'], stand: ['ShiftLeft', 'ShiftRight'], potion: ['KeyQ'], interact: ['KeyE'], wear: ['KeyF'], guide: ['KeyV'], trial: ['KeyR'],
   bag: ['KeyI'], char: ['KeyC'], skills: ['KeyK'], map: ['KeyM'], quests: ['KeyJ'], portal: ['KeyT'], minimap: ['Tab'], menu: ['Escape'], up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
 };
 /** 标准手柄按钮：0A 1B 2X 3Y 4LB 5RB 6LT 7RT 8Back 9Start 10L3 11R3 12↑ 13↓ 14← 15→ */
-export const DEFAULT_PAD: PadMap = { primary: 2, core: 3, skill1: 1, skill2: 7, skill3: 6, skill4: 0, interact: 0, dodge: 5, potion: 4, menu: 9, map: 8, portal: 12, trial: 10, wear: 13, skills: 14, bag: 15 };
+export const DEFAULT_PAD: PadMap = { primary: 2, core: 3, skill1: 1, skill2: 7, skill3: 6, skill4: 0, interact: 0, dodge: 5, potion: 4, menu: 9, map: 8, portal: 12, trial: 10, guide: 11, wear: 13, skills: 14, bag: 15 };
 /** 2026-12 以前的默认键位；存着它的玩家自动换到新默认 */
 export const OLD_PAD: PadMap = { primary: 2, core: 7, skill1: 1, skill2: 3, skill3: 5, skill4: 11, dodge: 0, potion: 4, stand: 6, menu: 9, map: 8, portal: 12, trial: 10, wear: 13, skills: 14, bag: 15 };
 /** 改绑一个动作：被占的键与它对调；唯独招式四与交互可以同键 */
@@ -22,7 +22,7 @@ export function rebind(p: PadMap, a: Action, i: number): PadMap {
 export type Verb = 'up' | 'down' | 'left' | 'right' | 'ok' | 'okUp' | 'back' | 'alt' | 'cmp' | 'tabL' | 'tabR' | 'subL' | 'subR' | 'sel' | 'start' | 'skip';
 const PAD_VERB: Verb[] = ['ok', 'back', 'alt', 'cmp', 'tabL', 'tabR', 'subL', 'subR', 'sel', 'start']; const KEY_VERB: Record<string, Verb> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', NumpadEnter: 'ok', Space: 'skip' };
 const SLOT: Action[] = ['primary', 'core', 'skill1', 'skill2', 'skill3', 'skill4'];
-const PANEL: Action[] = ['bag', 'char', 'skills', 'map', 'quests', 'portal', 'minimap', 'menu', 'wear'];
+const PANEL: Action[] = ['bag', 'char', 'skills', 'map', 'quests', 'portal', 'minimap', 'menu', 'wear', 'guide'];
 type Pad = Gamepad & { vibrationActuator?: { playEffect(t: string, o: object): Promise<unknown> } };
 
 /** 键鼠 + 手柄 → Intent。边沿量在 take() 时清零，保证每次按下恰好进入一个 sim tick。 */

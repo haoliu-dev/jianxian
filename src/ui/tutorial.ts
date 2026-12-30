@@ -16,8 +16,9 @@ export class Tutorial {
     bus.on('actor:aggro', (e) => { this.push({ id: 'attack', text: () => (pad() ? '{primary} 主攻，攒资源；{core} 核心技，花资源' : input.wasd ? '左键主攻，攒资源；{core} 核心技，花资源' : '左键点敌人出手，攒资源；{core} 核心技，花资源'), ok: D('core'), max: 12 }); if (e.tier === 'blue' || e.tier === 'gold') this.push({ id: 'elite', text: () => '有名字的精英：先看血条下的词缀，再动手。必掉好东西', max: 8 }); });
     bus.on('telegraph', (e) => { const p = this.sim().player; if (Math.hypot(e.x - p.x, e.z - p.z) < 7) this.push({ id: 'dodge', text: () => '地上亮圈是落点，血红双圈最要命。{dodge} 闪避，途中不受伤', ok: D('dodge'), max: 8 }); }); bus.on('player:hurt', () => { const p = this.sim().player; if (p.life / p.maxLife < 0.45) this.push({ id: 'potion', text: () => '{potion} 服丹回血。多杀敌，丹药自会回充', ok: D('potion'), max: 8 }); });
     bus.on('drop:pickup', (e) => { if (e.kind === 'item' && e.upgrade) this.push({ id: 'wear', text: () => '战利品会自己飞进行囊。{wear} 换上更强的，{bag} 打开行囊细看', max: 12 }); }); bus.on('player:level', (e) => { if (e.unlockedSkills.length) this.push({ id: 'skills', text: () => '学到新招。{skills} 打开功法，装到顺手的键上', ok: D('ui:skills'), max: 12 }); if (e.unlockedRunes.length) this.push({ id: 'runes', text: () => '符纹会改变招式的用法，头一枚已替你附上。{skills} 里可随时更换', max: 10 }); });
-    bus.on('quest:update', (e) => { if (e.state === 'started') this.push({ id: 'quest', text: () => (pad() ? '任务写在舆图下方，黄标是去处。{map} 打开舆图' : '任务写在舆图下方，黄标是去处。{map} 舆图　{quests} 任务'), ok: D('ui:map'), max: 9 }); });
+    bus.on('quest:update', (e) => { if (e.state === 'started') this.push({ id: 'quest', text: () => '跟着金圈标记走。迷路就按 {guide} 照亮去路', ok: D('guide'), max: 9 }); });
   }
+  did(k: string): void { this.done.add(k); }
   private push(h: Hint): void { if (!this.enabled || this.seen[h.id] || this.cur?.id === h.id || this.queue.some((q) => q.id === h.id)) return; this.queue.push(h); }
   update(dt: number): void {
     const s = this.sim(), p = s.player; this.moved += Math.min(1, Math.hypot(p.x - this.lx, p.z - this.lz)); this.lx = p.x; this.lz = p.z; if (!this.enabled) { if (this.cur) this.end(); return; }

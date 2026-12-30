@@ -13,10 +13,10 @@ export function menuView(ui: Ui, h: MenuHooks): View {
 
 const KB: [string, [Action, string][]][] = [
   ['招式', [['core', '核心技'], ['skill1', '招式一'], ['skill2', '招式二'], ['skill3', '招式三'], ['skill4', '招式四'], ['dodge', '闪避'], ['potion', '服丹'], ['stand', '原地施展']]],
-  ['行动', [['interact', '交互'], ['wear', '换装强化'], ['trial', '渡劫（按住）'], ['portal', '回镇'], ['up', '向上走'], ['down', '向下走'], ['left', '向左走'], ['right', '向右走']]],
+  ['行动', [['interact', '交互'], ['wear', '换装强化'], ['trial', '渡劫（按住）'], ['guide', '引路'], ['portal', '回镇'], ['up', '向上走'], ['down', '向下走'], ['left', '向左走'], ['right', '向右走']]],
   ['界面', [['bag', '行囊'], ['skills', '功法'], ['quests', '任务'], ['map', '舆图'], ['minimap', '叠加地图'], ['menu', '菜单']]],
 ];
-const PB: [Action, string][] = [['primary', '主攻'], ['core', '核心技'], ['skill1', '招式一'], ['skill2', '招式二'], ['skill3', '招式三'], ['skill4', '招式四'], ['interact', '交互'], ['dodge', '闪避'], ['potion', '服丹'], ['wear', '换装强化'], ['trial', '渡劫（按住）'], ['portal', '回镇'], ['bag', '行囊'], ['skills', '功法'], ['map', '舆图'], ['menu', '菜单']];
+const PB: [Action, string][] = [['primary', '主攻'], ['core', '核心技'], ['skill1', '招式一'], ['skill2', '招式二'], ['skill3', '招式三'], ['skill4', '招式四'], ['interact', '交互'], ['dodge', '闪避'], ['potion', '服丹'], ['wear', '换装强化'], ['trial', '渡劫（按住）'], ['guide', '引路'], ['portal', '回镇'], ['bag', '行囊'], ['skills', '功法'], ['map', '舆图'], ['menu', '菜单']];
 
 export function settingsView(ui: Ui, h: MenuHooks, input: Input): View {
   let wait = '';

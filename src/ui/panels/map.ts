@@ -1,16 +1,17 @@
 import type { Sim } from '../../sim/sim';
 import type { Ui, View } from '../core';
 import { glyph } from '../glyph';
+import { mainGuide, TONE, toneIcon, type Tone } from '../guides';
 import type { Minimap } from '../minimap';
 import { PLACES, worldImage } from '../worldmap';
 
-const LEG: [string, string][] = [['#fff4dc', '自己'], ['#ffd860', '任务'], ['#ff5030', '精英'], ['#e0a040', '箱笼'], ['#5fd8b8', '供坛'], ['#ffb050', '引魂灯'], ['#8fffe0', '出口'], ['#7fc8ff', '渡口']];
+const LEG: [string, string][] = [['#fff4dc', '自己'], ['#ff5030', '精英'], ['#e0a040', '箱笼'], ['#5fd8b8', '供坛'], ['#ffb050', '引魂灯'], ['#8fffe0', '出口'], ['#7fc8ff', '渡口']];
 /** 山河图。本地页可拖动缩放；舆图页列出传送点。ferry=true 时由渡口人打开，直接到舆图页。 */
 export function mapView(ui: Ui, sim: () => Sim, m: Minimap, msg: (t: string, k: 'info' | 'bad') => void): View {
-  const v: View = { id: 'map', title: '舆图', kind: 'full', ribbon: true, tab: 'here', first: '.wp.cur,.wp', tabs: () => [{ id: 'here', name: '此地' }, { id: 'world', name: '山河' }], open(a) { v.tab = a === 'world' ? 'world' : 'here'; m.resetView(); },
+  const v: View = { id: 'map', title: '舆图', kind: 'full', ribbon: true, tab: 'here', first: '.wp.cur,.wp', tabs: () => [{ id: 'here', name: '此地' }, { id: 'world', name: '山河' }], open(a) { v.tab = a === 'world' ? 'world' : 'here'; m.resetView(sim()); },
     render() {
-      const s = sim(); if (v.tab === 'here') return `<div class="mp"><div class="mh"><h3>${s.map.def.name}</h3><p>${s.map.def.subtitle}</p></div><div class="mc" data-nav data-k="mc"></div><footer class="legend">${LEG.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}<span class="kbmonly">拖动平移　滚轮缩放</span><span class="padonly">${glyph('move')}平移　${glyph('scroll')}缩放</span></footer></div>`;
-      return `<div class="wm"><img src="${worldImage()}" alt="">${s.world.waypoints().map((w) => { const p = PLACES[w.area]; return p ? `<button class="wp${w.current ? ' cur' : ''}${w.unlocked ? '' : ' lock'}" style="left:${p[0]}%;top:${p[1]}%" data-act="go:${w.area}" data-tip="t:${w.unlocked ? (w.current ? '你在这里' : w.subtitle) : '尚未踏足'}"><i></i><b>${w.unlocked || w.current ? w.name : '？？'}</b></button>` : ''; }).join('')}<span class="cap">山河舆图</span></div>`;
+      const s = sim(); if (v.tab === 'here') return `<div class="mp"><div class="mh"><h3>${s.map.def.name}</h3><p>${s.map.def.subtitle}</p></div><div class="mc" data-nav data-k="mc"></div><footer class="legend">${(Object.keys(TONE) as Tone[]).map((t) => `<span>${toneIcon(t)}${TONE[t].name}</span>`).join('')}${LEG.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}<span class="kbmonly">拖动平移　滚轮缩放</span><span class="padonly">${glyph('move')}平移　${glyph('scroll')}缩放</span></footer></div>`;
+      const G = mainGuide(s); return `<div class="wm"><img src="${worldImage()}" alt="">${s.world.waypoints().map((w) => { const p = PLACES[w.area]; return p ? `<button class="wp${w.current ? ' cur' : ''}${w.unlocked ? '' : ' lock'}${G?.area === w.area ? ' goal' : ''}" style="left:${p[0]}%;top:${p[1]}%;--gc:${TONE[G?.tone ?? 'main'].css}" data-act="go:${w.area}" data-tip="t:${w.unlocked ? (w.current ? '你在这里' : w.subtitle) : '尚未踏足'}"><i></i><b>${w.unlocked || w.current ? w.name : '？？'}</b></button>` : ''; }).join('')}<span class="cap">山河舆图</span></div>`;
     },
     act: { go: (a) => { const w = sim().world.waypoints().find((x) => x.area === a); if (!w || w.current) return false; if (!w.unlocked) { ui.snd('error'); msg('此处尚未踏足', 'bad'); return false; } const r = sim().world.travel(a); if (r.ok) ui.closeAll(); else { ui.snd('error'); msg(r.reason, 'bad'); } return false; } },
     after(root) { const c = root.querySelector<HTMLElement>('.mc'); if (!c) return; c.appendChild(m.big); let d: { x: number; y: number } | null = null; c.onpointerdown = (e) => { d = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); }; c.onpointermove = (e) => { if (!d) return; const k = m.big.width / m.big.clientWidth / (3.4 * m.zoom); m.pan.x += (e.clientX - d.x) * k; m.pan.y += (e.clientY - d.y) * k; d = { x: e.clientX, y: e.clientY }; }; c.onpointerup = () => { d = null; }; c.onwheel = (e) => { m.zoom = Math.max(0.5, Math.min(2.4, m.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12))); }; },

@@ -50,7 +50,7 @@ export class Game {
   }
   private action(a: Action): void {
     const P = this.hud.ui; if (a === 'menu') { if (P.onScreen && !P.any) return; if (P.any) { if (P.modal) P.verb('back'); else P.closeAll(); } else if (!this.loading) P.open('menu'); return; } if (!this.inPlay || this.loading || P.modal) return; if (a === 'minimap') { this.hud.toggleOverlay(); return; } if (a === 'wear') { if (P.any) return; this.hud.wear(); return; }
-    if (a === 'portal') { if (P.any) return; const r = this.sim.world.recall(); if (!r.ok) this.hud.notice(r.reason, 'bad'); return; } const id = a === 'char' ? 'bag' : a; if (P.has(id)) P.toggle(id);
+    if (a === 'guide') { if (P.any) return; this.hud.tutorial.did('guide'); if (this.view.guide.ping()) this.bus.emit('ui:sound', { id: 'confirm' }); else this.hud.notice('眼下没有要去的地方', 'info'); return; } if (a === 'portal') { if (P.any) return; const r = this.sim.world.recall(); if (!r.ok) this.hud.notice(r.reason, 'bad'); return; } const id = a === 'char' ? 'bag' : a; if (P.has(id)) P.toggle(id);
   }
   /** 行囊人像：当前穿戴的立绘；模型缺席时用墨绘头像 */
   private doll(): string { const h = this.sim.hero, look = (s: 'weapon' | 'chest' | 'bracer' | 'boots' | 'head'): number => { const i = h.equip[s]; return i ? need(DB.itemBases, i.base).look : 1; }; const L: Look = { robe: look('chest'), bracer: look('bracer'), boots: look('boots'), crown: look('head'), weapon: look('weapon') }; const u = this.stage.doll(h.cls, L, () => { if (this.hud.ui.isOpen('bag')) this.hud.ui.invalidate(); }); return u ? `<img class="d3" src="${u}" alt="">` : assets.has('hero_' + h.cls) ? '' : `<img src="${portrait('hero_' + h.cls)}" alt="">`; }
