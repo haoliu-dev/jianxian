@@ -20,7 +20,7 @@ export default defineContent({
       onDeath: [call('gang_rout')],
     }),
     mb({ // 荒祠·折纸：满地撒纸，纸落处站起新的纸人；纸人站在你身边久了越来越多。火一烧一片
-      id: 'mb_papermaker', model: 'mb_papermaker', base: 'paper_doll', area: 'huangci_village', name: '纸扎匠·裘三', title: '还差一张纸', role: 'ranged', surface: 'flesh', life: 1.5, damage: 2.9, power: { triggers: [{ on: 'hurt', do: [call('mob_gate', { unit: 'paper_doll', n: 6, r: 4.4, key: 'paper_shield' })] }] }, xp: 1, speed: 3.6, radius: 0.45, height: 1.85, mass: 3, tint: 0xe0d0b0, glow: 0xf0e0c0, resist: { fire: -0.25 }, ai: { brain: 'ranged', prefer: 5, flee: 2, strafe: 0.4 },
+      id: 'mb_papermaker', model: 'mb_papermaker', base: 'paper_doll', area: 'huangci_village', name: '纸扎匠·裘三', title: '还差一张纸', role: 'ranged', surface: 'flesh', life: 1.35, damage: 2.9, power: { triggers: [{ on: 'hurt', do: [call('mob_gate', { unit: 'paper_doll', n: 6, r: 4.4, key: 'paper_shield' })] }] }, xp: 1, speed: 3.6, radius: 0.45, height: 1.85, mass: 3, tint: 0xe0d0b0, glow: 0xf0e0c0, resist: { fire: -0.25 }, ai: { brain: 'ranged', prefer: 5, flee: 2, strafe: 0.4 },
       skills: [
         { id: 'maker_fold_summon', name: '折人', range: [0, 14], cooldown: 6, initialCooldown: 0.8, weight: 5, action: move('special', 0.7, 0.8, [fx('paper_toss', 1), call('fold_dolls', { unit: 'paper_doll', n: 5, max: 12, r: 2.8, time: 1 })]) },
         { id: 'maker_scissor_bolt', name: '剪', range: [2, 12], cooldown: 4, chain: [{ to: 'maker_scissor_bolt2', chance: 0.7 }], action: move('attack1', 0.55, 0.15, [{ kind: 'projectile', visual: 'paper_blade', speed: 10, radius: 0.3, range: 14, count: 3, spread: 40, hitsOnce: true, damage: dmg(0.9) }]) },
