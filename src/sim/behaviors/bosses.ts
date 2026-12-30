@@ -4,7 +4,7 @@ import { blast, dmg, line } from '../../data/monsterkit';
 import { runEffects } from '../effects';
 import type { Actor, Ctx } from '../actor';
 import type { Sim } from '../sim';
-import { guarded } from '../autoguard';
+import { guarded, sealLife } from '../autoguard';
 import type { Behavior } from './index';
 
 const home = (a: Actor): { x: number; z: number; R: number } => ({ x: a.ai!.mem.homeX ?? a.x, z: a.ai!.mem.homeZ ?? a.z, R: a.ai!.mem.R ?? a.boss?.def.arenaR ?? 15 });
@@ -25,6 +25,8 @@ export const behaviors: Record<string, Behavior> = {
     const s = c.src, H = home(s), P = sim.player; const x = s.x, z = s.z; const h = add(sim, s, String(a.unit), x, z); if (h) { sim.addStatus(h, h, 'husk'); sim.addStatus(s, s, 'husk_bond'); if (!s.ai!.mem.bond) { s.ai!.mem.bond = 1; sim.bus.emit('notice', { text: '旧壳替他挡着，先打碎壳', tone: 'info' }); } } sim.bus.emit('fx', { id: 'shed_husk', x, z, y: 0, dir: s.facing, scale: 1, actor: s.id });
     let best = { x, z, d: -1 }; for (let i = 0; i < 12; i++) { const u = (i / 12) * 6.283, q = { x: H.x + dx(u) * H.R * 0.6, z: H.z + dz(u) * H.R * 0.6 }; if (sim.map.grid.dist(q.x, q.z) < s.radius) continue; const d = Math.min(hyp(q.x - P.x, q.z - P.z), hyp(q.x - x, q.z - z)); if (d > best.d) best = { ...q, d }; } s.teleport(best.x, best.z); s.facing = s.pfacing = dirOf(P.x - s.x, P.z - s.z);
   },
+  /** 蓄势那一下挨实了：气脉封住一阵。每场头一回只封一半工夫，当是教一次 */
+  seal_life(sim, c, a) { const p = sim.player, m = c.src.ai!.mem, T = Number(a.time); if (p.dead || p.hurtT > 0 || p.lastSkill !== c.skill || guarded(sim)) return; sealLife(sim, m.sealed ? T : T / 2, String(m.sealed ? a.tip2 : a.tip)); m.sealed = 1; },
   /** 收魂没被打散、也没护住自己：收走的魂补他的身，最多补回这一阶段开头 */
   reap_feed(sim, c, a) { const s = c.src, p = sim.player; if (s.dead || !s.boss || p.dead || guarded(sim)) return; const top = s.boss.def.phases[s.boss.phase]!.at * s.maxLife, n = Math.min(top - s.life, s.maxLife * Number(a.pct)); if (n <= 0) return; s.life += n; sim.bus.emit('fx', { id: 'husk_backlash', x: s.x, z: s.z, y: 0, dir: 0, scale: 1, actor: s.id, params: { tx: p.x, tz: p.z } }); sim.bus.emit('notice', { text: `${String(a.text ?? '他收走一缕魂，补回了气血')}${p.status('life_seal') ? '' : '——下回蓄势用 {core} 打散'}`, tone: 'bad' }); },
   husk_bond_check(sim, c) { const s = c.src; if (!sim.actors.some((o) => !o.dead && o.owner === s.id && o.status('husk'))) sim.removeStatus(s, 'husk_bond'); },

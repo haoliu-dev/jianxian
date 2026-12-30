@@ -95,6 +95,10 @@ describe('幕二敌人', () => {
     }
     const b = go('break'); expect(b).toMatchObject({ heads: 1, venom: false, potion: false, open: true, heals: true }); run(b.sim, 5); expect(b.a.status('nine_open')).toBeFalsy();
   });
+  it('葛玄同收魂：挨实了气脉封住，头一回四秒、之后八秒；亲手开护身或打散就没事，自动护身顶不住', () => {
+    const go = (how: 'none' | 'break' | 'auto' | 'hand'): number[] => { const { sim } = make(), a = put(sim, 'boss_corpse_immortal', 9, { tier: 'boss' }), p = sim.player; run(sim, 6); sim.debug.god = false; p.stats.setBase('maxLife', 1e5); return [0, 1].map(() => { for (const o of sim.actors) o.ai?.cds.fill(999); sim.removeStatus(p, 'life_seal'); p.life = 1e5; p.invuln = 0; sim.hero.potionCd = 0; castMonster(sim, a, skill(a, 'ge_reap'), p); run(sim, 2.6); if (how === 'break') unbrace(sim, a); if (how === 'auto' || how === 'hand') { sim.addStatus(p, p, 'sw_ward', 5); sim.ward.auto = how === 'auto'; } run(sim, 0.6); p.life = Math.min(p.life, 9e4); const t = p.status('life_seal')?.t ?? 0, l = p.life; sim.heal(p, 10, 'hit'); expect(p.life > l).toBe(!t); expect(sim.hero.potionCd > 3).toBe(!!t); run(sim, 3); return Math.ceil(t); }); };
+    expect(go('none')).toEqual([4, 8]); expect(go('auto')).toEqual([4, 8]); expect(go('hand')).toEqual([0, 0]); expect(go('break')).toEqual([0, 0]);
+  });
   it('九婴：断首再生，火灼则永断，三首尽封母身敞开，转阶段醒更多', () => {
     const { sim } = make(); const a = put(sim, 'boss_nine_infant', 9, { tier: 'boss' }); run(sim, 6); const heads = () => sim.actors.filter((o) => o.owner === a.id && !o.dead && o.defId.startsWith('nine_head')), stumps = () => sim.actors.filter((o) => o.owner === a.id && !o.dead && o.defId === 'nine_stump'); a.ai!.cds.fill(999); expect(heads().length).toBe(3); expect(a.status('nine_guard')).toBeTruthy();
     kill(sim, heads()[0]!); run(sim, 0.2); expect([heads().length, stumps().length]).toEqual([2, 1]); run(sim, 8); expect([heads().length, stumps().length]).toEqual([3, 0]);
