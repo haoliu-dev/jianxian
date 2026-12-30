@@ -13,3 +13,7 @@
 - A 版交付前：`npm run check` 全绿、bot 三派通关幕一、逐画面亲验。
 - 2026-12-29 15:55 独立评审 A：6.5/10（docs/REVIEW_A.md）。20 条已派：engine #8,10,15,18,19,20；ui #4,11,12,13,14,16,17；bestiary #5,9；skills #2,6,7。目标复评 ≥8/10 再请用户认真体验；之后 critic 补测符修/葛玄同/烬渊/天劫/回城。
 - 16:32 4 小时汇报。药键/取消窗口已修(6a907f6,98a5b3c)待 critic 复验；幕二三区可跑通但画面密度不及小样；锁已拆两道。
+- 12-29 晚 用户首次真人试玩（iPad+Xbox）："总体手感不错"。反馈与定案见 GDD §14：刷怪卡顿(engine)、五键技能(skills/loot/ui)、全程指路(narrative 数据 a05cfab / ui 显示)、受击停滞与打断(bestiary/audio)。用户将在 **Mac Chrome** 上玩下一版。
+- 下一版试玩条件：卡顿达标 + 指路 + 打击感 + 剑修五键(loot 迁移、五格栏)合入且全绿；若五键拖延则从标签 demo-base 挑提交打包。流程：git archive 到 .tmp/demo → vite build → .tmp/demo/t/prod.mjs、t/pad.mjs 验证 → 通知用户；**用户不要局域网服务器**，只开 localhost:5188。
+- 第一幕复评(critic)推迟到五键落地后。幕二布景通过(634daa5)；无相 c、白鹤通过(986c392)，a/b 返工中，五妖在做。
+
