@@ -13,9 +13,25 @@ const LOOK: Record<string, Look> = {
   quest_mark: { mark: 0xffc46a }, rabbit_lantern: { model: 'rabbit_lantern', off: 'rabbit_lantern_off', scale: 1.25, mark: 0xffc46a, light: [2.4, 0xffc070], front: true }, red_thread: { model: 'bam_pair', scale: 0.5, mark: 0xff5a48, trace: 'thread' }, boot_prints: { mark: 0x9fe8ff, trace: 'prints' }, lantern: { model: 'act1_lantern', mark: 0xffc46a, fire: [2.1, 0xff8a3c, 0.8] }, village_bell: { model: 'burnt_bell', mark: 0xffc46a }, gate: { model: 'dun_lever', mark: 0x5fe0b0 },
   ev_incense: { model: 'act1_altar', mark: 0xffc46a, fire: [1.3, 0xffa040, 0.7] }, chest_cursed: { model: 'act1_chest', scale: 1.5, mark: 0xff4030 }, altar_blood: { model: 'act1_altar', scale: 1.1, mark: 0xd02018, fire: [1.35, 0xff2a18, 1.2] }, event_mark: { mark: 0xffc46a }, rift_altar: {}, fate_lamp: { fire: [2.3, 0xffa850, 0.8] },
 };
-function trace(fx: Fx, kind: 'prints' | 'thread', o: WorldObject, y: number, dim: boolean): void {
+/** 靴印：前掌一块、后跟一块，深蓝压进雪里，外头翻起一圈雪沿。脚尖朝 +Z。 */
+function printGeometry(): THREE.BufferGeometry {
+  const pos: number[] = [], col: number[] = [], idx: number[] = [], c = new THREE.Color();
+  // 轮廓各为 [z, 半宽] 自后向前：前掌脚尖收窄，后跟短而平，中间留一道缝；雪沿是整只靴子一圈
+  const sole = [[-0.05, 0.1], [0.03, 0.125], [0.14, 0.158], [0.26, 0.165], [0.36, 0.135], [0.43, 0.085], [0.47, 0.03]], heel = [[-0.35, 0.05], [-0.32, 0.095], [-0.24, 0.112], [-0.15, 0.106], [-0.11, 0.1]], rim = [[-0.44, 0.05], [-0.41, 0.14], [-0.29, 0.195], [-0.1, 0.18], [0.1, 0.235], [0.27, 0.245], [0.41, 0.19], [0.51, 0.11], [0.56, 0.03]];
+  const fan = (l: number[][], grow: number, y: number, hex: number, wob = 0): void => { c.set(hex); const mid = (l[0]![0]! + l.at(-1)![0]!) / 2, ring = [...l.map(([z, w], i) => [w! + grow + Math.sin(i * 2.3) * wob, z! + Math.sign(z! - mid) * grow]), ...[...l].reverse().map(([z, w], i) => [-w! - grow - Math.sin(i * 1.7) * wob, z! + Math.sign(z! - mid) * grow])], b = pos.length / 3; pos.push(0, y, mid); col.push(c.r, c.g, c.b); for (const [x, z] of ring) { pos.push(x!, y, z!); col.push(c.r, c.g, c.b); } for (let i = 0; i < ring.length; i++) idx.push(b, b + 1 + ((i + 1) % ring.length), b + 1 + i); };
+  fan(rim, 0, 0.02, 0xeef6ff, 0.018); for (const l of [sole, heel]) { fan(l, 0.014, 0.03, 0x8fb0d2); fan(l, -0.008, 0.036, 0x2b4a72); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+class Prints {
+  readonly mesh = new THREE.InstancedMesh(printGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 60); private n = 0; private m = new THREE.Matrix4(); private k = new THREE.Vector3(1.15, 1, 1.15); private c = new THREE.Color();
+  constructor() { this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.count = 0; this.mesh.visible = false; this.mesh.setColorAt(0, this.c.set(0xffffff)); }
+  begin(): void { this.n = 0; }
+  /** 一串七个，左右交替，步子拉开，脚尖略外撇。 */
+  put(o: WorldObject, fx: Fx, dim: boolean): void { const sx = Math.sin(o.dir), cz = Math.cos(o.dir); for (let i = 0; i < 7 && this.n < 60; i++) { const f = i * 0.95 - 1.9, s = i % 2 ? 0.27 : -0.27, x = o.x + sx * f + cz * s, z = o.z + cz * f - sx * s; this.m.makeRotationY(o.dir + (i % 2 ? 0.14 : -0.14)).scale(this.k).setPosition(x, fx.groundY(x, z) + 0.03, z); this.mesh.setMatrixAt(this.n, this.m); this.mesh.setColorAt(this.n++, this.c.set(dim ? 0xb4c0d0 : 0xffffff)); } }
+  end(): void { this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true; }
+}
+function thread(fx: Fx, o: WorldObject, y: number, dim: boolean): void {
   const sx = Math.sin(o.dir), cz = Math.cos(o.dir), a = dim ? 0.45 : 0.85;
-  if (kind === 'prints') { for (let i = 0; i < 9; i++) { const f = i * 0.66 - 1.6, s = i % 2 ? 0.24 : -0.24, x = o.x + sx * f + cz * s, z = o.z + cz * f - sx * s; fx.ground('shadow', x + sx * 0.13, z + cz * 0.13, 0.36, o.dir, 0x07142c, a + 0.15, 0); fx.ground('shadow', x - sx * 0.16, z - cz * 0.16, 0.26, o.dir, 0x07142c, a + 0.15, 0); } return; }
   // 竹上缠三圈，线头往下一处飘
   for (let i = 0; i < 18; i++) { const u = i * 1.05; fx.sprite('glow', o.x + Math.sin(u) * 0.24, y + 0.95 + i * 0.012, o.z + Math.cos(u) * 0.24, 0.13, 0xe01818, a, 1, 0); }
   for (let i = 0; i < 26; i++) { const k = i / 25, d = 0.25 + k * 3.4, w = Math.sin(fx.time * 2 + k * 6) * 0.09 * k; fx.sprite('glow', o.x + sx * d + cz * w, y + 1.05 - Math.sin(k * Math.PI) * 0.3 - k * 0.45, o.z + cz * d - sx * w, 0.12, 0xe01818, a * (1 - k * 0.5), 1, 0); }
@@ -33,16 +49,17 @@ class Pool {
 }
 /** 任务件、事件件、封门、渡石、回城门、机关，以及 NPC 头顶的话头。 */
 export class Customs {
-  readonly group = new THREE.Group(); private pools = new Map<string, Pool>(); private open = new Map<number, number>();
+  readonly group = new THREE.Group(); private prints = new Prints(); private pools = new Map<string, Pool>(); private open = new Map<number, number>();
+  constructor() { this.group.add(this.prints.mesh); }
   private pool(id: string, cap = 16): Pool { let p = this.pools.get(id); if (!p) { this.pools.set(id, (p = new Pool(id, cap))); this.group.add(p.group); } return p; }
   update(sim: Sim, dt: number, fx: Fx): void {
-    const H = sim.player, t = fx.time; for (const p of this.pools.values()) p.begin(); const far = (x: number, z: number): boolean => Math.abs(x - H.x) > 26 || Math.abs(z - H.z) > 23;
+    const H = sim.player, t = fx.time; for (const p of this.pools.values()) p.begin(); this.prints.begin(); const far = (x: number, z: number): boolean => Math.abs(x - H.x) > 26 || Math.abs(z - H.z) > 23;
     for (const o of sim.objects) {
       if (far(o.x, o.z)) continue; const y = fx.groundY(o.x, o.z);
       if (o.kind === 'npc') { if (sim.world.hasNews(o.def)) { const h = o.def === 'xiaoman' ? 1.75 : 2.35; fx.sprite('glow', o.x, y + h, o.z, 0.5, 0xffb84a, 0.4, 1.2); fx.sprite('rune', o.x, y + h + Math.sin(t * 2.6) * 0.06, o.z, 0.34, 0xffd890, 0.95, 2.4); } continue; }
       if (o.kind === 'waypoint') { this.pool('act1_waypoint', 4).put(o.x, y, o.z, o.dir, 1, 0xffffff); const on = !!sim.hero.seen['wp:' + sim.map.def.id]; fx.lights.add(o.x, y + 1.2, o.z, 0x5fd8b8, on ? 22 : 8, 8); if (on) { fx.sprite('glow', o.x, y + 1.35, o.z, 0.8 + Math.sin(t * 2) * 0.08, 0x5fd8b8, 0.4, 1.2); if (Math.random() < dt * 6) fx.emit({ tex: 'ember', x: o.x, y: y + 0.2, z: o.z, spread: 1.1, up: [0.6, 1.8], size: [0.025, 0.05], life: [0.8, 1.6], color: 0x8fffe0, bright: 3 }); } continue; }
       if (o.kind === 'exit' && o.def === 'portal') { this.portal(o, y, dt, fx); continue; } if (o.kind !== 'custom') continue;
-      const dim = o.life <= 0 && o.data.startsWith('q:'), L = LOOK[o.def] ?? {}, pd = DB.props.get(o.def), model = (dim ? L.off : undefined) ?? L.model ?? pd?.model; if (L.trace) trace(fx, L.trace, o, y, dim); if (model) this.pool(model).put(o.x, y - 0.03, o.z, L.front ? Math.sin(o.id * 1.7) * 0.4 : o.dir, (L.scale ?? 1) * o.scale, dim && !L.off ? 0x6f7078 : o.used && L.mark ? 0x8a8680 : 0xffffff); if (dim) { if (!model && !L.trace) fx.sprite('glow', o.x, y + 0.4, o.z, 0.5, L.mark ?? 0xffc46a, 0.16, 0.8); continue; } if (o.def === 'dun_tomb_door') { if (Math.random() < dt * 2) fx.emit({ tex: 'glow', x: o.x, y: y + 1.6, z: o.z, spread: 1.2, up: [0.1, 0.5], size: [0.08, 0.16], life: [0.6, 1.2], color: 0x5fd8a0, bright: 1.4 }); fx.lights.add(o.x, y + 2, o.z + 1.4, 0x4fd89a, 14, 6); }
+      const dim = o.life <= 0 && o.data.startsWith('q:'), L = LOOK[o.def] ?? {}, pd = DB.props.get(o.def), model = (dim ? L.off : undefined) ?? L.model ?? pd?.model; if (L.trace === 'prints') this.prints.put(o, fx, dim); else if (L.trace) thread(fx, o, y, dim); if (model) this.pool(model).put(o.x, y - 0.03, o.z, L.front ? Math.sin(o.id * 1.7) * 0.4 : o.dir, (L.scale ?? 1) * o.scale, dim && !L.off ? 0x6f7078 : o.used && L.mark ? 0x8a8680 : 0xffffff); if (dim) { if (!model && !L.trace) fx.sprite('glow', o.x, y + 0.4, o.z, 0.5, L.mark ?? 0xffc46a, 0.16, 0.8); continue; } if (o.def === 'dun_tomb_door') { if (Math.random() < dt * 2) fx.emit({ tex: 'glow', x: o.x, y: y + 1.6, z: o.z, spread: 1.2, up: [0.1, 0.5], size: [0.08, 0.16], life: [0.6, 1.2], color: 0x5fd8a0, bright: 1.4 }); fx.lights.add(o.x, y + 2, o.z + 1.4, 0x4fd89a, 14, 6); }
       if (L.light) { fx.lights.add(o.x, y + L.light[0], o.z, L.light[1], 5, 5); }
       if (L.fire && !(o.used && o.def === 'altar_blood')) { fire(fx, o.x, y + L.fire[0], o.z, L.fire[1], dt, L.fire[2]); fx.lights.add(o.x, y + L.fire[0] + 0.4, o.z, L.fire[1], 24, 8); }
       if (L.mark !== undefined || !model) { if (o.used) continue; const col = L.mark ?? 0xffc46a; fx.footRing(o.x, o.z, 1.05 + Math.sin(t * 2.4) * 0.05, col, 0.5); fx.sprite('rune', o.x, y + 0.9 + (model ? 1 : 0) + Math.sin(t * 2 + o.id) * 0.07, o.z, 0.42, col, 0.85, 2.2); if (!L.light && L.trace !== 'prints') fx.sprite('glow', o.x, y + 0.5, o.z, 0.9, col, 0.25, 1); if (Math.random() < dt * 8) fx.emit({ tex: 'ember', x: o.x, y: y + 0.1, z: o.z, spread: 0.7, up: [0.6, 1.8], size: [0.02, 0.05], life: [0.6, 1.3], color: col, bright: 4 }); if (!model && !L.trace) fx.lights.add(o.x, y + 1.2, o.z, col, 14, 6); }
@@ -57,7 +74,7 @@ export class Customs {
       const sx = Math.sin(g.dir), sz = Math.cos(g.dir), mx = g.x + sx * 0.6, mz = g.z + sz * 0.6; if (g.up > 0 && g.up < 0.4) fx.sprite('glow', mx, y + 0.94, mz, 0.3 + g.up, 0xff7a20, 0.8, 2); if (g.up > 0.8) { fx.lights.add(mx + sx * 2.5, y + 1.1, mz + sz * 2.5, 0xff6a20, 40, 8); const n = dt * 90; for (let i = 0; i < n; i++) if (Math.random() < n - i) { const q = Math.random() * 5.6; fx.emit({ tex: 'glow', x: mx + sx * q, y: y + 0.9 - q * 0.05, z: mz + sz * q, spread: 0.1 + q * 0.09, up: [0.2, 1], size: [0.25 + q * 0.05, 0.4 + q * 0.09], grow: -0.3, life: [0.12, 0.3], color: 0xff8a30, color2: 0xd02a08, bright: 1.7 }); } }
     }
     const c = sim.world.channeling; if (c !== null) { const y = fx.groundY(H.x, H.z); fx.ground('array', H.x, H.z, 1.5 * Math.min(1, c * 3), t * 0.8, 0x5fd8b8, 0.8); if (Math.random() < dt * 40) { const a = Math.random() * 6.28; fx.emit({ tex: 'streak', x: H.x + Math.sin(a) * 1.3, y: y + 0.1, z: H.z + Math.cos(a) * 1.3, up: [2 + c * 4, 4 + c * 5], size: [0.1, 0.25], life: [0.3, 0.6], color: 0x8fffe0, bright: 2.5 }); } fx.lights.add(H.x, y + 1, H.z, 0x5fd8b8, 30 * c, 8); }
-    for (const p of this.pools.values()) p.end();
+    for (const p of this.pools.values()) p.end(); this.prints.end();
   }
   private portal(o: WorldObject, y: number, dt: number, fx: Fx): void { const u = Math.min(1, (this.open.get(o.id) ?? 0) + dt * 1.6); this.open.set(o.id, u); const t = fx.time; for (let i = 0; i < 3; i++) fx.ground('array', o.x, o.z, (1.5 - i * 0.35) * u, t * (i % 2 ? -0.7 : 0.5), i ? 0x8fffe0 : 0x2f9a80, 0.55); fx.sprite('glow', o.x, y + 1.1, o.z, 1.7 * u, 0x2fc8a0, 0.5, 1.1); fx.sprite('glow', o.x, y + 1.1, o.z, 0.8 * u, 0xd8fff0, 0.55, 1.6); fx.lights.add(o.x, y + 1.4, o.z, 0x5fd8b8, 34 * u, 10); const n = dt * 34; for (let i = 0; i < n; i++) if (Math.random() < n - i) { const a = t * 3 + Math.random() * 6.28, r = 0.95 * u; fx.emit({ tex: 'streak', x: o.x + Math.sin(a) * r, y: y + 0.1 + Math.random() * 1.7, z: o.z + Math.cos(a) * r, up: [0.8, 2.2], size: [0.1, 0.24], life: [0.3, 0.7], color: 0x7fffdc, bright: 2.2 }); } }
 }
