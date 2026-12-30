@@ -3,7 +3,7 @@ import { packsOf } from '../../packs';
 /** 镇魂古墓：墙外全黑，只有鼎火与长明烛。四扇石门封中段，尽头九钉镇尸坛。 */
 export default defineContent({
   areas: [{
-    id: 'zhenhun_tomb', name: '镇魂古墓', subtitle: '九钉封棺 · 短了一枚', act: 1, kind: 'dungeon', level: [12, 18],
+    id: 'zhenhun_tomb', name: '镇魂古墓', subtitle: '九钉封棺 · 短了一枚', act: 1, kind: 'dungeon', level: [12, 22],
     theme: {
       // 全幕最暗处：长明灯暖金对地下水幽蓝，墙外才是黑
       ground: ['tomb', 'flagstone', 'tombdirt', 'rock'], sun: { color: 0x7fb4e0, intensity: 0.8, azimuth: -0.5, elevation: 1.05 }, hemi: { sky: 0x4878a0, ground: 0x3a2a18, intensity: 0.55 }, heroLight: { color: 0xffd09a, intensity: 30, radius: 16 },

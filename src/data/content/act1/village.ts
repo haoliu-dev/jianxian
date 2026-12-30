@@ -3,7 +3,7 @@ import { packsOf } from '../../packs';
 /** 荒祠村：灰烬与余火的死村。直街横巷，家家闭户，尽头是祠堂。 */
 export default defineContent({
   areas: [{
-    id: 'huangci_village', name: '荒祠村', subtitle: '一百二十一口 · 三月无炊', act: 1, kind: 'field', level: [7, 14],
+    id: 'huangci_village', name: '荒祠村', subtitle: '一百二十一口 · 三月无炊', act: 1, kind: 'field', level: [7, 18],
     theme: {
       // 火烧云落日：长影、橙红对绛紫，余烬飘飞
       ground: ['duskearth', 'ashroad', 'ashfield', 'karst'], sun: { color: 0xffca98, intensity: 3.1, azimuth: -1.2, elevation: 0.4 }, hemi: { sky: 0x92a4e0, ground: 0x7c6a70, intensity: 1.5 }, heroLight: { color: 0xffc898, intensity: 8, radius: 11 },
