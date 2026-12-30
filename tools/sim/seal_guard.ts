@@ -26,7 +26,7 @@ class Reader extends Duelist {
     return it;
   }
 }
-const PICK: Record<ClassId, string> = { sword: '剑气回响', talisman: '五雷天师', monk: '血煞法相' };
+export const PICK: Record<ClassId, string> = { sword: '剑气回响', talisman: '五雷天师', monk: '血煞法相' };
 interface Row { left: number; win: number; t: number; hurt: number; pot: number; fx: number }
 function run(cls: ClassId, L: number, n: number, id: string, from = 0, read = true, floor = 5): Row {
   const r: Row = { left: 0, win: 0, t: 0, hurt: 0, pot: 0, fx: 0 }, rnd = Math.random;
