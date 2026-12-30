@@ -274,7 +274,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
       at(voiceOf(e.def) + '_death', e, big ? 1.4 : 1, big ? 0.92 * pitchOf(e.def) : 1),
       e.style === 'shatter' && at(e.surface === 'ice' || e.element === 'cold' ? 'status_shatter' : e.surface === 'paper' ? 'break_paper' : e.surface === 'pottery' ? 'break_jar' : 'break_stone', e, 0.8),
       e.style === 'burst' && at('mob_explode', e, 0.7), e.style === 'ash' && at('fire_hit', e, 0.6),
-      e.style === 'launch' && at('hit_heavy', e, 0.7), big && at('hit_massive', e, 0.8),
+      e.style === 'launch' && at('hit_heavy', e, 0.7), big && at('hit_massive', e, e.tier === 'blue' ? 0.7 : e.tier === 'gold' ? 1 : 1.25, e.tier === 'blue' ? 1.1 : e.tier === 'gold' ? 0.95 : 0.8),
     ];
   },
   'actor:spawn': null,                                  // 仅用于预载音效包

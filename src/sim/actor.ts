@@ -61,7 +61,7 @@ export class Actor {
   hasDynamic = false; auras: { key: string; radius: number; to: 'enemies' | 'allies'; id: string; duration: number }[] = [];
   action: ActionRun | null = null; dash: DashRun | null = null;
   comboSkill = ''; comboStage = 0; comboT = 0;
-  hitstop = 0; /** 主角还能吃多少帧顿帧 */ stopFuel = 9; staggerT = 0; staggerAcc = 0; staggerHeavy = false; invuln = 0; hurtT = 9; slow = 0; vulnerable = 0;
+  hitstop = 0; /** 主角还能吃多少帧顿帧 */ stopFuel = 8; staggerT = 0; staggerAcc = 0; staggerHeavy = false; invuln = 0; hurtT = 9; slow = 0; vulnerable = 0;
   stunned = false; rooted = false; silenced = false; feared = false; frozen = false;
   dead = false; deadT = 0; corpse = false; deathStyle: 'normal' | 'launch' | 'shatter' | 'burst' | 'ash' = 'normal'; deathDir = 0;
   tier: Tier = 'trash'; level = 1; /** 出生时指定了等级，不随主角缩放 */ fixedLevel = false; /** 个体气血倍率，随等级重算时保留 */ lifeK = 1; affixes: string[] = []; pack = 0;

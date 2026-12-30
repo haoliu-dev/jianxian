@@ -5,7 +5,7 @@ import type { Fx } from './fx/system';
 import type { CameraRig } from './camera';
 import { QUALITY_COLOR } from './objects';
 import { Numbers } from './numbers';
-import { FEEL, WEIGHT } from '../data/curves';
+import { FEEL, SLOW, WEIGHT } from '../data/curves';
 
 const EL: Record<Element, number> = { physical: 0xdff0ff, fire: 0xff8a30, lightning: 0x9fbcff, cold: 0x9fe0ff, poison: 0xa8e050, holy: 0xffe08a };
 const NUM: Record<Element, number> = { physical: 0xf4efe4, fire: 0xff9a4a, lightning: 0xa8c4ff, cold: 0x9fe4ff, poison: 0xb0e060, holy: 0xffe49a };
@@ -64,5 +64,19 @@ function death(e: EventMap['actor:death'], fx: Fx, cam: CameraRig): void {
   else if (e.style === 'ash') fx.emit({ tex: 'ember', n: 16 * k, x: e.x, y: y + 0.7, z: e.z, spread: 0.4, up: [1, 4], size: [0.03, 0.08], life: [0.5, 1.2], color: 0xff7a2a, bright: 5 }); else {
     fx.emit({ tex: 'ink', n: 9 * k, x: e.x, y: y + 0.9, z: e.z, spread: 0.25, dir: e.dir, cone: 1.6, speed: [2, 8 + e.force * 2], up: [0, 4], gravity: 13, size: [0.14, 0.42], life: [0.25, 0.55], color: e.surface === 'bone' ? 0x2a2622 : 0x500a06, add: 0, alpha: 0.95, drag: 1.5 }); if (e.surface !== 'bone') { fx.decal('blood', e.x + Math.sin(e.dir) * 0.5, e.z + Math.cos(e.dir) * 0.5, (0.7 + Math.random() * 0.5) * k, 0x260402, 0.88, 26); } else fx.emit({ tex: 'bone', n: 8, x: e.x, y: y + 0.8, z: e.z, dir: e.dir, cone: 2, speed: [1, 5], up: [1, 5], gravity: 16, size: [0.08, 0.16], life: [0.6, 1.2], color: 0xc8bfa8, add: 0, spin: 9, bounce: true }); }
   fx.emit({ tex: 'glow', n: 3 * k, x: e.x, y: y + 0.8, z: e.z, spread: 0.3, up: [1.5, 3.5], size: [0.06, 0.12], life: [0.6, 1.2], color: 0x8fe0d0, bright: 2.2 });
-  if (big) { fx.shader('ring', { x: e.x, z: e.z, scale: 4.6, life: 0.45, color: col, params: [0.12, 0.5, 0, 0] }); fx.emit({ tex: 'shard', n: 16, x: e.x, y: y + 0.8, z: e.z, spread: 0.4, speed: [4, 9], up: [2, 6], gravity: 15, size: [0.07, 0.2], life: [0.5, 1], color: e.tier === 'gold' ? 0xffd070 : 0xa8d0ff, bright: 1.4, spin: 11, bounce: true, add: 0.3 }); fx.light(e.x, y + 1.5, e.z, e.tier === 'gold' ? 0xffb050 : 0x70a0ff, 60, 10, 0.4); cam.shake(0.45, e.dir); cam.zoomPunch(1); }
+  if (big) finisher(e, fx, cam, y);
+}
+/** 打死大家伙的收尾：亮度只在尸身与向上飞散的碎片，不铺地面；实际时长都在 0.25 秒内。slow 与 sim.kill 的慢放倍率一致，慢放时把速度与寿命折回来。 */
+const FINISH = {
+  blue:     { slow: 1,         n: 16, size: 1.05, rise: 9,  col: 0x3f8cff, core: 0xd8ecff, beam: 0,   shake: 0.3,  punch: 0 },
+  gold:     { slow: SLOW.gold.k, n: 24, size: 1.4, rise: 12, col: 0xffa012, core: 0xfff0c0, beam: 3.2, shake: 0.5,  punch: 1 },
+  miniboss: { slow: SLOW.miniboss.k, n: 40, size: 1.95, rise: 17, col: 0xff4a1a, core: 0xffe6b0, beam: 5, shake: 0.8, punch: 1.5 },
+};
+function finisher(e: EventMap['actor:death'], fx: Fx, cam: CameraRig, y: number): void {
+  const F = FINISH[e.tier === 'blue' || e.tier === 'gold' ? e.tier : 'miniboss'], k = F.slow, T = 0.25 * k, v = (a: number, b: number): [number, number] => [a / k, b / k], b = y + 0.95; cam.shake(F.shake, e.dir); if (F.punch) cam.zoomPunch(F.punch);
+  fx.emit({ tex: 'flare', n: 1, x: e.x, y: b, z: e.z, size: [F.size, F.size], life: [T * 0.55, T * 0.55], color: F.core, bright: 3, fadeIn: 0 });
+  fx.emit({ tex: 'glow', n: 1, x: e.x, y: b, z: e.z, size: [F.size * 0.8, F.size * 0.8], life: [T * 0.8, T * 0.8], color: F.col, bright: 1.6, fadeIn: 0 });
+  fx.emit({ tex: 'shard', n: F.n, x: e.x, y: b, z: e.z, spread: 0.35, speed: v(1, 3.5), up: v(F.rise * 0.45, F.rise), size: [0.12, 0.16 + F.size * 0.11], life: [T * 0.8, T], color: F.col, color2: F.core, bright: 1.35, add: 0, spin: 9 / k, fadeIn: 0 });
+  fx.emit({ tex: 'spark', n: F.n, x: e.x, y: b, z: e.z, spread: 0.25, speed: v(1, 3), up: v(F.rise * 0.7, F.rise * 1.3), size: [0.035, 0.07], life: [T * 0.5, T * 0.9], color: F.col, bright: 5, stretch: 0.05 * k, fadeIn: 0 });
+  if (F.beam) fx.shader('column', { x: e.x, z: e.z, scale: 0.4, life: T, color: F.col, color2: F.core, bright: 2.2, params: [F.beam, 0.25, 0, 0] });
 }
