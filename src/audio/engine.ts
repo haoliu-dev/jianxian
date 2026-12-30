@@ -39,6 +39,7 @@ export class AudioEngine {
   private lastAt = new Map<string, number>();
   private lastVar = new Map<string, number>();
   private duckUntil = 0; private duckGain = 1;
+  private clearEnd = 0; private clearDb = 0;
   /** 听者与镜头右方向（单位向量，地面平面）。 */
   lx = 0; lz = 0; rx = 1; rz = 0;
   /** 全局播放速率（慢动作时 <1）。 */
@@ -129,7 +130,7 @@ export class AudioEngine {
     if (m.rev > 0) { const s = this.ctx.createGain(); s.gain.value = m.rev * (1 + Math.min(1, far / 18)); head.connect(s); s.connect(this.revIn); }
     src.start(when, Math.max(0, pack.origin + off - 0.0015), dur + 0.01);
     this.voices.push({ id: c.id, pri: m.pri, t0: when, end: when + (dur + 0.01) / rate, src, g });
-    if (m.punch && gain > 0.3) this.clear(when, m.punch);
+    if (m.punch && gain > 0.3) this.clear(when, m.punch, m.hold);
     if (m.duck && gain > 0.35) this.duck(m.duck[0], m.duck[1] + (c.delay ?? 0));
     this.stats.played++;
     return true;
@@ -153,8 +154,10 @@ export class AudioEngine {
     }
   }
   /** 重击开路：把其余战斗声与混响瞬间压下去再松开，“咚”才透得出来。 */
-  private clear(at: number, dB: number): void {
-    const p = this.bed.gain; p.cancelScheduledValues(at); p.setTargetAtTime(10 ** (dB / 20), at, 0.005); p.setTargetAtTime(1, at + 0.09, 0.07);
+  private clear(at: number, dB: number, hold = 0.09): void {
+    if (at < this.clearEnd && dB >= this.clearDb) return;                             // 警声正压着场时，普通重击不得提前松开
+    this.clearEnd = at + hold; this.clearDb = dB;
+    const p = this.bed.gain; p.cancelScheduledValues(at); p.setTargetAtTime(10 ** (dB / 20), at, 0.005); p.setTargetAtTime(1, at + hold, 0.07);
   }
   /** 音乐变闷：低血/暂停/慢动作。 */
   tone(freq: number, time = 0.25): void { this.musicTone.frequency.setTargetAtTime(freq, this.ctx.currentTime, time); }
