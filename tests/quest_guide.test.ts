@@ -33,19 +33,31 @@ describe('任务指路', () => {
       }
     });
     expect(bad).toEqual([]);
-  }, 120_000);
+  }, 60_000 + SEEDS * 30_000);
 
-  it('跟着标记走就到得了：标记认准一处，不在两处之间来回跳', () => {
+  /**
+   * 判定：
+   * 来回跳 = 改指别处之后，那一处还没办完(没点开、没打死)，又指回先前放下的。路上顺手办完近处的再指回原来那处，不算。
+   * 绕路 = 从起步(或办完上一处)到办成下一处，走的路超过起步时到所指之处实际路程的一成再加 6 米。中途改指只该更近，所以改不改指都用这一条。
+   */
+  it('跟着标记走就到得了：不在两处之间来回跳，也不多绕路', () => {
     const bad: string[] = [], walkTo = (s: Sim, w: string): void => {
-      const g0 = s.map.grid, left = new Set<number>(); let was = -1, len = 0, got = 0; const goal = (): ReturnType<Sim['world']['guides']>[number] => { s.flow.compute(s.player.x, s.player.z); const g = s.world.guides()[0]!; if (g.id !== was) { if (left.has(g.id)) bad.push(`${w} 又指回 ${g.id}，人在 ${s.player.x.toFixed(0)},${s.player.z.toFixed(0)}`); left.add(was); was = g.id; } return g; };
-      for (let n = 0; n < 1500; n++) { const g = goal(); if (bad.length > 4 || !g.id && g.what === 'kill') return; /* 没有现成的怪：指前头一段路，实机走着走着就补来 */ if (Math.hypot(g.near.x - s.player.x, g.near.z - s.player.z) < 1.5) { const o = s.objects.find((k) => k.id === g.id), m = s.byId.get(g.id); if (++got > 5 || !o && !m) return; if (o) o.used = true; if (m) m.dead = true; if (s.world.guides()[0]!.id === g.id) return; continue; } const path = g0.findPath(s.player.x, s.player.z, g.near.x, g.near.z, 0.5, 400000)?.filter((p) => Math.hypot(p.x - s.player.x, p.z - s.player.z) > 0.3), to = path?.[0]; if (!to) { bad.push(w + ' 没有路'); return; } const d = Math.hypot(to.x - s.player.x, to.z - s.player.z), k = Math.min(1, 1.2 / d); len += d * k; s.player.teleport(s.player.x + (to.x - s.player.x) * k, s.player.z + (to.z - s.player.z) * k); }
-      bad.push(`${w} 走了 ${len.toFixed(0)} 米还没到，人在 ${s.player.x.toFixed(0)},${s.player.z.toFixed(0)}，指着 ${was}`);
+      const G = s.map.grid, P = s.player, left = new Set<number>(); let was = -1, len = 0, cap = -1, got = 0;
+      const pathTo = (x: number, z: number) => G.findPath(P.x, P.z, x, z, 0.5, 400000)?.filter((p) => Math.hypot(p.x - P.x, p.z - P.z) > 0.3) ?? [], open = (id: number): boolean => { const o = s.objects.find((k) => k.id === id), m = s.byId.get(id); return o ? !o.used : !!m && !m.dead; };
+      for (let n = 0; n < 1500; n++) {
+        s.flow.compute(P.x, P.z); const g = s.world.guides()[0]!; if (!g.id && g.what === 'kill') return; // 没有现成的怪：指前头一段路，实机走着走着就补来
+        if (g.id !== was) { if (!open(was)) left.clear(); else { left.add(was); if (left.has(g.id)) { bad.push(`${w} ${was} 还没办完又指回 ${g.id}，人在 ${P.x.toFixed(0)},${P.z.toFixed(0)}`); return; } } was = g.id; }
+        if (cap < 0) { let d = 0, x = P.x, z = P.z; for (const p of [...pathTo(g.near.x, g.near.z), g.near]) { d += Math.hypot(p.x - x, p.z - z); x = p.x; z = p.z; } len = 0; cap = d * 1.1 + 6; }
+        if (len > cap) { bad.push(`${w} 走了 ${len.toFixed(0)} 米还没到，本该 ${cap.toFixed(0)} 米内，人在 ${P.x.toFixed(0)},${P.z.toFixed(0)}，指着 ${was}`); return; }
+        if (Math.hypot(g.near.x - P.x, g.near.z - P.z) < 1.5) { const o = s.objects.find((k) => k.id === g.id), m = s.byId.get(g.id); if (++got > 5 || !o && !m) return; if (o) o.used = true; if (m) m.dead = true; if (s.world.guides()[0]!.id === g.id) return; cap = -1; continue; }
+        const to = pathTo(g.near.x, g.near.z)[0]; if (!to) { bad.push(w + ' 没有路'); return; } const d = Math.hypot(to.x - P.x, to.z - P.z), k = Math.min(1, 1.2 / d); len += d * k; P.teleport(P.x + (to.x - P.x) * k, P.z + (to.z - P.z) * k);
+      } bad.push(w + ' 走不完');
     };
     for (const q of DB.quests.values()) q.steps.forEach((st, i) => { if (!st.area || st.area === 'qixia_town' || !/^(interact|collect|kill|track|boss)$/.test(st.kind)) return; for (let k = 0; k < SEEDS + 1; k++) { const s = start(`w${k}`, st.area, q.id, i); s.step(emptyIntent()); if (s.hero.quests[q.id]!.step === i) walkTo(s, `${q.id}#${i} 种子${k}`); } });
     // 真卡住过的两张图：荒祠村敲门，来回跳了一百多分钟
     for (const [seed, from] of [[415054085, [[5, 0.5], [10, -2.8]]], [935199665, []]] as [number, [number, number][]][]) { const s = new Sim(new EventBus(), 'door'); s.newHero('sword'); for (const q of DB.quests.values()) if (q.id !== 'm1_2') s.hero.quests[q.id] = { step: q.steps.length, progress: 0, done: true }; s.hero.quests.m1_2 = { step: 0, progress: 0, done: false }; s.enterArea('huangci_village', seed); s.step(emptyIntent()); for (const [x, z] of [...from, [s.player.x, s.player.z] as const]) { s.player.teleport(x, z); walkTo(s, `荒祠村 ${seed}`); } }
     expect(bad).toEqual([]);
-  }, 180_000);
+  }, 60_000 + SEEDS * 30_000);
 
   it('瞬移不会落进竹障封着的密室', () => {
     const s = new Sim(new EventBus(), 'vault'); s.newHero('talisman'); s.debug.god = true; s.enterArea('xuezhu_sea', 529609005); s.step(emptyIntent()); const p = s.player, walk = flood(s), g = s.map.grid, cx: Ctx = { src: p, skill: 'ta_blink', tags: [], x: 0, z: 0, dir: 0, aimX: 0, aimZ: 0, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }; expect(walk(22.8, 41)).toBe(false); expect(g.free(22.8, 41, p.radius)).toBe(true);
@@ -63,7 +75,7 @@ describe('任务指路', () => {
       for (const o of s.objects) if (/^(chest|shrine|checkpoint|lore|exit|waypoint)$/.test(o.kind) && !to(o.x, o.z)) bad.push(`${a.id}#${k} ${o.label || o.kind} (${o.x.toFixed(1)},${o.z.toFixed(1)})`);
     }
     expect(bad).toEqual([]);
-  }, 120_000);
+  }, 60_000 + SEEDS * 30_000);
 
   it('灯笼从脚下排到小满跟前：下一盏总在前头不远，走近自动拾起', () => {
     for (let k = 0; k < SEEDS; k++) {
@@ -71,7 +83,7 @@ describe('任务指路', () => {
       for (let i = 0; i < n; i++) { const g = s.world.guides()[0]!; expect(g.what).toBe('use'); expect(Math.hypot(g.x - px, g.z - pz)).toBeLessThan(26); const on = s.objects.filter((o) => o.data.startsWith('q:m1_1')); expect(on.length).toBe(n - i); expect(on.filter((o) => o.life > 0).length).toBe(1); s.player.teleport(px = g.x, pz = g.z); s.world.q.tick(1 / 60); }
       expect(s.hero.quests.m1_1!.step).toBe(2); const m = s.world.guides()[0]!; expect(m.what).toBe('talk'); expect(Math.hypot(m.x - px, m.z - pz)).toBeLessThan(12);
     }
-  }, 60_000);
+  }, 60_000 + SEEDS * 6_000);
 });
 
 it('主线打完：任务栏接着指向烬渊下一层，进渊、守渊、出渊都有去处', () => {
