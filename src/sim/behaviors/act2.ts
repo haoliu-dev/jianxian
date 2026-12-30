@@ -6,6 +6,7 @@ import { spawnDrop } from '../loot';
 import { bark } from './monsters';
 import type { Actor } from '../actor';
 import type { Sim } from '../sim';
+import { guarded, sealLife } from '../autoguard';
 import type { Behavior } from './index';
 
 const emit = (sim: Sim, id: string, x: number, z: number, dir: number, scale: number, actor = 0, params: Record<string, number | string> = {}): void => sim.bus.emit('fx', { id, x, z, y: 0, dir, scale, actor, params });
@@ -19,13 +20,13 @@ const boss = (a: Actor): boolean => !!a.boss || a.defId.startsWith('nine_');
 /** 齐噬够得着的半径 = 颈长 4.7 + 前扑 6.5 + 头长 */
 const BITE_R = 13;
 type Slot = { u: number; el: 'water' | 'fire' | 'poison'; wake: number; st: 'sleep' | 'head' | 'stump' | 'sealed'; a: Actor | null; t: number; /** 已长回过一次：再斩就断根，免得够不着断颈的人原地打转 */ old: boolean };
-interface Nest { slots: Slot[]; told: number; open: boolean }
+interface Nest { slots: Slot[]; told: number; open: boolean; /** 正在缝的断颈 */ sew?: Slot[] | undefined; /** 缝过几回、其中几回没应对 */ sewn?: number; missed?: number; /** 线断之后母身敞开到几时 */ openT?: number }
 const nests = new WeakMap<Actor, Nest>();
 /** 八方九首：水火毒相间；wake = 第几阶段醒 */
 const NINE: [Slot['el'], number][] = [['water', 0], ['poison', 2], ['fire', 1], ['fire', 0], ['poison', 1], ['water', 2], ['poison', 0], ['water', 3], ['fire', 3]];
 /** 头全在时替母身挡下的份额；斩一颗薄一层 */
 const GUARD = 0.6;
-const NECK = 4.7, REGROW = 7.5;
+const NECK = 4.7, REGROW = 7.5, SEW_OPEN = 4.5;
 const nestOf = (a: Actor): Nest => { let n = nests.get(a); if (!n || !a.ai!.mem.arena) { a.ai!.mem.arena = 1; nests.set(a, (n = { slots: NINE.map(([el, wake], i) => ({ u: (i * 40 * Math.PI) / 180, el, wake, st: 'sleep', a: null, t: 0, old: false })), told: 0, open: false })); } return n; };
 function tell(sim: Sim, n: Nest, bit: number, text: string, tone: 'info' | 'good' | 'bad'): void { if (n.told & bit) return; n.told |= bit; sim.bus.emit('notice', { text, tone }); }
 function grow(sim: Sim, a: Actor, s: Slot, unit: string, life: number): Actor { const o = sim.spawnMonster(unit, a.x + dx(s.u) * NECK, a.z + dz(s.u) * NECK, { owner: a.id, level: a.level, pack: a.pack }); o.noLoot = true; if (a.boss?.def.quiet) o.stats.setBase('weaponDamage', o.stats.get('weaponDamage') * 0.4); /* 渊内层数已把伤害抬上去，九张嘴齐吐别叠得躲不开 */ o.life = o.maxLife * life; o.facing = o.pfacing = s.u; o.ai!.mode = 'chase'; o.spawnT = unit === 'nine_stump' ? 0 : 0.9; s.a = o; s.t = 0; sim.bus.emit('actor:spawn', { actor: o.id, kind: o.kind, def: o.defId, tier: o.tier, x: o.x, z: o.z }); return o; }
@@ -108,9 +109,23 @@ export const behaviors: Record<string, Behavior> = {
       if (k.st === 'stump') { if (k.a!.dead) { seal(sim, s, k, 'crush'); continue; } if (k.a!.status('burn')) { seal(sim, s, k, 'fire'); continue; } if ((k.t += dt) > REGROW) { const o = k.a!; sim.despawn(o); k.st = 'head'; k.old = true; const h = grow(sim, s, k, 'nine_head_' + k.el, 0.6); emit(sim, 'head_rise', h.x, h.z, k.u, 1, h.id, { el: k.el }); } else k.a!.ai!.mem.regrow = k.t / REGROW; }
       if (k.a && !k.a.dead) { const o = k.a, w = k.st === 'head' ? Math.sin(sim.time * 1.3 + k.u * 3) * 0.05 : 0; o.x = s.x + dx(k.u + w) * NECK; o.z = s.z + dz(k.u + w) * NECK; o.kx = o.kz = 0; }
     }
-    const up = n.slots.filter((k) => k.st === 'head').length, open = !up; s.stats.setBase('damageReduction', GUARD * up / Math.max(1, n.slots.filter((k) => k.st !== 'sleep').length)); if (open) { sim.removeStatus(s, 'nine_guard'); sim.addStatus(s, s, 'nine_open', 0.3); if (!n.open) { sim.cancelAction(s, true); s.ai!.mem.gap = sim.time + 2.2; emit(sim, 'husk_backlash', s.x, s.z, 0, 1, s.id, { tx: s.x, tz: s.z }); tell(sim, n, 4, '九婴无首可护，母身敞开了', 'good'); } } else sim.addStatus(s, s, 'nine_guard', 0.3); n.open = open;
+    // 会应对的人一场至多见四回；一直不理她的，她就一直缝
+    if (((n.sewn ?? 0) < 4 || (n.missed ?? 0) > 2) && n.slots.some((k) => k.st === 'sealed')) sim.addStatus(s, s, 'nine_scar', 0.3);
+    if (n.sew && !s.status('brace') && s.status('exposed')) { n.sew = undefined; n.openT = sim.time + SEW_OPEN; sim.bus.emit('notice', { text: '线断了！母身敞开，趁现在', tone: 'good' }); }
+    const up = sim.time < (n.openT ?? 0) ? 0 : n.slots.filter((k) => k.st === 'head').length, open = !up; s.stats.setBase('damageReduction', GUARD * up / Math.max(1, n.slots.filter((k) => k.st !== 'sleep').length)); if (open) { sim.removeStatus(s, 'nine_guard'); sim.addStatus(s, s, 'nine_open', 0.3); if (!n.open) { sim.cancelAction(s, true); s.ai!.mem.gap = sim.time + 2.2; emit(sim, 'husk_backlash', s.x, s.z, 0, 1, s.id, { tx: s.x, tz: s.z }); if (sim.time >= (n.openT ?? 0)) tell(sim, n, 4, '九婴无首可护，母身敞开了', 'good'); } } else sim.addStatus(s, s, 'nine_guard', 0.3); n.open = open;
   },
   /** 火首吐息扫过断颈，顺手替你灼了 */
+  /** 缝颈：挑两截封死的断颈来缝，线从母身牵过去，看得见是哪两截 */
+  nine_sew(sim, c, a) { const s = c.src, n = nestOf(s); n.sewn = (n.sewn ?? 0) + 1; s.ai!.mem.teach = n.missed ? 0 : 1; n.sew = n.slots.filter((k) => k.st === 'sealed').slice(-Number(a.n)); for (const k of n.sew) emit(sim, 'nine_sew', s.x + dx(k.u) * NECK, s.z + dz(k.u) * NECK, k.u, 1, s.id, { tx: s.x, tz: s.z, time: Number(a.time), el: k.el }); },
+  /** 没打散、也没亲手开护身顶住：缝着的头长回来，挨实了的人一阵子回不了血，下一回也来得更快 */
+  nine_regrow(sim, c, a) {
+    const s = c.src, n = nestOf(s), l = n.sew ?? [], p = sim.player; n.sew = undefined; if (guarded(sim)) return;
+    if (p.hurtT === 0 && !p.dead && p.lastSkill === c.skill) {
+      const first = !n.missed; n.missed = (n.missed ?? 0) + 1; sealLife(sim, first ? 7 : 14, first ? '她在缝颈：用 {core} 或绝技打散，或提前按 {guard}' : '下回她缝颈，用 {core} 打散');
+    }
+    const i = s.def!.skills.findIndex((q) => q.id === 'nine_stitch'); s.ai!.cds[i] = Math.min(s.ai!.cds[i]!, Number(a.again));
+    for (const k of l) { if (k.st !== 'sealed') continue; k.st = 'head'; k.old = true; const h = grow(sim, s, k, 'nine_head_' + k.el, 0.6); emit(sim, 'head_rise', h.x, h.z, k.u, 1, h.id, { el: k.el }); }
+  },
   nine_sear(sim, c, a) { const b = sim.byId.get(c.src.owner); if (!b) return; for (const k of nestOf(b).slots) if (k.st === 'stump' && k.a && inShape(line(Number(a.len), Number(a.width)), c.src.x, c.src.z, c.dir, k.a.x, k.a.z, 0.7)) seal(sim, b, k, 'fire'); },
   /** 歌声骤停，九首齐噬：每颗醒着的头咬自己那一瓣，断了头的方位就是生路。头太多时分两拨，头一拨咬完、头收回去了才亮第二拨 */
   nine_devour(sim, c, a) {

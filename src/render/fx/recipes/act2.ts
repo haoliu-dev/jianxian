@@ -55,6 +55,19 @@ export const fx: FxModule = {
     neck_sear(f, e) { const y = f.groundY(e.x, e.z); f.shader('burst', { x: e.x, z: e.z, scale: 2.4, life: 0.5, color: 0xff5a18, color2: 0xfff0c0, bright: 1.5, params: [0.55, 2, 0, 0] }); f.shader('column', { x: e.x, z: e.z, scale: 0.9, life: 0.9, color: 0xff6a20, color2: 0xfff4d0, bright: 2, params: [4, 0.2, 0, 0] }); f.decal('scorch', e.x, e.z, 1.6, 0x050302, 0.95, 60); for (let i = 0; i < 12; i++) flame(f, e.x, y + 0.6, e.z, 0.6); f.light(e.x, y + 1.6, e.z, 0xff8a30, 100, 11, 0.6); },
     head_rise(f, e) { const y = f.groundY(e.x, e.z), [c, c2] = EL3[String(e.params?.el)] ?? EL3.fire!; rocks(f, e.x, y, e.z, 12, 1.2); f.shader('ring', { x: e.x, z: e.z, scale: 2.4, life: 0.5, color: c, color2: c2, bright: 1.6, params: [0.25, 0.8, 0, 0] }); f.light(e.x, y + 2, e.z, c, 60, 9, 0.5); },
     /** 歌声停了：四下的气被吸进九张嘴 */
+    /** 缝颈：两根线从母身牵到断颈，一针针缝过去；线走到头，那颗头就长回来 */
+    nine_sew(f, e) {
+      // 线从她身前两侧牵出去，不从身子正中起：不然大半截被她自己挡住
+      const T = n(e, 'time', 3), a = f.actor(e.actor), mx = n(e, 'tx', e.x), mz = n(e, 'tz', e.z), d0 = Math.hypot(e.x - mx, e.z - mz) || 1, tx = mx + (e.x - mx) / d0 * 1.1, tz = mz + (e.z - mz) / d0 * 1.1, [c, c2] = EL3[String(e.params?.el)] ?? EL3.fire!, y1 = f.groundY(tx, tz) + 2.2, y2 = f.groundY(e.x, e.z) + 0.5, N = 30;
+      const at = (q: number): [number, number, number] => [tx + (e.x - tx) * q, y1 + (y2 - y1) * q + Math.sin(q * 3.14) * 1.3, tz + (e.z - tz) * q];
+      f.linger(T, (k) => {
+        if (!a || a.dead || !a.status('brace')) return; const h = Math.min(1, k * 3), pull = 1 + 0.14 * Math.sin(f.time * 14);
+        f.ground('ring', e.x, e.z, 1.9, f.time * 2, c, 1); f.ground('ring', e.x, e.z, 1.9 * (1 - k) + 0.4, -f.time * 3, c2, 0.9);
+        // 墨边、紫红线、亮芯三层都不透光：草地石板上也看得清
+        for (const [w, col] of [[0.62, 0x1a0620], [0.4, 0xd818e8], [0.15, 0xffe8ff]] as const) for (let i = 0; i <= N; i++) { const q = i / N; if (q > h) break; const [x, y, z] = at(q); f.sprite('ember', x, y, z, w * (w < 0.5 ? pull : 1), col, 1, 1, 0); }
+        const [x, y, z] = at(h); f.sprite('flare', x, y, z, 1.1, 0xffffff, 1, 2.4, 1, f.time * 5);
+      });
+    },
     nine_hush(f, e) { const T = n(e, 'time', 1.6), a = f.actor(e.actor); f.shader('ring', { x: e.x, z: e.z, scale: 14, life: 0.7, color: 0x503070, color2: 0xe0c0ff, bright: 1.2, params: [0.12, 0.8, 0, 0] }); f.linger(T, (k, dt) => { if (!a || a.dead) return; const y = f.groundY(e.x, e.z); per(dt, 90, () => inward(f, e.x, y + 1, e.z, 9, 1, 0xc090ff, 0.4)); f.sprite('flare', e.x, y + a.height + 0.4, e.z, 0.3 + k * 0.6, 0xff4060, 0.6, 1.4, 1, f.time * 2); }); },
     /** 齐噬时没有头咬的方位 */
     nine_safe(f, e) { f.safe({ kind: 'arc', r: e.scale, angle: n(e, 'angle', 40) }, e.x, e.z, e.dir, n(e, 'time', 1.6)); },

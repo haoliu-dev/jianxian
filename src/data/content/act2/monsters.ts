@@ -68,6 +68,7 @@ export default defineContent({
   statuses: [
     { id: 'wine_courage', name: '酒壮胆', desc: '每杯伤害提高 15%，至多三杯', kind: 'buff', duration: 14, stacking: 'stack', maxStacks: 3, power: { mods: [{ stat: 'damage', value: 0.15 }] }, fx: 'wine_courage' },
     { id: 'nine_guard', name: '九首护身', desc: '醒着的头替母身挡伤害，斩掉一颗就薄一层', kind: 'buff', duration: 0.3, fx: 'nine_guard' },
+    { id: 'nine_scar', name: '断颈', desc: '有封死的断颈可缝', kind: 'buff', duration: 0.3, hidden: true },
     { id: 'nine_open', name: '无首', desc: '没有头护着，受到的伤害提高 50%', kind: 'debuff', duration: 0.3, vulnerable: 0.5, fx: 'winded', tint: 0xffc46a },
     { id: 'swallowed', name: '吞下肚', desc: '困在金蟾肚里。砍疼它就能出来', kind: 'debuff', cc: 'root', duration: 0.3, power: { flags: { swallowed: 1 } } },
     { id: 'toad_slime', name: '一身黏液', desc: '金蟾嫌腥，暂时不会再吞你', kind: 'buff', duration: 14 },

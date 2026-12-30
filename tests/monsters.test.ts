@@ -8,7 +8,7 @@ import { emptyIntent } from '../src/sim/player';
 import { castMonster } from '../src/sim/ai';
 import { grantXp } from '../src/sim/hero';
 import { damage, strike, type DmgInfo } from '../src/sim/combat';
-import { react } from '../src/sim/impact';
+import { react, unbrace } from '../src/sim/impact';
 import { runEffects } from '../src/sim/effects';
 import { makeCtx } from '../src/sim/actions';
 import type { Actor } from '../src/sim/actor';
@@ -79,6 +79,21 @@ describe('幕二敌人', () => {
     // 在它自己的场地里试：山道太窄，横走两秒就顶着墙站住了
     const go = (dist: number, step: number): number => { const { bus, sim } = make(); sim.enterArea('gumu_nest', 5); const m = sim.map.marker('boss')!, g = sim.map.grid.nearest(m.x, m.z, 0.6, 9)!, a = sim.spawnMonster('boss_nine_infant', g.x, g.z, { tier: 'boss', pack: 77 }); a.ai!.mode = 'chase'; run(sim, 6); a.ai!.cds.fill(999); let n = 0; bus.on('hit', (e) => { if (e.target === sim.player.id && e.skill === 'nine_lull') n++; }); sim.player.teleport(a.x, a.z - dist); castMonster(sim, a, skill(a, 'nine_lull'), sim.player); for (let i = 0; i < 60 * 5; i++) { const it = emptyIntent(); it.moveX = step; sim.step(it); } return n; };
     expect(go(10, 0)).toBe(3); expect([go(10, 1), go(10, -1)]).toEqual([0, 0]); expect(DB.bosses.get('boss_nine_infant')!.skills.find((k) => k.id === 'nine_lull')!.range![0]).toBeGreaterThan(7.2);
+  });
+  it('九婴缝颈：不管她，头长回来、人回不了血；打散，母身敞开；自动护身顶不住，亲手放的顶得住', () => {
+    const go = (how: 'none' | 'break' | 'auto' | 'hand') => {
+      const { bus, sim } = make(), a = put(sim, 'boss_nine_infant', 9, { tier: 'boss' }), p = sim.player; run(sim, 6); a.ai!.cds.fill(999); const st = a.def!.skills.findIndex((k) => k.id === 'nine_stitch'), heads = () => sim.actors.filter((o) => o.owner === a.id && !o.dead && o.defId.startsWith('nine_head'));
+      expect(a.status('nine_scar')).toBeFalsy(); for (let i = 0; i < 2; i++) { kill(sim, heads()[0]!); run(sim, 0.2); kill(sim, sim.actors.find((o) => o.owner === a.id && !o.dead && o.defId === 'nine_stump')!); run(sim, 0.2); } expect(heads().length).toBe(1); expect(a.status('nine_scar')).toBeTruthy(); run(sim, 2.5); for (const h of heads()) h.ai!.cds.fill(999);
+      let blow = 0; bus.on('hit', (e) => { if (e.target === p.id && e.skill === 'nine_stitch') blow += e.amount / p.maxLife; }); sim.debug.god = false; p.life = p.maxLife; sim.hero.potionCd = 0; castMonster(sim, a, a.def!.skills[st]!, p); run(sim, 2.6); if (how === 'break') unbrace(sim, a); if (how === 'auto' || how === 'hand') { sim.addStatus(p, p, 'sw_ward', 5); sim.ward.auto = how === 'auto'; } run(sim, 0.6);
+      const l = p.life; sim.heal(p, 10, 'hit'); return { heads: heads().length, venom: !!p.status('life_seal'), potion: sim.hero.potionCd > 5, open: !!a.status('nine_open') && a.stats.get('damageReduction') === 0, heals: p.life > l || l >= p.maxLife, sim, a, blow };
+    };
+    expect(go('none')).toMatchObject({ heads: 3, venom: true, potion: true, open: false, heals: false }); expect(go('auto')).toMatchObject({ heads: 3, venom: true }); expect(go('hand')).toMatchObject({ heads: 1, venom: false, potion: false });
+    { // 头一回只当教一次：至多三成、七秒；第二回起照实来。会应对的人一场至多见四回
+      const { sim, a, blow } = go('none'), p = sim.player, st = a.def!.skills.find((k) => k.id === 'nine_stitch')!, again = (broke: boolean): number => { for (const h of sim.actors.filter((o) => o.owner === a.id && !o.dead && o.defId.startsWith('nine_head')).slice(1)) { kill(sim, h); run(sim, 0.2); } run(sim, 1); for (const o of sim.actors) o.ai?.cds.fill(999); sim.removeStatus(p, 'life_seal'); p.life = p.maxLife; p.invuln = 0; castMonster(sim, a, st, p); run(sim, 2.6); if (broke) unbrace(sim, a); run(sim, 0.6); return p.maxLife - p.life; };
+      expect(blow).toBeGreaterThan(0.2); expect(blow).toBeLessThanOrEqual(0.3); expect(p.status('life_seal')!.t).toBeLessThan(7.1); sim.debug.god = false; p.stats.setBase('maxLife', 1e5); p.life = 1e5; again(false); expect(p.status('life_seal')!.t).toBeGreaterThan(12);
+      again(true); expect(a.status('nine_scar')).toBeTruthy(); again(true); run(sim, 0.5); expect(a.status('nine_scar')).toBeFalsy();
+    }
+    const b = go('break'); expect(b).toMatchObject({ heads: 1, venom: false, potion: false, open: true, heals: true }); run(b.sim, 5); expect(b.a.status('nine_open')).toBeFalsy();
   });
   it('九婴：断首再生，火灼则永断，三首尽封母身敞开，转阶段醒更多', () => {
     const { sim } = make(); const a = put(sim, 'boss_nine_infant', 9, { tier: 'boss' }); run(sim, 6); const heads = () => sim.actors.filter((o) => o.owner === a.id && !o.dead && o.defId.startsWith('nine_head')), stumps = () => sim.actors.filter((o) => o.owner === a.id && !o.dead && o.defId === 'nine_stump'); a.ai!.cds.fill(999); expect(heads().length).toBe(3); expect(a.status('nine_guard')).toBeTruthy();

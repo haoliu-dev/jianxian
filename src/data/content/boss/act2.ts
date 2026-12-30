@@ -1,5 +1,5 @@
 import { defineContent, type BossDef, type MonsterDef, type MonsterSkillDef } from '../../types';
-import { arc, blast, call, circle, dmg, fx, hitSelf, line, move, rain, shake, swing } from '../../monsterkit';
+import { arc, blast, brace, call, circle, dmg, fx, hitSelf, line, move, rain, shake, swing } from '../../monsterkit';
 /**
  * 幕二三位小头目与首领九婴蛊母。每位一个「讲给朋友听」的瞬间：
  * 竹王被你一节节砍矮 / 柳夫人的罚酒喝了反而壮胆 / 灯婆见不得亮，一头扎进自己扔的灯里。
@@ -21,6 +21,8 @@ const NINE: BossDef = {
     { id: 'nine_rattle', name: '摇铃', range: [0, 20], cooldown: 12, initialCooldown: 5, heat: 2, action: move('special', 0.6, 1.6, [rain(1.7, 7, 6, 0.22, 1.05, dmg(1.25, 'poison'), { seek: 0.4 })]) },
     // 站远了蛇头够不着、又容易先被打光：母身自己往你脚下掷，一下跟一下，最后一下血红双圈。贴身的人碰不上这招
     { id: 'nine_lull', name: '掷蛊', range: [8.5, 20], cooldown: 8, initialCooldown: 3, weight: 2.5, heat: 2, action: move('cast_point', 0.6, 2.8, [0, 1, 2].map((i) => blast(circle(2.4), 1.15, dmg(i === 2 ? 4.8 : 2.8, 'poison'), { anchor: 'target', delay: i * 0.8, lead: 0.25, lethal: i === 2, shake: i === 2 ? 0.4 : 0.15 }))) },
+    // 蓄势：把封死的断颈缝回两颗。打散，线断、母身敞开；放着不管，头长回来，人也中毒回不了血
+    brace('nine_stitch', { name: '缝颈', if: { selfStatus: 'nine_scar' }, r: 15.5, time: 3, coef: 3.6, el: 'poison', cooldown: 28, initialCooldown: 6, weight: 12, heat: 3, tail: 1, windup: [call('nine_sew', { n: 2, time: 3 })], then: [call('nine_regrow', { again: 14 }), call('reap_feed', { pct: 0.1, text: '她把断颈缝了回去，头又长出来了' })] }),
     { id: 'nine_cradle', name: '摇篮', range: [0, 6.6], cooldown: 12, initialCooldown: 8, heat: 2, telegraph: { shape: circle(7.2) }, action: move('cast_slam', 1.2, 1, [hitSelf(circle(7.2), dmg(1.4, 'physical', { knock: 4 })), fx('ground_slam', 7.2), shake(0.5)]) },
   ],
 };

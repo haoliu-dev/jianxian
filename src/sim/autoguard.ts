@@ -15,6 +15,11 @@ const up = (a: Actor): boolean => WARDS.some((g) => a.status(g));
 /** 顶住了重招：身上有护身，而且是自己按出来的。自动那一层挡刀照样有用，但顶不住蓄势、收魂、纳火 */
 export const guarded = (sim: Sim): boolean => !sim.ward.auto && up(sim.player);
 
+/** 封住气脉：蓄势没打散、也没亲手开护身顶住，就有一阵子什么都回不了血，药也喝不了。各家首领同一条规矩 */
+export function sealLife(sim: Sim, time: number, tip: string): void {
+  const p = sim.player; sim.addStatus(p, p, 'life_seal', time); /* 记在自己名下：重击后的一瞬无敌会挡掉敌方加的状态 */ sim.hero.potionCd = Math.max(sim.hero.potionCd, time); sim.bus.emit('notice', { text: `气脉封住，${time} 秒回不了血——${tip}`, tone: 'bad' });
+}
+
 /** 按住多久算切换 */
 export const HOLD_GUARD = 0.45;
 /** 这一下不到气血上限的几成，不值得动用护身 */

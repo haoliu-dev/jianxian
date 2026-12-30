@@ -71,6 +71,10 @@ export const behaviors: Record<string, Behavior> = {
   },
   brace_burst(sim, c, a) {
     const s = c.src, p = sim.player, r = Number(a.r), el = String(a.el) as Element, held = guarded(sim) && hyp(p.x - s.x, p.z - s.z) < r + p.radius, coef = Number(a.coef) * (held ? 0.35 : 1); sim.removeStatus(s, 'brace');
+    if (s.ai?.mem.teach && !held) { // 头一回没应对，当是教一次：疼，但最多掉当时气血的三成，打不死人
+      runEffects(sim, [{ kind: 'fx', id: 'brace_blast', scale: r, params: { el, ...EL[el] } }, { kind: 'shake', strength: 0.6 }], c);
+      if (!p.dead && p.invuln <= 0 && hyp(p.x - s.x, p.z - s.z) < r + p.radius) { const u = dirOf(p.x - s.x, p.z - s.z); damage(sim, s, p, p.life * 0.3, { skill: c.skill, crit: false, element: el, weight: 'massive', dir: u, x: p.x, z: p.z, dot: false, blocked: false, combo: 0, byPlayer: false, depth: 0 }, 0); push(p, dx(u), dz(u), 2.6); } return;
+    }
     runEffects(sim, [{ kind: 'fx', id: 'brace_blast', scale: r, params: { el, ...EL[el] } }, { kind: 'strike', shape: circle(r), damage: { ...dmg(coef, el, { knock: held ? 0 : 2.6 }), weight: held ? 'medium' : 'massive' } }, { kind: 'shake', strength: 0.6 }], c); if (held && !p.dead) sim.bus.emit('fx', { id: 'ward_open', x: p.x, z: p.z, y: 0, dir: 0, scale: 3, actor: p.id });
   },
   /** 头一回见蓄势：一句话说清怎么破 */

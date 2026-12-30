@@ -131,7 +131,7 @@ export class Sim {
   removeStatus(t: Actor, id: string): void { removeStatus(this, t, id); }
   cancelAction(a: Actor, interrupted: boolean): void { if (a.action) finish(this, a, interrupted); if (a.dash && !a.dash.iframe) { a.dash = null; a.y = 0; } for (const g of this.telegraphs) if (g.follow && g.src === a) g.dead = true; }
   startDash(a: Actor, o: DashOpt): void { beginDash(a, o); }
-  heal(a: Actor, v: number, source: 'potion' | 'orb' | 'hit' | 'skill' | 'regen', quiet = false): void { if (a.dead || v <= 0) return; const b = a.life; a.life = Math.min(a.maxLife, a.life + v); if (!quiet && a.life - b > 0) this.bus.emit('heal', { target: a.id, amount: a.life - b, x: a.x, z: a.z, source }); }
+  heal(a: Actor, v: number, source: 'potion' | 'orb' | 'hit' | 'skill' | 'regen', quiet = false): void { if (a.dead || v <= 0 || a.flags.noheal) return; const b = a.life; a.life = Math.min(a.maxLife, a.life + v); if (!quiet && a.life - b > 0) this.bus.emit('heal', { target: a.id, amount: a.life - b, x: a.x, z: a.z, source }); }
   addResource(a: Actor, v: number): void { if (a.kind !== 'player') return; const m = a.stats.get('maxResource'); a.resource = clamp(a.resource + v, 0, m); const f = a.resource >= m - 0.01; if (f !== this.full) { this.full = f; this.bus.emit('player:resourceFull', { on: f }); if (f) fire(this, a, 'resourceFull'); } }
   /** 势的唯一入口。每秒合计有上限，绝技动作与法相期间不涨；没学绝技前不涨。 */
   /** refund：绝技自己返还的，不占每秒上限 */
