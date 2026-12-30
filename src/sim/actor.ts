@@ -16,7 +16,7 @@ export interface Ctx {
   size: number;               // 范围倍率
   depth: number;              // 触发深度，0=直接施放
   gain: number;               // 每次命中资源
-  gained: { n: number };      // 本次施放已命中数(共享)
+  gained: { n: number; share?: Set<string> };      // 本次施放已命中数(共享)
   hitset?: Set<ActorId> | undefined;
   /** 死亡触发等：来源已死仍执行 */
   force?: boolean | undefined;

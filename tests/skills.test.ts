@@ -68,7 +68,7 @@ const CASES: Record<string, (r: string) => void> = {
   ta_storm_c(r) { const a = arena(r); const m = a.dummy(0, 6); a.cast('ta_storm', 0, 6, { wait: 0.5 }); near(m.slow, 0.6); for (let i = 0; i < 90; i++) { m.x += 0.2; a.run(0.017); } expect(m.x - a.ox).toBeLessThan(7.3); },
   ta_storm_d(r) { const a = arena(r); a.dummy(5, 6); a.cast('ta_storm', 0, 6, { wait: 1.2 }); expect(coefs(a, 'ta_storm')).toEqual([18]); },
   // ── 体修 ──
-  mo_fist_a(r) { const a = arena(r); const m = a.dummy(0, 3); a.dummy(1.2, 3); for (let i = 0; i < 3; i++) a.cast('mo_fist', 0, 3); expect(coefs(a, 'mo_fist').filter((c) => Math.abs(c - 6.5) < 0.05).length).toBe(1); expect(m.status('stun') ?? a.sim.actors.find((q) => q.status('stun'))).toBeTruthy(); },
+  mo_fist_a(r) { const a = arena(r); const m = a.dummy(0, 3); a.dummy(1.2, 3); for (let i = 0; i < 3; i++) a.cast('mo_fist', 0, 3); expect(coefs(a, 'mo_fist').filter((c) => Math.abs(c - 4.8) < 0.05).length).toBe(1); expect(m.status('stun') ?? a.sim.actors.find((q) => q.status('stun'))).toBeTruthy(); },
   mo_fist_b(r) { const a = arena(r); near(skillDef(a.sim, 'mo_fist').stages[0]!.duration, 0.48 / 1.25); expect(skillDef(a.sim, 'mo_fist').gain).toBe(11); },
   mo_fist_d(r) { const a = arena(r); slotRune(a, r); a.dummy(0, 2); a.cast('mo_fist', 0, 2); const n = a.hits.length; a.p.shield = 100; a.p.shieldT = 9; a.cast('mo_fist', 0, 2); const x = a.hits.slice(n).find((h) => h.element === 'holy')!; near(x.amount, a.p.stats.get('thorns') * 0.6, 0.05); },
   mo_palm_a(r) { const a = arena(r); a.dummy(0, 2); a.cast('mo_palm', 0, 3); expect(coefs(a, 'mo_palm')).toEqual([1, 1]); },

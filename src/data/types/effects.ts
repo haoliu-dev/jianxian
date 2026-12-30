@@ -21,6 +21,8 @@ export interface DamageSpec {
   coef: number;
   element: Element;
   weight?: HitWeight;              // 缺省 medium
+  /** 对头目、小头目的倍率 */
+  boss?: number;
   /** 额外暴击率/暴伤（本次）。 */
   crit?: number;
   critDamage?: number;
@@ -75,6 +77,7 @@ export interface StrikeEffect extends Base {
   kind: 'strike'; shape: Shape; damage: DamageSpec;
   anchor?: Anchor; forward?: number; turn?: number;       // forward 前移, turn 相对朝向旋转角
   maxTargets?: number; exact?: boolean;                   // exact 按脚下中心点判，不算身宽(有生路提示的招)
+  share?: string;                                         // 同一次施放里同名的几道，头目与小头目只吃先到的那道
   onHit?: Effect[];                                       // 每个命中目标，origin=目标
   onFirstHit?: Effect[];                                  // 有命中时一次
 }

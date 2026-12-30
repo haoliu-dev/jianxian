@@ -13,7 +13,8 @@ export interface Compare { damage: number; toughness: number; slot: SlotId }
 /** 某技能一次施放的伤害系数粗算（单体，延时与区域按跳数计）。 */
 function coefOf(l: readonly Effect[]): { c: number; spec: DamageSpec | null } {
   let c = 0, spec: DamageSpec | null = null; const add = (x: { c: number; spec: DamageSpec | null }, k = 1): void => { c += x.c * k; spec ??= x.spec; };
-  for (const e of l) {
+  const seen = new Set<string>(); for (const e of l) {
+    if (e.kind === 'strike' && e.share) { if (seen.has(e.share)) continue; seen.add(e.share); }
     const d = (e as { damage?: DamageSpec }).damage; if (d) { spec ??= d; const n = e.kind === 'zone' ? (e.interval > 0 ? e.duration / e.interval : 0) : e.kind === 'projectile' ? 1 + ((e.count ?? 1) - 1) * 0.4 : 1; c += d.coef * n; }
     if (e.kind === 'scatter') add(coefOf(e.do), e.count * 0.35); else if (e.kind === 'repeat') add(coefOf(e.do), e.count); else if (e.kind === 'projectile') add(coefOf(e.onEnd ?? [])); else if (e.kind === 'leap') add(coefOf(e.onLand ?? [])); else if (e.kind === 'dash') add(coefOf(e.onEnd ?? [])); else if (e.kind === 'zone') add(coefOf(e.onEnd ?? [])); else if (e.kind === 'summon') { c += (e.inheritDamage ?? 0) * e.count * 6; }
   } return { c, spec };

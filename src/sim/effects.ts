@@ -66,7 +66,7 @@ const EXEC: Exec = {
     if (e.maxTargets && list.length > e.maxTargets) list = list.sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z)).slice(0, e.maxTargets);
     const melee = isMelee(c, e.anchor); let n = 0;
     for (const t of list) {
-      if (c.hitset?.has(t.id)) continue; const radial = e.shape.kind === 'circle' || e.shape.kind === 'ring'; const d = hyp(t.x - x, t.z - z);
+      if (c.hitset?.has(t.id)) continue; if (e.share && (t.tier === 'boss' || t.tier === 'miniboss')) { const k = `${e.share}:${t.id}`, m = (c.gained.share ??= new Set()); if (m.has(k)) continue; m.add(k); } const radial = e.shape.kind === 'circle' || e.shape.kind === 'ring'; const d = hyp(t.x - x, t.z - z);
       if (strike(sim, c, t, e.damage, { x, z, dir: radial && d > 0.1 ? dirOf(t.x - x, t.z - z) : radial ? dir : dir + angDiff(dir, dirOf(t.x - c.src.x, t.z - c.src.z)) * 0.6, melee }) > 0 || !t.dead) { n++; if (e.onHit) runEffects(sim, e.onHit, at(c, t.x, t.z, { target: t })); }
     }
     if (n && e.onFirstHit) runEffects(sim, e.onFirstHit, at(c, x, z)); if (c.src.good) sim.hitObjects(x, z, (o) => inShape(e.shape, x, z, dir, o.x, o.z, o.radius, size), dir);

@@ -30,7 +30,7 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   cond *= 1 + (dist < 5 ? as.get('dmgClose') : as.get('dmgFar'));
   if (spec.bonusVs) for (const b of spec.bonusVs) { const st = t.status(b.status); if (!st) continue; cond *= b.mult + (b.perStack ?? 0) * (st.stacks - 1); if (b.consume) sim.removeStatus(t, b.status); }
   if (spec.far && dist > spec.far.dist) cond *= spec.far.mult; let cv = 0; if (spec.critVs) for (const k of spec.critVs) if ((!k.status || t.status(k.status)) && (k.lifeAbove === undefined || lp > k.lifeAbove)) cv += k.crit;
-  dmg *= cond;
+  if (spec.boss && (t.tier === 'boss' || t.tier === 'miniboss')) cond *= spec.boss; dmg *= cond;
   const crit = sim.rng.chance(as.get('critChance') + (spec.crit ?? 0) + cv); if (crit) dmg *= 1 + as.get('critDamage') + (spec.critDamage ?? 0);
   dmg *= sim.rng.range(0.92, 1.08);
   // 蓄势：范围招、绝技一记打散，其余只剩两成
