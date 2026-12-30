@@ -38,7 +38,7 @@ export interface ActionRun {
   /** 引导/蓄力 */
   held: boolean; chanT: number; chanAcc: number; charging: boolean; charge: number;
   lunged: number; stopped: boolean; token: 'melee' | 'ranged' | null;
-  /** 正冲向目标，时间轴停着；x/z 为起步处 */ rush?: { t: number; x: number; z: number; inside: boolean } | null;
+  /** 正冲向目标，时间轴停着；x/z 为起步处 */ rush?: { t: number; x: number; z: number; inside: boolean; /** 半路作罢要退的灵力、是否退一次冷却 */ cost: number; cd: boolean } | null;
 }
 export interface DashRun { t: number; time: number; dist: number; ux: number; uz: number; done: number; height: number; iframe: boolean; hit: Set<ActorId>; width: number; through: boolean; onTick?: ((a: Actor) => void) | undefined; onEnd?: (() => void) | undefined; stop: boolean; visual: 'dash' | 'leap' | 'dodge' }
 

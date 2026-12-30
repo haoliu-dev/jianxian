@@ -6,7 +6,7 @@ import { finish, startAction } from './actions';
 import { cdOf, cooldownOf, costOf, skillDef, SLOT } from './hero';
 import { MOMENTUM } from '../data/curves';
 import { fire } from './powers';
-import { canRush, holdLunge, melee, pick, startRush, type Want } from './aim';
+import { canRush, dropRush, holdLunge, melee, pick, reach, startRush, type Want } from './aim';
 
 /** 每 tick 的玩家意图。输入层只负责填它；测试脚本/回放也可直接构造。 */
 export interface Intent {
@@ -44,6 +44,7 @@ export class PlayerControl {
   path: { x: number; z: number }[] = []; private repath = 0; private goal: { x: number; z: number } | null = null;
   pending: Intent['interact'] = null;
   /** 可再次施放的技能：截止时间与初次施放处。UI 读它点亮图标。 */
+  /** 刚把冲近拽停：这一小会儿按住不算出招，先让人走开 */ private yieldT = 0;
   /** 当前目标：正在打的，或手柄下一招会打的。UI 在它脚下画淡圈 */
   mark = 0; private last = 0; private lastT = -9; private markT = 0;
   recasts = new Map<string, { until: number; x: number; z: number }>();
@@ -78,7 +79,9 @@ export class PlayerControl {
       this.cast(sim, a, { ...it, hover: 0, assist: false, aimX: x + dx(dir) * R, aimZ: z + dz(dir) * R }, SLOT.mobility, true); sim.bus.emit('player:dodge', { x, z, dir, charges: c.charges }); return;
     }
     if (!a.canAct) { const s = this.buf && h.slots[this.buf.slot]; if (s && skillDef(sim, s.skill).unstoppable && !a.dash && this.cast(sim, a, it, this.buf!.slot, true)) this.buf = null; return; }
-    this.smart(sim, a, it, dt); this.look(sim, a, it, dt);
+    this.smart(sim, a, it, dt); this.look(sim, a, it, dt); this.yieldT -= dt;
+    // 冲近半路往回推（夹角过百度）：玩家不想去了，当场作罢
+    if (a.action?.rush && this.away(a, it, a.action.ctx.dir)) { dropRush(sim, a, a.action); this.yieldT = 0.2; }
     // ── 动作中：更新持续键/瞄准，判断取消窗口 ──
     const r = a.action;
     if (r) {
@@ -90,7 +93,7 @@ export class PlayerControl {
       if (b && !r.def.channel && (early || r.idx >= r.def.timeline.length && r.t >= done + SWAP && r.t < cancel) && h.slots[b.slot]?.skill !== r.id && this.cast(sim, a, it, b.slot, true)) { this.buf = null; return; }
       if (r.released && r.t >= cancel && !(r.def.channel && r.held)) { if (this.next(sim, a, it)) return; if (r.t >= mc && (moving || (this.mode === 'move' && this.path.length))) finish(sim, a, false); }
       if (a.action && r.def.moveSpeed) this.walk(a, it, moving, r.def.moveSpeed, dt); else if (a.action) return;
-    } else if (this.next(sim, a, it)) return;
+    } else if (!(this.yieldT > 0 && !it.pressed.some(Boolean)) && this.next(sim, a, it)) return;
     if (a.action || a.dash) return;
     if (!a.rooted && !(it.stand && !moving)) this.walk(a, it, moving, 1, dt);
     this.tryInteract(sim, a, it);
@@ -144,8 +147,12 @@ export class PlayerControl {
     const stage = a.comboSkill === id && a.comboT > 0 ? a.comboStage % d.stages.length : 0; if (cost > 0) sim.addResource(a, -cost); if (d.gainOnCast) sim.addResource(a, d.gainOnCast);
     if (d.recast) this.recasts.set(id, { until: sim.time + d.recast.window, x: a.x, z: a.z });
     if (d.category === 'ultimate') sim.spendMomentum(); else if (d.cooldown || d.category === 'mobility') { cd.charges--; if (cd.t <= 0) cd.t = cooldownOf(sim, id); }
-    const run = startAction(sim, a, d.stages[stage]!, { id, stage, skill: d, aimX: ax, aimZ: az, target: t }); if (slot === SLOT.mobility) run.lockAim = true; else if (melee(d)) { if (t) startRush(sim, a, run, t); if (!run.rush) holdLunge(sim, a, run, hyp(it.moveX, it.moveZ) > 0.35 && Math.abs(angDiff(run.ctx.dir, dirOf(it.moveX, it.moveZ))) < 1); } this.path = []; if (this.mode === 'move') this.mode = 'none'; sim.count('cast:' + id);
+    const run = startAction(sim, a, d.stages[stage]!, { id, stage, skill: d, aimX: ax, aimZ: az, target: t }); if (slot === SLOT.mobility) run.lockAim = true; else if (melee(d)) { if (t && this.away(a, it, run.ctx.dir)) { if (hyp(t.x - a.x, t.z - a.z) - t.radius > reach(d)) run.stopped = true; /* 正往回走，这一刀不带着人往前迈 */ } else if (t) startRush(sim, a, run, t); if (run.rush) { run.rush.cost = cost - (d.gainOnCast ?? 0); run.rush.cd = !!d.cooldown; } if (!run.rush) holdLunge(sim, a, run, hyp(it.moveX, it.moveZ) > 0.35 && Math.abs(angDiff(run.ctx.dir, dirOf(it.moveX, it.moveZ))) < 1); } this.path = []; if (this.mode === 'move') this.mode = 'none'; sim.count('cast:' + id);
     fire(sim, a, 'cast', { skill: id, tags: d.tags, x: ax, z: az, target: t }); return true;
+  }
+  /** 正往 dir 的反方向走：推杆/按键推实了，或按住鼠标点着身后的地面。轻微抖动不算 */
+  private away(a: Actor, it: Intent, dir: number): boolean {
+    const u = hyp(it.moveX, it.moveZ) > 0.35 ? dirOf(it.moveX, it.moveZ) : this.mode === 'move' && it.smart && hyp(it.aimX - a.x, it.aimZ - a.z) > 0.6 ? dirOf(it.aimX - a.x, it.aimZ - a.z) : null; return u !== null && Math.abs(angDiff(dir, u)) > 1.75;
   }
   /** 玩家此刻的意思：光标、右摇杆、左摇杆、朝向，依次为准 */
   private want(sim: Sim, a: Actor, it: Intent): Want { const far = hyp(it.aimX - a.x, it.aimZ - a.z) > 0.3; return { dir: far ? dirOf(it.aimX - a.x, it.aimZ - a.z) : a.facing, x: it.aimX, z: it.aimZ, assist: it.assist, aimed: !!it.aimed, moving: hyp(it.moveX, it.moveZ) > 0.35, hover: it.hover, last: sim.time - this.lastT < 3 ? this.last : 0 }; }

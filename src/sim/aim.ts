@@ -5,6 +5,7 @@ import { inShape } from './effects';
 import type { Telegraph } from './projectiles';
 import type { Sim } from './sim';
 import { finish } from './actions';
+import { cdOf } from './hero';
 
 /** 自动锁敌(GDD 15.2)：玩家指的 > 正在打的 > 最强的；近战够不着就短冲过去。只选目标、只挪人，不碰伤害。 */
 export const RUSH = { /** 离对方身子这么远以内才冲 */ range: 6, speed: 26, /** 冲到这么近就出手 */ gap: 1.1, max: 0.3 };
@@ -66,7 +67,9 @@ export function pick(sim: Sim, a: Actor, d: SkillDef, w: Want): Actor | undefine
 }
 
 /** 冲近：招式的时间轴先停着，人贴过去再动手。撞上别的怪就地先打它，绝不推开一群穿过去。 */
-export function startRush(sim: Sim, a: Actor, r: ActionRun, t: Actor): void { if (!r.skill || gapTo(a, t) < reach(r.skill) || !canRush(sim, a, t)) return; r.rush = { t: 0, x: a.x, z: a.z, inside: burning(sim, a.x, a.z) }; }
+export function startRush(sim: Sim, a: Actor, r: ActionRun, t: Actor): void { if (!r.skill || gapTo(a, t) < reach(r.skill) || !canRush(sim, a, t)) return; r.rush = { t: 0, x: a.x, z: a.z, inside: burning(sim, a.x, a.z), cost: 0, cd: false }; }
+/** 冲到半路作罢：当场站住，走位和身法还给玩家；没打出去的招，灵力和冷却照退 */
+export function dropRush(sim: Sim, a: Actor, r: ActionRun): void { const q = r.rush; if (!q) return; r.rush = null; if (q.cost) sim.addResource(a, q.cost); if (q.cd) { const c = cdOf(sim, r.id); c.charges = Math.min(c.max, c.charges + 1); if (c.charges >= c.max) c.t = 0; } finish(sim, a, true); }
 /** 原地出手时，招式自带的那一小步也别把人送进红圈；玩家自己往里推就由他。 */
 export function holdLunge(sim: Sim, a: Actor, r: ActionRun, pushed: boolean): void { const L = r.def.lunge; if (!L || pushed || burning(sim, a.x, a.z)) return; for (const k of [0.5, 1]) if (burning(sim, a.x + dx(r.ctx.dir) * L.dist * k, a.z + dz(r.ctx.dir) * L.dist * k, true)) { r.stopped = true; return; } }
 /** 推进一 tick；返回 true 表示还在路上 */
@@ -74,7 +77,7 @@ export function tickRush(sim: Sim, a: Actor, r: ActionRun, dt: number): boolean 
   const q = r.rush; if (!q) return false; const end = (): boolean => { r.rush = null; r.ctx.x = a.x; r.ctx.z = a.z; return false; }; const t = sim.byId.get(r.target); if (!t || t.dead || t.hidden || a.rooted || (q.t += dt) > RUSH.max) return end();
   const L = hyp(t.x - a.x, t.z - a.z), left = L - t.radius - RUSH.gap; r.aimX = t.x; r.aimZ = t.z; const u = dirOf(t.x - a.x, t.z - a.z); a.facing = r.ctx.dir = u; if (left <= 0) return end();
   // 半路上脚下、落点或前头亮起红圈：立刻站住，这一招作罢，走位和身法当场还给玩家
-  const lit = (k: number): boolean => burning(sim, a.x + dx(u) * k, a.z + dz(u) * k, true); let stop = lit(left); if (!q.inside) for (let k = 0; k < left && !stop; k += 0.5) stop = lit(k); if (stop) { r.rush = null; finish(sim, a, true); return true; }
+  const lit = (k: number): boolean => burning(sim, a.x + dx(u) * k, a.z + dz(u) * k, true); let stop = lit(left); if (!q.inside) for (let k = 0; k < left && !stop; k += 0.5) stop = lit(k); if (stop) { dropRush(sim, a, r); return true; }
   const s = Math.min(left, RUSH.speed * Math.min(1, 0.45 + q.t * 9) * (1 - a.slow * 0.6) * dt), x = a.x + dx(u) * s, z = a.z + dz(u) * s, g = sim.map.grid;
   if (g.dist(x, z) < a.radius * 0.9 || !g.open(a.x, a.z, x, z) || g.risk?.[g.cz(z) * g.cols + g.cx(x)]) return end();
   for (const o of sim.enemiesIn(a, x, z, 2.5)) { if (o === t) continue; const n = hyp(o.x - x, o.z - z); if (n < (o.radius + a.radius) * 0.95 && n < hyp(o.x - a.x, o.z - a.z)) { r.target = o.id; r.ctx.target = o; r.aimX = o.x; r.aimZ = o.z; a.facing = r.ctx.dir = dirOf(o.x - a.x, o.z - a.z); return end(); } }
