@@ -12,7 +12,7 @@ const R0 = 30; // 更远的目标只用方向：免得投影到镜头背后翻�
 export class Waymark {
   readonly el = document.createElement('div'); private icon = document.createElement('i'); private arrow = document.createElement('u'); private num = document.createElement('b'); private key = ''; private x = 0; private y = 0; private a = { x: 0, y: 0 }; private b = { x: 0, y: 0 }; private wasEdge = false;
   constructor(root: HTMLElement) { this.el.className = 'way'; this.el.append(this.arrow, this.icon, this.num); root.appendChild(this.el); }
-  private free(x: number, y: number, W: number, H: number, u: number): boolean { return x > 3.4 * u && y > 3.6 * u && x < W - 3.4 * u && y < H - 4.6 * u && !(x > W - 17 * u && y < 25 * u) && !(Math.abs(x - W / 2) < 28 * u && y > H - 14.5 * u) && !(Math.abs(x - W / 2) < 21 * u && y < 7.5 * u); }
+  private free(x: number, y: number, W: number, H: number, u: number): boolean { return x > 3.4 * u && y > 3.6 * u && x < W - 3.4 * u && y < H - 4.6 * u && !(x > W - 17 * u && y < 25 * u) && !(Math.abs(x - W / 2) < 28 * u && y > H - 18.5 * u) && !(Math.abs(x - W / 2) < 21 * u && y < 7.5 * u); }
   update(s: Sim, cam: CameraRig, dt: number): void {
     const g = s.trial || s.cine || s.player.dead ? null : mainGuide(s), p = s.player, d = g ? Math.hypot(g.x - p.x, g.z - p.z) : 0, on = !!g && g.what !== 'stay' && d > Math.max(NEAR, g.r); cls(this.el, 'on', on); if (!g || !on) return;
     const W = innerWidth, H = innerHeight, u = rem(), key = s.map.def.id + g.quest + g.kind + g.label + Math.round(g.x / 6) + ',' + Math.round(g.z / 6), fresh = key !== this.key; if (fresh) { this.key = key; css(this.el, '--gc', TONE[g.tone].css); this.icon.innerHTML = toneIcon(g.tone); this.el.classList.remove('pop'); void this.el.offsetWidth; this.el.classList.add('pop'); }
