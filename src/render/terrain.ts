@@ -8,7 +8,7 @@ import { GLSL_NOISE, U } from './globals';
  * 可用 tex 指定 manifest.textures 里的底图，glsl 里以 T（rgb+高度）取得。
  * 用 tn(p,频率)/tv(p,频率)/tv3 取可平铺噪声/细胞。新增地材=在 GROUND 加一项。
  */
-export const GROUND: Record<string, { scale: number; glsl: string; tex?: string; /** 铺出来的石道：路沿是直线，不要毛边 */ crisp?: boolean }> = {
+export const GROUND: Record<string, { scale: number; glsl: string; tex?: string; /** 铺出来的石道：按两米一块、隔行错半块的砖缝整块取舍，不从砖中间切 */ crisp?: boolean; /** 涂到六成处压灰压暗(路中央)，涂满处(边沿)原色 */ pale?: boolean }> = {
   mud: { scale: 4.2, glsl: `float a = tn(p, 4.), b = tn(p + .37, 11.), c = tn(p + .71, 34.); float peb = 1. - smoothstep(.0, .42, tv(p, 15.)); peb *= step(.52, tn(p + .2, 7.)); float h = a * .5 + b * .28 + c * .16 + peb * .34; vec3 col = mix(vec3(.13, .105, .082), vec3(.30, .245, .185), a * .7 + c * .35); col = mix(col, vec3(.34, .32, .29) * (.7 + c * .5), peb * .75); col *= .72 + b * .5; rough = mix(.92, .7, 1. - h); return vec4(col, h);` },
   litter: { scale: 4.2, tex: 'ground_leaves', glsl: `float a = tn(p, 4.), b = tn(p + .37, 11.), c = tn(p + .71, 34.); float peb = (1. - smoothstep(0., .38, tv(p + .3, 20.))) * step(.58, tn(p + .2, 7.)); float h = a * .4 + b * .28 + c * .16 + peb * .3; vec3 col = mix(vec3(.115, .10, .085), vec3(.27, .235, .19), a * .7 + c * .35); col = mix(col, vec3(.31, .30, .28) * (.7 + c * .5), peb * .7); col *= .72 + b * .5; float l = smoothstep(.42, .62, tn(p + .11, 4.)); vec3 lf = T.rgb * 1.35; lf = mix(vec3(dot(lf, vec3(.33))), lf, .7); col = mix(col, lf, l); h = mix(h, .2 + T.a * .7, l * .8); rough = mix(.92, .7, 1. - h); return vec4(col, h);` },
   cobble: { scale: 3.4, glsl: `vec2 q = p + (vec2(tn(p, 5.), tn(p + .5, 5.)) - .5) * .05; vec3 v = tv3(q, 19.); float bury = smoothstep(.34, .56, tn(p + .81, 5.) * .75 + v.z * .25); float gap = smoothstep(.0, .3 + tn(p + .6, 9.) * .2, v.y - v.x) * mix(.25, 1., bury); float dome = 1. - smoothstep(0., .75, v.x); float n = tn(p, 40.), m = tn(p + .3, 14.); float h = .16 + gap * (.3 + dome * .22 + v.z * .22) + n * .1; vec3 col = mix(vec3(.20, .19, .175), vec3(.33, .31, .28), v.z * v.z) * (.68 + m * .5 + n * .18); col = mix(vec3(.17, .155, .13) * (.7 + n * .6), col, gap); col = mix(col, vec3(.17, .2, .12), smoothstep(.55, .8, tn(p + .8, 6.)) * .55 * (1. - dome * .5)); rough = mix(.95, .68, gap); return vec4(col, h);` },
@@ -30,10 +30,10 @@ export const GROUND: Record<string, { scale: number; glsl: string; tex?: string;
   drowned: { scale: 4.0, tex: 'ground_drowned', glsl: `rough = 0.6; return vec4(T.rgb * 1.35, T.a);` },
   flesh: { scale: 4.0, tex: 'ground_flesh', glsl: `rough = 0.45; return vec4(T.rgb * 1.3, T.a);` },
   snowfield: { scale: 5.0, tex: 'ground_snowfield', glsl: `rough = 0.8; return vec4(T.rgb * vec3(.86, .92, 1.), T.a);` },
-  icedrift: { scale: 6.5, tex: 'ground_snowfield', glsl: `rough = 0.45; return vec4(T.rgb * vec3(.50, .72, .96), T.a);` },
-  frostslab: { scale: 5.0, tex: 'ground_frostslab', glsl: `rough = 0.6; return vec4(T.rgb * vec3(.80, .86, .96), T.a);` },
+  icedrift: { scale: 6.5, pale: true, tex: 'ground_snowfield', glsl: `rough = 0.45; return vec4(T.rgb * vec3(.50, .72, .96), T.a);` },
+  frostslab: { scale: 5.0, tex: 'ground_frostslab', glsl: `rough = 0.6; float l = dot(T.rgb, vec3(.3, .5, .2)); return vec4(mix(vec3(l), T.rgb, .5) * vec3(.76, .80, .86), T.a);` },
   skytile: { scale: 4.0, tex: 'ground_skytile', glsl: `rough = 0.5; return vec4(T.rgb, T.a);` },
-  fatepath: { scale: 4.0, crisp: true, tex: 'ground_fatetile', glsl: `rough = 0.35; float l = dot(T.rgb, vec3(.3, .5, .2)); return vec4(mix(vec3(l), T.rgb, .3) * vec3(1.62, 1.72, 1.9) + vec3(.05, .06, .07), T.a);` },
+  fatepath: { scale: 4.0, crisp: true, tex: 'ground_fatetile', glsl: `rough = 0.35; float l = dot(T.rgb, vec3(.3, .5, .2)); vec3 s = mix(vec3(.05, .05, .07), vec3(.35, .385, .46) + l * .3, smoothstep(.03, .12, l)); return vec4(s * (1. - .3 * smoothstep(.06, .2, T.r - T.b)), T.a);` },
   fatetile: { scale: 4.0, tex: 'ground_fatetile', glsl: `rough = 0.4; return vec4(T.rgb, T.a);` },
   snowrock: { scale: 4.0, tex: 'ground_snowrock', glsl: `rough = 0.8; return vec4(T.rgb * 1.25, T.a);` },
   ice: { scale: 4.0, tex: 'ground_ice', glsl: `rough = 0.25; return vec4(T.rgb * 1.2, T.a);` },
@@ -107,23 +107,31 @@ export class Terrain {
     const idx: number[] = []; for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { const a = j * (w + 1) + i, b = a + 1, c = a + w + 1, e = c + 1; if ((i + j) & 1) idx.push(a, c, b, b, c, e); else idx.push(a, c, e, a, e, b); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aPaint', new THREE.BufferAttribute(pt, 4, true)); g.setAttribute('aOut', new THREE.BufferAttribute(out, 1, true)); g.setIndex(idx); g.computeBoundingSphere(); this.geos.push(g); const m = new THREE.Mesh(g, this.mat); m.receiveShadow = true; m.castShadow = false; this.group.add(m);
   }
+  private tileTex?: THREE.DataTexture;
+  /** 石道按砖取舍：砖心压在路上的整块铺，路沿外零星散几块。砖列与 fatetile 底图的砖缝对齐。 */
+  private tiles(on: boolean): THREE.DataTexture {
+    const { width: W, depth: D } = this.map, ox = Math.ceil(W / 4), oz = Math.ceil(D / 4), w = on ? ox * 2 + 2 : 1, h = on ? oz * 2 + 1 : 1, a = new Uint8Array(w * h);
+    if (on) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const row = j - oz, v = this.map.paintAt((i - ox) * 2 + ((row & 1) === 0 ? 0 : 1), row * 2 + 1, 0), n = Math.sin(i * 12.99 + j * 78.23) * 43758.5; if (v > 0.6 || (v > 0.2 && n - Math.floor(n) < 0.24)) a[j * w + i] = 255; }
+    const t = (this.tileTex = new THREE.DataTexture(a, w, h, THREE.RedFormat)); t.unpackAlignment = 1; t.needsUpdate = true; return t;
+  }
   private material(r: THREE.WebGLRenderer): THREE.MeshStandardMaterial {
     const ids = this.map.def.theme.ground; const b = bakeGround(r, ids); const sc = ids.map((i) => 1 / GROUND[i]!.scale); const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { gCol: { value: b.col.texture }, gNrm: { value: b.nrm.texture }, gScale: { value: new THREE.Vector4(...(sc as [number, number, number, number])) }, gCrisp: { value: GROUND[ids[1]!]!.crisp ? 1 : 0 }, uNoise: U.uNoise, uWet: U.uWet, uTime: U.uTime, uRain: U.uRain });
-      s.uniforms.gBank = { value: ids[3] === 'valecliff' ? 1 : 0 };
+      Object.assign(s.uniforms, { gCol: { value: b.col.texture }, gNrm: { value: b.nrm.texture }, gScale: { value: new THREE.Vector4(...(sc as [number, number, number, number])) }, gCrisp: { value: GROUND[ids[1]!]!.crisp ? 1 : 0 }, gTile: { value: this.tiles(!!GROUND[ids[1]!]!.crisp) }, gTileO: { value: new THREE.Vector2(this.map.width / 4, this.map.depth / 4).ceil() }, uNoise: U.uNoise, uWet: U.uWet, uTime: U.uTime, uRain: U.uRain });
+      s.uniforms.gPale = { value: GROUND[ids[2]!]!.pale ? 1 : 0 }; s.uniforms.gBank = { value: ids[3] === 'valecliff' ? 1 : 0 };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aPaint; attribute float aOut; varying float vOut; varying vec4 vPaint; varying vec3 vW; varying vec3 vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPaint = aPaint; vOut = aOut; vW = position; vWN = normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
-        precision highp sampler2DArray; uniform sampler2DArray gCol; uniform sampler2DArray gNrm; uniform vec4 gScale; uniform float gCrisp; uniform float uWet; uniform float uTime; uniform float uRain; varying float vOut; varying vec4 vPaint; varying vec3 vW; varying vec3 vWN; ${GLSL_NOISE}
-        uniform float gBank; vec3 gN; float gR; float gPud;
+        precision highp sampler2DArray; uniform sampler2DArray gCol; uniform sampler2DArray gNrm; uniform vec4 gScale; uniform float gCrisp; uniform sampler2D gTile; uniform vec2 gTileO; uniform float uWet; uniform float uTime; uniform float uRain; varying float vOut; varying vec4 vPaint; varying vec3 vW; varying vec3 vWN; ${GLSL_NOISE}
+        uniform float gBank; uniform float gPale; vec3 gN; float gR; float gPud;
         vec2 ripple(vec2 p){ vec2 o = vec2(0.); for (int i = 0; i < 2; i++) { float s = float(i); vec2 q = p * (1.7 + s * .9) + s * 7.3; vec2 id = floor(q), f = fract(q) - .5; float h = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5); vec2 c = (vec2(h, fract(h * 17.3)) - .5) * .5; float t = fract(uTime * (.9 + h * .5) + h * 9.); vec2 d = f - c; float l = length(d); float w = sin((l - t * .42) * 46.) * smoothstep(.09, 0., abs(l - t * .42)) * (1. - t); o += d / (l + .001) * w; } return o; }`)
         .replace('#include <map_fragment>', /* glsl */ `
-        vec2 wp = vW.xz; float mac = nz(wp * .013), mac2 = nz(wp * .041 + .3); vec4 w = vec4(0., vPaint.x, vPaint.y, vPaint.z); float brk = nz(wp * .037 + .17) * .6 + nz(wp * .16) * .4; w.y = gCrisp > 0. ? smoothstep(.46, .54, w.y) * 3. : smoothstep(.42, .66, w.y + (brk - .5) * .8); w.x = max(0., 1. - w.y - w.z);
+        vec2 wp = vW.xz; float mac = nz(wp * .013), mac2 = nz(wp * .041 + .3); vec4 w = vec4(0., vPaint.x, vPaint.y, vPaint.z); float brk = nz(wp * .037 + .17) * .6 + nz(wp * .16) * .4; float row = floor(wp.y * .5); w.y = gCrisp > 0. ? step(.5, texelFetch(gTile, ivec2(floor(wp.x * .5 + (mod(row, 2.) < .5 ? .5 : 0.)) + gTileO.x, row + gTileO.y), 0).r) * 3. : smoothstep(.42, .66, w.y + (brk - .5) * .8); w.x = max(0., 1. - w.y - w.z);
         w.x *= 1. - gBank * smoothstep(.3, .8, w.w); // 崖坡上草纹让干净
         // 陡坡岩石改用侧面投影，避免拉丝
         float steep = smoothstep(.82, .6, normalize(vWN).y); vec2 side = vec2(abs(vWN.x) > abs(vWN.z) ? wp.y : wp.x, vW.y * 1.1);
         vec2 u0 = wp * gScale.x, u1 = wp * gScale.y, u2 = wp * gScale.z, u3 = mix(wp, side, step(.5, steep)) * gScale.w;
         vec4 c0 = texture(gCol, vec3(u0, 0.)), c1 = texture(gCol, vec3(u1, 1.)), c2 = texture(gCol, vec3(u2, 2.)), c3 = texture(gCol, vec3(u3, 3.));
+        c2.rgb = mix(c2.rgb, mix(vec3(dot(c2.rgb, vec3(.3, .5, .2))), c2.rgb, .42) * .88, gPale * (1. - smoothstep(.55, .7, vPaint.y)));
         // 高度混合：高处的材质先露头
         vec4 hh = vec4(c0.a, c1.a + .08, c2.a, c3.a) + w * 1.6; hh *= step(.004, w); float mx = max(max(hh.x, hh.y), max(hh.z, hh.w)) - .22; vec4 b = max(hh - mx, 0.); b /= dot(b, vec4(1.));
         vec3 alb = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w; vec3 n0 = texture(gNrm, vec3(u0, 0.)).xyz * b.x + texture(gNrm, vec3(u1, 1.)).xyz * b.y + texture(gNrm, vec3(u2, 2.)).xyz * b.z + texture(gNrm, vec3(u3, 3.)).xyz * b.w; float gh = c0.a * b.x + c1.a * b.y + c2.a * b.z + c3.a * b.w;
@@ -134,5 +142,5 @@ export class Terrain {
         .replace('#include <emissivemap_fragment>', '{ vec3 vd = normalize(vViewPosition); vec3 rf = (viewMatrix * vec4(0., 1., 0., 0.)).xyz; float fr = pow(1. - clamp(dot(vd, normal), 0., 1.), 2.); totalEmissiveRadiance += vec3(.05, .08, .105) * gPud * (.1 + fr * 1.9) * (.1 + nz(wp * .09 + normal.xy * .6 + rf.xy * .1) * 1.5); }').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR, .05, 1.);').replace('#include <normal_fragment_maps>', '{ vec3 wn = normalize(vWN); vec3 t = normalize(vec3(wn.y, -wn.x, 0.)); vec3 bt = cross(t, wn); vec3 wN = normalize(wn + t * gN.x + bt * gN.y); normal = normalize((viewMatrix * vec4(wN, 0.)).xyz); }');
     }; m.customProgramCacheKey = () => 'terrain'; return m;
   }
-  dispose(): void { this.group.removeFromParent(); for (const g of this.geos) g.dispose(); this.mat.dispose(); this.heightTex.dispose(); }
+  dispose(): void { this.group.removeFromParent(); for (const g of this.geos) g.dispose(); this.mat.dispose(); this.heightTex.dispose(); this.tileTex?.dispose(); }
 }
