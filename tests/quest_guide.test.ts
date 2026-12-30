@@ -39,9 +39,10 @@ describe('任务指路', () => {
    * 判定：
    * 来回跳 = 改指别处之后，那一处还没办完(没点开、没打死)，又指回先前放下的。路上顺手办完近处的再指回原来那处，不算。
    * 绕路 = 从起步(或办完上一处)到办成下一处，走的路超过起步时到所指之处实际路程的一成再加 6 米。中途改指只该更近，所以改不改指都用这一条。
+   * 每条任务、每个种子各算一条用例：哪个种子坏了一眼看得出，也不会因机器忙整条超时。
    */
-  it('跟着标记走就到得了：不在两处之间来回跳，也不多绕路', () => {
-    const bad: string[] = [], walkTo = (s: Sim, w: string): void => {
+  describe('跟着标记走就到得了：不在两处之间来回跳，也不多绕路', () => {
+    let bad: string[] = []; const walkTo = (s: Sim, w: string): void => {
       const G = s.map.grid, P = s.player, left = new Set<number>(); let was = -1, len = 0, cap = -1, got = 0;
       const pathTo = (x: number, z: number) => G.findPath(P.x, P.z, x, z, 0.5, 400000)?.filter((p) => Math.hypot(p.x - P.x, p.z - P.z) > 0.3) ?? [], open = (id: number): boolean => { const o = s.objects.find((k) => k.id === id), m = s.byId.get(id); return o ? !o.used : !!m && !m.dead; };
       for (let n = 0; n < 1500; n++) {
@@ -53,11 +54,11 @@ describe('任务指路', () => {
         const to = pathTo(g.near.x, g.near.z)[0]; if (!to) { bad.push(w + ' 没有路'); return; } const d = Math.hypot(to.x - P.x, to.z - P.z), k = Math.min(1, 1.2 / d); len += d * k; P.teleport(P.x + (to.x - P.x) * k, P.z + (to.z - P.z) * k);
       } bad.push(w + ' 走不完');
     };
-    for (const q of DB.quests.values()) q.steps.forEach((st, i) => { if (!st.area || st.area === 'qixia_town' || !/^(interact|collect|kill|track|boss)$/.test(st.kind)) return; for (let k = 0; k < SEEDS + 1; k++) { const s = start(`w${k}`, st.area, q.id, i); s.step(emptyIntent()); if (s.hero.quests[q.id]!.step === i) walkTo(s, `${q.id}#${i} 种子${k}`); } });
+    for (const q of DB.quests.values()) { const steps = q.steps.flatMap((st, i) => (st.area && st.area !== 'qixia_town' && /^(interact|collect|kill|track|boss)$/.test(st.kind) ? [[st.area, i] as const] : []));
+      if (steps.length) for (let k = 0; k < SEEDS + 1; k++) it(`${q.id} 种子${k}`, () => { bad = []; for (const [area, i] of steps) { const s = start(`w${k}`, area, q.id, i); s.step(emptyIntent()); if (s.hero.quests[q.id]!.step === i) walkTo(s, `${q.id}#${i} 种子${k}`); } expect(bad).toEqual([]); }); }
     // 真卡住过的两张图：荒祠村敲门，来回跳了一百多分钟
-    for (const [seed, from] of [[415054085, [[5, 0.5], [10, -2.8]]], [935199665, []]] as [number, [number, number][]][]) { const s = new Sim(new EventBus(), 'door'); s.newHero('sword'); for (const q of DB.quests.values()) if (q.id !== 'm1_2') s.hero.quests[q.id] = { step: q.steps.length, progress: 0, done: true }; s.hero.quests.m1_2 = { step: 0, progress: 0, done: false }; s.enterArea('huangci_village', seed); s.step(emptyIntent()); for (const [x, z] of [...from, [s.player.x, s.player.z] as const]) { s.player.teleport(x, z); walkTo(s, `荒祠村 ${seed}`); } }
-    expect(bad).toEqual([]);
-  }, 60_000 + SEEDS * 30_000);
+    for (const [seed, from] of [[415054085, [[5, 0.5], [10, -2.8]]], [935199665, []]] as [number, [number, number][]][]) it(`荒祠村敲门 ${seed}`, () => { bad = []; const s = new Sim(new EventBus(), 'door'); s.newHero('sword'); for (const q of DB.quests.values()) if (q.id !== 'm1_2') s.hero.quests[q.id] = { step: q.steps.length, progress: 0, done: true }; s.hero.quests.m1_2 = { step: 0, progress: 0, done: false }; s.enterArea('huangci_village', seed); s.step(emptyIntent()); for (const [x, z] of [...from, [s.player.x, s.player.z] as const]) { s.player.teleport(x, z); walkTo(s, `荒祠村 ${seed}`); } expect(bad).toEqual([]); });
+  });
 
   it('瞬移不会落进竹障封着的密室', () => {
     const s = new Sim(new EventBus(), 'vault'); s.newHero('talisman'); s.debug.god = true; s.enterArea('xuezhu_sea', 529609005); s.step(emptyIntent()); const p = s.player, walk = flood(s), g = s.map.grid, cx: Ctx = { src: p, skill: 'ta_blink', tags: [], x: 0, z: 0, dir: 0, aimX: 0, aimZ: 0, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }; expect(walk(22.8, 41)).toBe(false); expect(g.free(22.8, 41, p.radius)).toBe(true);

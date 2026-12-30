@@ -73,15 +73,14 @@ describe('输入层', () => {
   it('手柄 LB 与 Q 同一条路', () => { const { i, pad, usePad, take } = make(); usePad(); i.poll(0.016); pad.buttons[4] = { pressed: true, value: 1 }; i.poll(0.016); expect(take().potion).toBe(true); i.poll(0.016); expect(take().potion).toBe(false); });
 });
 
-it('连击中换招：中位不超过 60 毫秒，最多等到这一下落地', () => {
-  for (const [cls, prim, core] of [['sword', 'sw_flow', 'sw_wave'], ['talisman', 'ta_fire', 'ta_chain'], ['monk', 'mo_fist', 'mo_quake']] as const) {
+for (const [cls, prim, core] of [['sword', 'sw_flow', 'sw_wave'], ['talisman', 'ta_fire', 'ta_chain'], ['monk', 'mo_fist', 'mo_quake']] as const)
+  it(`连击中换招：中位不超过 60 毫秒，最多等到这一下落地 ${cls}`, () => {
     const wait: number[] = []; for (let k = 0; k < 40; k++) {
       const a = new Arena(cls); a.sim.hero.slots[0] = { skill: prim, rune: null }; a.sim.hero.slots[1] = { skill: core, rune: null }; for (let i = 0; i < 5; i++) a.dummy(i - 2, 1.8); let at = -1; a.bus.on('skill:cast', (e) => { if (e.skill === core && at < 0) at = a.sim.time; });
       const go = (o: Partial<Intent>): void => { a.sim.addResource(a.p, 999); a.sim.step(press(a, { held: slot(0), ...o })); }; for (let i = 0; i < 60 + k; i++) go({}); const t0 = a.sim.time; go({ pressed: slot(1) }); for (let i = 0; i < 40 && at < 0; i++) go({}); expect(at, `${cls} 第 ${k} 帧`).toBeGreaterThan(0); wait.push((at - t0) * 1000);
     }
     wait.sort((x, y) => x - y); expect(wait[20], cls).toBeLessThanOrEqual(60); expect(wait[39], cls).toBeLessThanOrEqual(cls === 'monk' ? 220 : 160);
-  }
-});
+  });
 
 it('旧键位整套换成五键默认；五键版里自己改过的不动；改绑重复则对调', () => {
   const load = (d: object): ReturnType<typeof loadSettings> => { vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(d) }); const s = loadSettings(); vi.unstubAllGlobals(); return s; };
