@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { EventBus } from '../src/core/events';
 import { DB } from '../src/data/registry';
 import { StoryBot } from '../src/sim/bot';
+import type { Ctx } from '../src/sim/actor';
+import { runEffects } from '../src/sim/effects';
 import { emptyIntent } from '../src/sim/player';
 import { deserialize, serialize } from '../src/sim/save';
 import { Sim } from '../src/sim/sim';
@@ -44,6 +46,13 @@ describe('任务指路', () => {
     for (const [seed, from] of [[415054085, [[5, 0.5], [10, -2.8]]], [935199665, []]] as [number, [number, number][]][]) { const s = new Sim(new EventBus(), 'door'); s.newHero('sword'); for (const q of DB.quests.values()) if (q.id !== 'm1_2') s.hero.quests[q.id] = { step: q.steps.length, progress: 0, done: true }; s.hero.quests.m1_2 = { step: 0, progress: 0, done: false }; s.enterArea('huangci_village', seed); s.step(emptyIntent()); for (const [x, z] of [...from, [s.player.x, s.player.z] as const]) { s.player.teleport(x, z); walkTo(s, `荒祠村 ${seed}`); } }
     expect(bad).toEqual([]);
   }, 180_000);
+
+  it('瞬移不会落进竹障封着的密室', () => {
+    const s = new Sim(new EventBus(), 'vault'); s.newHero('talisman'); s.debug.god = true; s.enterArea('xuezhu_sea', 529609005); s.step(emptyIntent()); const p = s.player, walk = flood(s), g = s.map.grid, cx: Ctx = { src: p, skill: 'ta_blink', tags: [], x: 0, z: 0, dir: 0, aimX: 0, aimZ: 0, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }; expect(walk(22.8, 41)).toBe(false); expect(g.free(22.8, 41, p.radius)).toBe(true);
+    p.teleport(20.84, 32.78); runEffects(s, [{ kind: 'blink', range: 8.5 }], { ...cx, aimX: 22.8, aimZ: 41 }); expect(walk(p.x, p.z)).toBe(true);
+    // 已经在里头的，照样瞬移得出来
+    p.teleport(22.8, 41); s.flow.compute(p.x, p.z); runEffects(s, [{ kind: 'blink', range: 8.5 }], { ...cx, aimX: 20.84, aimZ: 32.78 }); expect(walk(p.x, p.z)).toBe(true);
+  });
 
   it('各区的怪、箱子、祭坛、引魂灯都从起点走得到，没有压在竹障底下的；竹障后头的箱子砍开就到', () => {
     const bad: string[] = [], all = Object.fromEntries([...DB.quests.values()].map((q) => [q.id, { step: q.steps.length, progress: 0, done: true }]));

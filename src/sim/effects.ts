@@ -50,6 +50,10 @@ function one(sim: Sim, e: Effect, ctx: Ctx): void {
   if (e.chance !== undefined && !sim.rng.chance(e.chance)) return; if (e.if && !testCond(sim, e.if, ctx)) return;
   (EXEC[e.kind] as (s: Sim, e: Effect, c: Ctx) => void)(sim, e, ctx);
 }
+/** 瞬移的落脚处：越过岩壁落进封死的密室就出不来了，那样的话沿来路往回收，收到走得到的地方为止。 */
+function landingSpot(sim: Sim, a: Actor, x: number, z: number): { x: number; z: number } | null {
+  const g = sim.map.grid, first = g.nearest(x, z, a.radius, 8); for (let k = 1; k > 0.05; k -= 0.15) { const q = g.nearest(a.x + (x - a.x) * k, a.z + (z - a.z) * k, a.radius, 8); if (q && (sim.world.foothold(q.x, q.z, 0) || sim.flow.distance(q.x, q.z) < 1e8)) return q; } return first;
+}
 const at = (c: Ctx, x: number, z: number, extra: Partial<Ctx> = {}): Ctx => ({ ...c, x, z, ...extra });
 /** 从施法者主动近战打出(决定顿帧与反伤)。 */
 const isMelee = (c: Ctx, an: Anchor | undefined) => c.depth === 0 && (an ?? 'self') === 'self' && !c.tags.includes('zone');
@@ -96,7 +100,7 @@ const EXEC: Exec = {
   blink(sim, e, c) {
     const a = c.src; if (e.onLeave) runEffects(sim, e.onLeave, at(c, a.x, a.z)); let x = a.x, z = a.z; const to = e.to ?? 'aim';
     if (to === 'aim') { const d = Math.min(e.range, hyp(c.aimX - a.x, c.aimZ - a.z)), k = dirOf(c.aimX - a.x, c.aimZ - a.z); x += dx(k) * d; z += dz(k) * d; } else if (to === 'behindTarget' && c.target) { x = c.target.x - dx(c.target.facing) * 1.6; z = c.target.z - dz(c.target.facing) * 1.6; } else { const base = to === 'away' && c.target ? dirOf(a.x - c.target.x, a.z - c.target.z) + sim.rng.range(-0.6, 0.6) : sim.rng.range(0, 6.28); x += dx(base) * e.range; z += dz(base) * e.range; }
-    const g = sim.map.grid.nearest(x, z, a.radius, 8); if (g) { sim.bus.emit('fx', { id: 'blink_out', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id }); const lx = g.x - a.x, lz = g.z - a.z; sim.bus.emit('fx', { id: 'blink_line', x: a.x, z: a.z, y: 0, dir: Math.atan2(lx, lz), scale: 1, actor: a.id, params: { len: Math.hypot(lx, lz) } }); a.teleport(g.x, g.z); sim.bus.emit('fx', { id: 'blink_in', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id }); }
+    const g = landingSpot(sim, a, x, z); if (g) { sim.bus.emit('fx', { id: 'blink_out', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id }); const lx = g.x - a.x, lz = g.z - a.z; sim.bus.emit('fx', { id: 'blink_line', x: a.x, z: a.z, y: 0, dir: Math.atan2(lx, lz), scale: 1, actor: a.id, params: { len: Math.hypot(lx, lz) } }); a.teleport(g.x, g.z); sim.bus.emit('fx', { id: 'blink_in', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id }); }
     if (e.onArrive) runEffects(sim, e.onArrive, at(c, a.x, a.z));
   },
   status(sim, e, c) {
