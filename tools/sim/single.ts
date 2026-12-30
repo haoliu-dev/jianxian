@@ -4,6 +4,7 @@ import { DB } from '../../src/data/registry';
 import { hyp } from '../../src/core/math';
 import { load, type Row } from './act1';
 import { Duelist, fight, hero } from './duelist';
+import { installDummy } from '../../tests/fixtures/dummy';
 import { rollItem } from '../../src/sim/itemgen';
 import { refreshHero } from '../../src/sim/hero';
 import type { Sim } from '../../src/sim/sim';
@@ -39,6 +40,7 @@ function swap(a: string[]): void {
     const one = rows.map((r, k) => dps(mk(r, k), k, 30, 1).v), six = rows.map((r, k) => dps(mk(r, k), k, 30, 6).v), m = rows.map((r, k) => mow(mk(r, k), k, 90)), R = rows.map((r, k) => real(mk(r, k), id, k)); console.log(`${id} ${n}: 真打 ${span(R.map((q) => q.t), 1, 0)} 秒 胜 ${R.filter((q) => q.won).length}/${R.length}  单体 ${span(one, 1e3)}k  六靶 ${span(six, 1e3)}k  割草 ${span(m.map((q) => q.kpm))} 杀/分 倒下 ${m.filter((q) => q.died).length}/${m.length}`); }
 }
 export default function main(a: string[]): void {
+  installDummy(); // 不装的话 walking_corpse 会退成纸扎人，火抗 -60%，符修的数平白高三成
   if (a[0] === 'swap') return swap(a.slice(1));
   const rows = a[0]!.split(',').flatMap((f) => JSON.parse(fs.readFileSync(f, 'utf8')) as Row[]), sec = Number(a[1] ?? 45), n = Number(a[2] ?? 1), cap = Number(a[3] ?? 8), nat = (a[4] ?? '').split(',').filter(Boolean).map(Number);
   const line = (tag: string, cls: ClassId, base: { v: number }, l: { v: number; t?: number; won?: boolean; other?: number; by: Map<string, [number, number]> }[]): void => {
