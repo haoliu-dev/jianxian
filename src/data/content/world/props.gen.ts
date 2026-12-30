@@ -126,7 +126,7 @@ export default defineContent({
     { id: 'town_barrels', model: 'town_barrels', fallback: 'crate', radius: 0.8, breakable: { life: 1, surface: 'wood', loot: 0.35 } }, // 木桶、粮袋、箩筐一组(可破坏)
     { id: 'town_boat', model: 'town_boat', fallback: 'crate', radius: 0, colliders: [[0, 0, 0.85, 2.8]], lights: [{ x: 0, y: 1, z: 1.3, color: 0xff9a48, intensity: 12, radius: 5, flicker: 0.22 }] }, // 乌篷船，船头 +Z；水面约在 y=.18
     { id: 'town_brazier', model: 'town_brazier', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 1.5, z: 0, color: 0xff7a2a, intensity: 26, radius: 9, flicker: 0.22, flame: true }] }, // 铁篮火盆(夜间照明)，火焰特效挂 y=1.1
-    { id: 'town_dock', model: 'town_dock', fallback: 'crate', radius: 0, tall: true, walk: 0.46, lights: [{ x: 0.8, y: 2.2, z: 3.2, color: 0xff9a48, intensity: 20, radius: 8, flicker: 0.22 }] }, // 渡口木码头，沿Z长7m，台面高 .46，近岸端 -Z；柱深入水下1.4m
+    { id: 'town_dock', model: 'town_dock', fallback: 'crate', radius: 0, walk: 0.46, lights: [{ x: 0.8, y: 2.2, z: 3.2, color: 0xff9a48, intensity: 20, radius: 8, flicker: 0.22 }] }, // 渡口木码头，沿Z长7m，台面高 .46，近岸端 -Z；柱深入水下1.4m
     { id: 'town_drying_rack', model: 'town_drying_rack', fallback: 'crate', radius: 0, colliders: [[0, 0, 1.6, 0.35]] }, // 晾衣晒鱼架
     { id: 'town_firewood', model: 'town_firewood', fallback: 'crate', radius: 0, colliders: [[0, 0, 0.9, 0.45]] }, // 柴垛与劈柴墩
     { id: 'town_gate', model: 'town_gate', fallback: 'lantern', radius: 0, colliders: [[-2.6,0,1,1.2],[2.6,0,1,1.2]], tall: true, lights: [{ x: -2.15, y: 2.7, z: 1.9, color: 0xff9a48, intensity: 24, radius: 9, flicker: 0.22 }, { x: 2.15, y: 2.7, z: 1.9, color: 0xff9a48, intensity: 24, radius: 9, flicker: 0.22 }] }, // 镇门，净宽 3.2m；匾朝+Z(城外)；碰撞见 colliders[x,z,半宽x,半宽z]
