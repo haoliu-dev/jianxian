@@ -54,6 +54,7 @@ export function react(sim: Sim, t: Actor, amount: number, w: HitWeight, blocked:
   }
   if (t.tier === 'boss' || rooted(t)) return;
   if (brute(t)) {
+    if (t.action?.def.poise && !heavy) return; // 冲锋刹不住，只有重手拦得下
     t.staggerAcc += amount; const p = (t.def?.poise ?? 40) * TIER[t.tier].poise; if (t.staggerAcc < p) { if (!t.action) t.staggerT = Math.max(t.staggerT, FLINCH[w] * hard * 0.4); return; }
     t.staggerAcc = 0; cut(sim, t, false); t.staggerT = Math.max(t.staggerT, 0.6); sim.bus.emit('stagger', { actor: t.id, def: t.defId, x: t.x, z: t.z, heavy: true }); return;
   }

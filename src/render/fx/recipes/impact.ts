@@ -23,7 +23,7 @@ export const fx: FxModule = {
       const y = f.groundY(e.x, e.z), b = e.params?.boss ? 1 : 0, s = e.scale, h = b ? 1.7 : 1.1;
       f.shader('ring', { x: e.x, z: e.z, scale: 3 * s, life: 0.32, color: 0xffd9a0, bright: 1.5, params: [0.12, 0.6, 0, 0] });
       f.emit({ tex: 'flare', n: 1, x: e.x, y: y + h, z: e.z, size: [1.1 * s, 1.1 * s], life: [0.13, 0.13], color: 0xfff0d0, bright: 2.2, fadeIn: 0 });
-      f.emit({ tex: 'shard', n: b ? 34 : 16, x: e.x, y: y + h, z: e.z, spread: 0.35 * s, dir: e.dir, cone: 3.4, speed: [2.5, 8 * s], up: [2, 6], gravity: 17, size: [0.08, 0.13 + 0.09 * s], life: [0.5, 1.1], color: 0xffd090, color2: 0x8a6a48, bright: 1.3, spin: 11, bounce: true });
+      f.emit({ tex: 'shard', n: b ? 34 : 16, x: e.x, y: y + h, z: e.z, spread: 0.35 * s, dir: e.dir, cone: 3.4, speed: [2.5, 8 * s], up: [2, 6], gravity: 17, size: [0.07, 0.11 + 0.06 * s], life: [0.5, 1.1], color: 0xffd090, color2: 0x8a6a48, bright: 1.3, spin: 11, bounce: true });
       f.emit({ tex: 'smoke', n: b ? 10 : 5, x: e.x, y: y + 0.12, z: e.z, spread: 0.4 * s, speed: [1.5, 4 * s], size: [0.3, 0.6], grow: 1.1, life: [0.3, 0.6], color: 0x9a8a72, add: 0, alpha: 0.45, drag: 3 });
       if (b) f.decal('ring', e.x, e.z, 2.6, 0x2a2018, 0.7, 5); f.light(e.x, y + h, e.z, 0xffd9a0, b ? 40 : 18, b ? 8 : 5, 0.22);
     },
