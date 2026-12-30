@@ -99,8 +99,8 @@ export function setRune(sim: Sim, skill: string, rune: string | null): void { co
 /** 心法槽数：炼气 1 格，此后每境 1 格，至多 4 格。 */
 const passiveSlots = (realm: number): number => Math.min(4, 1 + realm);
 export function setPassive(sim: Sim, slot: number, id: string | null): void { const h = sim.hero; if (slot < 0 || slot >= passiveSlots(h.realm)) return; if (id) { const p = DB.passives.get(id); if (!p || h.level < p.unlock) return; const o = h.passives.indexOf(id); if (o >= 0) h.passives[o] = null; } h.passives[slot] = id; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'passive' }); }
-/** 把新解锁的技能自动放进合适的空位。 */
-export function autoSlot(sim: Sim, ids: string[]): void { const h = sim.hero; for (const id of ids) { if (h.slots.some((s) => s?.skill === id)) continue; const c = need(DB.skills, id).category; const cand = c === 'primary' ? [0] : c === 'core' ? [1] : [2, 3, 4, 5]; const s = cand.find((i) => !h.slots[i]); if (s !== undefined) h.slots[s] = { skill: id, rune: h.runes[id] ?? null }; } }
+/** 把新解锁的技能自动放进合适的空位。大招归招式四：那格若还是自动装的第四招就让给它，玩家排过的不动。 */
+export function autoSlot(sim: Sim, ids: string[]): void { const h = sim.hero; for (const id of ids) { if (h.slots.some((s) => s?.skill === id)) continue; const c = need(DB.skills, id).category; if (c === 'ultimate' && h.slots[5]) { const auto = [...DB.skills.values()].filter((d) => d.cls === h.cls && d.category === 'free').sort((a, b) => a.unlock - b.unlock); if ([2, 3, 4, 5].every((i, k) => h.slots[i]?.skill === auto[k]?.id)) h.slots[5] = null; } const cand = c === 'primary' ? [0] : c === 'core' ? [1] : c === 'ultimate' ? [5, 2, 3, 4] : [2, 3, 4, 5]; const s = cand.find((i) => !h.slots[i]); if (s !== undefined) h.slots[s] = { skill: id, rune: h.runes[id] ?? null }; } }
 
 // ───── 道行 ─────
 /** 升到下一重道行所需经验。 */

@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventBus } from '../src/core/events';
 import type { ClassId } from '../src/data/types';
 import { STOP } from '../src/data/curves';
-import { Input } from '../src/input/input';
+import { DEFAULT_PAD, Input, OLD_PAD, rebind } from '../src/input/input';
+import { padA, type PadA } from '../src/input/pad_a';
+import { upgradePad } from '../src/ui/settings';
+import { autoSlot } from '../src/sim/hero';
+import { DB } from '../src/data/registry';
 import { emptyIntent, type Intent } from '../src/sim/player';
 import { beginDash } from '../src/sim/actions';
 import { Arena } from './helpers/arena';
@@ -51,9 +55,14 @@ it('密集重击时，任一秒内的顿帧不超过额度，且单次重击仍�
 describe('输入层', () => {
   afterEach(() => vi.unstubAllGlobals());
   const make = () => { const on: Record<string, ((e: unknown) => void)[]> = {}; const add = (k: string, f: (e: unknown) => void): void => { (on[k] ??= []).push(f); }; const pad = { connected: true, id: '', axes: [0, 0, 0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) }; let usePad = false; vi.stubGlobal('addEventListener', add); vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600); vi.stubGlobal('document', { addEventListener: add, body: { dataset: {} } }); vi.stubGlobal('navigator', { getGamepads: () => (usePad ? [pad] : []) });
-    const i = new Input({ addEventListener: add } as never, new EventBus()); return { i, pad, usePad: () => { usePad = true; }, key: (code: string, up = false) => { for (const f of on[up ? 'keyup' : 'keydown'] ?? []) f({ code, target: { tagName: 'BODY' }, preventDefault() {} }); }, take: () => i.take(0, 0, 0, false) }; };
+    const i = new Input({ addEventListener: add } as never, new EventBus()); return { i, pad, usePad: () => { usePad = true; }, key: (code: string, up = false) => { for (const f of on[up ? 'keyup' : 'keydown'] ?? []) f({ code, target: { tagName: 'BODY' }, preventDefault() {} }); }, take: (four: PadA = 'off') => i.take(0, 0, 0, four) }; };
   it('对白刚关、下一帧到来之前按下的键不丢；面板里按着的技能键不会漏出来', () => { const { i, key, take } = make(); i.blocked = true; i.poll(0.016); key('Digit1'); i.blocked = false; key('KeyQ'); key('Space'); i.poll(0.016); const t = take(); expect([t.potion, t.dodge, t.held[2], t.pressed[2]]).toEqual([true, true, false, false]); });
   it('按下到下一个 tick 之间隔了几帧也不丢；换区读条里按的陈年旧键不会落地就触发', () => { const { i, key, take } = make(); key('KeyQ'); for (let k = 0; k < 5; k++) i.poll(0.016); expect(take().potion).toBe(true); const now = vi.spyOn(performance, 'now'); now.mockReturnValue(1000); key('Space'); now.mockReturnValue(4000); expect(take().dodge).toBe(false); now.mockRestore(); });
+  it('手柄 A 一键两用：该放招就放招式四，该交互就交互，都不该就不动；RB 永远只闪避', () => {
+    const { i, pad, usePad, take } = make(); usePad(); i.poll(0.016); const tap = (b: number, four: PadA): Intent => { pad.buttons[b] = { pressed: true, value: 1 }; i.poll(0.016); const t = take(four); pad.buttons[b] = { pressed: false, value: 0 }; i.poll(0.016); take(four); return t; }; const see = (t: Intent): unknown[] => [t.pressed[5], t.interact?.kind ?? null, t.dodge];
+    expect(see(tap(0, 'skill'))).toEqual([true, null, false]); expect(see(tap(0, 'use'))).toEqual([false, 'near', false]); expect(see(tap(0, 'off'))).toEqual([false, null, false]); expect(see(tap(5, 'use'))).toEqual([false, null, true]);
+    pad.buttons[0] = { pressed: true, value: 1 }; i.poll(0.016); take('use'); i.poll(0.016); expect(take('skill').held[5], '按着 A 交谈时来了敌人，不该漏出大招').toBe(false);
+  });
   it('手柄 LB 与 Q 同一条路', () => { const { i, pad, usePad, take } = make(); usePad(); i.poll(0.016); pad.buttons[4] = { pressed: true, value: 1 }; i.poll(0.016); expect(take().potion).toBe(true); i.poll(0.016); expect(take().potion).toBe(false); });
 });
 
@@ -64,5 +73,25 @@ it('连击中换招：中位不超过 60 毫秒，最多等到这一下落地', 
       const go = (o: Partial<Intent>): void => { a.sim.addResource(a.p, 999); a.sim.step(press(a, { held: slot(0), ...o })); }; for (let i = 0; i < 60 + k; i++) go({}); const t0 = a.sim.time; go({ pressed: slot(1) }); for (let i = 0; i < 40 && at < 0; i++) go({}); expect(at, `${cls} 第 ${k} 帧`).toBeGreaterThan(0); wait.push((at - t0) * 1000);
     }
     wait.sort((x, y) => x - y); expect(wait[20], cls).toBeLessThanOrEqual(60); expect(wait[39], cls).toBeLessThanOrEqual(cls === 'monk' ? 220 : 160);
+  }
+});
+
+it('手柄 A 看场面：近旁有敌且放得出才是招式四，冷却中让给交互，没敌人绝不放招', () => {
+  const a = new Arena('sword'); a.sim.hero.slots[5] = { skill: 'sw_heaven', rune: null }; a.refresh(); a.sim.addResource(a.p, 999); expect(padA(a.sim)).toBe('off');
+  const o = { id: 9001, kind: 'shrine', def: 'x', data: '', x: a.p.x + 1, z: a.p.z, radius: 0.4, used: false, label: '', life: 1 } as never; a.sim.objects = [o]; expect(padA(a.sim)).toBe('use');
+  const m = a.dummy(0, 5); expect(padA(a.sim)).toBe('skill'); a.sim.hero.slots[5] = null; expect(padA(a.sim)).toBe('use'); a.sim.objects = []; expect(padA(a.sim)).toBe('skill'); m.dead = true; expect(padA(a.sim)).toBe('off');
+});
+
+it('旧默认键位自动换新，玩家改过的不动；招式四与交互可同键，其余重复则对调', () => {
+  expect(upgradePad({ ...OLD_PAD }, 1)).toEqual(DEFAULT_PAD); const { trial: _, ...older } = OLD_PAD; expect(upgradePad(older, 1)).toEqual(DEFAULT_PAD);
+  const mine = { ...OLD_PAD, core: 3, skill2: 7 }; expect(upgradePad(mine, 1)).toEqual({ ...mine, interact: 11 }); expect(upgradePad({ ...OLD_PAD }, 2)).toEqual(OLD_PAD);
+  const q = rebind(DEFAULT_PAD, 'dodge', 1); expect([q.dodge, q.skill1]).toEqual([1, 5]); const r = rebind(rebind(DEFAULT_PAD, 'interact', 11), 'interact', 0); expect([r.interact, r.skill4]).toEqual([0, 0]);
+});
+
+it('自动装入：三招依次落 B、RT、LT，大招落 A；玩家排过的不动', () => {
+  for (const cls of ['sword', 'talisman', 'monk'] as const) {
+    const free = [...DB.skills.values()].filter((d) => d.cls === cls && d.category === 'free').sort((x, y) => x.unlock - y.unlock).map((d) => d.id), ult = [...DB.skills.values()].find((d) => d.cls === cls && d.category === 'ultimate')!.id; if (cls === 'sword') expect(free.slice(0, 2)).toEqual(['sw_dash', 'sw_wheel']);
+    const ids = (a: Arena): unknown[] => a.sim.hero.slots.slice(2).map((s) => s?.skill); const a = new Arena(cls); a.sim.hero.slots.fill(null); for (const id of free) autoSlot(a.sim, [id]); expect(ids(a)).toEqual(free); autoSlot(a.sim, [ult]); expect(ids(a)).toEqual([...free.slice(0, 3), ult]);
+    const b = new Arena(cls); b.sim.hero.slots.fill(null); autoSlot(b.sim, free); const s = b.sim.hero.slots; [s[2], s[3]] = [s[3]!, s[2]!]; const was = ids(b); autoSlot(b.sim, [ult]); expect(ids(b)).toEqual(was);
   }
 });

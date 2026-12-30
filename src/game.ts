@@ -11,7 +11,8 @@ import { DEFAULTS, loadSettings, storeSettings, type Settings } from './ui/setti
 import { titleView } from './ui/title';
 import { portrait } from './ui/portrait';
 import { Input, type Action } from './input/input';
-import { Hud, REACH } from './ui/hud';
+import { padA } from './input/pad_a';
+import { Hud } from './ui/hud';
 import { refreshGlyphs } from './ui/glyph';
 import type { Bot } from './sim/bot';
 import { DT, Sim } from './sim/sim';
@@ -74,5 +75,5 @@ export class Game {
   }
   private sample(real: number, sim: number, cpu: number): void { const P = this.perf; P.sim = P.sim * 0.95 + sim * 0.05; P.cpu = P.cpu * 0.95 + cpu * 0.05; P.samples.push(real * 1000); if (P.samples.length > 7200) P.samples.shift(); this.fpsN++; this.fpsT += real; if (this.fpsT >= 0.5) { P.fps = Math.round(this.fpsN / this.fpsT); this.hud.setFps(P.fps); this.fpsN = this.fpsT = 0; } }
   private objectAt(x: number, z: number): Input['object'] { let best: Input['object'] = null, bd = 0.9; for (const o of this.sim.objects) { if (o.used || o.kind === 'breakable') continue; const d = Math.hypot(o.x - x, o.z - z) - o.radius; if (d < bd) { bd = d; best = { kind: 'object', id: o.id }; } } return best; }
-  tick(): void { const s = this.sim, p = s.player; const near = this.input.device === 'pad' && s.combatT <= 0 && !!s.nearestInteract(p.x, p.z, REACH); s.step(this.bot ? this.bot.next(s) : this.manual ? emptyIntent() : this.input.take(p.x, p.z, p.facing, near)); }
+  tick(): void { const s = this.sim, p = s.player; s.step(this.bot ? this.bot.next(s) : this.manual ? emptyIntent() : this.input.take(p.x, p.z, p.facing, this.input.device === 'pad' ? padA(s) : 'off')); }
 }

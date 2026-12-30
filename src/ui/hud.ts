@@ -9,6 +9,7 @@ import { potionOf, cdOf, cooldownOf, costOf, resourceInfo, skillDef } from '../s
 import { REALM_NAMES } from '../sim/world_api';
 import type { Sim } from '../sim/sim';
 import type { Action, Input } from '../input/input';
+import { padA, REACH } from '../input/pad_a';
 import { add, cls, css, esc, html, mmss, num, pulse, text } from './dom';
 import { Ui } from './core';
 import { glyph, initGlyphs } from './glyph';
@@ -30,8 +31,6 @@ import { Tutorial } from './tutorial';
 interface SlotEl { root: HTMLElement; ic: HTMLElement; cd: HTMLElement; num: HTMLElement; ch: HTMLElement; id: string }
 type Tone = 'info' | 'good' | 'bad' | 'epic';
 interface Ceremony { html: string; cls: string; time: number; pri: number; snd?: 'stamp' }
-/** 能与眼前之物打交道的距离：提示出现即可按 */
-export const REACH = 1.9;
 /** 战斗 HUD：只读 sim，订阅事件；点击通过 input / Ui 反馈。 */
 export class Hud {
   readonly root: HTMLElement; readonly ui: Ui; readonly items: Items; readonly map = new Minimap(); readonly dialogue: ReturnType<typeof dialogueView>; readonly cinematic: ReturnType<typeof cinematicView>; private lore: ReturnType<typeof loreView>; readonly tutorial: Tutorial;
@@ -138,7 +137,7 @@ export class Hud {
     const dao = h.level >= MAX_LEVEL, need = dao ? 40000 * Math.pow(1.03, h.paragonLevel) : xpNeed(h.level), cur = dao ? h.paragonXp : h.xp; css(this.xp, 'transform', `scaleX(${Math.min(1, cur / need).toFixed(4)})`); text(this.lv, dao ? '道 ' + h.paragonLevel : String(h.level)); text(this.xpT, `${num(cur)} / ${num(need)}`);
     if (this.frame % 6 === 0) this.status(s); if (this.frame % 10 === 1) this.tracker(s); this.targetBar(s, dt); this.bossBar(s, dt); this.ceremonies(dt); this.trialBar(s, dt); if (this.lvT > 0 && (this.lvT -= dt) <= 0) cls(this.lvup, 'on', false); cls(this.root, 'bossf', this.bId > 0); this.tutorial.hold = this.bId > 0 || this.trialEl.classList.contains('on'); this.tutorial.update(dt); if (this.better && ((this.better.t -= dt) <= 0 || !s.hero.bag.some((x) => x?.uid === this.better!.uid))) { this.better = null; cls(this.betterEl, 'on', false); } if (this.streakT > 0 && (this.streakT -= dt) <= 0) this.streak.innerHTML = '';
     this.subtitles(dt); cls(this.deadEl, 'on', p.dead); if (p.dead) { const c = this.deadEl.querySelector<HTMLElement>('.soul'); if (c) text(c, `魂归引魂灯　${Math.max(1, Math.ceil(s.respawnT))}`); } this.barkers(s, dt);
-    const near = p.dead || s.cine || (this.input.device === 'pad' && s.combatT > 0) ? null : s.nearestInteract(p.x, p.z, REACH); /* 手柄 A 在战斗中只管闪避，便不提示 */ cls(this.prompt, 'on', !!near); if (near) { html(this.prompt, `${glyph('interact')}<span>${esc(near.label)}</span>`); this.cam.project(near.x, s.map.height(near.x, near.z) + 2.3, near.z, innerWidth, innerHeight, this.pt); css(this.prompt, 'transform', `translate(${Math.round(this.pt.x)}px,${Math.round(this.pt.y)}px) translate(-50%,-100%)`); }
+    const near = p.dead || s.cine || (this.input.device === 'pad' && this.input.pad.skill4 === this.input.pad.interact && padA(s) !== 'use') ? null : s.nearestInteract(p.x, p.z, REACH); /* 手柄 A 此刻是放招式四，便不提示 */ cls(this.prompt, 'on', !!near); if (near) { html(this.prompt, `${glyph('interact')}<span>${esc(near.label)}</span>`); this.cam.project(near.x, s.map.height(near.x, near.z) + 2.3, near.z, innerWidth, innerHeight, this.pt); css(this.prompt, 'transform', `translate(${Math.round(this.pt.x)}px,${Math.round(this.pt.y)}px) translate(-50%,-100%)`); }
     cls(this.root, 'cine', !!s.cine); cls(this.fps, 'on', this.showFps);
   }
   setFps(n: number): void { if (this.showFps) text(this.fps, n + ' 帧'); }
