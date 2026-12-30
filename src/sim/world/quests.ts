@@ -226,11 +226,18 @@ export class Quests {
 
   // ═════ 目标指引（追踪栏、小地图、bot） ═════
   /** 离主角的路程；出了流场窗口就用直线加一截，隔墙的不会被当成最近 */
-  private walk(x: number, z: number): number { const d = this.sim.flow.distance(x, z); return d < 1e8 ? d : hyp(x - this.sim.player.x, z - this.sim.player.z) + 30; }
+  private walk(x: number, z: number): number { const d = this.paced(x, z); return d < 1e8 ? d : hyp(x - this.sim.player.x, z - this.sim.player.z) + 30; }
+  /** 流场量出的真路程；门、箱子嵌在墙里，量到它跟前站得住的那一点。量不到为 Infinity */
+  private paced(x: number, z: number): number { const f = this.w.foothold(x, z, 6); return f ? this.sim.flow.distance(f.x, f.z) : Infinity; }
+  /** 几处可去时指最近的一处，指了就不换；只有走近了别处、且确知少走 8 米以上才改指。估算的路程不作数，否则标记会在两处之间来回跳，跟着走就原地折返。 */
+  private aimAt<T extends Pt & { id: number }>(id: string, l: readonly T[]): T | null {
+    const was = l.find((o) => o.id === this.aim.get(id)); let b: T | null = null, bd = 1e9; for (const o of l) { const d = this.walk(o.x, o.z); if (d < bd) { bd = d; b = o; } }
+    if (was && b && b !== was) { const d = this.paced(b.x, b.z); if (!(d < 24 && d + 8 < this.walk(was.x, was.z))) b = was; } if (b) this.aim.set(id, b.id); return b;
+  }
   /** 当前步骤在本区的去处；不在本区时给出通往目标区的出口。 */
   target(id: string): { x: number; z: number; what: 'use' | 'kill' | 'talk' | 'go' | 'stay' | 'exit'; id: number } | null {
     const s = this.sim, S = this.state(id), q = DB.quests.get(id); if (!S || S.done || !q || !s.map) return null; const st = q.steps[S.step]!, P = s.player, here = s.map.def.id, area = st.kind === 'reach' ? st.target : st.area ?? here;
-    if (area !== here) { const o = this.w.exitTowards(area); return o ? { x: o.x, z: o.z, what: 'exit', id: o.id } : null; } const r = this.runs.get(id); const near = (l: { x: number; z: number; id: number }[]): { x: number; z: number; id: number } | null => { let b: { x: number; z: number; id: number } | null = null, bd = 1e9; const was = this.aim.get(id); for (const o of l) { const d = this.walk(o.x, o.z) - (o.id === was ? 3 : 0); if (d < bd) { bd = d; b = o; } } if (b) this.aim.set(id, b.id); return b; };
+    if (area !== here) { const o = this.w.exitTowards(area); return o ? { x: o.x, z: o.z, what: 'exit', id: o.id } : null; } const r = this.runs.get(id); const near = (l: { x: number; z: number; id: number }[]) => this.aimAt(id, l);
     if (st.kind === 'talk' || st.kind === 'choice') { const o = s.objects.find((k) => k.kind === 'npc' && k.def === st.target); return o ? { x: o.x, z: o.z, what: 'talk', id: o.id } : null; } if (!r) return null;
     if (st.kind === 'escort' && r.unit && r.on && r.unit.defId !== 'river_lamp') return { ...r.spots[0]!, what: 'go', id: 0 }; if (st.kind === 'escort' && r.unit) return { x: r.unit.x, z: r.unit.z, what: 'stay', id: 0 }; if (st.kind === 'defend' && r.on) return { ...r.home, what: 'stay', id: 0 }; if (st.kind === 'survive') return { x: P.x, z: P.z, what: 'stay', id: 0 };
     if (st.kind === 'track' && r.objs[0]) { const o = r.objs[0]; return { x: o.x, z: o.z, what: 'use', id: o.id }; }
@@ -262,8 +269,8 @@ export class Quests {
     const s = this.sim, P = s.player, run = this.w.rf.run, b = run?.phase === 'guard' ? s.byId.get(run.guardian) : null; const to = (o: { id: number; x: number; z: number }, g: Pick<Guide, 'kind' | 'r' | 'what' | 'area' | 'label' | 'next'>): Omit<Guide, 'quest' | 'tone' | 'tracked'> => { const near = at(o.x, o.z); return { ...near, near, id: o.id, ...g }; };
     if (run?.phase === 'done') { const o = s.objects.find((k) => k.data === 'town' && !k.used); return o ? to(o, { kind: 'exit', r: 0, what: 'exit', area: 'qixia_town', next: { area: 'qixia_town', name: DB.areas.get('qixia_town')?.name ?? '' }, label: '光门' }) : null; }
     if (b && !b.dead) return to(b, { kind: 'boss', r: 0, what: 'kill', area: 'rift', label: '守渊者' });
-    let n: Actor | null = null, bd = 1e9; const was = this.aim.get(id); for (const a of s.actors) if (a.kind === 'monster' && !a.dead && !a.good && this.w.reachable(a.x, a.z)) { const d = this.walk(a.x, a.z) - (a.id === was ? 3 : 0); if (d < bd) { bd = d; n = a; } }
-    if (!n) return null; this.aim.set(id, n.id); return to(n, { kind: 'kill', r: 10, what: 'kill', area: 'rift', label: '妖怪' });
+    const n = this.aimAt(id, s.actors.filter((a) => a.kind === 'monster' && !a.dead && !a.good && this.w.reachable(a.x, a.z)));
+    if (!n) return null; return to(n, { kind: 'kill', r: 10, what: 'kill', area: 'rift', label: '妖怪' });
   }
   timeLeft(id: string): number | undefined { const r = this.runs.get(id), t = r?.step.time; return r && t && r.step.kind !== 'defend' && r.on ? Math.max(0, t - r.t) : undefined; }
   life(id: string): number | undefined { const u = this.runs.get(id)?.unit; return u?.good ? clamp(u.life / u.maxLife, 0, 1) : undefined; }

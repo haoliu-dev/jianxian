@@ -33,6 +33,18 @@ describe('任务指路', () => {
     expect(bad).toEqual([]);
   }, 120_000);
 
+  it('跟着标记走就到得了：标记认准一处，不在两处之间来回跳', () => {
+    const bad: string[] = [], walkTo = (s: Sim, w: string): void => {
+      const g0 = s.map.grid, left = new Set<number>(); let was = -1, len = 0, got = 0; const goal = (): ReturnType<Sim['world']['guides']>[number] => { s.flow.compute(s.player.x, s.player.z); const g = s.world.guides()[0]!; if (g.id !== was) { if (left.has(g.id)) bad.push(`${w} 又指回 ${g.id}，人在 ${s.player.x.toFixed(0)},${s.player.z.toFixed(0)}`); left.add(was); was = g.id; } return g; };
+      for (let n = 0; n < 1500; n++) { const g = goal(); if (bad.length > 4 || !g.id && g.what === 'kill') return; /* 没有现成的怪：指前头一段路，实机走着走着就补来 */ if (Math.hypot(g.near.x - s.player.x, g.near.z - s.player.z) < 1.5) { const o = s.objects.find((k) => k.id === g.id), m = s.byId.get(g.id); if (++got > 5 || !o && !m) return; if (o) o.used = true; if (m) m.dead = true; if (s.world.guides()[0]!.id === g.id) return; continue; } const path = g0.findPath(s.player.x, s.player.z, g.near.x, g.near.z, 0.5, 400000)?.filter((p) => Math.hypot(p.x - s.player.x, p.z - s.player.z) > 0.3), to = path?.[0]; if (!to) { bad.push(w + ' 没有路'); return; } const d = Math.hypot(to.x - s.player.x, to.z - s.player.z), k = Math.min(1, 1.2 / d); len += d * k; s.player.teleport(s.player.x + (to.x - s.player.x) * k, s.player.z + (to.z - s.player.z) * k); }
+      bad.push(`${w} 走了 ${len.toFixed(0)} 米还没到，人在 ${s.player.x.toFixed(0)},${s.player.z.toFixed(0)}，指着 ${was}`);
+    };
+    for (const q of DB.quests.values()) q.steps.forEach((st, i) => { if (!st.area || st.area === 'qixia_town' || !/^(interact|collect|kill|track|boss)$/.test(st.kind)) return; for (let k = 0; k < SEEDS + 1; k++) { const s = start(`w${k}`, st.area, q.id, i); s.step(emptyIntent()); if (s.hero.quests[q.id]!.step === i) walkTo(s, `${q.id}#${i} 种子${k}`); } });
+    // 真卡住过的两张图：荒祠村敲门，来回跳了一百多分钟
+    for (const [seed, from] of [[415054085, [[5, 0.5], [10, -2.8]]], [935199665, []]] as [number, [number, number][]][]) { const s = new Sim(new EventBus(), 'door'); s.newHero('sword'); for (const q of DB.quests.values()) if (q.id !== 'm1_2') s.hero.quests[q.id] = { step: q.steps.length, progress: 0, done: true }; s.hero.quests.m1_2 = { step: 0, progress: 0, done: false }; s.enterArea('huangci_village', seed); s.step(emptyIntent()); for (const [x, z] of [...from, [s.player.x, s.player.z] as const]) { s.player.teleport(x, z); walkTo(s, `荒祠村 ${seed}`); } }
+    expect(bad).toEqual([]);
+  }, 180_000);
+
   it('灯笼从脚下排到小满跟前：下一盏总在前头不远，走近自动拾起', () => {
     for (let k = 0; k < SEEDS; k++) {
       const s = start(`l${k}`, 'qingming_road', 'm1_1', 1), n = DB.quests.get('m1_1')!.steps[1]!.count!; let px = s.player.x, pz = s.player.z;
