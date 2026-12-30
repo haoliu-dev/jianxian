@@ -28,7 +28,7 @@ export class Perils {
     for (const h of l) {
       if (h.st === 0) {  // 护送的人在旁边时坠台不塌：末班压着阵
         if (s.tick % 6 === 0) { if (h.kind === 'lift') { if (!this.light(P) && this.on(P, h, 0.25) && !s.actors.some((a) => a.kind === 'npc' && hyp(a.x - h.x, a.z - h.z) < 10)) h.load = 1; } else { let w = 0; for (const a of s.actors) if (!this.light(a) && this.on(a, h, 0.3)) w += a.elite ? 0.9 : a === P ? 0.2 : 0.34; h.load = Math.max(0, h.load + (w - 0.22) * 0.1); } }
-        if (h.load >= 1) { h.st = 1; h.t = 0; s.bus.emit('fx', { id: h.kind === 'ice' ? 'ice_warn' : 'lift_warn', x: h.x, z: h.z, y: 0, dir: 0, scale: h.r, actor: 0, params: { time: WARN[h.kind] } }); s.bus.emit('sfx', { id: 'trap_spikes', x: h.x, z: h.z }); }
+        if (h.load >= 1) { h.st = 1; h.t = 0; s.bus.emit('fx', { id: h.kind === 'ice' ? 'ice_warn' : 'lift_warn', x: h.x, z: h.z, y: 0, dir: 0, scale: h.r, actor: 0, params: { time: WARN[h.kind] } }); }
         continue;
       }
       h.t += dt; if (h.st === 1) { if (h.t < WARN[h.kind]) continue; h.st = 2; h.t = 0; s.bus.emit('fx', { id: h.kind === 'ice' ? 'ice_burst' : 'lift_drop', x: h.x, z: h.z, y: 0, dir: 0, scale: h.r, actor: 0 }); s.bus.emit('shake', { strength: 0.25, duration: 0.25, x: h.x, z: h.z }); }
