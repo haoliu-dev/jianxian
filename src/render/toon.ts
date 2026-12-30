@@ -29,3 +29,19 @@ const line = ((): THREE.MeshBasicMaterial => {
 export function addOutline(s: THREE.Mesh): void {
   if (s.name.endsWith('_line')) return; const o = s.clone() as THREE.Mesh; o.name = s.name + '_line'; o.material = line; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; if ((s as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).bind((s as THREE.SkinnedMesh).skeleton, (s as THREE.SkinnedMesh).bindMatrix); s.parent!.add(o);
 }
+
+/** 主角被首领、怪群、柱子挡住时透出的描边：只画比场景更深处的像素，边亮芯淡。
+ *  次序：其他实体 → 这一层(3) → 主角本体(4) → 草(5)。本体最后画，自己挡自己不算；草遮脚也不算。 */
+export const GHOST = { mark: 3, hero: 4, grass: 5 } as const;
+const ghost = ((): THREE.MeshBasicMaterial => {
+  const m = new THREE.MeshBasicMaterial({ color: 0xffffff, depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+  m.onBeforeCompile = (s) => {
+    // 往镜头方向让出四十厘米再比深浅：贴着地、蹭着衣角的那点交叠不算被挡
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGN; varying vec3 vGV;').replace('#include <project_vertex>', '#include <project_vertex>\nvGN = normalize(normalMatrix * objectNormal); vGV = -mvPosition.xyz; { vec4 q = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + .4, 1.); gl_Position.z = q.z / q.w * gl_Position.w; }');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGN; varying vec3 vGV;').replace('#include <opaque_fragment>', 'float e = smoothstep(.42, .78, 1. - abs(dot(normalize(vGN), normalize(vGV)))), a = mix(.3, .95, e); gl_FragColor = vec4(mix(vec3(.03, .16, .30), vec3(.62, 1.25, 1.5), e) * a, a);');
+  };
+  m.customProgramCacheKey = () => 'heroghost'; return m;
+})();
+export function addGhost(s: THREE.Mesh): void {
+  const o = s.clone() as THREE.Mesh; o.name = s.name + '_ghost'; o.material = ghost; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; o.renderOrder = GHOST.mark; if ((s as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).bind((s as THREE.SkinnedMesh).skeleton, (s as THREE.SkinnedMesh).bindMatrix); s.parent!.add(o);
+}

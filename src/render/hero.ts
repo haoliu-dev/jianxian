@@ -6,7 +6,7 @@ import { assets, type Model } from './assets';
 import { placeholderModel } from './placeholder';
 import { FX_FRAG, GLSL_RIM_UNIFORMS } from './crowd';
 import { U } from './globals';
-import { SUN, addOutline, toonFrame, toonify } from './toon';
+import { GHOST, SUN, addGhost, addOutline, toonFrame, toonify } from './toon';
 import type { Fx } from './fx/system';
 import { angDiff, wrap } from '../core/math';
 
@@ -26,7 +26,7 @@ export class HeroView {
   setClass(cls: string): void { if (cls === this.cls) return; this.cls = cls; this.ready = this.load(cls); }
   private async load(cls: string): Promise<void> {
     const m = (await assets.model('hero_' + cls)) ?? placeholderModel('hero_' + cls, 0x6f8f9a, 1.82); if (cls !== this.cls) return; this.tilt.clear(); this.model = m; this.toon = m.info.shade === 'toon'; this.tierMax = {}; this.layers = [mk(), mk()]; this.weaponId = ''; this.lookKey = ''; this.key = '';
-    const outl: THREE.Mesh[] = []; m.scene.traverse((o) => { const p = /^(robe|shoulder|bracer|boots|crown)_t([123])/.exec(o.name); if (p) this.tierMax[p[1]!] = Math.max(this.tierMax[p[1]!] ?? 0, Number(p[2])); const s = o as THREE.Mesh; if (!s.isMesh) return; if (this.toon) outl.push(s); s.frustumCulled = false; s.castShadow = s.receiveShadow = true; s.material = Array.isArray(s.material) ? s.material.map((x) => this.patch(x)) : this.patch(s.material); if (this.toon && /^head/.test(s.name)) s.receiveShadow = false; }); outl.forEach(addOutline); this.tilt.add(m.scene); this.mixer = new THREE.AnimationMixer(m.scene);
+    const outl: THREE.Mesh[] = [], body: THREE.Mesh[] = []; m.scene.traverse((o) => { const p = /^(robe|shoulder|bracer|boots|crown)_t([123])/.exec(o.name); if (p) this.tierMax[p[1]!] = Math.max(this.tierMax[p[1]!] ?? 0, Number(p[2])); const s = o as THREE.Mesh; if (!s.isMesh) return; if (this.toon) outl.push(s); body.push(s); s.frustumCulled = false; s.castShadow = s.receiveShadow = true; s.material = Array.isArray(s.material) ? s.material.map((x) => this.patch(x)) : this.patch(s.material); if (this.toon && /^head/.test(s.name)) s.receiveShadow = false; }); outl.forEach(addOutline); m.scene.traverse((o) => { o.renderOrder = GHOST.hero; }); body.forEach(addGhost); this.tilt.add(m.scene); this.mixer = new THREE.AnimationMixer(m.scene);
     // 本门各档兵器先备在暗处，随加载预热一并送进显卡：战斗中自动换上好兵器时不现载
     const rack = new THREE.Group(); rack.visible = false; this.tilt.add(rack); await Promise.all([1, 2, 3].map(async (t) => { const id = `weapon_${cls}_t${t}`, w = assets.has(id) ? await assets.model(id) : null; if (!w) return; w.scene.traverse((o) => { const k = o as THREE.Mesh; if (k.isMesh) { k.castShadow = true; k.material = this.patch(Array.isArray(k.material) ? k.material[0]! : k.material); } }); rack.add(w.scene); }));
   }
@@ -40,7 +40,7 @@ export class HeroView {
     const e = sim.hero.equip, look = (s: 'weapon' | 'chest' | 'bracer' | 'boots' | 'head'): number => { const i = e[s]; return i ? need(DB.itemBases, i.base).look : 1; }; const L = { robe: look('chest'), shoulder: look('chest'), bracer: look('bracer'), boots: look('boots'), crown: look('head') }, w = look('weapon'); const k = JSON.stringify(L) + w; if (k === this.lookKey || !this.model) return; this.lookKey = k;
     this.model.scene.traverse((o) => { const m = /^(robe|shoulder|bracer|boots|crown)_t([123])/.exec(o.name); if (m) o.visible = Math.min(L[m[1] as keyof typeof L], this.tierMax[m[1]!] ?? 3) === Number(m[2]); });
     let wt = w; while (wt > 1 && !assets.has(`weapon_${this.cls}_t${wt}`)) wt--; const id = `weapon_${this.cls}_t${wt}`; if (id === this.weaponId) return; this.weaponId = id; const wm = await assets.model(id); if (this.weaponId !== id || !this.model) return; const hand = this.model.scene.getObjectByName('hand_r'); if (!hand) return; this.weapon?.removeFromParent();
-    if (wm) { this.weapon = wm.scene; if (wm.info.tip) this.wTip.set(...wm.info.tip); if (wm.info.base) this.wBase.set(...wm.info.base); wm.scene.traverse((o) => { const s = o as THREE.Mesh; if (s.isMesh && !s.userData.fx) { s.userData.fx = true; s.castShadow = true; s.frustumCulled = false; s.material = this.patch(Array.isArray(s.material) ? s.material[0]! : s.material); } }); hand.add(wm.scene); }
+    if (wm) { this.weapon = wm.scene; if (wm.info.tip) this.wTip.set(...wm.info.tip); if (wm.info.base) this.wBase.set(...wm.info.base); wm.scene.traverse((o) => { const s = o as THREE.Mesh; if (s.isMesh && !s.userData.fx) { s.userData.fx = true; s.castShadow = true; s.frustumCulled = false; s.renderOrder = GHOST.hero; s.material = this.patch(Array.isArray(s.material) ? s.material[0]! : s.material); } }); hand.add(wm.scene); }
   }
   update(sim: Sim, al: number, dt: number, fx: Fx): void {
     const a = sim.player, map = sim.map; this.setClass(a.defId); if (!this.sun) this.sun = (this.root.parent?.children.find((o) => (o as THREE.DirectionalLight).isDirectionalLight) as THREE.Light) ?? null; toonFrame(this.sun?.intensity ?? 0); const x = a.px + (a.x - a.px) * al, z = a.pz + (a.z - a.pz) * al, y = map.height(x, z); this.pos.set(x, y, z); if (!this.model || !this.mixer) return; void this.gear(sim);

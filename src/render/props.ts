@@ -8,6 +8,7 @@ import { fbm2 } from '../core/math';
 import { assets } from './assets';
 import { fallbackGeometry } from './fallback';
 import { GLSL_HEIGHT, U } from './globals';
+import { GHOST } from './toon';
 
 /** 抗锯齿时贴图坐标只取三角形以内，免得接缝处采到图块外头，镂空件漏出白点。 */
 const UV_IN = (c: string): string => c.replaceAll('varying vec2', 'centroid varying vec2');
@@ -38,7 +39,7 @@ export class Props {
   constructor(readonly map: AreaMap, grassK: number) {
     const by = new Map<string, PropInstance[]>(); for (const p of map.props) (by.get(p.def) ?? by.set(p.def, []).get(p.def)!).push(p);
     for (const [id, list] of by) { const def = need(DB.props, id); for (const l of [...(def.light ? [{ flame: true, ...def.light }] : []), ...(def.lights ?? [])]) for (const p of list) { const s = Math.sin(p.rot) * p.scale, c = Math.cos(p.rot) * p.scale, lx = l.x ?? 0, lz = l.z ?? 0; this.lights.push({ x: p.x + lx * c + lz * s, y: (p.y ?? map.height(p.x, p.z)) + l.y * p.scale, z: p.z + lz * c - lx * s, color: l.color, intensity: l.intensity, radius: l.radius, flicker: l.flicker, flame: l.flame ?? false }); } const b: Batch = { def, list, meshes: [], ghosts: [], box: new THREE.Box3(), cast: def.radius > 0 || !!def.tall || (def.sway ?? 0) > 0.8 && def.id === 'bush' }; this.batches.push(b); this.jobs.push(this.build(b)); }
-    if (map.def.theme.grass && grassK > 0) { this.grass = new Grass(map, grassK); this.group.add(this.grass.mesh); }
+    if (map.def.theme.grass && grassK > 0) { this.grass = new Grass(map, grassK); this.grass.mesh.renderOrder = GHOST.grass; this.group.add(this.grass.mesh); }
   }
   private async build(b: Batch): Promise<void> {
     const mesh = (g: THREE.BufferGeometry, mat: THREE.Material) => { const im = new THREE.InstancedMesh(g, patchProp(mat, b.def.sway ?? 0, b.def.tall ?? false, /^(vale|town)_/.test(b.def.id), b.def.id === 'vale_waterfall'), Math.min(b.list.length, 420)); im.frustumCulled = false; im.castShadow = b.cast; im.receiveShadow = true; im.count = 0; b.meshes.push(im); this.group.add(im); if (!b.def.tall) return;
