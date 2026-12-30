@@ -38,7 +38,7 @@ export const behaviors: Record<string, Behavior> = {
   seal_repay_take(_sim, c) { M.took += c.amount ?? 0; M.n++; void _sim; },
   seal_stride(sim, c) { sim.addStatus(c.src, c.src, 'seal_stride', undefined, 2); },
   seal_stride_step(sim, c) { const s = c.src, st = s.status('seal_stride'), l = sim.hero.slots[SLOT.mobility], cd = l && sim.hero.cds.get(l.skill); if (!st || !cd) return; cd.charges = Math.min(cd.max, cd.charges + 1); if (cd.charges >= cd.max) cd.t = 0; if (--st.stacks <= 0) sim.removeStatus(s, 'seal_stride');
-    landed(sim, s, () => { fx(sim, 'seal_stride', s.x, s.z, 3); runEffects(sim, [{ kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 3 }, damage: { coef: 9, element: 'physical', weight: 'heavy', knock: 1 } }] as Effect[], own(c, s.x, s.z)); }); },
+    landed(sim, s, () => { fx(sim, 'seal_stride', s.x, s.z, 3); runEffects(sim, [{ kind: 'shield', pct: 0.12, duration: 4 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 3 }, damage: { coef: 9, element: 'physical', weight: 'heavy', knock: 1 } }] as Effect[], own(c, s.x, s.z)); }); },
   seal_reap_mark(sim, c) { if (c.target) M.reap.set(c.target.id, sim.time + 3); },
   /** 势照样受每秒上限管着，所以分几口慢慢还 */
   seal_reap(sim, c) { const s = c.src; if (sim.time < M.reapAt || !c.tags.includes('ultimate') && (M.reap.get(c.target?.id ?? 0) ?? 0) < sim.time) return; M.reap.clear(); M.reapAt = sim.time + 4; let left = 70, n = 0; fx(sim, 'seal_reap', c.x, c.z, 1.8); const drip = (): void => { if (s.dead || left <= 0 || n++ > 40) return; const m = sim.hero.momentum; sim.addMomentum(Math.min(left, 6)); left -= Math.max(0, sim.hero.momentum - m); sim.after(0.4, drip); }; sim.after(0.6, drip); },
@@ -48,7 +48,11 @@ export const behaviors: Record<string, Behavior> = {
       sim.spawnZone({ kind: 'zone', visual: 'seal_trace', anchor: 'origin', shape: { kind: 'circle', r: 3 }, duration: 3, interval: 0.4, maxActive: 3, damage: { coef: 3, element: 'physical', weight: 'light' } }, own(c, s.x, s.z)); });
   },
   seal_graze(sim, c) {
-    const s = c.src; if (sim.time < M.grazeAt) return; const near = sim.telegraphs.some((g) => !g.dead && !g.src.good && g.time - g.t < 0.35 && inShape(g.shape, g.x, g.z, g.dir, c.x, c.z, s.radius)) || sim.actors.some((m) => { const r = m.action, k = r?.ms, left = k ? ((k.action.timeline[0]?.at ?? 0) - r!.t) / r!.rate : -1; return !m.good && !m.dead && !!k && !k.telegraph && left > 0 && left < 0.35 && hyp(m.x - c.x, m.z - c.z) < k.range[1] + 0.8; }) || sim.projectiles.some((p) => !p.ctx.src.good && hyp(p.x - c.x, p.z - c.z) < 2.6 && Math.abs(Math.atan2(Math.sin(dirOf(c.x - p.x, c.z - p.z) - p.dir), Math.cos(dirOf(c.x - p.x, c.z - p.z) - p.dir))) < 0.5); if (!near) return;
+    const s = c.src; if (sim.time < M.grazeAt) return;
+    const near = sim.telegraphs.find((g) => !g.dead && !g.src.good && g.time - g.t < 0.35 && inShape(g.shape, g.x, g.z, g.dir, c.x, c.z, s.radius))?.src
+      ?? sim.actors.find((m) => { const r = m.action, k = r?.ms, left = k ? ((k.action.timeline[0]?.at ?? 0) - r!.t) / r!.rate : -1; return !m.good && !m.dead && !!k && !k.telegraph && left > 0 && left < 0.35 && hyp(m.x - c.x, m.z - c.z) < k.range[1] + 0.8; })
+      ?? sim.projectiles.find((p) => { const d = dirOf(c.x - p.x, c.z - p.z) - p.dir; return !p.ctx.src.good && hyp(p.x - c.x, p.z - c.z) < 2.6 && Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.5; })?.ctx.src;
+    if (!near) return; if (poiseMax(near)) crack(sim, near, 0.35);
     M.grazeAt = sim.time + 8; const l = sim.hero.slots[SLOT.guard]; if (l) sim.reduceCooldown(l.skill, 0, 0, true); sim.slowmo(0.3, 0.28); fx(sim, 'seal_graze', c.x, c.z, 2, s.id);
   },
 };
