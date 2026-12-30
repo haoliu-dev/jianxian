@@ -107,7 +107,7 @@ export class AudioEngine {
     if (gain < 0.02) return false;
     // 同音限流
     if (!c.delay) { const last = this.lastAt.get(c.id); if (last !== undefined && now - last < m.gap) { this.stats.dropped++; return false; } this.lastAt.set(c.id, now); }
-    this.reap(now);
+    this.reap(now); if (c.stops) for (const v of this.voices.filter((v) => v.id === c.stops)) this.kill(v, now);
     let same = 0, oldest: Voice | null = null, weakest: Voice | null = null;
     for (const v of this.voices) {
       if (v.id === c.id) { same++; if (!oldest || v.t0 < oldest.t0) oldest = v; }

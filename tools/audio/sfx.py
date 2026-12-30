@@ -247,7 +247,7 @@ S('hit_light', 'common', 4, -25, lambda r, i: M((crack(r, 1800, 9000, .012), 0, 
 S('hit_medium', 'common', 4, -20.5, lambda r, i: M((dong(r, 98, .13, 2.2, 1.2, 1.1), 0, 1), (crack(r, 700, 5500, .022), 0, .7), (whoosh(r, .09, 2600, 1500, 600, 1.2, .05, 1), 0, .4)))
 S('body_bowl', 'common', 4, -18, lambda r, i: M((dong(r, 84, .15, 1.8, 1.3, .5), 0, 1), (lp(white(.08, r), 900) * decay(.08, .06, .001), 0, 2.4), (dong(r, 120, .1, 1.4, 1, .4), .05, .5)))
 # 断招：预警圈像薄玉一样当场崩碎；破韧：先裂后塌，头目那档再加锣与更深的低频
-S('cast_break', 'common', 4, -15, lambda r, i: M((crack(r, 2200, 11000, .018), 0, .9), (icy(r, .22, 13, 2400, 7000), 0, 1), (jade(r, 1320 * [1, 1.12, .94, 1.06][i], .16), 0, .7), (grains(r, .22, 20, 2200, 8000, .005, tonal=.6), .02, .7), (thump(r, 150, 1.4, .09, .6), 0, .6)))
+S('cast_break', 'common', 4, -13, lambda r, i: M((crack(r, 2200, 11000, .018), 0, .9), (icy(r, .22, 13, 2400, 7000), 0, 1), (jade(r, 1320 * [1, 1.12, .94, 1.06][i], .16), 0, .7), (grains(r, .22, 20, 2200, 8000, .005, tonal=.6), .02, .7), (thump(r, 150, 1.4, .09, .6), 0, .6)))
 S('poise_break', 'common', 3, -11.5, lambda r, i: rev(M((crack(r, 500, 8000, .05), 0, 1), (clay(r, 420, .2, 14), 0, .8), (dong(r, 46, .5, 3.4, 1.1, 1, 2.8), .012, 1.2), (grains(r, .45, 40, 500, 4200, .011, tonal=.4), .03, .7), (clang(r, 300, .5), .012, .35)), 'yard', .16, .5))
 S('poise_break_boss', 'common', 2, -9.5, lambda r, i: rev(M((crack(r, 350, 8000, .08), 0, 1), (clay(r, 300, .35, 20), 0, .8), (crack(r, 300, 5000, .05), .09, .8), (dong(r, 36, .85, 3.8, 1.1, 1, 3), .09, 1.4), (dong(r, 72, .3, 2.6, 1.2, 1), .09, .6), (gong('da', .9, i, 2.2), .09, .4), (grains(r, .8, 70, 300, 3800, .013, tonal=.3), .1, .7)), 'hall', .25, .9))
 # ============ 怪物通用招式 ============
@@ -277,10 +277,11 @@ for k, f in dict(chain=lambda r, i: M((clang(r, 700, .25), 0, .6), (clang(r, 820
                   ward=lambda r, i: M((zhong(62, .7, 1.4), 0, .8), (choir([62, 69], .3, .7, .08, .5, 'o').mean(0), 0, 1.5)), wraith=lambda r, i: voice(r, .8, [(0, 600), (.3, 800), (1, 420)], 'uio', 1.15, .4, 1.4, 0, 1.4, chorus=2), leech=lambda r, i: M((suck(r, .45, 250, 1500), 0, .8), (bubbles(r, .4, 12, 200, 600), .05, .7)), thorn=lambda r, i: M((clang(r, 900, .2), 0, .8), (crack(r, 2000, 9000, .015), 0, .6))).items(): S(f'affix_{k}', 'mob', 2, -24, f)
 
 # ============ 怪物喉音：aggro/attack/hurt/death × 种族 ============
-def fam(id, pack, f0, vow, size, rough, breath, sub, drive=2., extra=None, dur=1., loud=0, cho=1, trem=0, gain=1.):
+def fam(id, pack, f0, vow, size, rough, breath, sub, drive=2., extra=None, dur=1., loud=0, cho=1, trem=0, gain=1., cnts=None):
     """extra(r, kind) 叠加种族材质声：纸响、骨响、甲胄、虫翅……"""
     K = dict(aggro=(2, .75, [(0, .8), (.35, 1.35), (1, .75)], -25), attack=(3, .38, [(0, .9), (.25, 1.3), (1, .85)], -26), hurt=(2, .26, [(0, 1.35), (1, .9)], -28), death=(3, .95, [(0, 1.3), (.2, 1.1), (1, .45)], -23))
     for k, (cnt, d, shape, l) in K.items():
+        cnt = cnts[k] if cnts else cnt
         def go(r, i, k=k, d=d, shape=shape):
             v = vow[::-1] if (i % 2 and k != 'death') else vow; y = voice(r, d * dur, [(a, f0 * b) for a, b in shape], v, size, rough, breath, sub, drive, chorus=cho, trem=trem)
             return M((y, 0, gain), (extra(r, k), 0, 1.)) if extra else y
@@ -326,6 +327,26 @@ S('bamboo_topple', 'mob2', 3, -15.5, lambda r, i: M((split(r, 6, .2, 300), 0, .8
 S('wine_gulp', 'mob2', 1, -20, lambda r, i: M(*[(modes([J(r, 300 + 50 * j), J(r, 470)], [1, .4], [.07, .05], .13, r, glide=lambda t: .8 + .9 * t / .13), .17 * j, .9) for j in range(3)], (clay(r, 820, .1, 2), .55, .7), (jade(r, 1175, .4), .57, .5)))
 S('egg_stir', 'mob2', 3, -25, lambda r, i: M((splash(r, .16, 380), 0, .7), (thump(r, 68, 1.4, .16, .2), .02, .9), (creak(r, .18, 460), .05, .35)))
 S('egg_break', 'mob2', 3, -19, lambda r, i: M((splash(r, .4, 420), 0, 1), (crack(r, 700, 4500, .025), 0, .6), (thump(r, 95, 1.8, .16), 0, .6)))
+# ============ 幕三六怪：每种六段，靠播放时变调撑出变化 ============
+LEAN = dict(aggro=1, attack=2, hurt=2, death=1)
+def trumpet(r, dur, f=820): return voice(r, dur, [(0, f * .8), (.15, f * 1.15), (.6, f), (1, f * .7)], 'er', 1.4, .55, .35, .1, 2.2, trem=29)  # 鹤唳：气管共鸣的颤音
+fam('snow_ape', 'mob3', 104, 'uoa', .78, .75, .5, .55, 2.6, dur=.9, trem=9, loud=2, cnts=LEAN, extra=lambda r, k: M(*[(dong(r, 92, .1, 1.3, 1.3, .3), .13 * j, .6) for j in range({'aggro': 4, 'death': 1}.get(k, 0))], (paper(r, .12, hi=3200), 0, .3)))
+fam('heaven_remnant', 'mob3', 128, 'ou', .9, .3, 1.7, .1, 1.5, cnts=LEAN, gain=.55, extra=lambda r, k: M((clang(r, 470, .3), 0, .8), (clang(r, 610, .2), .09, .6 * (k != 'hurt')), *[(clang(r, 380 + 70 * j, .25), .2 + .13 * j, .6 * .85 ** j) for j in range(5 * (k == 'death'))]))
+fam('mirror_spirit', 'mob3', 440, 'iu', 1.15, .05, 1.3, 0, 1.2, cho=2, dur=.9, cnts=LEAN, gain=.4, extra=lambda r, k: M((zhong(74, .7, 1.1), 0, .7), (zhong(75, .6, 1.), .05, .5), (icy(r, .5, 18, 1800, 6500), .04, .9 * (k == 'death'))))
+fam('fallen_immortal', 'mob3', 176, 'aeo', .98, .15, .9, .1, 1.6, cho=2, dur=1.05, cnts=LEAN, extra=lambda r, k: M((qing(81, .5, .9), 0, .4), (whoosh(r, D_(k), 1500, 3200, 900, 1.2, .4), 0, .25)))
+fam('heaven_colossus', 'mob3', 50, 'our', .56, .7, .5, .8, 3., dur=1.35, loud=4, cnts=LEAN, extra=lambda r, k: M((stonegrind(r, D_(k), 170), 0, .6), (zhong(38, .8, 1.4), 0, .4 * (k in ('aggro', 'death'))), (dong(r, 44, .5, 2.6), .55, .9 * (k == 'death'))))
+fam('crane_swordsman', 'mob3', 760, 'er', 1.4, .5, .4, .1, 2., trem=29, dur=.75, cnts=LEAN, extra=lambda r, k: M((wings(r, D_(k) + .1, 24, None, 1700), 0, .5), (zheng(r, 2600, .2), .02, .35 * (k == 'attack'))))
+S('ape_leap', 'mob3', 1, -17, lambda r, i: M(*[(dong(r, 88, .1, 1.3, 1.3, .4), a, .6 + .1 * j) for j, a in enumerate((0, .14, .26))], (voice(r, .42, [(0, 90), (.7, 210), (1, 260)], 'uoa', .78, .7, .5, .5, 2.6, am=[(0, .4), (1, 1)]), 0, .8), (whoosh(r, .72, 1900, 900, 180, 1.8, .85), .4, .9)))  # .4 离地，1.12 落地
+S('remnant_thrust', 'mob3', 1, -18, lambda r, i: M((clang(r, 520, .3), 0, .8), (stonegrind(r, .7, 700), .1, .5), (norm(modes([J(r, 640), J(r, 968)], [1, .5], [4, 4], .8, r, glide=lambda t: 1 + .6 * t)) * np.linspace(.05, 1, n(.8), dtype=f32), .1, .5), (wood(520, .9), .78, .6)))
+S('mirror_copy', 'mob3', 1, -17, lambda r, i: M((zhong(69, .9, .75)[::-1].copy(), 0, 1), (icy(r, .5, 14, 1500, 5000)[::-1].copy(), 0, .5), (qing(88, .9, .5), .72, .7)))
+S('fallen_blink', 'mob3', 1, -18, lambda r, i: M((suck(r, .55, 500, 4200), 0, 1), *[(qing(m, .7, .5), a, .5) for a, m in ((0, 76), (.18, 81), (.36, 88))]))
+S('colossus_hammer', 'mob3', 1, -14, lambda r, i: M((stonegrind(r, 1.18, 150) * np.linspace(.4, 1, n(1.18), dtype=f32), 0, .8), (whoosh(r, 1.18, 70, 520, 380, 2., .85), 0, 1), (zhong(38, .9, 1.2), 0, .5), (zheng(r, 1700, .25), .92, .6)))
+S('crane_draw', 'mob3', 1, -17, lambda r, i: M((wings(r, .56, 30, [(0, 1), (.8, .5), (1, 0)], 1700), 0, .8), (paper(r, .12, hi=6500), .5, .6), (shing(r, .34, 2700), .5, .9)))  # 收翅即锁方向
+S('colossus_stomp', 'mob3', 1, -15, lambda r, i: M((stonegrind(r, .45, 260), 0, .7), (dong(r, 58, .2, 2., 1.2, .5), .0, .5), (whoosh(r, .5, 900, 300, 80, 1.8, .85), .5, 1.)))  # 抬脚一顿再压下来，没有巨锤那声金铁
+S('ink_mark', 'mob3', 1, -14, lambda r, i: M((suck(r, 1.2, 240, 3000), 0, .8), *[(qing(79 + 2 * j, .5, .35), a, .45 + .08 * j) for j, a in enumerate((0, .32, .58, .79, .95, 1.07, 1.16))]))  # 收紧 1.25 秒：越敲越密，冲过去
+S('ink_trip', 'mob3', 1, -14, lambda r, i: M((splash(r, .3, 420), 0, .8), (thump(r, 95, 1.8, .16, .8), 0, 1), (zheng(r, 1300, .3), .03, .5), (jade(r, 1175, .5), .12, .7), (jade(r, 1760, .6), .22, .8)))  # 摔了：墨溅、剑脱手，两声上行玉磬=破绽
+S('mirror_backfire', 'mob3', 1, -11.5, lambda r, i: M((crack(r, 1500, 11000, .03), 0, 1), (icy(r, .7, 40, 1800, 9000), .01, 1.1), (zhong(62, .8, 1.2), 0, .8), (dong(r, 62, .3, 2.6, 1, .9), 0, .8), (whoosh(r, .45, 900, 5200, 700, 1.4, .3), .03, .6)))
+S('bar_stuck', 'mob3', 1, -12.5, lambda r, i: M((wood(150, .9), 0, 1.1), (thump(r, 82, 2, .2, .8), 0, 1), (split(r, 5, .12, 280), .01, .5), (creak(r, .45, 230), .12, .55)))
 # 有个性的招式声：听见就知道该怎么应对
 men = lambda r, d, f, vow, cnt=4, sp=.12: M(*[(voice(r, d * r.uniform(.85, 1.1), [(0, J(r, f0 * f[0], .05)), (.25, f0 * f[1]), (1, f0 * f[2])], vow, r.uniform(.9, 1.03), .5, .35, .15, 2.2), r.uniform(0, sp), .8) for f0 in (128, 150, 172, 196, 140)[:cnt]])
 S('bandit_rally', 'mob1', 2, -18, lambda r, i: rev(M((men(r, .28, (1, 1.25, .95), 'ao'), 0, .9), (men(r, .5, (1.1, 1.45, 1.), 'oa', 5), .34, 1), (clang(r, 620, .3), .36, .3), (drum('tang', .8, i), .34, .5)), 'yard', .2, .4))
@@ -378,11 +399,26 @@ S('neck_sever', 'boss', 3, -12.5, lambda r, i: rev(M((zheng(r, 2100, .3), 0, .6)
 S('neck_sear', 'boss', 2, -13, lambda r, i: rev(M((hiss(r, .8, 6200), 0, .7), (flame(r, .6, 700, 80, .02), 0, .7), (dong(r, 58, .35, 2.6), 0, .9), (zhong(62, .9, 2.2), .12, .6), (zhong(69, .9, 2.4), .24, .6)), 'cave', .22, .9))
 S('neck_regrow', 'boss', 2, -14.5, lambda r, i: M((bubbles(r, .5, 26, 120, 620), 0, .7), (stonegrind(r, .5, 330), 0, .5), (suck(r, .5, 120, 1400), 0, .7), (dong(r, 74, .2, 2), .48, .7), (sob(r, .8, 560), .5, 1)))
 # 齐噬三连：歌停 + 拨浪鼓越摇越急(1.7 秒倒计时) → 干、短、硬的咬合 ；破绽则完全相反：长、亮、上行
-S('nine_hush', 'boss', 1, -13.5, lambda r, i: M(*[(rattle(1, j, 430 + 12 * j), a, .75 + .03 * j) for j, a in enumerate((0, .42, .76, 1.03, 1.24, 1.40, 1.52))], (suck(r, 1.66, 60, 900), 0, .8), (norm(choir([58, 59], 1.6, .8, 1.3, .06, 'm', 'a', 3, 5).mean(0)) * np.linspace(.1, 1, n(1.66), dtype=f32), 0, .5)))
+S('nine_hush', 'boss', 1, -10.5, lambda r, i: M(*[(rattle(1, j, 430 + 12 * j), a, 1.05 + .02 * j) for j, a in enumerate((0, .42, .76, 1.03, 1.24, 1.40, 1.52))], (suck(r, 1.66, 60, 900), 0, .7), (norm(choir([58, 59], 1.6, .8, 1.3, .06, 'm', 'a', 3, 5).mean(0)) * np.linspace(.45, 1, n(1.66), dtype=f32), 0, .5)))
 S('nine_devour', 'boss', 3, -9.5, lambda r, i: M(*[(M((wood(300 + 40 * j, 1, j), 0, 1), (crack(r, 700, 8000, .05), 0, 1.4), (shell(r, 300, .07), 0, .8)), a, 1.5 * g) for j, (a, g) in enumerate(((0, 1), (.045, .9)))], (dong(r, 46, .4, 3.8, 1.2, 1, 3), .002, .75), (grains(r, .22, 24, 700, 4200, .006, tonal=.4), .05, .4)))
 S('nine_open', 'boss', 1, -11, lambda r, i: rev(M((dong(r, 44, .55, 2.8), 0, .8), (splash(r, .6, 300), 0, .45), (voice(r, 1.5, [(0, 330), (.2, 392), (1, 165)], 'aou', 1.05, .1, .9, 0, 1.4, chorus=3), .1, .6), *[(zhong(m, .95, 3 - .3 * j, j), .30 + .17 * j, .75) for j, m in enumerate((62, 66, 69, 74))], (qing(86, .8, 2), .98, .5)), 'temple', .3, 1.4))
 S('nine_rattle', 'boss', 2, -15, lambda r, i: M(*[(rattle(1, j, 440), .115 * j, .6 + .4 * (j % 3 == 0)) for j in range(9)], (norm(choir([65], .8, .7, .2, .3, 'u', 'o', 2, 3).mean(0)), .05, .35)))
 S('nine_cradle', 'boss', 2, -15, lambda r, i: M((creak(r, .5, 150), 0, .9), (creak(r, .55, 185), .55, 1), (whoosh(r, 1.15, 90, 700, 200, 2., .85), 0, .7), *[(rattle(.8, j), a, .5) for j, a in enumerate((.0, .55, 1.02))]))
+
+# 无相：三副嗓子一个人(按阶段变调)。借脸=一张张抢着开口、末了瓷面扣上；敕令=三声朝钟，随后每枚玉玺落下各有哨音；余烬=一口气吸尽。
+# 会砸死人的(玉玺、余烬)都在落下前 0.3 秒收气一顿、亮同一声“铮”：听到它就动。落下声另做，时长由事件给的 time 对齐，见 table.ts
+fam('boss_wuxiang', 'boss', 142, 'oua', .92, .2, 1.3, .3, 1.7, dur=1.8, cho=3, loud=8, cnts=LEAN, extra=lambda r, k: M((whoosh(r, D_(k) * 1.6, 300, 1100, 250, 1.8), 0, .4), (zhong(45, .7, 1.8), 0, .4 * (k in ('aggro', 'death'))), (flame(r, D_(k) + .2, 500, 30), 0, .35)))
+NOW = lambda r: zheng(r, 3100, .32)
+S('wx_windup', 'boss', 2, -16, lambda r, i: M((suck(r, .7, 140, 1900), 0, .9), (voice(r, .65, [(0, 120), (1, 260)], 'uo', .95, .2, 1.4, .2, 1.6, chorus=2), 0, .7), (jade(r, 1320, .15), .58, .5)))
+S('wx_borrow', 'boss', 1, -13.5, lambda r, i: M(*[(voice(r, .34, [(0, f), (.4, f * 1.25), (1, f * .85)], v, z, .3, .4, .1, 1.9), a, .7 + .05 * j) for j, (a, f, v, z) in enumerate(((0, 150, 'ao', .95), (.24, 520, 'ua', 1.35), (.45, 95, 'or', .75), (.6, 330, 'ie', 1.15), (.71, 210, 'oa', 1.)))], (suck(r, 1.05, 100, 1600), 0, .6), (clay(r, 900, .1, 3), 1.08, 1.2), (jade(r, 1175, .3), 1.09, .6)))
+S('wx_decree', 'boss', 1, -13, lambda r, i: M(*[(zhong(m, .95, 1.5 - a, 3), a, .7 + .1 * j) for j, (a, m) in enumerate(((0, 45), (.35, 48), (.65, 52)))], (norm(choir([45, 52, 57], 1.2, .9, 1.2, .1, 'm', 'a', 3, 7).mean(0)), 0, .6)))
+S('wx_ember', 'boss', 1, -12, lambda r, i: M((flame(r, 1.22, 700, 90, 1.1), 0, .9), (suck(r, 1.24, 60, 5000), 0, .9), (norm(modes([J(r, 147, .01), J(r, 220, .01), J(r, 294, .01)], [1, .7, .5], [9] * 3, 1.25, r, glide=lambda t: 1 + .8 * t ** 1.5)) * np.linspace(.05, 1, n(1.25), dtype=f32), 0, .6), (NOW(r), 1.3, 1.6)))
+S('wx_mask_break', 'boss', 1, -11, lambda r, i: M((clay(r, 760, .22, 24), 0, 1.2), (crack(r, 700, 9000, .05), 0, 1), (dong(r, 50, .45, 3.4, 1.1, 1), .004, 1), (grains(r, .5, 50, 1200, 6500, .007, tonal=.5), .03, .7)))
+S('wx_seal_fall', 'boss', 1, -14, lambda r, i: M((whoosh(r, .8, 3400, 1500, 300, 1.1, .8), 0, .9), (norm(modes([J(r, 1240, .01), J(r, 1860, .01)], [1, .4], [9, 9], .8, r, glide=lambda t: 1 - .55 * t)) * np.linspace(.2, 1, n(.8), dtype=f32), 0, .5), (NOW(r), .82, 1.5)))  # 落地前 1.1 秒起
+S('wx_seal_back', 'boss', 1, -11.5, lambda r, i: M((crack(r, 1800, 11000, .025), 0, 1), (icy(r, .5, 26, 1700, 8000), 0, .9), (jade(r, 1568, .4), 0, 1), (jade(r, 2093, .5), .06, .7), (whoosh(r, .45, 500, 2600, 4200, 1.3, .8), .03, .8)))
+S('wx_seal_slam', 'boss', 1, -8.5, lambda r, i: M((crack(r, 600, 12000, .05), 0, 1), (dong(r, 44, .55, 3.8, 1.2, 1, 3), 0, 1.2), *[(jade(r, f, 1.1), .004 * j, .9) for j, f in enumerate((784, 1175, 1568, 2349))], (icy(r, .9, 50, 1800, 9500), .02, 1.), (zhong(50, .9, 1.6), 0, .5)))
+S('wx_seal_land', 'boss', 1, -9.5, lambda r, i: rev(M((zhong(33, 1, 2.5), 0, .9), (gong('tam', 1, 9, 2.5), 0, .6), (dong(r, 38, .8, 3.8, 1.2, 1, 3), 0, 1.2), (crack(r, 300, 5000, .07), 0, .8)), 'hall', .25, .8))
+S('wx_ember_burst', 'boss', 1, -9.5, lambda r, i: M((zha(r, 1., .6), 0, 1), (flame(r, 1.1, 480, 90, .02), 0, .9), (dong(r, 42, .7, 3.6, 1.1, 1, 3), .003, 1.1), (whoosh(r, 1., 3200, 1500, 220, 2.2, .05, 1), .01, .6)))
 
 # ============ 环境循环(立体声, 无缝) ============
 def amb(name, dur, fn): AMB[name] = (dur, fn)
@@ -416,7 +452,7 @@ amb('dusk', 20, lambda r, d: layers(d, wind(r, d, 300) * .5 + bed(r, d, 170, 1.5
 amb('void', 20, lambda r, d: layers(d, bed(r, d, 90, 1., .5) * .7 + wind(r, d, 500, .5, .9) * .4, lambda L: sprinkle(r, L, 7, lambda r: bowl(int(r.choice([50, 57, 60, 62])), .5, 5), .3), lambda L: sprinkle(r, L, 60, lambda r: grains(r, .15, 4, 2000, 7000, .003), .10)))
 
 # ============ 渲染 ============
-TUNED = re.compile('hit_edge|nine_open|nine_hush|lamp_kindle|lift_warn|weasel_thanks|land_|pick_|equip_jade|step_|mob_summon|giant_on')
+TUNED = re.compile('hit_edge|wx_(borrow|decree|ember|seal)|ink_|nine_open|nine_hush|lamp_kindle|lift_warn|weasel_thanks|land_|pick_|equip_jade|step_|mob_summon|giant_on')
 def vary(x, r, i):
     """同一音效的变体拉开差异：变速(音高+时长) + 随机倾斜 EQ；有音高的音效除外"""
     q = [1, .925, 1.075, .965, 1.035][i % 5]; x = np.interp(np.arange(int(len(x) / q)) * q, np.arange(len(x)), x).astype(f32); t = [0, .22, -.2, -.3, .28][i % 5] * r.uniform(.8, 1.2)

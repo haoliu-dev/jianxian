@@ -12,6 +12,7 @@ export interface Cue {
   /** 播放速率（音高）。 */
   rate?: number;
   delay?: number;
+  /** 先收住这个 id 正在响或排着队的声音。 */ stops?: string;
   x?: number; z?: number;
 }
 export type CueIn = string | Cue | null | undefined | false;
@@ -72,6 +73,7 @@ export function skillSfx(id: string): SkillSfx | null {
 // ───────── 视觉 id（projectile / zone / fx）→ 声音 ─────────
 /** 投射物发射。玩家技能的发射声已由 release 负责，因此飞剑/符火这里为 null。 */
 export const PROJECTILE_SPAWN: Rules = [
+  [/^wx_/, null],
   [/^(ice_spike|fire_rain|fire_meteor|star_sword|mountain_seal|palm_surge|paper_coin)/, null],     // 三派技能：发射声由 cast/release 负责
   [/(flying|rain|planted|giant)_?sword|sword_wave|whirl|firebolt|lihuo|talisman/, null],
   [/foxfire|ghostfire|wisp|soul|skull/, 'mob_ghostfire'],
@@ -84,6 +86,7 @@ export const PROJECTILE_SPAWN: Rules = [
   [/rock|stone|boulder|spear|halberd|blade|axe/, 'mob_spear'],
 ];
 export const PROJECTILE_HIT: Rules = [
+  [/^wx_/, null],
   [/^nine_water/, 'koi_splash'],
   [/^fire_talisman/, 'fire_hit'],
   [/rain_sword|planted_sword/, 'sword_rain_hit'], [/giant_sword/, 'sword_ult_impact'], [/sword|blade/, 'sword_fly_hit'],
@@ -94,11 +97,13 @@ export const PROJECTILE_HIT: Rules = [
   [/rock|stone|boulder/, 'break_stone'],
 ];
 export const ZONE_SPAWN: Rules = [
+  [/^wx_/, null],
   [/sword_array/, null], [/sword_wheel/, null], [/giant_sword/, null], [/poison|venom|toxic|miasma|toad_pool/, 'mob_poison_pool'],
   [/ember|fire|flame|burn|lava/, 'flame_zone'], [/thunder|lightning|storm/, 'thunder_cast'], [/ice|frost|snow/, 'mob_ice'],
   [/void|vortex|pull|black/, 'affix_vortex'], [/shrine|holy|gold/, 'shrine'],
 ];
 export const ZONE_TICK: Rules = [
+  [/^wx_/, null],
   [/^bolt_scar/, 'elem_lightning'],
   [/sword_wheel/, 'sword_wheel_tick'], [/sword_array/, 'sword_array_tick'], [/thunder|storm|pool_lightning/, 'storm_strike'],
   [/rain|meteor/, 'meteor_hit'], [/ember|fire|flame|burn/, 'elem_fire'], [/poison|venom|toxic|miasma/, null], [/ice|frost|snow/, 'elem_cold'],
@@ -120,6 +125,8 @@ export const FX: Rules = [
   // 九婴：歌停=齐噬倒计时，干咬=落下，上行钟=该冲上去
   [/^neck_sever/, 'neck_sever'], [/^neck_sear/, 'neck_sear'], [/^nine_breath/, 'nine_fire_breath'], [/^head_rise/, 'neck_regrow'], [/^nine_hush/, 'nine_hush'], [/^nine_bite/, 'nine_devour'], [/^(nine_safe|koi_scales|moth_|heavy_tell)/, null],
   [/^cast_break/, 'cast_break'], [/^poise_break/, 'poise_break'], [/^bowl$/, 'body_bowl'],
+  [/^wx_seal_fall/, 'wx_seal_fall'], [/^wx_seal_back/, 'wx_seal_back'], [/^wx_mask_break/, 'wx_mask_break'], [/^wx_ember_burst/, 'wx_ember_burst'], [/^wx_lamp/, 'wx_ember'], [/^wx_seal_burst/, 'mob_explode'], [/^wx_/, null],
+  [/^ink_mark/, 'ink_mark'], [/^ink_trip/, 'ink_trip'], [/^mirror_backfire/, 'mirror_backfire'], [/^(ink_verdict|mirror_gaze|mirror_split)/, null],
   // 幕三：脚下与机关
   [/^ice_warn/, 'ice_warn'], [/^ice_burst/, 'ice_break'], [/^ice_plunge/, 'ice_plunge'], [/^lift_warn/, 'lift_warn'], [/^lift_drop/, 'lift_drop'], [/^void_fall/, 'void_fall'], [/^chain_fall/, 'chain_cut'], [/^lamp_kindle/, 'lamp_kindle'], [/^egg_stir/, 'egg_stir'],
   [/^(shout|dust_puff|boss_|trib_|line_burst|arc_burst|spear_line|claw_arc)/, null],
@@ -136,11 +143,16 @@ export const FX: Rules = [
 // ───────── 怪物招式（按技能 id 关键词） ─────────
 export const MOB_CAST: Rules = [
   [/^(bamboo_whip|king_(sweep$|roots|topple))/, 'bamboo_bend'], [/^crab_scuttle/, 'crab_clack'], [/^moth_dive/, 'moth_flutter'], [/^koi_leap/, 'koi_gather'],
+  [/^(mirror_shard|fallen_verdict|ape_sweep|crane_cut|remnant_bash)/, null], [/^colossus_stomp/, 'colossus_stomp'],
+  [/^ape_leap/, 'ape_leap'], [/^remnant_thrust/, 'remnant_thrust'], [/^mirror_copy/, 'mirror_copy'], [/^fallen_blink/, 'fallen_blink'], [/^colossus_hammer/, 'colossus_hammer'], [/^crane_draw/, 'crane_draw'],
+  [/^wx_borrow/, 'wx_borrow'], [/^wx_decree/, 'wx_decree'], [/^wx_/, 'wx_windup'],   // 余烬的蓄势声由 fx wx_lamp 按落下时刻对齐
+ 
   [/^nw_spit/, 'nine_water_charge'], [/^nf_breath/, 'nine_fire_charge'], [/^np_lob/, 'nine_poison_charge'], [/^nine_rattle/, 'nine_rattle'], [/^nine_cradle/, 'nine_cradle'],
   [/^boar_charge/, 'boar_snort'], [/^mushroom_spore_lob/, 'spore_lob'], [/^(weasel_beg|weasel_fart|mushroom_umbrella|lantern_fuse|bandit_rally|chief_gang|chief_whirl|maker_|ge_wing_dive|ge_cicada|ge_soul_hook)/, null],
   [/fuse|self_?destruct|swell/, 'mob_fuse'], [/charge|pounce|lunge|leap|rush/, 'mob_charge'], [/burrow|ambush|emerge/, 'mob_burrow'],
 ];
 export const MOB_RELEASE: Rules = [
+  [/^wx_(palm|rage|echo|step)/, 'mob_swing_heavy'], [/^wx_/, null], [/^colossus_hammer/, 'mob_slam'], [/^crane_draw/, 'mob_spear'], [/^mirror_copy/, 'reflect'], [/^ape_leap/, 'mob_slam'], [/^(mirror_shard|fallen_verdict|ape_sweep|crane_cut|remnant_bash)/, 'mob_swing_heavy'], [/^colossus_stomp/, 'mob_slam'],
   [/^(toad_tongue|snake_draw|liu_(draw|fan|cups)|nw_spit|nf_breath|nine_|koi_leap|king_(roots|shoots))/, null], [/^np_lob/, 'mob_spit'], [/^king_topple/, 'mob_slam'],
   // 幕一有个性的招式。主声由 fx / 状态触发的写 null，避免一招响两遍
   [/^(weasel_beg|weasel_fart|mushroom_|lantern_fuse|maker_fold|maker_horse|general_muster|ge_wing_dive|ge_cocoon|ge_soul_hook)/, null],
@@ -158,23 +170,26 @@ const CLASS_HIT: Partial<Record<string, string>> = { sword: 'hit_edge', monk: 'h
 /** 状态施加音；VOICES = 有专属喉音的怪物（含 Boss），其他 id 用相近的声音代替。 */
 export const STATUS: Rules = [
   [/^begging/, 'weasel_beg'], [/^spurned/, 'weasel_spurn'], [/^rout/, 'bandit_rout'], [/^dizzy/, 'boar_dizzy'], [/^umbrella/, 'mushroom_umbrella'], [/^guard_broken/, 'guard_break'], [/^cicada_wings/, 'ge_wings'],
-  [/^flipped/, 'crab_flip'], [/^flopping/, 'koi_flop'], [/^retching/, 'toad_retch'], [/^nine_open/, 'nine_open'],
+  [/^flipped/, 'crab_flip'], [/^flopping/, 'koi_flop'], [/^retching/, 'toad_retch'], [/^bar_stuck/, 'bar_stuck'], [/^(fallen_landing|fallen_down|mirror_ward)/, null], [/^nine_open/, 'nine_open'],
   [/^freeze|frozen/, 'status_freeze'], [/^stun/, 'status_stun'], [/^fear/, 'status_fear'],
 ];
 export const VOICES = ['bandit_blade', 'weasel_spirit', 'mushroom_spirit', 'boar_brute', 'paper_doll', 'lantern_spirit', 'terracotta_guard', 'stone_guardian', 'ge_husk', 'heart_demon', 'boss_corpse_immortal',
-  'bamboo_fiend', 'snake_archer', 'gold_toad', 'crab_general', 'moth_spirit', 'koi_spirit', 'nine_head', 'boss_nine_infant'];
+  'bamboo_fiend', 'snake_archer', 'gold_toad', 'crab_general', 'moth_spirit', 'koi_spirit', 'nine_head', 'boss_nine_infant',
+  'snow_ape', 'heaven_remnant', 'mirror_spirit', 'fallen_immortal', 'heaven_colossus', 'crane_swordsman', 'boss_wuxiang'];
 const VOICE_SET: ReadonlySet<string> = new Set(VOICES);
 const VOICE_RULES: Rules = [
+  [/^mb_colossus/, 'heaven_colossus'], [/^mb_usher/, 'fallen_immortal'], [/^mb_(double|extra)/, 'mirror_spirit'], [/^mb_lu$/, 'heaven_remnant'],
   [/^nine_/, 'nine_head'], [/bamboo/, 'bamboo_fiend'], [/snake|_liu/, 'snake_archer'], [/toad|frog/, 'gold_toad'], [/crab/, 'crab_general'], [/moth/, 'moth_spirit'], [/koi|fish/, 'koi_spirit'],
   [/corpse|ge_xuan|^boss_/, 'boss_corpse_immortal'], [/husk|cicada|insect|spider|scorpion/, 'ge_husk'], [/heart_|faceless|mirror|demon/, 'heart_demon'], [/bandit|papermaker|cultist|soldier/, 'bandit_blade'], [/terracotta|clay|puppet/, 'terracotta_guard'],
   [/paper|doll|^ta_/, 'paper_doll'], [/lantern|ember|fire|ghost|wraith/, 'lantern_spirit'], [/mushroom|tree|flower|vine|lotus|water/, 'mushroom_spirit'], [/stone|golem|colossus|giant|titan/, 'stone_guardian'],
   [/boar|ape|bear|ox|tiger/, 'boar_brute'], [/weasel|fox|rat|bat|bird|crow|swarm/, 'weasel_spirit'], [/./, 'bandit_blade'],
 ];
 /** 同族大个子压低嗓音。 */
-const pitchOf = (def: string): number => (def.startsWith('mb_') ? 0.84 : 1);
+const FORM = [1, 1.16, 0.84];                                                       // 空袍→虚影(尖)→烬火(沉)
+const pitchOf = (def: string, form = 0): number => (def === 'boss_wuxiang' ? FORM[form] ?? 1 : def.startsWith('mb_') ? 0.84 : 1);
 export const voiceOf = (def: string): string => (VOICE_SET.has(def) ? def : match(VOICE_RULES, def)!);
 /** 会挨打但没有嗓子的东西：蛇女射出的箭、断颈的肉桩。 */
-const MUTE = /^(snake_arrow|nine_stump)/;
+const MUTE = /^(snake_arrow|wx_seal|nine_stump)/;
 const cry = (def: string, kind: string, e: { x: number; z: number }, gain = 1, r = 1): Cue | null => (MUTE.test(def) ? null : at(`${voiceOf(def)}_${kind}`, e, gain, r));
 export const isBoss = (def: string): boolean => voiceOf(def).startsWith('boss_');
 
@@ -200,17 +215,25 @@ export const LAND = { magic: 'land_magic', rare: 'land_rare', legendary: 'land_l
 export interface Meta { pri: number; /** 同 id 最多并发 */ max: number; /** 同 id 最小间隔秒 */ gap: number; /** 音高随机幅度 */ jit: number; /** 半衰距离(米) */ ref: number; /** 混响送出 */ rev: number; /** 对音乐/环境的压低 dB 与秒数 */ duck?: [number, number]; /** 重击开路：对其余战斗声的瞬时压低 dB */ punch?: number; /** 开路持续秒，缺省 0.09 */ hold?: number; ui?: boolean }
 export const META: readonly (readonly [RegExp, Meta])[] = [
   // 要命的提示：不变调、不被抢占、压住音乐；同一拍多个头/多块冰只响一次
-  [/^nine_hush/, { pri: 10, max: 1, gap: 1, jit: 0, ref: 60, rev: 0.1, duck: [-20, 1.7], punch: -7, hold: 1.6 }],
+  [/^nine_hush/, { pri: 10, max: 1, gap: 1, jit: 0, ref: 60, rev: 0.1, duck: [-20, 1.7], punch: -11, hold: 1.6 }],
+  [/^wx_(borrow|decree|ember)$/, { pri: 10, max: 1, gap: 0.5, jit: 0, ref: 60, rev: 0.1, duck: [-14, 1.6], punch: -7, hold: 1.5 }],
+  [/^wx_seal_fall/, { pri: 10, max: 2, gap: 0.5, jit: 0, ref: 60, rev: 0.1, duck: [-12, 1.2], punch: -7, hold: 1.05 }],
+  [/^wx_seal_slam/, { pri: 10, max: 1, gap: 0.2, jit: 0, ref: 60, rev: 0.2, duck: [-16, 1.2], punch: -18, hold: 0.4 }],
+  [/^wx_(mask_break|ember_burst|seal_)/, { pri: 10, max: 2, gap: 0.2, jit: 0.02, ref: 60, rev: 0.2, duck: [-12, 0.6], punch: -16, hold: 0.35 }],
   [/^nine_devour/, { pri: 10, max: 2, gap: 0.2, jit: 0.02, ref: 60, rev: 0.12, duck: [-12, 0.5], punch: -16, hold: 0.35 }],
   [/^nine_open/, { pri: 10, max: 1, gap: 1, jit: 0, ref: 60, rev: 0.15, duck: [-10, 2.2], punch: -8, hold: 0.9 }],
   [/^poise_break_boss/, { pri: 10, max: 1, gap: 0.4, jit: 0, ref: 60, rev: 0.15, duck: [-14, 1.4], punch: -18, hold: 0.35 }],
   [/^poise_break/, { pri: 9, max: 2, gap: 0.15, jit: 0.02, ref: 40, rev: 0.12, duck: [-8, 0.6], punch: -14, hold: 0.18 }],
-  [/^cast_break/, { pri: 8, max: 2, gap: 0.11, jit: 0.04, ref: 28, rev: 0.12, punch: -7 }],
+  [/^cast_break/, { pri: 8, max: 2, gap: 0.11, jit: 0.04, ref: 28, rev: 0.12, duck: [-6, 0.25], punch: -10, hold: 0.16 }],
   [/^body_bowl/, { pri: 6, max: 2, gap: 0.09, jit: 0.08, ref: 18, rev: 0.1 }],
   [/^hit_(light|medium)/, { pri: 6, max: 3, gap: 0.04, jit: 0.06, ref: 18, rev: 0.08 }],
   [/^neck_/, { pri: 9, max: 2, gap: 0.15, jit: 0.02, ref: 40, rev: 0.15, duck: [-5, 0.6], punch: -8 }],
   [/^(ice|lift)_warn/, { pri: 9, max: 2, gap: 0.25, jit: 0, ref: 30, rev: 0.1, duck: [-8, 0.9], punch: -7, hold: 0.85 }],
   [/^(lamp_kindle|chain_cut)/, { pri: 9, max: 2, gap: 0.1, jit: 0, ref: 40, rev: 0.2, duck: [-5, 0.9], punch: -6 }],
+  [/^remnant_thrust/, { pri: 8, max: 1, gap: 0.3, jit: 0.03, ref: 24, rev: 0.15 }],
+  [/^(ink_(mark|trip)|bar_stuck)/, { pri: 9, max: 1, gap: 0.3, jit: 0, ref: 34, rev: 0.12, duck: [-6, 0.8], punch: -7, hold: 0.5 }],
+  [/^mirror_backfire/, { pri: 9, max: 1, gap: 0.15, jit: 0.02, ref: 40, rev: 0.18, duck: [-8, 0.6], punch: -14, hold: 0.18 }],
+  [/^(wx_windup|ape_leap|colossus_stomp|mirror_copy|fallen_blink|colossus_hammer|crane_draw)/, { pri: 8, max: 2, gap: 0.14, jit: 0.03, ref: 24, rev: 0.15 }],
   [/^(nine_(water|fire|poison|rattle|cradle)|bow_tension|toad_(gape|burst|retch)|crab_(clack|flip|knock)|koi_flop)/, { pri: 8, max: 3, gap: 0.12, jit: 0.02, ref: 24, rev: 0.15 }],
   [/^bamboo_topple/, { pri: 8, max: 3, gap: 0.1, jit: 0.05, ref: 22, rev: 0.15, punch: -5 }],
   [/^(bamboo_bend|moth_flutter|koi_gather)/, { pri: 6, max: 2, gap: 0.18, jit: 0.06, ref: 16, rev: 0.12 }],
@@ -256,6 +279,7 @@ export interface RuleCtx {
   /** 当前职业 id。 */ cls: string;
   /** 0..1 随机。 */ rnd: () => number;
   /** 正在渡劫。 */ trial: boolean;
+  /** 头目第几形态(0 起)：无相三副嗓子靠变调区分。 */ form?: number;
   /** 本区已点亮的长明灯数，决定音高。 */ lamps?: number;
 }
 export type Rule<K extends EventName> = (e: EventMap[K], c: RuleCtx) => CueIn | CueIn[];
@@ -265,7 +289,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'skill:cast': (e, c) => {
     if (e.kind === 'monster') {
       const m = match(MOB_CAST, e.skill), boss = isBoss(e.actorDef);
-      return [m && at(m, e), (boss || c.rnd() < 0.55) && cry(e.actorDef, 'attack', e, boss ? 1 : 0.9, pitchOf(e.actorDef))];
+      return [m && at(m, e), (boss || c.rnd() < 0.55) && cry(e.actorDef, 'attack', e, boss ? 1 : 0.9, pitchOf(e.actorDef, c.form))];
     }
     if (e.kind === 'minion') return at('doll_attack', e, 0.8);
     const s = skillSfx(e.skill);
@@ -293,7 +317,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
       e.combo === 0 && w.layer && (!soft || (e.byPlayer && !e.blocked)) && at(w.layer, e, 1, soft ? up : 1),
       e.combo < 2 && el && at(el, e, 0.9 * fall),
       e.crit && e.combo < 2 && at('crit', e, 1, up),
-      !e.killed && e.combo < 2 && c.rnd() < 0.3 && cry(e.targetDef, 'hurt', e, 0.8, pitchOf(e.targetDef)),
+      !e.killed && e.combo < 2 && c.rnd() < 0.3 && cry(e.targetDef, 'hurt', e, 0.8, pitchOf(e.targetDef, c.form)),
     ];
   },
   'miss': (e) => at(e.reason === 'immune' ? 'immune' : 'miss', e),
@@ -329,9 +353,12 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
     if (e.id === 'husk_backlash' && e.params?.['tx'] === e.x) return null;                                   // 九婴敞开：由 nine_open 状态发声
     const q = rule(FX, e.id, e);
     if (q && e.id === 'lamp_kindle') { c.lamps = (c.lamps ?? 0) + 1; q.rate = rise(c.lamps - 1) / rise(0); }          // 一盏比一盏高：听得出还差几盏
-    if (q && e.id === 'nine_bite') q.gain = 1.5; if (q && e.id === 'nine_hush') q.gain = 1.4;
-    if (q && e.id === 'poise_break' && e.params?.['boss']) q.id = 'poise_break_boss';
+    if (q && e.id === 'nine_bite') q.gain = 1.5; if (q && e.id === 'nine_hush') q.gain = 1.8;
+    if (q && e.id === 'poise_break' && e.params?.['boss']) { q.id = 'poise_break_boss'; q.stops = 'wx_ember'; }   // 打断了余烬，吸气声立刻收住，不谎报
     if (q && e.id === 'cast_break' && e.params?.['quiet']) q.gain = 0.55;
+    if (q && e.id === 'wx_seal_fall') { const T = Number(e.params?.['time'] ?? 1.1); return [{ ...q, delay: Math.max(0, T - 1.1) }, { ...q, id: 'wx_seal_land', delay: T }]; }
+    if (q && e.id === 'wx_seal_back') return [q, { ...q, id: 'wx_seal_slam', delay: Number(e.params?.['time'] ?? 0.4) }];
+    if (q && e.id === 'wx_lamp') { q.delay = Math.max(0, Number(e.params?.['time'] ?? 3.1) - 1.6); q.gain = 1.7; }          // 余烬：最后 1.6 秒吸气，与落下对齐
     if (q && e.id === 'egg_stir') q.gain = 0.4 + 0.8 * Math.min(1, e.scale ?? 1);
     return q;
   },
@@ -380,8 +407,8 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'dialogue:line': (e) => (e.index > 0 ? 'ui_talk' : null),
   'dialogue:end': () => 'ui_close',
   'lore:read': () => 'ui_lore',
-  'boss:start': (e) => ['boss_start', { id: voiceOf(e.def) + '_aggro', delay: 1.1 }],
-  'boss:phase': (e) => ['boss_phase', { id: voiceOf(e.def) + '_aggro', delay: 0.6 }],
+  'boss:start': (e, c) => (c.form = 0, ['boss_start', { id: voiceOf(e.def) + '_aggro', delay: 1.1 }]),
+  'boss:phase': (e, c) => (c.form = e.phase, ['boss_phase', { id: voiceOf(e.def) + '_aggro', delay: 0.6, rate: pitchOf(e.def, e.phase) }]),
   'boss:end': (e) => (e.victory ? ['boss_end', { id: voiceOf(e.def) + '_death', delay: 0.05 }] : null),
   'portal': (e) => ({ wait: null, channel: 'portal_channel', open: 'portal_open', cancel: 'portal_cancel', arrive: 'portal_arrive' })[e.phase],
   'thunder': (e, c) => (c.trial

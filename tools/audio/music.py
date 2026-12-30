@@ -396,7 +396,12 @@ def stingers():
     return {'victory': V, 'death': D}
 
 SUITES = dict(title=title, town=town, act1=act1, act2=act2, act3=act3, dungeon=dungeon, rift=rift, tribulation=tribulation, boss1=boss1, boss2=boss2, boss3=boss3, bamboo=bamboo, snow=snow, sky=sky, nest=nest, wuxiang=wuxiang, stingers=stingers)
-PAD = .25; KBPS = 56; NEW = {'bamboo', 'snow', 'sky', 'nest', 'wuxiang'}; LEAN = {'nest_combat': 36}  # 二三幕新曲略低码率，留出体积
+PAD = .25; KBPS = 56; NEW = {'bamboo', 'snow', 'sky', 'nest', 'wuxiang', 'act2', 'act3', 'dungeon', 'rift', 'tribulation', 'boss1', 'boss2', 'boss3'}; LEAN = {'nest_combat': 36}
+def rate(k, name):
+    """码率：55=32 kHz/56k 截止约 11 kHz，44=32 kHz/44k 截止约 9.5 kHz。探索曲与地宫 10k 以上低于 -55 dB，用 44；标题、镇与重打击的战斗/首领曲用 55；幕一 48 kHz/56k"""
+    if k in LEAN: return LEAN[k]
+    if name in {'title', 'town', 'act2', 'act3', 'rift', 'tribulation', 'boss1', 'boss2', 'boss3'} and not k.endswith('_explore'): return 55
+    return 44 if name in NEW else KBPS
 def render(name):
     import time; t0 = time.time(); info = {}
     for k, T in SUITES[name]().items():
@@ -404,7 +409,7 @@ def render(name):
         os.makedirs(TMP, exist_ok=True); np.save(f'{TMP}/{k}.npy', x.astype(np.float16))
         # 循环文件首尾各多编码 PAD 秒的环绕内容，编码器延迟因此不影响接缝
         y = np.concatenate([x[:, -n(PAD):], x, x[:, :n(PAD)]], 1) if T.loop else x
-        encode(y, f'{OUT}/music/{k}.m4a', LEAN.get(k, 44 if name in NEW else KBPS)); tot = sum(T.en.values())
+        encode(y, f'{OUT}/music/{k}.m4a', rate(k, name)); tot = sum(T.en.values())
         info[k] = dict(loop=T.loop, start=PAD if T.loop else 0, length=L / SR, bpm=60 / T.spb, bpb=T.bpb, chords=T.ch_log, mel=[(i, round(a, 3), round(b, 3), m) for i, a, b, m in T.mel_log], energy={q: round(10 * np.log10(v / tot + 1e-9), 1) for q, v in sorted(T.en.items(), key=lambda z: -z[1])})
         print(f"{k}: {L / SR:.2f}s LUFS {lufs(x):.1f} TP {true_peak(x):.1f} | {info[k]['energy']} [{time.time() - t0:.0f}s]", flush=True)
     json.dump(info, open(f'{TMP}/music_{name}.json', 'w'))
