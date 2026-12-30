@@ -56,6 +56,12 @@ export const behaviors: Record<string, Behavior> = {
   mob_gate(sim, c, a) { const s = c.src, m = s.ai!.mem, g = m.gate ?? 0, at = g ? 0.33 : 0.66; if (g > 1 || s.dead || s.life / s.maxLife > at) return; m.gate = g + 1; s.life = Math.max(s.life, s.maxLife * at); sim.cancelAction(s, true); bark(sim, s, String(a.key), 2); sim.bus.emit('fx', { id: 'shout', x: s.x, z: s.z, y: 0, dir: 0, scale: 5, actor: s.id, params: { color: 0xffc040 } }); behaviors.summon_cap!(sim, c, { unit: String(a.unit), n: Number(a.n) + g * 2, max: Number(a.n) + 4, r: Number(a.r ?? 2.4) }); sim.addStatus(s, s, 'mob_shield'); },
   mob_shield_check(sim, c) { const s = c.src; if (sim.actors.some((o) => !o.dead && o.owner === s.id && hyp(o.x - s.x, o.z - s.z) < 14)) return; sim.removeStatus(s, 'mob_shield'); sim.addStatus(s, s, 'exposed', 2.4); },
   summon_cap(sim, c, a) { const have = sim.actors.filter((o) => !o.dead && o.owner === c.src.id && o.defId === String(a.unit)).length; const n = Math.min(Number(a.n), Number(a.max) - have); if (n > 0) runEffects(sim, [{ kind: 'summon', unit: String(a.unit), count: n, radius: Number(a.r ?? 2), anchor: a.at === 'origin' ? 'origin' : 'self' }], c); },
+  /** 抡着兵刃转：一圈红跟着他亮到停手，每转一下烧亮一次，圈多大就打多大；圈灭即停。斧光收在圈里，别盖住圈边 */
+  whirl(sim, c, a) {
+    const s = c.src, r = Number(a.r), n = Number(a.n), gap = Number(a.gap), g = sim.addTelegraph({ shape: circle(r), x: s.x, z: s.z, dir: s.facing, time: gap + 0.1, src: s, skill: c.skill, lethal: false, follow: true });
+    const beat = (i: number): void => { if (s.dead || g.dead) return; g.t = 0; if (i === n - 1) g.dead = true; runEffects(sim, [{ kind: 'strike', shape: circle(r), damage: dmg(Number(a.coef), 'physical', { knock: Number(a.knock) }) }, { kind: 'fx', id: 'claw_arc', scale: r * 0.68, params: { angle: 340, color: 0xffd0a0 } }], { ...c, x: s.x, z: s.z, dir: s.facing }); };
+    beat(0); for (let i = 1; i < n; i++) sim.after(gap * i, () => beat(i));
+  },
   /** 自尽（自爆前摇走完） */
   suicide(sim, c) { const s = c.src; if (!s.dead) { s.shield = 0; sim.kill(s, s, { skill: 'suicide', crit: false, element: 'poison', weight: 'heavy', dir: s.facing, x: s.x, z: s.z, dot: false, blocked: false, combo: 0, byPlayer: false, depth: 3 }, 1, 1); } },
   /** 蓄势走完：炸开。开着护身只吃三成半，也不会被掀翻 */

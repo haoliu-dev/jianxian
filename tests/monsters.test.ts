@@ -69,6 +69,12 @@ describe('幕二敌人', () => {
     }
     const { sim } = make(); while (!sim.hero.slots[3]) grantXp(sim, 200); const a = put(sim, 'mb_double', 6, { tier: 'miniboss' }), said: string[] = []; sim.bus.on('notice', (e) => said.push(e.text)); a.ai!.cds.fill(99); castMonster(sim, a, skill(a, 'double_ult'), sim.player); run(sim, 0.3); expect(said.some((t) => t.includes('你的绝技'))).toBe(true); run(sim, 3.2); expect(a.status('exposed')).toBeTruthy();
   });
+  it('大当家旋风斧：红圈跟着人亮满全程，打到的都在圈里；圈一灭就停手，留出还手的空档', () => {
+    const { bus, sim } = make(), a = put(sim, 'mb_bandit', 3, { tier: 'miniboss' }), p = sim.player; run(sim, 0.1); a.ai!.cds.fill(999); let n = 0, out = 0, last = 0; const ring = () => sim.telegraphs.find((g) => g.src === a && !g.dead);
+    bus.on('hit', (e) => { if (e.target === p.id && e.skill === 'chief_whirl_spin') { n++; last = sim.time; if (Math.hypot(p.x - a.x, p.z - a.z) > 2.9 + p.radius + 0.05) out++; } }); castMonster(sim, a, skill(a, 'chief_whirl_spin'), p); const t0 = sim.time; let off = 0;
+    for (let i = 0; i < 60 * 4.3; i++) { sim.step(emptyIntent()); const g = ring(); if (g) { expect(off).toBe(0); expect(Math.hypot(g.x - a.x, g.z - a.z)).toBeLessThan(0.12); expect(g.shape).toEqual({ kind: 'circle', r: 2.9 }); } else if (!off) off = sim.time; }
+    expect([n, out]).toEqual([9, 0]); expect(off - t0).toBeGreaterThan(3.2); expect(last).toBeLessThanOrEqual(off); expect(a.status('dizzy')).toBeTruthy(); expect(off - last).toBeLessThan(0.1);
+  });
   it('九婴掷蛊：只砸站远的人，站着不动三下全中，横走几步一下不中', () => {
     // 在它自己的场地里试：山道太窄，横走两秒就顶着墙站住了
     const go = (dist: number, step: number): number => { const { bus, sim } = make(); sim.enterArea('gumu_nest', 5); const m = sim.map.marker('boss')!, g = sim.map.grid.nearest(m.x, m.z, 0.6, 9)!, a = sim.spawnMonster('boss_nine_infant', g.x, g.z, { tier: 'boss', pack: 77 }); a.ai!.mode = 'chase'; run(sim, 6); a.ai!.cds.fill(999); let n = 0; bus.on('hit', (e) => { if (e.target === sim.player.id && e.skill === 'nine_lull') n++; }); sim.player.teleport(a.x, a.z - dist); castMonster(sim, a, skill(a, 'nine_lull'), sim.player); for (let i = 0; i < 60 * 5; i++) { const it = emptyIntent(); it.moveX = step; sim.step(it); } return n; };
