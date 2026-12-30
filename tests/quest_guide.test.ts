@@ -3,6 +3,7 @@ import { EventBus } from '../src/core/events';
 import { DB } from '../src/data/registry';
 import { StoryBot } from '../src/sim/bot';
 import { emptyIntent } from '../src/sim/player';
+import { deserialize, serialize } from '../src/sim/save';
 import { Sim } from '../src/sim/sim';
 
 /** 日常 2 个种子；发版前 npm run test:guide 跑满 10 个。 */
@@ -51,6 +52,15 @@ it('主线打完：任务栏接着指向烬渊下一层，进渊、守渊、出�
     W.rf.run!.kills = 1e4; W.rf.kill(s.actors.find((a) => a.kind === 'monster' && !a.dead)!); run(() => !!W.rf.run!.guardian); v = now(); expect(v.g.kind).toBe('boss'); expect(v.g.id).toBe(W.rf.run!.guardian);
     W.rf.kill(s.byId.get(W.rf.run!.guardian)!); v = now(); expect(v.g.kind).toBe('exit'); expect(v.q.text).toContain('光门'); s.enterArea('qixia_town');
   }
+});
+
+it('进渊还没切图、打到一半回镇、打到一半存档再读：任务栏照常能读', () => {
+  const s = new Sim(new EventBus(), 'half'), W = s.world; s.newHero('sword'); s.debug.god = true; for (const q of DB.quests.values()) if (q.id !== 'm3_4' && q.id !== 'm3_5') s.hero.quests[q.id] = { step: q.steps.length, progress: 0, done: true };
+  s.enterArea('qixia_town'); const read = () => { expect(W.rift().running?.layer).toBe(1); expect(W.quests().find((q) => q.def.id === 'm3_4')!.text).toContain('第1层'); expect(W.guides().find((g) => g.tracked)!.what).toBe('use'); };
+  expect(W.startRift(1).ok).toBe(true); read(); s.enterArea('rift', W.rf.run!.seed); expect(W.rift().running?.text).toContain('守渊者'); s.enterArea('qixia_town'); read();
+  // 渊内存档：读档后人在镇上，这一趟作废，任务栏仍指祭坛，能重新进
+  s.enterArea('rift', W.rf.run!.seed); const d = JSON.parse(JSON.stringify(serialize(s))) as ReturnType<typeof serialize>, t = new Sim(new EventBus(), 'half2'), V = t.world; deserialize(t, d); expect(t.hero.area).toBe('qixia_town'); t.enterArea(t.hero.area, d.areaSeed, 'cp');
+  expect(V.rift().running).toBeNull(); expect(V.quests().find((q) => q.def.id === 'm3_4')!.text).toContain('第1层'); expect(V.guides().find((g) => g.tracked)!.what).toBe('use'); expect(V.startRift(1).ok).toBe(true); expect(V.rift().running?.layer).toBe(1); expect(() => V.quests()).not.toThrow();
 });
 
 /** 机器人只读 guides() 走完三幕：标记断一帧、指错一处都过不去。 */

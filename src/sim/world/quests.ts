@@ -150,7 +150,7 @@ export class Quests {
   /** 秘境通关等一次性事件。 */
   event(target: string): void { for (const [id, S] of Object.entries(this.sim.hero.quests)) { const q = DB.quests.get(id), st = q?.steps[S.step]; if (q && !S.done && st?.kind === 'event' && st.target === target) { if (st.endless) this.emit(q, 'progress'); else this.progress(q); } } }
   /** 烬渊步骤的任务栏文字：在外头说第几层、从哪进；在里头说眼下该打谁、往哪出。 */
-  riftText(text: string): string { const r = this.w.rf.run; if (r && this.sim.map?.def.id === 'rift') return r.phase === 'fill' ? '击败妖怪，引出守渊者' : r.phase === 'guard' ? '击败守渊者' : '走进光门，回栖霞镇'; return text.replace('下一层', `第${this.w.rift().maxLayer}层`); }
+  riftText(text: string): string { const r = this.w.rf.run; if (r && this.sim.map?.def.id === 'rift') return r.phase === 'fill' ? '击败妖怪，引出守渊者' : r.phase === 'guard' ? '击败守渊者' : '走进光门，回栖霞镇'; return text.replace('下一层', `第${(this.sim.hero.stats.rift_best ?? 0) + 1}层`); }
   /** talk/choice 步骤指定的对白。 */
   scripted(npc: string): DialogueDef | null { const here = this.sim.map?.def.id; for (const [id, S] of Object.entries(this.sim.hero.quests)) { if (S.done) continue; const st = DB.quests.get(id)?.steps[S.step]; if (st && (st.kind === 'talk' || st.kind === 'choice') && st.target === npc && (!st.area || st.area === here) && st.dialogue) return need(DB.dialogues, st.dialogue); } return null; }
   /** 一条脚本对白链播完。 */
