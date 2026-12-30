@@ -18,7 +18,7 @@ import { Field, spill } from './field';
 import { addObject, monsterOf, removeObjects, spawnUnit, spawnWave, walkTo } from './spawn';
 
 /** 主角的世界侧存档。 */
-export interface WorldSave { seeds: Record<string, number>; fog: Record<string, string>; cp: { area: string; x: number; z: number } | null; portal: { area: string; x: number; z: number } | null }
+export interface WorldSave { seeds: Record<string, number>; fog: Record<string, string>; cp: { area: string; x: number; z: number } | null; portal: { area: string; x: number; z: number } | null; /** 开过的箱子(区域:种子:位置) → 开时的游玩秒数 */ opened?: Record<string, number> }
 export const newWorldSave = (): WorldSave => ({ seeds: {}, fog: {}, cp: null, portal: null });
 export interface Trap { x: number; z: number; dir: number; kind: 'spikes' | 'fire'; phase: number; up: number; hit: Set<number> }
 interface Gate { obj: WorldObject; undo: Map<number, number>; quest: string; step: number }
@@ -60,6 +60,10 @@ export class World extends BasicWorld {
     this.insts = this.insts.filter((i) => s.time - i.at < KEEP_SEC).slice(-KEEP); const k = this.insts.findIndex((i) => i.id === id && i.seed === seed); if (k < 0) return null; const i = this.insts.splice(k, 1)[0]!;
     for (const a of i.actors) if (a.ai && a.kind === 'monster' && !a.dead && a.ai.mode !== 'ambush') { a.ai.mode = 'idle'; a.ai.homeX = a.x; a.ai.homeZ = a.z; } return i;
   }
+  /** 开过的箱子随存档走，与留存现场同样久：读档不能反复开同一只。 */
+  private chestKey(x: number, z: number): string { return `${this.sim.map.def.id}:${this.sim.areaSeed}:${Math.round(x)},${Math.round(z)}`; }
+  opened(o: { x: number; z: number }): void { if (this.sim.map.def.kind === 'rift') return; const now = this.sim.hero.playTime, l = (this.save.opened ??= {}); for (const [k, t] of Object.entries(l)) if (now - t > KEEP_SEC) delete l[k]; l[this.chestKey(o.x, o.z)] = now; }
+  wasOpened(x: number, z: number): boolean { const t = this.save.opened?.[this.chestKey(x, z)]; return t !== undefined && this.sim.hero.playTime - t < KEEP_SEC; }
   /** 开新档/换档：丢弃一切现场。 */
   forget(): void { this.insts = []; this.rf.run = null; this.q.runs = new Map(); this.ev.list = []; }
   arrive(at: string | undefined, from: string | null): { x: number; z: number; dir: number } {
@@ -204,7 +208,7 @@ export class World extends BasicWorld {
     const s = this.sim, P = s.player; if ((this.lineT -= dt) <= 0 && this.lines.length) { const l = this.lines.shift()!; const T = l.time ?? 1.5 + l.text.length * 0.1; this.lineT = T; s.bus.emit('voice', { ...l, text: l.text.replace(/^#/, ''), time: T }); }
     if (s.debug.noSpawn || !this.fog) return; if (s.tick % 10 === 0) { this.rescue(); this.fog.reveal(P.x, P.z); const w = s.map.marker('waypoint'); if (w && hyp(w.x - P.x, w.z - P.z) < 5) this.unlock(); }
     if (this.chan) this.tickRecall(this.chan, dt);
-    this.q.tick(dt); this.ev.tick(dt); this.rf.tick(dt); this.stroll(dt); this.field.tick(); this.tickTraps(); this.barks(dt);
+    if (!s.guard) { this.q.tick(dt); this.ev.tick(dt); this.rf.tick(dt); this.field.tick(); this.tickTraps(); } this.stroll(dt); this.barks(dt);
   }
   private barks(dt: number): void { if ((this.barkT -= dt) > 0) return; this.barkT = 1; const s = this.sim, P = s.player; for (const o of s.objects) { if (o.kind !== 'npc' || hyp(o.x - P.x, o.z - P.z) > 7) continue; const n = DB.npcs.get(o.def)!, l = n.barksByAct?.[this.act()] ?? n.barks; if (!l?.length) continue; this.barkT = s.rng.range(9, 16); s.bus.emit('bark', { x: o.x, z: o.z, text: s.rng.pick(l) }); return; } }
   /** 机关一视同仁：怪踩上也挨。周期 3.4 秒，升起前 0.7 秒抖动示警(up 0..0.3)。 */

@@ -12,6 +12,7 @@ export default defineContent({
     { id: 'fear', name: '恐惧', desc: '四散奔逃', kind: 'cc', duration: 2, cc: 'fear', fx: 'fear' },
     { id: 'root', name: '缚地', desc: '无法移动', kind: 'cc', duration: 1.5, cc: 'root', fx: 'root' },
     { id: 'slow', name: '迟滞', desc: '移动减缓 50%', kind: 'debuff', duration: 1.5, slow: 0.5 },
+    { id: 'landing_ward', name: '护体灵光', desc: '站稳之前妖怪看不见你，也伤不到你；一动手脚，片刻后散去', kind: 'buff', duration: 10, icon: 'spring', fx: 'roar_ward' },
     { id: 'shrine_blood', name: '血祭', desc: '伤害提高 40%', kind: 'buff', duration: 30, power: { mods: [{ stat: 'damage', value: 0.4 }] }, fx: 'buff_red', icon: 'blood' },
     { id: 'shrine_wind', name: '御风', desc: '移动速度提高 25%，攻击速度提高 20%', kind: 'buff', duration: 30, power: { mods: [{ stat: 'moveSpeed', kind: 'inc', value: 0.25 }, { stat: 'attackSpeed', kind: 'inc', value: 0.2 }] }, fx: 'buff_jade', icon: 'wind' },
     { id: 'shrine_guard', name: '不坏', desc: '受到的伤害降低 35%，每秒回复 1.5% 气血', kind: 'buff', duration: 30, power: { mods: [{ stat: 'damageReduction', value: 0.35 }], triggers: [{ on: 'interval', every: 1, do: [{ kind: 'heal', pct: 0.015 }] }] }, fx: 'buff_gold', icon: 'guard' },
