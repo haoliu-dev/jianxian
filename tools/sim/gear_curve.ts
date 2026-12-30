@@ -12,7 +12,7 @@ import { Bot } from '../../src/sim/bot';
 import { offense } from '../../src/sim/combat';
 import { MIX, lab } from './loot_report';
 
-/** 装备强度曲线：按真实掉落从 1 级升到 60 级，边打边换上更强的、余烬全数强化，逐级量 TTK 与生存。目标：杂兵 1–2 击、精英 8–15 秒、被 8 只杂兵围殴 6–8 秒死。 */
+/** 装备强度曲线：按真实掉落从 1 级升到 60 级，边打边换上更强的、余烬全数强化，逐级量 TTK 与生存。目标：杂兵 1–2 击、精英 5–10 秒、被 8 只杂兵围殴 6–8 秒死。 */
 export interface Row { lv: number; hit: number; core: number; blue: number; gold: number; live: number; dps: number; ehp: number; duel: number; wear: string }
 const first = (l: readonly { kind: string }[]): number => { for (const e of l as { kind: string; damage?: { coef: number }; do?: { kind: string }[]; onEnd?: { kind: string }[] }[]) { if (e.damage) return e.damage.coef; const c = first(e.do ?? e.onEnd ?? []); if (c) return c; } return 0; };
 export function measure(s: Sim, lv = s.hero.level): Row {
