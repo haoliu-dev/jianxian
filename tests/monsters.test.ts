@@ -11,6 +11,7 @@ import { react } from '../src/sim/impact';
 import { makeCtx } from '../src/sim/actions';
 import type { Actor } from '../src/sim/actor';
 import { generateArea } from '../src/world';
+import { guardOf, spawnGuard } from '../src/sim/world/guardian';
 
 const make = () => { const bus = new EventBus(), sim = new Sim(bus, 5); sim.debug.noSpawn = true; sim.newHero('sword'); sim.enterArea('qingming_road', 5); sim.debug.god = true; return { bus, sim }; };
 const run = (sim: Sim, s: number): void => { for (let i = 0; i < s * 60; i++) sim.step(emptyIntent()); };
@@ -79,7 +80,7 @@ describe('幕三敌人', () => {
   it('巨灵一锤：脚边是空的，外圈挨打；接着跺脚反过来', () => {
     for (const [d, first] of [[1.6, false], [4.5, true]] as const) { const { bus, sim } = make(), p = sim.player, a = still(put(sim, 'heaven_colossus', 5)); const hits: string[] = []; bus.on('hit', (e) => { if (e.target === p.id) hits.push(e.skill); }); face(sim, a); castMonster(sim, a, skill(a, 'colossus_hammer'), p); run(sim, 0.2); p.teleport(a.x, a.z - d); run(sim, 1.2); expect(hits.includes('colossus_hammer')).toBe(first); hits.length = 0; p.teleport(a.x, a.z - d); run(sim, 1.7); expect(hits.includes('colossus_stomp')).toBe(!first); }
   });
-  const wx = () => { const { bus, sim } = make(); sim.enterArea('siming_hall', 3); const k = sim.map.marker('boss')!, p = sim.player; sim.actors = sim.actors.filter((o) => o === p); p.teleport(k.x, k.z + 6); const a = sim.spawnMonster('boss_wuxiang', k.x, k.z, { tier: 'boss' }); sim.wake(a); run(sim, 6); a.ai!.cds.fill(999); a.ai!.mem.gap = 1e9; a.stats.setBase('moveSpeed', 0); return { bus, sim, a, p, cast: (id: string) => { sim.cancelAction(a, true); a.facing = Math.atan2(p.x - a.x, p.z - a.z); castMonster(sim, a, { ...skill(a, id), token: 'none' }, p); } }; };
+  const wx = () => { const { bus, sim } = make(); sim.enterArea('siming_hall', 3); const k = sim.map.marker('boss')!, p = sim.player; sim.actors = sim.actors.filter((o) => o === p); p.teleport(k.x, k.z + 6); const a = sim.spawnMonster('boss_wuxiang', k.x, k.z, { tier: 'boss' }); sim.wake(a); a.ai!.cds.fill(999); run(sim, 6); a.ai!.cds.fill(999); a.ai!.mem.gap = 1e9; a.stats.setBase('moveSpeed', 0); return { bus, sim, a, p, cast: (id: string) => { sim.cancelAction(a, true); a.facing = Math.atan2(p.x - a.x, p.z - a.z); castMonster(sim, a, { ...skill(a, id), token: 'none' }, p); } }; };
   const phase = (o: ReturnType<typeof wx>, n: number): void => { for (const at of [0.6, 0.3].slice(0, n)) { o.a.life = o.a.maxLife * at; run(o.sim, 5); } o.a.ai!.cds.fill(999); o.a.ai!.mem.gap = 1e9; };
   it('无相一形：玉玺打碎飞回去砸主人，三方打空韧性；放着不管自己炸', () => {
     const o = wx(); o.cast('wx_decree'); run(o.sim, 4.2); const l = o.sim.actors.filter((q) => q.defId === 'wx_seal' && !q.dead); expect(l.length).toBe(3); const n = o.a.life; for (const q of l) { kill(o.sim, q); run(o.sim, 0.7); } expect(o.a.life).toBeLessThan(n); expect(o.a.status('exposed')).toBeTruthy();
@@ -88,6 +89,17 @@ describe('幕三敌人', () => {
   it('无相二形：打空韧性碎一张脸，那套就不再用；三张全碎大破绽，随后脸又长回来', () => {
     const o = wx(); phase(o, 1); expect(o.a.boss!.phase).toBe(1); const crack = (): void => { o.a.poiseT = 0; o.a.ai!.mem.wasPoise = 0; o.sim.removeStatus(o.a, 'exposed'); react(o.sim, o.a, 9999, 'massive', false); run(o.sim, 0.05); };
     crack(); expect(o.a.statuses.filter((q) => q.def.id.startsWith('wx_lost_')).length).toBe(1); run(o.sim, 2.5); crack(); run(o.sim, 2.5); crack(); expect(o.a.status('exposed')!.t).toBeGreaterThan(4); expect(o.a.statuses.some((q) => q.def.id.startsWith('wx_lost_'))).toBe(false);
+  });
+  it('烬渊守关：五层一位轮替，每轮多一条词缀；圈场按地形收窄，不说话、不给镜头，召唤物 id 不混', () => {
+    expect([4, 5, 10, 15, 20, 35].map((l) => guardOf(l)?.id)).toEqual([undefined, 'rg_corpse', 'rg_infant', 'rg_wuxiang', 'rg_corpse', 'rg_corpse']); expect([5, 15, 20, 35, 80].map((l) => guardOf(l)!.affixes.length)).toEqual([1, 1, 2, 3, 4]);
+    for (const l of [5, 10, 15]) { const { bus, sim } = make(); sim.hero.level = 60; const said: string[] = []; let start = 0, end = 0, died = 0; bus.on('voice', (e) => said.push(e.text)); bus.on('boss:start', () => start++); bus.on('boss:end', () => end++); const k = sim.map.packs[Math.floor(sim.map.packs.length / 2)]!; sim.player.teleport(k.x, k.z); const a = spawnGuard(sim, l); bus.on('actor:death', (e) => { if (e.actor === a.id) died++; }); run(sim, 6); expect(sim.cine, `${l}`).toBeNull(); expect(start).toBe(1); expect(said).toEqual([]); expect(sim.map.grid.dist(a.x, a.z)).toBeGreaterThan(1); expect(a.ai!.mem.R).toBeGreaterThanOrEqual(9); expect(sim.actors.filter((o) => o.owner === a.id).every((o) => o.id !== a.id)).toBe(true); if (l === 10) expect(sim.actors.some((o) => o.defId.startsWith('nine_head') && !o.dead)).toBe(true); a.boss!.trans = 0; kill(sim, a); run(sim, 3); expect(died).toBe(1); expect(end).toBe(0); }
+  });
+  it('无相教学：每个主机制头一回只来一样、慢一拍；认得之后才上全套，倒下重来不再教', () => {
+    const o = wx(), a = o.a, m = a.ai!.mem, seen: string[] = []; o.sim.debug.god = true; a.stats.setBase('moveSpeed', 3); const back = (): void => { a.ai!.cds.fill(0); m.gap = 0; }; back();
+    const watch = (sec: number): void => { for (let i = 0; i < sec * 60; i++) { o.sim.step(emptyIntent()); const s = a.action?.ms?.id; if (s && seen.at(-1) !== s) seen.push(s); } };
+    watch(9); expect(seen.filter((q) => q.startsWith('wx_') && !q.startsWith('wx_palm'))[0]).toBe('wx_decree0'); expect(o.sim.actors.filter((q) => q.defId === 'wx_seal').length).toBeLessThanOrEqual(1); expect(m.k_decree).toBe(1);
+    o.sim.removeStatus(a, 'wx_known_decree'); run(o.sim, 0.1); expect(a.status('wx_known_decree')).toBeTruthy();
+    a.life = a.maxLife * 0.3; run(o.sim, 4); a.life = a.maxLife * 0.3; run(o.sim, 4); seen.length = 0; watch(16); const l = seen.filter((q) => q.startsWith('wx_')); expect(l[0]).toBe('wx_echo0'); expect(l.indexOf('wx_ember')).toBe(-1); expect(l).toContain('wx_ember0');
   });
   it('无相三形：照你三招；学绝技就脱力。余烬：灯下无事，灯外重伤', () => {
     const o = wx(); phase(o, 2); expect(o.a.boss!.phase).toBe(2); o.a.ai!.mem.e1 = o.a.ai!.mem.e2 = o.a.ai!.mem.e3 = 3; o.cast('wx_echo1'); run(o.sim, 1.6); expect(o.a.status('exposed')).toBeTruthy(); run(o.sim, 4);

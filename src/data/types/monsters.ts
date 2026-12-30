@@ -29,7 +29,7 @@ export interface MonsterSkillDef {
   /** 动作一开始就执行的效果（预警圈、喊声、起手光）。 */
   windup?: Effect[];
   /** 连招：本招收势后立刻接下列之一（按顺序掷点，都不中则停）。 */
-  chain?: { to: string; chance?: number }[];
+  chain?: { to: string; chance?: number; if?: Cond }[];
   /** 只能由 chain 接出，不会被主动选中。 */
   chainOnly?: boolean;
   /** 压迫值，缺省 1；累计到 rest.heat 就喘息（Boss/小头目）。 */
@@ -105,6 +105,8 @@ export interface BossDef extends MonsterDef {
   music: string;
   /** 场地半径：开战后以出生点为心封场。缺省 15。 */
   arenaR?: number;
+  /** 烬渊守关：不说话、不给镜头，战死不发 boss:end(由烬渊收尾)，倒下重来也不回血。 */
+  quiet?: boolean;
   /** 开战多少秒后开始狂暴（每 10 秒叠一层），缺省 240。 */
   enrage?: number;
   drops?: { legendary?: string[]; guaranteed?: number };

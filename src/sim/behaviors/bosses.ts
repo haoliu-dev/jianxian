@@ -6,7 +6,7 @@ import type { Actor, Ctx } from '../actor';
 import type { Sim } from '../sim';
 import type { Behavior } from './index';
 
-const home = (a: Actor): { x: number; z: number; R: number } => ({ x: a.ai!.mem.homeX ?? a.x, z: a.ai!.mem.homeZ ?? a.z, R: a.boss?.def.arenaR ?? 15 });
+const home = (a: Actor): { x: number; z: number; R: number } => ({ x: a.ai!.mem.homeX ?? a.x, z: a.ai!.mem.homeZ ?? a.z, R: a.ai!.mem.R ?? a.boss?.def.arenaR ?? 15 });
 const at = (c: Ctx, x: number, z: number, dir = c.dir): Ctx => ({ ...c, x, z, dir, aimX: x, aimZ: z, depth: 1 });
 /** 首领召来的东西：无掉落，随首领一起散 */
 function add(sim: Sim, a: Actor, unit: string, x: number, z: number): Actor | null { const g = sim.map.grid.nearest(x, z, 0.6, 5); if (!g) return null; const o = sim.spawnMonster(unit, g.x, g.z, { owner: a.id, level: a.level, pack: a.pack }); o.noLoot = true; o.spawnT = 0.8; o.ai!.mode = 'chase'; o.facing = o.pfacing = dirOf(sim.player.x - g.x, sim.player.z - g.z); sim.bus.emit('fx', { id: 'emerge', x: g.x, z: g.z, y: 0, dir: 0, scale: 1, actor: o.id }); sim.bus.emit('actor:spawn', { actor: o.id, kind: o.kind, def: o.defId, tier: o.tier, x: g.x, z: g.z }); return o; }

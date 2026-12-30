@@ -1,5 +1,5 @@
 import type { MonsterSkillDef } from '../../data/types';
-import type { Actor, AIState } from '../actor';
+import type { Actor, AIState, Ctx } from '../actor';
 import type { Sim } from '../sim';
 import { angDiff, dirOf, turnTo } from '../../core/math';
 import { testCond } from '../effects';
@@ -11,16 +11,17 @@ import { castMonster } from './index';
  */
 export function chooseBoss(sim: Sim, a: Actor, ai: AIState, t: Actor, dist: number): boolean {
   const d = a.def!, m = ai.mem, now = sim.time; if (a.status('winded')) return false; const phase = a.boss?.phase ?? m.phase ?? 0;
+  const cx = (id: string): Ctx => ({ src: a, skill: id, tags: [], x: a.x, z: a.z, dir: a.facing, aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 0, gain: 0, gained: { n: 0 } });
   // 连招：上一招收势即接
   const last = m.last !== undefined && m.last >= 0 ? d.skills[m.last] : undefined;
-  if (last && m.chain) { m.chain = 0; for (const c of last.chain ?? []) { if (!sim.rng.chance(c.chance ?? 1)) continue; const i = d.skills.findIndex((s) => s.id === c.to); const s = d.skills[i]; if (!s || (s.phases && !s.phases.includes(phase))) continue; return cast(sim, a, ai, t, i, s); } m.gap = now + sim.rng.range(...(d.gap ?? [0.5, 1])) / Math.max(0.6, a.stats.get('attackSpeed')); }
+  if (last && m.chain) { m.chain = 0; for (const c of last.chain ?? []) { if ((c.if && !testCond(sim, c.if, cx(last.id))) || !sim.rng.chance(c.chance ?? 1)) continue; const i = d.skills.findIndex((s) => s.id === c.to); const s = d.skills[i]; if (!s || (s.phases && !s.phases.includes(phase))) continue; return cast(sim, a, ai, t, i, s); } m.gap = now + sim.rng.range(...(d.gap ?? [0.5, 1])) / Math.max(0.6, a.stats.get('attackSpeed')); }
   if (now < (m.gap ?? 0)) return false;
   const rest = d.rest ?? { heat: 6, time: 2.4 };
   if ((m.heat ?? 0) >= rest.heat) { m.heat = 0; m.last = -1; m.gap = now + rest.time + 0.3; sim.addStatus(a, a, 'winded', rest.time); return true; }
   const edge = dist - t.radius; let sum = 0; const ok: [number, number][] = [];
   for (let i = 0; i < d.skills.length; i++) {
     const s = d.skills[i]!; if (s.chainOnly || ai.cds[i]! > 0 || edge < s.range[0] || edge > s.range[1] || (s.phases && !s.phases.includes(phase))) continue;
-    if (s.if && !testCond(sim, s.if, { src: a, skill: s.id, tags: [], x: a.x, z: a.z, dir: a.facing, aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 0, gain: 0, gained: { n: 0 } })) continue;
+    if (s.if && !testCond(sim, s.if, cx(s.id))) continue;
     const w = (s.weight ?? 1) * (i === m.last ? 0.05 : 1) * (1 + Math.min(3, Math.max(0, -ai.cds[i]!) * 0.08)); ok.push([i, w]); sum += w;
   }
   if (!ok.length) return false; let r = sim.rng.next() * sum, i = ok[0]![0]; for (const [k, w] of ok) { r -= w; if (r < 0) { i = k; break; } }

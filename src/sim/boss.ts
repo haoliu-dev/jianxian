@@ -9,7 +9,8 @@ import { makeCtx } from './actions';
 import { removePowers, setPower } from './powers';
 import { dropFor } from './loot';
 
-const voiceOf = (a: Actor): VoiceDef | undefined => DB.voices.get(a.def!.id) ?? DB.voices.get(a.defId);
+const quiet = (a: Actor): boolean => !!a.boss?.def.quiet;
+const voiceOf = (a: Actor): VoiceDef | undefined => quiet(a) ? undefined : DB.voices.get(a.def!.id) ?? DB.voices.get(a.defId);
 /** 逐句说台词，按字数排队。 */
 export function say(sim: Sim, a: Actor, lines: readonly string[] | undefined, delay = 0): number { const v = voiceOf(a); let t = delay; for (const text of lines ?? []) { const T = 1.1 + text.length * 0.13; sim.after(t, () => sim.bus.emit('voice', { id: v?.id ?? a.defId, name: v?.name ?? a.name, text, time: T })); t += T + 0.15; } return t; }
 /** 小头目：有台词、有节奏，无封场。首次被惊动时报名号。 */
@@ -25,13 +26,13 @@ export function tickBoss(sim: Sim, a: Actor, dt: number): void {
   if (!b.started) {
     if (a.ai!.mode === 'idle' || a.ai!.mode === 'ambush') return; b.started = true; const again = !!m.tries; m.tries = (m.tries ?? 0) + 1; m.t0 = sim.time; m.rage = 0; m.heat = 0; m.homeX = a.ai!.homeX; m.homeZ = a.ai!.homeZ;
     const T = again ? 1 : D.intro.time; a.spawnT = T; a.invuln = T; a.facing = Math.atan2(P.x - a.x, P.z - a.z); sim.bus.emit('boss:start', { actor: a.id, def: a.defId, name: D.name, title: D.title });
-    if (!again) { sim.cine = { x: a.x, z: a.z, until: sim.time + T, dist: 11.5 }; sim.bus.emit('fx', { id: 'boss_intro', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id, params: { color: D.glow ?? 0xff7a2a } }); m.taunt = sim.time + say(sim, a, v?.introByClass?.[sim.hero.cls] ?? v?.intro, 0.5) + 12; }
-    const R = D.arenaR ?? 15; sim.spawnZone({ kind: 'zone', visual: 'arena_ring', shape: { kind: 'circle', r: R }, duration: 1e6, interval: 0, tag: 'arena' }, { ...ctx(), x: m.homeX, z: m.homeZ });
+    if (!again) { if (!D.quiet) sim.cine = { x: a.x, z: a.z, until: sim.time + T, dist: 11.5 }; sim.bus.emit('fx', { id: 'boss_intro', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id, params: { color: D.glow ?? 0xff7a2a } }); m.taunt = sim.time + say(sim, a, v?.introByClass?.[sim.hero.cls] ?? v?.intro, 0.5) + 12; }
+    const R = m.R ?? D.arenaR ?? 15; sim.spawnZone({ kind: 'zone', visual: 'arena_ring', shape: { kind: 'circle', r: R }, duration: 1e6, interval: 0, tag: 'arena' }, { ...ctx(), x: m.homeX, z: m.homeZ });
     return;
   }
   // 主角还魂：重置
   if (a.ai!.mode === 'idle') { reset(sim, a); say(sim, a, v?.win ? [sim.rng.pick(v.win)] : undefined); sim.bus.emit('boss:end', { def: a.defId, victory: false }); return; }
-  const R = D.arenaR ?? 15; for (const o of [P, a]) { const x = o.x - m.homeX!, z = o.z - m.homeZ!, L = hyp(x, z), lim = R - o.radius; if (L > lim) { if (L > R + 12 && o === P) continue; o.x = m.homeX! + (x / L) * lim; o.z = m.homeZ! + (z / L) * lim; o.kx = o.kz = 0; } }
+  const R = m.R ?? D.arenaR ?? 15; for (const o of [P, a]) { const x = o.x - m.homeX!, z = o.z - m.homeZ!, L = hyp(x, z), lim = R - o.radius; if (L > lim) { if (L > R + 12 && o === P) continue; o.x = m.homeX! + (x / L) * lim; o.z = m.homeZ! + (z / L) * lim; o.kx = o.kz = 0; } }
   if (b.trans > 0) { b.trans -= dt; a.invuln = Math.max(a.invuln, 0.05); return; }
   if (a.spawnT > 0) return; if (D.arena && !P.dead) behavior(D.arena)(sim, ctx(), { dt, phase: b.phase });
   const next = D.phases[b.phase + 1];
@@ -44,10 +45,10 @@ export function tickBoss(sim: Sim, a: Actor, dt: number): void {
   if (v?.taunts && sim.time > (m.taunt ?? 0) && !P.dead) { m.taunt = sim.time + sim.rng.range(15, 24); say(sim, a, [sim.rng.pick(v.taunts)]); }
   const over = sim.time - m.t0! - (D.enrage ?? 240); if (over > (m.rage ?? 0) * 10) { m.rage = (m.rage ?? 0) + 1; sim.addStatus(a, a, 'boss_enrage'); if (m.rage === 1) sim.bus.emit('notice', { text: `${D.name} 狂暴了`, tone: 'bad' }); }
 }
-function reset(sim: Sim, a: Actor): void { const b = a.boss!; b.started = false; b.phase = 0; b.trans = 0; removePowers(a, 'phase:'); for (const s of [...a.statuses]) sim.removeStatus(a, s.def.id); a.life = a.maxLife; a.hidden = false; a.links = []; for (const o of sim.actors) if (o.owner === a.id && !o.dead) sim.despawn(o); for (const z of sim.zones) if (z.ctx.src === a) z.life = 0; sim.cancelAction(a, true); a.dash = null; a.y = 0; a.staggerAcc = a.staggerT = a.poiseT = 0; for (const k of ['last', 'chain', 'heat', 'gap', 'arena', 'step']) delete a.ai!.mem[k]; }
+function reset(sim: Sim, a: Actor): void { const b = a.boss!; b.started = false; b.phase = 0; b.trans = 0; removePowers(a, 'phase:'); for (const s of [...a.statuses]) sim.removeStatus(a, s.def.id); if (!quiet(a)) a.life = a.maxLife; a.hidden = false; a.links = []; for (const o of sim.actors) if (o.owner === a.id && !o.dead) sim.despawn(o); for (const z of sim.zones) if (z.ctx.src === a) z.life = 0; sim.cancelAction(a, true); a.dash = null; a.y = 0; a.staggerAcc = a.staggerT = a.poiseT = 0; for (const k of ['last', 'chain', 'heat', 'gap', 'arena', 'step']) delete a.ai!.mem[k]; }
 /** 死亡演出：慢放 → 数次崩裂 → 终爆 → 掉落喷涌。小怪同时瓦解。 */
 export function bossDeath(sim: Sim, a: Actor): void {
-  const v = voiceOf(a), color = a.def!.glow ?? 0xff7a2a, x = a.x, z = a.z; sim.slowmo(0.15, 1.2); say(sim, a, v?.end, 0.3); sim.bus.emit('boss:end', { def: a.defId, victory: true });
+  const v = voiceOf(a), color = a.def!.glow ?? 0xff7a2a, x = a.x, z = a.z; sim.slowmo(0.15, 1.2); say(sim, a, v?.end, 0.3); if (!quiet(a)) sim.bus.emit('boss:end', { def: a.defId, victory: true });
   for (const k of sim.zones) if (!k.ctx.src.good) k.life = 0; sim.projectiles = sim.projectiles.filter((p) => p.ctx.src.good); for (const g of sim.telegraphs) if (!g.src.good) g.dead = true; sim.player.invuln = Math.max(sim.player.invuln, 3);
   for (const o of sim.actors) if (!o.good && !o.dead && (o.owner === a.id || (a.pack && o.pack === a.pack))) { o.noLoot = true; sim.after(sim.rng.range(0.1, 0.9), () => { if (!o.dead) { sim.bus.emit('fx', { id: 'summon_end', x: o.x, z: o.z, y: 0, dir: 0, scale: 1, actor: o.id }); sim.despawn(o); } }); }
   for (let i = 0; i < 6; i++) sim.after(0.15 + i * 0.16, () => { sim.bus.emit('fx', { id: 'boss_crack', x: x + sim.rng.range(-0.8, 0.8), z: z + sim.rng.range(-0.8, 0.8), y: 0, dir: sim.rng.range(0, 6.28), scale: 1 + i * 0.2, actor: 0, params: { color } }); sim.bus.emit('shake', { strength: 0.25 + i * 0.08, duration: 0.2, x, z }); });
