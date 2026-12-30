@@ -156,7 +156,7 @@ export interface SummonEffect extends Base {
   /** 到时消散（或被新召唤顶替）时，以主人为来源触发。 */
   onExpire?: Effect[];
 }
-export interface ChainEffect extends Base { kind: 'chain'; visual: string; damage: DamageSpec; jumps: number; radius: number; falloff?: number; range?: number; interval?: number; onHit?: Effect[]; rehit?: boolean; /** 同时从 N 名不同敌人起链 */ forks?: number; /** 最后一跳触发 */ onLast?: Effect[] }
+export interface ChainEffect extends Base { kind: 'chain'; visual: string; damage: DamageSpec; jumps: number; radius: number; falloff?: number; /** 递增的上限倍率 */ growMax?: number; range?: number; interval?: number; onHit?: Effect[]; rehit?: boolean; /** 同时从 N 名不同敌人起链 */ forks?: number; /** 最后一跳触发 */ onLast?: Effect[] }
 export interface HealEffect extends Base { kind: 'heal'; to?: 'self' | 'allies'; pct?: number; flat?: number; radius?: number }
 export interface ResourceEffect extends Base { kind: 'resource'; amount: number }
 /** 涨势（满 100 可放绝技）。由绝技触发的一律不算。 */

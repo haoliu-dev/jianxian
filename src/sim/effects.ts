@@ -114,7 +114,7 @@ const EXEC: Exec = {
     if (c.depth === 0) from = { x: c.src.x, z: c.src.z }; let mult = 1;
     const hop = (n: number) => {
       if (!cur || (c.src.dead && !c.force)) return; const t = cur; seen.add(t.id); sim.bus.emit('fx', { id: e.visual, x: from.x, z: from.z, y: 1.1, dir: 0, scale: 1, actor: t.id, params: { tx: t.x, tz: t.z, n } });
-      strike(sim, c, t, e.damage, { x: from.x, z: from.z, mult }); if (e.onHit) runEffects(sim, e.onHit, at(c, t.x, t.z, { target: t })); from = { x: t.x, z: t.z }; mult *= e.falloff ?? 1; const last = () => { if (e.onLast) runEffects(sim, e.onLast, at(c, t.x, t.z, { target: t })); }; if (n >= e.jumps) { last(); return; }
+      strike(sim, c, t, e.damage, { x: from.x, z: from.z, mult }); if (e.onHit) runEffects(sim, e.onHit, at(c, t.x, t.z, { target: t })); from = { x: t.x, z: t.z }; mult = Math.min(mult * (e.falloff ?? 1), e.growMax ?? Infinity); const last = () => { if (e.onLast) runEffects(sim, e.onLast, at(c, t.x, t.z, { target: t })); }; if (n >= e.jumps) { last(); return; }
       const next = sim.enemiesIn(c.src, t.x, t.z, e.radius).filter((o) => (e.rehit ? o !== t : !seen.has(o.id))).sort((a, b) => hyp(a.x - t.x, a.z - t.z) - hyp(b.x - t.x, b.z - t.z))[0]; cur = next; if (next) sim.after(e.interval ?? 0.06, () => hop(n + 1)); else last();
     }; hop(0);
   },

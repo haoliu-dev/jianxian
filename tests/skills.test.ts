@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DB, need } from '../src/data/registry';
 import type { ClassId, Effect, PowerDef } from '../src/data/types';
 import { cdOf, refreshHero, skillDef, SLOT } from '../src/sim/hero';
-import { removePower } from '../src/sim/powers';
+import { removePower, setPower } from '../src/sim/powers';
 import { emptyIntent } from '../src/sim/player';
 import type { FxModule } from '../src/render/fx/system';
 import { Arena } from './helpers/arena';
@@ -42,7 +42,7 @@ const CASES: Record<string, (r: string) => void> = {
   ta_bolt_a(r) { const a = arena(r); a.dummy(0, 6); a.cast('ta_bolt', 0, 6, { wait: 0.4 }); near(a.sum('ta_bolt'), a.hits[0]!.amount * (2 / 1.1)); expect(a.by('ta_bolt').length).toBe(3); },
   ta_bolt_b(r) { const a = arena(r); const m = a.dummy(0, 6); a.cast('ta_bolt', 0, 6, { wait: 3.2 }); expect(a.by('ta_bolt').length).toBeGreaterThanOrEqual(6); expect(m.status('shock')).toBeTruthy(); },
   ta_bolt_d(r) { const a = arena(r); const m = a.dummy(2.3, 6); m.mass = 1; a.cast('ta_bolt', 0, 6, { wait: 0.4 }); expect(a.by('ta_bolt').length).toBe(1); expect(m.x - a.ox).toBeLessThan(1.2); },
-  ta_chain_a(r) { const a = arena(r); for (let i = 0; i < 6; i++) a.dummy((i % 2) * 2, 3 + i * 1.5); a.cast('ta_chain', 0, 3, { wait: 0.8 }); const c = coefs(a, 'ta_chain'); expect(c.length).toBe(4); near(c[3]! / c[0]!, 1.521); },
+  ta_chain_a(r) { const a = arena(r); for (let i = 0; i < 6; i++) a.dummy((i % 2) * 2, 3 + i * 1.5); a.cast('ta_chain', 0, 3, { wait: 0.8 }); const c = coefs(a, 'ta_chain'); expect(c.length).toBe(4); near(c[3]! / c[0]!, 1.521); setPower(a.p, 'leg', need(DB.legendaries, 'leg_leimu').power(0)); refreshHero(a.sim); a.run(1); a.hits = []; a.cast('ta_chain', 0, 3, { wait: 1.5 }); const l = coefs(a, 'ta_chain'); expect(l.length).toBe(8); near(l[7]! / l[0]!, 1.749); },
   ta_chain_b(r) { const a = arena(r); for (let i = 0; i < 4; i++) a.dummy((i % 2) * 2, 4 + i); a.cast('ta_chain', 0, 4, { wait: 0.8 }); expect(a.by('ta_chain').length).toBe(12); near(coefs(a, 'ta_chain')[0]!, 0.45); },
   ta_chain_c(r) { const a = arena(r); for (let i = 0; i < 6; i++) a.dummy((i % 2) * 2, 3 + i); a.p.stats.setBase('resourceRegen', 0); a.p.resource = 100; a.cast('ta_chain', 0, 3, { wait: 0.6, free: false }); near(a.p.resource, 60 + 18); },
   ta_chain_d(r) { const a = arena(r); a.dummy(0, 4); a.dummy(2, 4); a.cast('ta_chain', 0, 4, { wait: 0.5 }); expect(coefs(a, 'ta_chain').filter((x) => Math.abs(x - 2.6) < 0.05).length).toBe(2); },
