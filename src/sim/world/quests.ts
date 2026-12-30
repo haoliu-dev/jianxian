@@ -162,7 +162,7 @@ export class Quests {
   heroDied(): void { for (const r of [...this.runs.values()]) if (r.on && /survive|defend|escort|chase/.test(r.step.kind)) this.fail(r); else if (r.on && r.step.time) this.fail(r); }
 
   // ═════ 每帧 ═════
-  tick(dt: number): void { if (this.busy) return; this.busy = true; try { for (const r of [...this.runs.values()]) this.one(r, dt); } finally { this.busy = false; } }
+  tick(dt: number): void { if (this.busy) return; this.busy = true; try { for (const r of [...this.runs.values()]) this.one(r, dt); if (this.sim.tick % 15 === 0) this.fillRoad(); } finally { this.busy = false; } }
   private wave(r: Run, x: number, z: number, dt: number, cap = 26): void {
     const w = r.step.waves; if (!w || (r.waveT -= dt) > 0) return; r.waveT = w.every; const s = this.sim; if (s.enemiesIn(s.player, x, z, 20).length > cap) return; spawnWave(s, w.spawn, x, z);
   }
@@ -225,6 +225,18 @@ export class Quests {
       case 'collect': this.supply(r, st.drop?.from ?? 'any', dt); break;
       default: break;
     }
+  }
+  private bare = 0;
+  /** 路上不空：第二、三幕里连着三秒身边没怪，就把远处一队没醒的挪到前头路上（画面之外）。只挪不加。 */
+  private fillRoad(): void {
+    const s = this.sim, P = s.player, m = s.map; if (m.def.act < 2 || m.def.kind === 'town' || m.def.kind === 'rift' || P.dead || s.enemiesIn(P, P.x, P.z, 18).length) { this.bare = 0; return; } if ((this.bare += 0.25) < 3) return;
+    const g = this.guides().find((k) => k.tracked), run = g && this.runs.get(g.quest); if (!g || run?.on && /escort|defend|survive/.test(run.step.kind) || hyp(g.near.x - P.x, g.near.z - P.z) < 20) return; this.bare = 1;
+    const path = m.grid.findPath(P.x, P.z, g.near.x, g.near.z, 0.5, 120000); if (!path) return; let L = 0, px = P.x, pz = P.z, c: Pt | null = null; const ahead: Pt[] = []; for (const k of path) { const d = hyp(k.x - px, k.z - pz), n = Math.max(1, Math.ceil(d / 3)); for (let i = 1; i <= n; i++) { const q = { x: px + ((k.x - px) * i) / n, z: pz + ((k.z - pz) * i) / n }; L += d / n; ahead.push(q); if (!c && L > 24 && hyp(q.x - P.x, q.z - P.z) > 21) c = q; } px = k.x; pz = k.z; if (L > 36) break; } if (!c) return;
+    // 前头二十几步内本就有怪，不必挪
+    if (ahead.some((q, i) => i < 11 && s.enemiesIn(P, q.x, q.z, 9).length)) return;
+    const packs = new Map<number, Actor[]>(); for (const a of s.actors) if (a.kind === 'monster' && !a.dead && !a.good && a.pack && a.pack < 70000) packs.set(a.pack, [...(packs.get(a.pack) ?? []), a]); let best: Actor[] | null = null, bd = 1e9;
+    for (const l of packs.values()) { const a = l[0]!, d = hyp(a.x - c.x, a.z - c.z); if (l.length < 2 || d > bd || l.some((b) => b.ai?.mode !== 'idle' || b.elite || b.hidden || hyp(b.x - P.x, b.z - P.z) < 28)) continue; bd = d; best = l; }
+    best?.forEach((a, i) => { const u = i * 2.4, q = m.grid.nearest(c!.x + dx(u) * 0.75 * Math.sqrt(i), c!.z + dz(u) * 0.75 * Math.sqrt(i), a.radius + 0.1, 5) ?? c!; a.teleport(q.x, q.z); a.facing = dirOf(P.x - q.x, P.z - q.z); if (a.ai) { a.ai.homeX = a.ai.goalX = q.x; a.ai.homeZ = a.ai.goalZ = q.z; } });
   }
   /** 陪走的路上只留两处遭遇：走到三分之一、三分之二时，前头各拦一队。 */
   private halts(r: Run, e: Pt): void {

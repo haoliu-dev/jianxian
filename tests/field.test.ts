@@ -85,4 +85,9 @@ describe('评审 A：不空跑', () => {
     const { sim, Q } = at('tiangong_ruin', 'm3_2', 2), P = sim.player, r = sim.world.q.runs.get('m3_2')!, u = r.unit!, e = r.spots[0]!; P.teleport(u.x + 1.5, u.z); run(sim, 0.2); expect(r.on).toBe(true); expect(r.order).toBe(0);
     const path = sim.map.grid.findPath(P.x, P.z, e.x, e.z, 0.5, 400000)!; let far = 0; for (const k of path) { P.teleport(k.x, k.z); run(sim, 0.15); far = Math.max(far, Math.hypot(u.x - P.x, u.z - P.z)); if (Q.m3_2!.step !== 2) break; } expect(r.order).toBe(2); expect(far).toBeLessThan(18); run(sim, 4); expect(Q.m3_2!.step).toBe(3);
   });
+  it('路上不空：身边没怪时，远处一队没醒的挪到前头路上，怪的总数不变', () => {
+    const { sim } = at('duantian_ridge', 'm3_1', 5), P = sim.player; const live = () => sim.actors.filter((a) => a.kind === 'monster' && !a.dead); run(sim, 0.1); const g = sim.world.guides().find((k) => k.tracked)!, path = sim.map.grid.findPath(P.x, P.z, g.near.x, g.near.z, 0.5, 400000)!;
+    for (const a of live()) if (path.some((k, i) => i < 60 && Math.hypot(k.x - a.x, k.z - a.z) < 20) || Math.hypot(a.x - P.x, a.z - P.z) < 40) sim.despawn(a); run(sim, 0.1); const n = live().length, near = () => live().filter((a) => Math.hypot(a.x - P.x, a.z - P.z) < 36); expect(near()).toHaveLength(0);
+    run(sim, 4); expect(live()).toHaveLength(n); const l = near(); expect(l.length).toBeGreaterThan(1); for (const a of l) { expect(Math.hypot(a.x - P.x, a.z - P.z)).toBeGreaterThan(17); expect(sim.map.grid.dist(a.x, a.z)).toBeGreaterThan(0); }
+  });
 });
