@@ -37,7 +37,7 @@
 ## 5. 主线与结局
 幕一 下山 → 荒祠旧方 → 尸解；幕二 红线 → 四十一号 → 九只摇篮；幕三 口令 → 交班 → 还亮着么 → 没烧净的（开放烬渊）。
 抉择与回响：药方（bz_returned / bz_burned / bz_reported）→ 幕二白芷对白；阿生（asheng_saved / asheng_dead）→ 幕三白芷对白，生还则阿生住进镇里。
-结局在最后一战前选定：续火 ending_fire、还名 ending_names、戴冠 ending_crown。战后播同名字幕。完结后仍可游玩（幕=4）。
+结局只有一个：还名 ending_names（原三选一只差一段字幕，且续火、戴冠与战后继续游玩矛盾，已合并）。最后一战打完留 5 秒看它炸开、东西落袋，再播字幕；落幕直接站在镇上祭坛边，任务栏指向烬渊下一层（m3_4 → m3_5，后者是不收尾的长期目标）。
 
 ## 6. 引擎契约
 **当前幕**：m1_3 完成→2，m2_3 完成→3，m3_3 完成→4。
@@ -58,7 +58,7 @@
 | boss / event | boss:end 胜利 / rift 通关 |
 
 `waves.spawn`、`fail.spawn`、`spawn:` 动作格式为 `怪物id:数量,…`；事件参数另可用 any（本区怪组）、blue、gold（本区精英）。
-**字幕**：opening 新角色；interlude_1/2 在 m1_3/m2_3 完成时；interlude_3 在终局抉择后、Boss 前；ending_* 在 m3_3 完成时。
+**字幕**：opening 新角色；interlude_1/2 在 m1_3/m2_3 完成时；ending_names 在 m3_3 完成 5 秒后。
 **台词 voices**：Boss 用自身 id（introByClass 优先于 intro，phases 键同 boss:phase），小头目用步骤的 voice。天劫 trial_<等级>：intro 起、win 失败、end 成功；心魔 heart_<职业>。
 **NPC**：xiaoman 可复用 paper_doll 缩小。asheng 仅在 asheng_saved 且幕≥3 时在镇上。last_guard 用 heaven_remnant。
 **残碑**：按 `lore.area` 投放，区域作者把对应 id 填进 `AreaDef.lore`。zh_1、cs_1、dt_1、tg_2 是谜底，须放在谜题之前的主路上。

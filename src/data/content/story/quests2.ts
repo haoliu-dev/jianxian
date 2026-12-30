@@ -13,14 +13,14 @@ export default defineContent({
     ] },
     { id: 'm2_2', name: '四十一号', kind: 'main', act: 2, requires: ['m2_1'], auto: true, next: 'm2_3', desc: '沉水城泡了三十年，城里还有灯。莲花开得很好。', rewards: { ...pay(29, 0.5, 35), item: 'rare' }, steps: [
       { kind: 'interact', target: 'water_bell', area: 'chenshui_city', count: 3, at: 'path', label: '镇水钟', prop: 'sunk_bell', text: '沿路敲响三口镇水钟' },
-      { kind: 'collect', target: 'boat_tag', area: 'chenshui_city', count: 8, label: '船牌', drop: { from: 'koi_spirit', chance: 0.4 }, text: '击败锦鲤精，取八块船牌', onDone: { dialogue: 'q22_tag' } },
+      { kind: 'collect', target: 'boat_tag', area: 'chenshui_city', count: 8, label: '船牌', drop: { from: 'koi_spirit', chance: 0.4 }, text: '在沉水城击败锦鲤精，取船牌', onDone: { dialogue: 'q22_tag' } },
       { kind: 'escort', target: 'river_lamp', area: 'chenshui_city', at: 'end', label: '河灯', text: '跟着河灯，护它漂到城心', waves: { spawn: 'moth_spirit:7,crab_general:1', every: 16 }, onStart: { dialogue: 'q22_lamp' }, onDone: { dialogue: 'q22_lamp_end' }, fail: { text: '灯灭了。上游又漂下来一盏，是同一只手点的。' } },
       { kind: 'kill', target: 'snake_archer', area: 'chenshui_city', count: 1, tier: 'miniboss', name: '城守夫人·柳氏', voice: 'mb_liu', at: 'end', text: '去城守府，击败柳氏' },
     ] },
     { id: 'm2_3', name: '九只摇篮', kind: 'main', act: 2, requires: ['m2_2'], auto: true, next: 'm3_1', desc: '往下走，有人在唱摇篮曲。', rewards: { ...pay(35, 0.6, 50), item: 'legendary' }, steps: [
       { kind: 'interact', target: 'cradle', area: 'gumu_nest', count: 3, at: 'path', label: '摇篮', text: '沿路查看三只摇篮', onDone: { dialogue: 'q23_cradle' } },
-      { kind: 'defend', target: 'censer', area: 'gumu_nest', time: 60, at: 'landmark', label: '驱蛊香炉', text: '点燃香炉，守到香烧完', waves: { spawn: 'moth_spirit:8,gold_toad:1', every: 11 }, onStart: { dialogue: 'q23_censer' }, fail: { text: '香断了。炉底还压着半截，重新点上。' } },
-      { kind: 'chase', target: 'snake_archer', area: 'gumu_nest', time: 50, at: 'branch', name: '抱襁褓的青蛇女', text: '追上抱襁褓的蛇女', onStart: { dialogue: 'q23_chase' }, onDone: { dialogue: 'q23_baby' }, fail: { text: '哭声绕了一圈，又近了。她也找不到出路。' } },
+      { kind: 'defend', target: 'censer', area: 'gumu_nest', time: 60, at: 'landmark', label: '驱蛊香炉', text: '到巢中点燃香炉，守到烧完', waves: { spawn: 'moth_spirit:8,gold_toad:1', every: 11 }, onStart: { dialogue: 'q23_censer' }, fail: { text: '香断了。炉底还压着半截，重新点上。' } },
+      { kind: 'chase', target: 'snake_archer', area: 'gumu_nest', time: 50, at: 'branch', name: '抱襁褓的青蛇女', text: '在巢里追上抱襁褓的蛇女', onStart: { dialogue: 'q23_chase' }, onDone: { dialogue: 'q23_baby' }, fail: { text: '哭声绕了一圈，又近了。她也找不到出路。' } },
       { kind: 'boss', target: 'boss_nine_infant', area: 'gumu_nest', text: '去巢底，击败九婴' },
       { kind: 'talk', target: 'wumu', area: 'qixia_town', dialogue: 'q23_wumu', text: '回栖霞镇，把九块烬给无目' },
     ] },

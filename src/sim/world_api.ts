@@ -21,7 +21,7 @@ export interface EventView { id: string; name: string; text: string; progress: n
  */
 export interface Guide { quest: string; tone: 'main' | 'side' | 'turnin'; tracked: boolean; kind: 'point' | 'npc' | 'search' | 'kill' | 'boss' | 'escort' | 'hold' | 'exit'; x: number; z: number; r: number; near: { x: number; z: number }; id: number; what: 'use' | 'kill' | 'talk' | 'go' | 'stay' | 'exit'; area: string; next?: { area: string; name: string }; label: string }
 export interface Waypoint { area: string; name: string; subtitle: string; act: number; unlocked: boolean; current: boolean }
-export interface RiftView { unlocked: boolean; best: number; maxLayer: number; running: { layer: number; progress: number; timeLeft?: number; name: string } | null }
+export interface RiftView { unlocked: boolean; best: number; maxLayer: number; running: { layer: number; progress: number; timeLeft?: number; name: string; /** 此刻该做什么 */ text?: string } | null }
 export interface WorldApi {
   act(): number;
   quests(): QuestView[];

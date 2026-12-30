@@ -119,6 +119,8 @@ export interface QuestStep {
   area?: string;
   count?: number; time?: number;
   text: string;                     // 任务追踪文字
+  /** event：做完一次不收尾，立刻指向下一次（终局的长期目标）。 */
+  endless?: boolean;
   onStart?: { dialogue?: string; spawn?: SpawnSpec }; onDone?: { dialogue?: string };
   /** talk/choice：播放此对白，整条对白链结束即完成本步。 */
   dialogue?: string;

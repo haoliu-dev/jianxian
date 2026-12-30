@@ -148,7 +148,9 @@ export class Quests {
     }
   }
   /** 秘境通关等一次性事件。 */
-  event(target: string): void { for (const [id, S] of Object.entries(this.sim.hero.quests)) { const q = DB.quests.get(id), st = q?.steps[S.step]; if (q && !S.done && st?.kind === 'event' && st.target === target) this.progress(q); } }
+  event(target: string): void { for (const [id, S] of Object.entries(this.sim.hero.quests)) { const q = DB.quests.get(id), st = q?.steps[S.step]; if (q && !S.done && st?.kind === 'event' && st.target === target) { if (st.endless) this.emit(q, 'progress'); else this.progress(q); } } }
+  /** 烬渊步骤的任务栏文字：在外头说第几层、从哪进；在里头说眼下该打谁、往哪出。 */
+  riftText(text: string): string { const r = this.w.rf.run; if (r && this.sim.map?.def.id === 'rift') return r.phase === 'fill' ? '击败妖怪，引出守渊者' : r.phase === 'guard' ? '击败守渊者' : '走进光门，回栖霞镇'; return text.replace('下一层', `第${this.w.rift().maxLayer}层`); }
   /** talk/choice 步骤指定的对白。 */
   scripted(npc: string): DialogueDef | null { const here = this.sim.map?.def.id; for (const [id, S] of Object.entries(this.sim.hero.quests)) { if (S.done) continue; const st = DB.quests.get(id)?.steps[S.step]; if (st && (st.kind === 'talk' || st.kind === 'choice') && st.target === npc && (!st.area || st.area === here) && st.dialogue) return need(DB.dialogues, st.dialogue); } return null; }
   /** 一条脚本对白链播完。 */
@@ -223,6 +225,8 @@ export class Quests {
   private guide(q: QuestDef, st: QuestStep, prog: number): Omit<Guide, 'quest' | 'tone' | 'tracked'> {
     const s = this.sim, m = s.map, P = s.player, here = m.def.id, rift = st.kind === 'event' && here !== 'rift', area = st.kind === 'event' ? (rift ? 'qixia_town' : 'rift') : st.kind === 'reach' ? st.target : st.area ?? here;
     const at = (x: number, z: number): Pt => this.w.foothold(x, z, 40) ?? { x: P.x, z: P.z };
+    // 人在烬渊里，不管追踪哪条任务，眼下都是先打穿这一层，再从光门出去
+    if (here === 'rift') { const g = this.inRift(q.id, at); if (g) return g; }
     if (area !== here) { const o = this.w.wayTo(area), nm = (a: string): string => DB.areas.get(a)?.name ?? DB.areaTexts.get(a)?.name ?? ''; if (o) { const hop = o.kind === 'waypoint' || !DB.areas.has(o.data) ? area : o.data, near = at(o.x, o.z); return { kind: 'exit', ...near, near, id: o.id, r: 0, what: 'exit', area, next: { area: hop, name: nm(hop) }, label: (o.kind === 'waypoint' ? '渡石·' : '出口·') + (nm(hop) || o.label) }; } const k = m.marker('start') ?? P, near = at(k.x, k.z); return { kind: 'exit', ...near, near, id: 0, r: 4, what: 'exit', area, next: { area, name: nm(area) }, label: '回城' }; }
     if (st.kind === 'event') { const o = rift ? s.objects.find((k) => k.data === 'rift') : null; if (o) { const near = at(o.x, o.z); return { kind: 'point', ...near, near, id: o.id, r: 0, what: 'use', area, label: o.label }; } }
     const t = this.target(q.id), r = this.runs.get(q.id), many = (st.kind === 'kill' || st.kind === 'collect') && !st.name;
@@ -234,6 +238,13 @@ export class Quests {
     if (st.at && !many) { const k = this.spotsFor(st.at, 1, q.id + this.state(q.id)!.step)[0]!, near = at(k.x, k.z); return { kind, ...near, near, id: 0, r: 6, what: 'go', area, label: label ?? '目标' }; }
     const sp = m.spine, i = this.alongSpine(P); let j = i, L = 0; while (j + 1 < sp.length && (L < 26 || j % 12)) { L += hyp(sp[j + 1]!.x - sp[j]!.x, sp[j + 1]!.z - sp[j]!.z); j++; } if (L < 8) j = Math.max(0, Math.floor(sp.length * 0.6)); let p = at(sp[j]!.x, sp[j]!.z); while (j > 0 && !this.w.reachable(p.x, p.z)) { j--; p = at(sp[j]!.x, sp[j]!.z); }
     return { kind, ...p, near: p, id: 0, r: 16, what: many || st.kind === 'event' ? 'kill' : 'go', area, label: label ?? '敌人' };
+  }
+  private inRift(id: string, at: (x: number, z: number) => Pt): Omit<Guide, 'quest' | 'tone' | 'tracked'> | null {
+    const s = this.sim, P = s.player, run = this.w.rf.run, b = run?.phase === 'guard' ? s.byId.get(run.guardian) : null; const to = (o: { id: number; x: number; z: number }, g: Pick<Guide, 'kind' | 'r' | 'what' | 'area' | 'label' | 'next'>): Omit<Guide, 'quest' | 'tone' | 'tracked'> => { const near = at(o.x, o.z); return { ...near, near, id: o.id, ...g }; };
+    if (run?.phase === 'done') { const o = s.objects.find((k) => k.data === 'town' && !k.used); return o ? to(o, { kind: 'exit', r: 0, what: 'exit', area: 'qixia_town', next: { area: 'qixia_town', name: DB.areas.get('qixia_town')?.name ?? '' }, label: '光门' }) : null; }
+    if (b && !b.dead) return to(b, { kind: 'boss', r: 0, what: 'kill', area: 'rift', label: '守渊者' });
+    let n: Actor | null = null, bd = 1e9; const was = this.aim.get(id); for (const a of s.actors) if (a.kind === 'monster' && !a.dead && !a.good && this.w.reachable(a.x, a.z)) { const d = hyp(a.x - P.x, a.z - P.z) - (a.id === was ? 3 : 0); if (d < bd) { bd = d; n = a; } }
+    if (!n) return null; this.aim.set(id, n.id); return to(n, { kind: 'kill', r: 10, what: 'kill', area: 'rift', label: '妖怪' });
   }
   timeLeft(id: string): number | undefined { const r = this.runs.get(id), t = r?.step.time; return r && t && r.on ? Math.max(0, t - r.t) : undefined; }
   life(id: string): number | undefined { const u = this.runs.get(id)?.unit; return u?.good ? clamp(u.life / u.maxLife, 0, 1) : undefined; }

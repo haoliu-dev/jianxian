@@ -24,7 +24,7 @@ export interface Trap { x: number; z: number; dir: number; kind: 'spikes' | 'fir
 interface Gate { obj: WorldObject; undo: Map<number, number>; quest: string; step: number }
 /** 离开一区后短时保留现场：回城卖货再回来，怪、箱、掉落照旧。 */
 interface Instance { id: string; seed: number; map: AreaMap; flow: FlowField; actors: Actor[]; objects: WorldObject[]; drops: Drop[]; runs: Map<string, Run>; events: Ev[]; gates: Gate[]; traps: Trap[]; boss: number; at: number }
-const KEEP = 3, KEEP_SEC = 900, CHANNEL = 2.2, RECALL_WAIT = 1.5;
+const KEEP = 3, KEEP_SEC = 900, CHANNEL = 2.2, RECALL_WAIT = 1.5, AFTERGLOW = 5;
 const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason }), OK = { ok: true } as const;
 
 /** 剧情/任务/事件/传送的运行时。规则见 docs/STORY.md §6，UI 契约见 world_api.ts。 */
@@ -73,6 +73,10 @@ export class World extends BasicWorld {
     const s = this.sim, m = s.map, def = m.def; this.fog = new Fog(m, this.save.fog[def.id]); if (def.kind === 'town') this.fog.data.fill(1); this.folk = []; this.field.enter();
     if (kept) { this.q.runs = kept.runs; this.ev.list = kept.events; this.gates = kept.gates; this.traps = kept.traps; this.bossId = kept.boss; for (const [id, r] of [...kept.runs]) { const S = this.q.state(id); if (!S || S.done || S.step !== r.si) kept.runs.delete(id); } }
     else { this.q.runs = new Map(); this.ev.list = []; this.gates = []; this.bossId = 0; this.traps = m.markersOf('trap').map((k, i) => ({ x: k.x, z: k.z, dir: k.dir, kind: k.data === 'fire' ? 'fire' : 'spikes', phase: (i * 0.37) % 1, up: 0, hit: new Set() })); if (!s.debug.noSpawn) { this.townsfolk(); this.ev.populate(); this.exitObjects(); } }
+    // 结局落幕，人已经站在镇上祭坛边：下一件事就在眼前
+    if (!this.hooked) { this.hooked = true; s.bus.on('cinematic', (e) => { const t = [...DB.areas.values()].find((a) => a.kind === 'town'); if (e.phase === 'end' && e.id.startsWith('ending') && t && s.map.def.kind !== 'town') this.go(t.id, 'rift'); }); }
+    // 旧存档里步骤数变少了的任务，停在最后一步
+    for (const [id, S] of Object.entries(s.hero.quests)) { const q = DB.quests.get(id); if (q && !S.done && S.step >= q.steps.length) { S.step = q.steps.length - 1; S.progress = 0; } }
     if (s.debug.noSpawn) return; if (this.save.portal && def.kind === 'town') this.portalObject(); this.refreshGates(); const runs = this.q.runs; this.q.auto(); for (const [id, S] of Object.entries(s.hero.quests)) if (!S.done && !runs.has(id)) this.q.wake(id); this.maybeBoss();
     if (first) { const t = DB.areaTexts.get(def.id); if (t) this.voice('narrator', '', t.first); }
   }
@@ -116,7 +120,7 @@ export class World extends BasicWorld {
   }
 
   // ═════ 契约：只读视图 ═════
-  override quests(): QuestView[] { return super.quests().map((v) => { const t = v.done ? null : this.q.target(v.def.id), left = this.q.timeLeft(v.def.id), st = v.def.steps[Math.min(v.step, v.def.steps.length - 1)]; const goal = st?.order?.length ?? st?.count ?? 1; return { ...v, goal, target: t ? { x: t.x, z: t.z } : null, ...(left !== undefined ? { timeLeft: left } : {}) }; }); }
+  override quests(): QuestView[] { return super.quests().map((v) => { const t = v.done ? null : this.q.target(v.def.id), left = this.q.timeLeft(v.def.id), st = v.def.steps[Math.min(v.step, v.def.steps.length - 1)]; const goal = st?.order?.length ?? st?.count ?? 1; return { ...v, text: st?.kind === 'event' ? this.q.riftText(st.text) : v.text, goal, target: t ? { x: t.x, z: t.z } : null, ...(left !== undefined ? { timeLeft: left } : {}) }; }); }
   override guides(): Guide[] { return this.q.guides(); }
   override event(): EventView | null { const T0 = this.sim.trial; if (T0) return { id: 'trial', name: `天劫·${T0.realm.name}`, text: T0.demon && !T0.demon.dead ? '把落雷引到心魔头上' : T0.left < 14 ? '撑过最后一阵' : '躲开落雷', progress: Math.floor(T0.t), goal: T0.T, timeLeft: T0.left }; const e = this.ev.current(); if (!e) return null; const T = e.def.time; return { id: e.def.id, name: e.def.name, text: e.def.desc, progress: e.prog, goal: e.goal, ...(T && T < 1e4 ? { timeLeft: Math.max(0, T - e.t) } : {}) }; }
   override waypoints(): Waypoint[] { const seen = this.sim.hero.seen; return super.waypoints().map((w) => ({ ...w, unlocked: DB.areas.get(w.area)?.kind === 'town' ? !!seen['area:' + w.area] : !!seen['wp:' + w.area] })); }
@@ -151,7 +155,7 @@ export class World extends BasicWorld {
   }
 
   // ═════ 烬渊 ═════
-  override rift(): RiftView { const r = this.rf.run, best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: this.act() >= 2, best, maxLayer: best + 1, running: r && r.phase !== 'done' ? { layer: r.layer, progress: this.rf.progress, name: r.name } : null }; }
+  override rift(): RiftView { const r = this.rf.run, best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: this.act() >= 2, best, maxLayer: best + 1, running: r && r.phase !== 'done' ? { layer: r.layer, progress: this.rf.progress, name: r.name, text: this.q.riftText('') } : null }; }
   override startRift(layer: number): Result { const s = this.sim; if (this.act() < 2) return no('先了结古墓里那位'); if (layer < 1 || layer > this.rift().maxLayer) return no('先通过上一层'); if (s.map.def.kind !== 'town') return no('要从镇上的祭坛下去'); this.save.portal = null; const r = this.rf.run && this.rf.run.phase !== 'done' && this.rf.run.layer === layer ? this.rf.run : this.rf.open(layer); DB.areas.set('rift', r.def); s.after(0, () => s.onExit?.('rift', 'start')); return OK; }
 
   // ═════ 触碰 ═════
@@ -191,9 +195,12 @@ export class World extends BasicWorld {
     addObject(s, { kind: 'exit', def: 'portal', x, z, radius: 1, label: '回 栖霞镇', data: 'town' }); s.bus.emit('sfx', { id: 'quest_touch', x, z }); }
   onHeroDeath(): void { this.chan = null; this.q.heroDied(); this.ev.heroDied(); }
   questDone(q: QuestDef): void {
-    const s = this.sim, cine = q.id === 'm1_3' ? 'interlude_1' : q.id === 'm2_3' ? 'interlude_2' : q.id === 'm3_3' ? 'ending_' + (['fire', 'names', 'crown'].find((k) => s.hero.seen['flag:ending_' + k]) ?? 'fire') : null; if (cine) { s.hero.seen['cine:' + cine] = true; s.bus.emit('cinematic', { id: cine, phase: 'start' }); } if (s.map.def.kind === 'town') for (const k of s.map.markersOf('npc')) if (k.data && this.present(k.data) && !s.objects.some((o) => o.kind === 'npc' && o.def === k.data)) this.addNpc(k.data, k.x, k.z, k.dir);
+    const s = this.sim, cine = q.id === 'm1_3' ? 'interlude_1' : q.id === 'm2_3' ? 'interlude_2' : q.id === 'm3_3' ? 'ending_names' : null; if (cine) { s.hero.seen['cine:' + cine] = true; this.cue = { id: cine, t: cine.startsWith('ending') ? AFTERGLOW : 0 }; } if (q.id === 'm3_3') { const P = s.player, g = s.map.grid.nearest(P.x + 2.6, P.z - 1.4, 1, 8) ?? P; this.homeGate(g.x, g.z); } if (s.map.def.kind === 'town') for (const k of s.map.markersOf('npc')) if (k.data && this.present(k.data) && !s.objects.some((o) => o.kind === 'npc' && o.def === k.data)) this.addNpc(k.data, k.x, k.z, k.dir);
   }
+  /** 等着上演的字幕。最后一战先让它炸开、东西落袋，再落幕。 */
+  private cue: { id: string; t: number } | null = null; private hooked = false;
   tick(dt: number): void {
+    if (this.cue && (this.cue.t -= dt) <= 0) { const id = this.cue.id; this.cue = null; this.sim.bus.emit('cinematic', { id, phase: 'start' }); }
     const s = this.sim, P = s.player; if ((this.lineT -= dt) <= 0 && this.lines.length) { const l = this.lines.shift()!; const T = l.time ?? 1.5 + l.text.length * 0.1; this.lineT = T; s.bus.emit('voice', { ...l, text: l.text.replace(/^#/, ''), time: T }); }
     if (s.debug.noSpawn || !this.fog) return; if (s.tick % 10 === 0) { this.rescue(); this.fog.reveal(P.x, P.z); const w = s.map.marker('waypoint'); if (w && hyp(w.x - P.x, w.z - P.z) < 5) this.unlock(); }
     if (this.chan) this.tickRecall(this.chan, dt);

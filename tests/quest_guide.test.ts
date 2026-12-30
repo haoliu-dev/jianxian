@@ -41,6 +41,18 @@ describe('任务指路', () => {
   }, 60_000);
 });
 
+it('主线打完：任务栏接着指向烬渊下一层，进渊、守渊、出渊都有去处', () => {
+  const s = new Sim(new EventBus(), 'after'), W = s.world; s.newHero('sword'); s.debug.god = true; for (const q of DB.quests.values()) if (q.id !== 'm3_4' && q.id !== 'm3_5') s.hero.quests[q.id] = { step: q.steps.length, progress: 0, done: true };
+  s.hero.quests.m3_4 = { step: 1, progress: 0, done: false }; let exit: string | null = null; s.onExit = (a) => { exit = a; }; s.enterArea('qixia_town'); // step 1：旧存档停在已删掉的步骤
+  const now = () => ({ q: W.quests().find((q) => q.def.id === W.tracked())!, g: W.guides().find((g) => g.tracked)! }), run = (ok: () => boolean) => { for (let i = 0; i < 60 * 60 && !ok(); i++) s.step(emptyIntent()); expect(ok()).toBe(true); };
+  for (let layer = 1; layer <= 2; layer++) {
+    let v = now(); expect(v.q.def.id).toBe(layer === 1 ? 'm3_4' : 'm3_5'); expect(v.q.text).toContain(`第${layer}层`); expect(v.g.what).toBe('use'); expect(s.objects.find((o) => o.id === v.g.id)?.data).toBe('rift');
+    expect(W.startRift(layer).ok).toBe(true); run(() => exit === 'rift'); exit = null; s.enterArea('rift', W.rf.run!.seed); v = now(); expect(v.g.kind).toBe('kill'); expect(W.rift().running?.text).toContain('守渊者');
+    W.rf.run!.kills = 1e4; W.rf.kill(s.actors.find((a) => a.kind === 'monster' && !a.dead)!); run(() => !!W.rf.run!.guardian); v = now(); expect(v.g.kind).toBe('boss'); expect(v.g.id).toBe(W.rf.run!.guardian);
+    W.rf.kill(s.byId.get(W.rf.run!.guardian)!); v = now(); expect(v.g.kind).toBe('exit'); expect(v.q.text).toContain('光门'); s.enterArea('qixia_town');
+  }
+});
+
 /** 机器人只读 guides() 走完三幕：标记断一帧、指错一处都过不去。 */
 it('三幕主线从头到尾，任一时刻都有目标，只跟标记能通关', () => {
   const s = new Sim(new EventBus(), 'guide_run'), bot = new StoryBot(), lost = new Set<string>(); let exit: [string, string | undefined] | null = null, held = 0; s.newHero('sword'); s.debug.god = true; s.onExit = (a, p) => { exit = [a, p]; }; s.enterArea('qingming_road');

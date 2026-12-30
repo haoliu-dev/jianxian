@@ -49,14 +49,13 @@ describe('剧情：引用', () => {
     for (const b of BOSSES) { const v = DB.voices.get(b)!; expect(v.phases?.[1]?.length && v.phases[2]?.length && v.end?.length, b).toBeTruthy(); } for (const c of CLASS_IDS) expect(DB.voices.has('heart_' + c)).toBe(true); for (const l of [10, 20, 30, 40, 50, 60]) expect(DB.voices.has('trial_' + l)).toBe(true);
     for (const l of L) expect(area.has(l.area!), l.id).toBe(true); for (const id of area) { expect(DB.areaTexts.has(id), id).toBe(true); expect(L.some((l) => l.area === id), id).toBe(true); } expect([...DB.bestiary.keys()].sort()).toEqual([...mon].sort());
     for (const a of DB.areas.values()) { const t = DB.areaTexts.get(a.id); if (t) expect(a.name).toBe(t.name); }
-    for (const f of flags) if (f.startsWith('ending_')) expect(DB.cinematics.get(f)?.kind).toBe('ending');
   });
 });
 
 describe('剧情：分量与文字', () => {
   it('数量达标', () => {
     for (const n of TOWNSFOLK) { for (const act of [1, 2, 3]) expect(D.filter((d) => d.npc === n && d.when?.act === act && d.kind !== 'scripted' && !d.when.cls && !d.when.flag && !d.onEnd).length, `${n} 幕${act}`).toBeGreaterThanOrEqual(3); for (const c of CLASS_IDS) expect(D.some((d) => d.npc === n && d.when?.cls === c), n + c).toBe(true); }
-    expect(L.length).toBeGreaterThanOrEqual(24); expect(E.length).toBeGreaterThanOrEqual(4); expect(DB.tips.size).toBeGreaterThanOrEqual(30); expect(C.filter((c) => c.kind === 'ending')).toHaveLength(3);
+    expect(L.length).toBeGreaterThanOrEqual(24); expect(E.length).toBeGreaterThanOrEqual(4); expect(DB.tips.size).toBeGreaterThanOrEqual(30); expect(C.filter((c) => c.kind === 'ending')).toHaveLength(1);
   });
   const texts: [string, string, number][] = [
     ...D.flatMap((d) => [...d.lines.map((l, i): [string, string, number] => [`${d.id}.${i}`, l.text, 60]), ...(d.choices ?? []).map((c, i): [string, string, number] => [`${d.id}?${i}`, c.text, 20])]),
