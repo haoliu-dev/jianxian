@@ -6,8 +6,8 @@ export function text(e: HTMLElement & { _t?: string }, s: string): void { if (e.
 export function html(e: HTMLElement & { _h?: string }, s: string): boolean { if (e._h === s) return false; e._h = s; e.innerHTML = s; return true; }
 export function css(e: HTMLElement & { _s?: Record<string, string> }, k: string, v: string): void { const m = (e._s ??= {}); if (m[k] !== v) { m[k] = v; e.style.setProperty(k, v); } }
 export function cls(e: HTMLElement, c: string, on: boolean): void { if (e.classList.contains(c) !== on) e.classList.toggle(c, on); }
-/** 重放一次性 CSS 动画类 */
-export function pulse(e: HTMLElement, c: string): void { e.classList.remove(c); void e.offsetWidth; e.classList.add(c); }
+/** 重放一次性 CSS 动画类：先摘掉，隔一帧再挂上。不去读布局逼浏览器当场重排，混战里那一下要 5–20ms。 */
+export function pulse(e: HTMLElement, c: string): void { if (!e.classList.contains(c)) { e.classList.add(c); return; } e.classList.remove(c); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add(c))); }
 export const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export const num = (n: number): string => Math.round(n).toLocaleString('zh-CN');
 /** 大数：1.2万、3.4亿 */

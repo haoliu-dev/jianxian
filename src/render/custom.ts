@@ -38,7 +38,7 @@ function thread(fx: Fx, o: WorldObject, y: number, dim: boolean): void {
 }
 class Pool {
   readonly group = new THREE.Group(); private meshes: THREE.InstancedMesh[] = []; private n = 0; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private U = new THREE.Vector3(0, 1, 0); private c = new THREE.Color();
-  constructor(id: string, private cap: number) { void this.load(id); }
+  readonly ready: Promise<void>; constructor(id: string, private cap: number) { this.ready = this.load(id); }
   private async load(id: string): Promise<void> {
     const model = assets.has('env/' + id) ? await assets.model('env/' + id) : await assets.model(id); const add = (g: THREE.BufferGeometry, mt: THREE.Material): void => { const im = new THREE.InstancedMesh(g, patchProp(mt, 0, false), this.cap); im.frustumCulled = false; im.castShadow = im.receiveShadow = true; im.count = 0; im.setColorAt(0, this.c.set(0xffffff)); this.meshes.push(im); this.group.add(im); };
     if (!model) { add(fallbackGeometry('small_shrine'), new THREE.MeshStandardMaterial({ vertexColors: true })); return; } model.scene.updateMatrixWorld(true); model.scene.traverse((o) => { const k = o as THREE.Mesh; if (k.isMesh) add(k.geometry.clone().applyMatrix4(k.matrixWorld), Array.isArray(k.material) ? k.material[0]! : k.material); });
@@ -52,6 +52,15 @@ export class Customs {
   readonly group = new THREE.Group(); private prints = new Prints(); private pools = new Map<string, Pool>(); private open = new Map<number, number>();
   constructor() { this.group.add(this.prints.mesh); }
   private pool(id: string, cap = 16): Pool { let p = this.pools.get(id); if (!p) { this.pools.set(id, (p = new Pool(id, cap))); this.group.add(p.group); } return p; }
+  /** 本区可能用到的件进区时就备好：在场的、机关与冰面、任务与奇遇要摆出来的。否则走近才现载，正打着顿一下。 */
+  async preload(sim: Sim): Promise<void> {
+    const area = sim.map.def, want = new Map<string, number>(), look = (def: string): void => { const L = LOOK[def] ?? {}, m = L.model ?? DB.props.get(def)?.model; if (m) want.set(m, 16); if (L.off) want.set(L.off, 16); };
+    for (const o of sim.objects) if (o.kind === 'waypoint') want.set('act1_waypoint', 4); else if (o.kind === 'custom') look(o.def);
+    for (const h of sim.map.hazards) for (const m of h.kind === 'ice' ? ['snow_ice', 'snow_ice_crack', 'snow_ice_hole'] : ['sky_lift_fall']) want.set(m, 24); if (sim.world.traps.length) for (const m of ['dun_trap_plate', 'dun_trap_spikes']) want.set(m, 24);
+    if (area.events?.length) for (const d of ['ev_incense', 'chest_cursed', 'altar_blood']) look(d); if (sim.map.markers.some((k) => k.kind === 'lamp')) for (const d of ['fate_lamp', 'fate_lamp_off', 'fate_chain_cut']) look(d); for (const g of area.gates ?? []) look(g.prop);
+    for (const q of DB.quests.values()) if (!sim.hero.quests[q.id]?.done) for (const s of q.steps) if (s.area === area.id && s.prop) look(s.prop);
+    await Promise.all([...want].map(([id, cap]) => this.pool(id, cap).ready));
+  }
   update(sim: Sim, dt: number, fx: Fx): void {
     const H = sim.player, t = fx.time; for (const p of this.pools.values()) p.begin(); this.prints.begin(); const far = (x: number, z: number): boolean => Math.abs(x - H.x) > 26 || Math.abs(z - H.z) > 23;
     for (const o of sim.objects) {

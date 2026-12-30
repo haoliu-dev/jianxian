@@ -51,5 +51,11 @@ const POTION_C: Record<string, number> = { basic: 0xb8301e, zhuji: 0xc86a2a, jin
 export const potionIcon = (id: string): string => icon('potion', POTION_C[id] ?? 0xb8301e, false);
 /** 空装备位的淡影 */
 export const ghostIcon = (slot: string): string => baseIcon(({ weapon: 'sword_iron', offhand: 'off_box', head: 'head_crown', chest: 'chest_cloth', bracer: 'bracer_iron', belt: 'belt_jade', boots: 'boots_cloud', amulet: 'amulet_jade', ring: 'ring_bronze', ring1: 'ring_bronze', ring2: 'ring_bronze' } as Record<string, string>)[slot] ?? 'ring_bronze');
-/** 空闲时预热本职业图标，避免首次开面板卡顿。 */
+/** 进区加载时把打着打着会冒出来的图标都画好(招式、状态、宝石、本门仙器与套装)：现画一枚要 5–12ms，正打着就是一顿。画过的有缓存，只有头一回花时间。 */
+export async function prepareIcons(cls: string): Promise<void> {
+  const jobs: (() => unknown)[] = [() => matIcon('gold'), () => matIcon('ember')]; for (const s of DB.skills.values()) if (s.cls === cls) { jobs.push(() => skillIcon(s)); for (const r of s.runes) jobs.push(() => runeIcon(s.id, r.id, r.name)); }
+  for (const d of DB.statuses.values()) if (!d.hidden) jobs.push(() => statusIcon(d.id)); for (const p of DB.potions.values()) jobs.push(() => potionIcon(p.id)); for (const b of DB.itemBases.values()) if (!b.cls || b.cls === cls) jobs.push(() => baseIcon(b.id));
+  for (const l of DB.legendaries.values()) if (!l.cls || l.cls === cls) jobs.push(() => legendaryIcon(l.id)); for (const s of DB.sets.values()) if (s.cls === cls) for (const q of s.pieces) jobs.push(() => itemIcon({ base: q.base, set: s.id })); for (const g of DB.gems.values()) for (let t = 0; t < Math.min(6, g.tiers.length); t++) jobs.push(() => gemIcon(g.id, t));
+  for (let t = performance.now(); jobs.length; ) { jobs.shift()!(); if (performance.now() - t > 24) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); } }
+}
 export function warmIcons(cls: string): void { const jobs: (() => void)[] = []; for (const s of DB.skills.values()) if (s.cls === cls) { jobs.push(() => skillIcon(s)); for (const r of s.runes) jobs.push(() => runeIcon(s.id, r.id, r.name)); } for (const b of DB.itemBases.values()) if (!b.cls || b.cls === cls) jobs.push(() => baseIcon(b.id)); const run = (d?: { timeRemaining(): number }): void => { const t = performance.now(); while (jobs.length && performance.now() - t < Math.min(6, d?.timeRemaining() ?? 4)) jobs.shift()!(); if (jobs.length) idle(run); }; const idle = (f: typeof run): void => { if ('requestIdleCallback' in window) requestIdleCallback(f, { timeout: 500 }); else setTimeout(f, 30); }; idle(run); }

@@ -1,6 +1,6 @@
 import type { CameraRig } from '../render/camera';
 import type { Sim } from '../sim/sim';
-import { css, cls, text } from './dom';
+import { css, cls, pulse, text } from './dom';
 import { mainGuide, metres, NEAR, TONE, toneIcon, type Guide } from './guides';
 import { rem } from './theme';
 
@@ -15,7 +15,7 @@ export class Waymark {
   private free(x: number, y: number, W: number, H: number, u: number): boolean { return x > 3.4 * u && y > 3.6 * u && x < W - 3.4 * u && y < H - 4.6 * u && !(x > W - 17 * u && y < 25 * u) && !(Math.abs(x - W / 2) < 28 * u && y > H - 18.5 * u) && !(Math.abs(x - W / 2) < 21 * u && y < 7.5 * u); }
   update(s: Sim, cam: CameraRig, dt: number): void {
     const g = s.trial || s.cine || s.player.dead ? null : mainGuide(s), p = s.player, d = g ? Math.hypot(g.x - p.x, g.z - p.z) : 0, on = !!g && g.what !== 'stay' && d > Math.max(NEAR, g.r); cls(this.el, 'on', on); if (!g || !on) return;
-    const W = innerWidth, H = innerHeight, u = rem(), key = s.map.def.id + g.quest + g.kind + g.label + Math.round(g.x / 6) + ',' + Math.round(g.z / 6), fresh = key !== this.key; if (fresh) { this.key = key; css(this.el, '--gc', TONE[g.tone].css); this.icon.innerHTML = toneIcon(g.tone); this.el.classList.remove('pop'); void this.el.offsetWidth; this.el.classList.add('pop'); }
+    const W = innerWidth, H = innerHeight, u = rem(), key = s.map.def.id + g.quest + g.kind + g.label + Math.round(g.x / 6) + ',' + Math.round(g.z / 6), fresh = key !== this.key; if (fresh) { this.key = key; css(this.el, '--gc', TONE[g.tone].css); this.icon.innerHTML = toneIcon(g.tone); pulse(this.el, 'pop'); }
     const at = (x: number, z: number, h: number, o: { x: number; y: number }): void => cam.project(x, s.map.height(x, z) + h, z, W, H, o); let edge = true, tx = 0, ty = 0;
     if (d < R0) { at(g.x, g.z, tall(g), this.a); tx = this.a.x; ty = this.a.y; edge = !this.free(tx, ty, W, H, u); }
     if (edge) {

@@ -13,7 +13,7 @@ import type { Action, Input } from '../input/input';
 import { add, cls, css, esc, html, mmss, num, pulse, text } from './dom';
 import { Ui } from './core';
 import { glyph, initGlyphs } from './glyph';
-import { gemIcon, hex, icon, itemIcon, matIcon, potionIcon, skillIcon, statusIcon, warmIcons } from './icons';
+import { gemIcon, hex, icon, itemIcon, matIcon, potionIcon, skillIcon, statusIcon } from './icons';
 import { Items } from './items';
 import { guides, metres, toneIcon } from './guides';
 import { PoiseBar } from './poise';
@@ -129,7 +129,7 @@ export class Hud {
     /* 交战时场中央留给战斗：仙器、任务一类先记着，脱战再完整演；只有伏诛与破境当场就演 */ const fight = s.combatT > 0; if (fight && this.cur && this.cur.pri !== 4) this.cut();
     if ((this.titleT -= dt) > 0) return; if (this.title.classList.contains('bossin')) this.title.classList.remove('on', 'bossin'); if (this.stageT > 0) { this.stageT -= dt; if (this.stageT <= 0) { this.stage.className = 'stage'; this.stageT = -0.25; this.cur = null; } return; } if (this.stageT < 0) { this.stageT = Math.min(0, this.stageT + dt); return; } const at = fight ? this.queue.findIndex((x) => x.pri === 4) : 0, q = at < 0 ? undefined : this.queue.splice(at, 1)[0]; if (!q) return; this.cur = q; this.stage.innerHTML = q.html; this.stage.className = 'stage on ' + q.cls; this.stage.style.setProperty('--t', q.time + 's'); this.stageT = this.queue.length > 2 ? q.time * 0.6 : q.time; if (q.snd) this.bus.emit('ui:sound', { id: q.snd }); }
   /** 读图结束后由 game 调用：区域名浮现 */
-  arrived(): void { const s = this.sim(), d = s.map.def; this.title.classList.remove('bossin'); this.title.innerHTML = `<h1>${d.name}</h1><p>${DB.areaTexts.get(d.id)?.subtitle ?? d.subtitle}</p>`; pulse(this.title, 'on'); this.titleT = 4.2; warmIcons(s.hero.cls); this.onPlay = true; if (this.mpCls !== s.hero.cls) { this.mpCls = s.hero.cls; this.mp.setHue(s.hero.cls === 'sword' ? ['#a8dcff', '#2f7ac8', '#0a1f4a'] : s.hero.cls === 'talisman' ? ['#c8ffe0', '#2f9a78', '#06302a'] : ['#ffd08a', '#c8641e', '#4a1804']); } this.hp.snap(s.player.life / s.player.maxLife); for (const x of this.slots) x.id = ''; this.potId = ''; this.frame = 0; }
+  arrived(): void { const s = this.sim(), d = s.map.def; this.title.classList.remove('bossin'); this.title.innerHTML = `<h1>${d.name}</h1><p>${DB.areaTexts.get(d.id)?.subtitle ?? d.subtitle}</p>`; pulse(this.title, 'on'); this.titleT = 4.2; this.onPlay = true; if (this.mpCls !== s.hero.cls) { this.mpCls = s.hero.cls; this.mp.setHue(s.hero.cls === 'sword' ? ['#a8dcff', '#2f7ac8', '#0a1f4a'] : s.hero.cls === 'talisman' ? ['#c8ffe0', '#2f9a78', '#06302a'] : ['#ffd08a', '#c8641e', '#4a1804']); } this.hp.snap(s.player.life / s.player.maxLife); for (const x of this.slots) x.id = ''; this.potId = ''; this.frame = 0; }
   show(on: boolean): void { this.onPlay = on; cls(this.root, 'off', !on); if (!on) { this.queue = []; this.cur = null; this.stage.className = 'stage'; this.voice.classList.remove('on'); this.voiceT = 0; this.subs = []; this.feed.innerHTML = this.notices.innerHTML = ''; } }
   toggleOverlay(): void { this.overlay = !this.overlay; cls(this.root, 'omap', this.overlay); }
 
@@ -158,9 +158,10 @@ export class Hud {
     if (this.tickT > 0 && this.tickS) h += `<div class="tq okd"><span>✓ ${this.tickS}</span></div>`; if (q && !rf) h += `<div class="tq k-${q.def.kind}"><b>${mark(q.def.id)}${q.def.name}${far(q.def.id)}</b><span>${via(q.def.id)}${q.text}${q.goal > 1 ? ` <em>${q.progress}/${q.goal}</em>` : ''}${q.timeLeft !== undefined ? ` <em>${mmss(q.timeLeft)}</em>` : ''}</span></div>`; for (const b of qs.filter((x) => x.def.kind === 'side' && !x.done && x.def.id !== id && x.def.steps.some((t) => t.area === s.map.def.id)).slice(0, 2)) h += `<div class="tq sm"><b>${mark(b.def.id)}${b.def.name}</b><span>${b.text}${b.goal > 1 ? ` <em>${b.progress}/${b.goal}</em>` : ''}</span></div>`; html(this.track, h);
     text(this.area, s.map.def.name);
   }
-  /** 顶部血条占的屏幕区域(NDC：半宽、下沿)；飘字据此让开。没有血条则为 null。 */
+  /** 顶部血条占的屏幕区域(NDC：半宽、下沿)；飘字据此让开。没有血条则为 null。
+   *  要在一帧最开头调：那时界面还没改动，量尺寸不会逼浏览器当场重排。冒话框让不让位也趁此时量。 */
   barZone(): { w: number; y: number } | null {
-    if (this.frame % 6 === 0) { let w = 0, b = 0; for (const e of [this.target, this.boss]) if (e.classList.contains('on')) { const r = e.getBoundingClientRect(); w = Math.max(w, r.width / innerWidth); b = Math.max(b, r.bottom); } this.zone = b ? { w, y: 1 - (2 * b) / innerHeight } : null; }
+    if (this.frame % 6 === 0) { let w = 0, b = 0; for (const e of [this.target, this.boss]) if (e.classList.contains('on')) { const r = e.getBoundingClientRect(); w = Math.max(w, r.width / innerWidth); b = Math.max(b, r.bottom); } this.zone = b ? { w, y: 1 - (2 * b) / innerHeight } : null; for (const k of this.barks) k.ok = this.clearOf(k.e); }
     return this.zone;
   }
   private zone: { w: number; y: number } | null = null;
@@ -181,5 +182,5 @@ export class Hud {
   private subtitles(dt: number): void { if (this.voiceT > 0) this.voiceT -= dt; for (const q of this.subs) q.wait -= dt; if (this.subs.length) this.subs = this.subs.filter((q) => q.wait > 0); if (this.voiceT > 0) return; const q = this.subs.shift(); if (q) this.speak(q); else cls(this.voice, 'on', false); }
   /** 头顶气泡给字幕、标题、提示让位：压上了就隐去，不叠字 */
   private clearOf(e: HTMLElement): boolean { const r = e.getBoundingClientRect(); if (r.left < 4 || r.top < 4 || r.right > innerWidth - 4 || r.bottom > innerHeight * 0.82) return false; for (const o of [this.voice, this.tutorEl, this.stage, this.title, this.prompt, this.boss, this.betterEl]) { if (!o?.classList.contains('on')) continue; const q = (o === this.title ? (o.firstElementChild ?? o) : o).getBoundingClientRect(), m = o === this.title ? innerWidth * 0.3 : 0; if (r.right > q.left + m && r.left < q.right - m && r.bottom > q.top - 4 && r.top < q.bottom + 4) return false; } return true; }
-  private barkers(s: Sim, dt: number): void { for (const b of [...this.barks]) { if ((b.t -= dt) <= 0) { b.e.remove(); this.barks.splice(this.barks.indexOf(b), 1); continue; } this.cam.project(b.x, s.map.height(b.x, b.z) + 2.5, b.z, innerWidth, innerHeight, this.pt); css(b.e, 'transform', `translate(${Math.round(this.pt.x)}px,${Math.round(this.pt.y)}px) translate(-50%,-100%)`); if (this.frame % 6 === 0 || b.ok === undefined) b.ok = this.clearOf(b.e); css(b.e, 'opacity', b.ok ? String(Math.min(1, b.t * 3)) : '0'); } }
+  private barkers(s: Sim, dt: number): void { for (const b of [...this.barks]) { if ((b.t -= dt) <= 0) { b.e.remove(); this.barks.splice(this.barks.indexOf(b), 1); continue; } this.cam.project(b.x, s.map.height(b.x, b.z) + 2.5, b.z, innerWidth, innerHeight, this.pt); css(b.e, 'transform', `translate(${Math.round(this.pt.x)}px,${Math.round(this.pt.y)}px) translate(-50%,-100%)`); css(b.e, 'opacity', b.ok ? String(Math.min(1, b.t * 3)) : '0'); } }
 }
