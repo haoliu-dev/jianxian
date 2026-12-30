@@ -1,7 +1,7 @@
 import type { ActorId, ActorKind, Tier, EventBus } from '../core/events';
 import type { ClassId, EliteAffixDef, ItemInstance, MonsterDef, PackDef, ProjectileEffect, PropDef, SlotId, SummonEffect, ZoneEffect, Surface } from '../data/types';
 import { DB, need } from '../data/registry';
-import { STOP, TIER, diffAt, type Diff, monsterDamage, eliteLife, monsterLife, monsterXp } from '../data/curves';
+import { SLOW, STOP, TIER, diffAt, type Diff, monsterDamage, eliteLife, monsterLife, monsterXp } from '../data/curves';
 import { Rng } from '../core/rng';
 import { clamp, dirOf, dx, dz, hyp, turnTo } from '../core/math';
 import { AreaMap, FlowField, generateArea, type Marker, type PackSpawn } from '../world';
@@ -78,7 +78,7 @@ export class Sim {
     a.life = a.maxLife; a.teleport(x, z); a.facing = a.pfacing = this.rng.range(-3.1, 3.1); a.ai = newAI(this, a); if (d.ambush && kind === 'monster') a.hidden = !d.ambush.statue; const b = DB.bosses.get(d.id); if (b) a.boss = { def: b, phase: 0, trans: 0, started: false }; this.add(a); return a;
   }
   /** 按等级写基础属性，保持当前气血比例。 */
-  setMonsterLevel(a: Actor, lv: number): void { const d = a.def!, T = TIER[a.tier], s = a.stats, k = a.level ? a.life / a.maxLife : 1; a.level = lv; s.setBase('maxLife', monsterLife(lv) * (a.tier === 'blue' || a.tier === 'gold' ? Math.pow(d.life, 0.12) * (d.shield ? 0.6 : 1.15) : a.tier === 'minion_of_gold' ? Math.pow(d.life, 0.4) : d.life) * T.life * eliteLife(a.tier, lv) * this.diff.life * a.lifeK); s.setBase('weaponDamage', monsterDamage(lv) * d.damage * T.damage * this.diff.damage); s.setBase('armor', (d.armor ?? 0.15) * 50 * lv); a.life = a.maxLife * k; }
+  setMonsterLevel(a: Actor, lv: number): void { const d = a.def!, T = TIER[a.tier], s = a.stats, k = a.level ? a.life / a.maxLife : 1; a.level = lv; s.setBase('maxLife', monsterLife(lv) * (a.tier === 'blue' || a.tier === 'gold' ? Math.pow(d.life, 0.12) * (d.shield ? 0.6 : (d.armor ?? 0) >= 0.3 ? 0.8 : 1.15) : a.tier === 'minion_of_gold' ? Math.pow(d.life, 0.4) : d.life) * T.life * eliteLife(a.tier, lv) * this.diff.life * a.lifeK); s.setBase('weaponDamage', monsterDamage(lv) * d.damage * T.damage * this.diff.damage); s.setBase('armor', (d.armor ?? 0.15) * 50 * lv); a.life = a.maxLife * k; }
   monsterLevel(): number { const [lo, hi] = this.map.def.level; return this.hero.level >= 60 ? 60 : clamp(this.hero.level, lo, hi); }
   private eliteName(a: Actor): string { const X = ['裂喉', '噬灯', '无舌', '拾骨', '夜啼', '蚀月', '哭丧', '啮魂', '断指', '烬瞳']; return a.affixes.map((f) => DB.eliteAffixes.get(f)?.name ?? '').slice(0, 2).join('·') + ' ' + (a.tier === 'gold' ? this.rng.pick(X) + '·' : '') + a.def!.name; }
   rollAffixes(n: number, kind: 'blue' | 'gold'): string[] { const pool = [...DB.eliteAffixes.values()].filter((a) => (a.minLevel ?? 0) <= this.hero.level && (!a.kinds || a.kinds.includes(kind))); const out: EliteAffixDef[] = []; while (out.length < n) { const c = pool.filter((p) => !out.includes(p) && !out.some((o) => o.excludes?.includes(p.id) || p.excludes?.includes(o.id))); if (!c.length) break; out.push(this.rng.pick(c)); } return out.map((o) => o.id); }
@@ -154,7 +154,7 @@ export class Sim {
     h.streak++; h.streakT = 3; h.bestStreak = Math.max(h.bestStreak, h.streak); if (h.streak >= 5) this.bus.emit('player:streak', { count: h.streak, best: h.bestStreak, bonusXp: 0 });
     grantXp(this, monsterXp(t.level) * (t.def?.xp ?? 1) * TIER[t.tier].xp * this.diff.xp * clamp(1.15 - 0.15 * (h.level - t.level), 0.1, 1)); const P = this.player; if (P.stats.get('lifeOnKill') > 0) this.heal(P, P.stats.get('lifeOnKill'), 'hit', true); if (P.stats.get('resourceOnKill') > 0) this.addResource(P, P.stats.get('resourceOnKill'));
     const pot = Math.round(P.stats.get('potionCharges')); if (h.potions < pot && (h.killsToPotion += t.elite ? 5 : 1) >= potionOf(h).killsPerCharge) { h.killsToPotion = 0; h.potions++; this.bus.emit('player:potion', { charges: h.potions }); }
-    fire(this, P, 'kill', { x: t.x, z: t.z, target: t, skill: i.skill, killed: true, crit: i.crit, element: i.element, depth: i.depth }); if (t.boss) bossDeath(this, t); else dropFor(this, t); if (t.tier === 'gold' || t.tier === 'miniboss') this.slowmo(0.25, 0.35); 
+    fire(this, P, 'kill', { x: t.x, z: t.z, target: t, skill: i.skill, killed: true, crit: i.crit, element: i.element, depth: i.depth }); if (t.boss) bossDeath(this, t); else dropFor(this, t); if (t.tier === 'gold' || t.tier === 'miniboss') this.slowmo(SLOW[t.tier].k, SLOW[t.tier].t); 
   }
 
   // ═════ 玩家交互 ═════

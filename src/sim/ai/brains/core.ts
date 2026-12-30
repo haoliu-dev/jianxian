@@ -11,7 +11,7 @@ export const brains: Record<string, Brain> = {
   support(b) { const f = b.a.def!.ai.flee ?? 6; if (b.dist < f) b.retreat(1); else if (b.dist > (b.a.def!.ai.prefer ?? 10) * 1.3) b.approach(0.8); else b.strafe(0.25); },
   brute(b) { if (b.dist > b.range * 0.7 + b.t.radius) b.approach(1); else b.hold(); },
   /** 刺客：出手后脱离，绕后再来 */
-  assassin(b) { const cd = Math.min(...b.ai.cds); if (cd > 0.5 && b.dist < 6) b.retreat(1); else if (cd > 0) b.strafe(0.8); else b.approach(1.15); },
+  assassin(b) { const cd = Math.min(...b.ai.cds); if (cd > 0.5 && b.dist < (b.a.elite ? 2 : 6)) b.retreat(b.a.elite ? 0.5 : 1); /* 精英只绕圈不逃：硬仗要打得着 */ else if (cd > 0) b.strafe(0.8); else b.approach(1.15); },
   brood(b) { if (b.dist < 6) b.retreat(0.7); else b.strafe(0.2); },
   boss(b) { if (b.dist > Math.min(3.2, b.range * 0.6) + b.t.radius) b.approach(1); else b.hold(); },
   /** 召唤物：跟随主人，有敌则近战 */
