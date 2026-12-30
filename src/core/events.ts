@@ -109,7 +109,7 @@ export interface EventMap {
   'chest:open': { id: number; tier: 'common' | 'rich' | 'cursed' | 'boss'; x: number; z: number };
   'shrine:use': { id: number; buff: string; x: number; z: number };
   'checkpoint': { id: number; x: number; z: number };
-  'event:state': { id: string; name: string; state: 'offered' | 'started' | 'progress' | 'success' | 'failed'; progress: number; goal: number };
+  'event:state': { id: string; name: string; state: 'offered' | 'started' | 'progress' | 'success' | 'failed' | /** 收场，不论成败 */ 'ended'; progress: number; goal: number };
   'quest:update': { quest: string; step: number; progress: number; goal: number; state: 'started' | 'progress' | 'step' | 'done' };
   'dialogue:start': { npc: string; dialogue: string };
   'dialogue:line': { npc: string; speaker: string; text: string; index: number };
