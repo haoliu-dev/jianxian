@@ -172,6 +172,8 @@ export class Sim {
   // ═════ 玩家交互 ═════
   usePotion(): boolean { const h = this.hero, a = this.player; if (h.potions <= 0 || h.potionCd > 0 || a.dead || a.life >= a.maxLife) return false; h.potions--; h.potionCd = 0.6; const d = potionOf(h); this.heal(a, a.maxLife * d.heal, 'potion'); if (d.extra) runEffects(this, d.extra, { src: a, skill: 'potion', tags: [], x: a.x, z: a.z, dir: a.facing, aimX: a.x, aimZ: a.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }); fire(this, a, 'potion'); this.bus.emit('player:potion', { charges: h.potions }); return true; }
   interactPos(id: number): { x: number; z: number; r: number } | null { const o = this.objects.find((q) => q.id === id && !q.used); return o ? { x: o.x, z: o.z, r: o.radius } : null; }
+  /** 眼前够得着的那一件：屏幕上的提示和交互键都只认它，看不见提示就触发不了。 */
+  atHand(): { id: number; label: string; x: number; z: number } | null { return this.nearestInteract(this.player.x, this.player.z, 1.9); }
   nearestInteract(x: number, z: number, r: number): { id: number; label: string; x: number; z: number } | null { let best: { id: number; label: string; x: number; z: number } | null = null, bd = r; for (const o of this.objects) { if (o.used || o.kind === 'breakable') continue; const d = hyp(o.x - x, o.z - z) - o.radius; if (d < bd) { bd = d; best = { id: o.id, label: o.label, x: o.x, z: o.z }; } } return best; }
   interact(id: number): void {
     const o = this.objects.find((q) => q.id === id); if (!o || o.used) return; this.bus.emit('object:interact', { id, kind: o.kind, def: o.def, x: o.x, z: o.z });

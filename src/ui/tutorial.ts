@@ -22,7 +22,7 @@ export class Tutorial {
   update(dt: number): void {
     const s = this.sim(), p = s.player; this.moved += Math.min(1, Math.hypot(p.x - this.lx, p.z - this.lz)); this.lx = p.x; this.lz = p.z; if (!this.enabled) { if (this.cur) this.end(); return; }
     this.push({ id: 'move', text: () => (this.input.device === 'pad' ? '{move} 行走' : this.input.wasd ? '{up}{left}{down}{right} 行走，鼠标瞄准' : '左键点地行走，按住不放便一直走'), ok: () => this.moved > 8, max: 14 }); const h = s.hero; if (p.resource > 60 && this.done.has('cast') && !this.done.has('core') && s.combatT > 0) this.push({ id: 'core', text: () => `${resourceInfo(h.cls).name}够了，{core} 放范围攻击`, ok: () => this.done.has('core'), max: 9 });
-     const n = s.nearestInteract(p.x, p.z, 1.9); if (n) this.push({ id: 'use', text: () => '{interact} 与眼前之物打交道', ok: () => this.done.has('use'), max: 7 });
+     const n = s.atHand(); if (n) this.push({ id: 'use', text: () => '{interact} 与眼前之物打交道', ok: () => this.done.has('use'), max: 7 });
     if (this.hold) { if (this.cur) { this.queue.unshift(this.cur); this.cur = null; this.wait = 0.6; this.e.classList.remove('on'); } return; }
     if (this.cur) { this.t += dt; if ((this.cur.ok?.() && this.t > 1.2) || this.t > (this.cur.max ?? 9)) this.end(); return; } if ((this.wait -= dt) > 0) return; const q = this.queue.shift(); if (!q || q.ok?.()) { if (q) this.mark(q.id); return; } this.cur = q; this.t = 0; this.e.innerHTML = `<p>${withKeys(q.text())}</p>`; this.e.classList.add('on');
   }

@@ -54,7 +54,7 @@ export class PlayerControl {
     // 刚喝下的一瞬连按算同一口，免得手抖喝掉两瓶
     if (it.potion && sim.time - this.drank > 0.2) { const why = h.potions <= 0 ? 'empty' : a.life >= a.maxLife ? 'full' : h.potionCd > 0 ? 'cooldown' : null; if (why) sim.bus.emit('skill:denied', { skill: 'potion', reason: why }); if (!why || why === 'cooldown') this.potionBuf = SAVE + dt; }
     if (this.potionBuf > 0 && sim.usePotion()) { this.potionBuf = 0; this.drank = sim.time; }
-    if (it.interact) this.pending = it.interact;
+    if (it.interact?.kind === 'near') { const o = sim.atHand(); if (o) this.pending = { kind: 'near', id: o.id }; /* 按下那一刻提示写着谁就是谁；收招途中旁边换了人也不改 */ } else if (it.interact) this.pending = it.interact;
   }
   /** 过场中人不能动，但按键照记，丹药照喝。 */
   watch(sim: Sim, a: Actor, it: Intent, dt: number): void { a.wantX = a.wantZ = 0; this.path = []; this.goal = null; this.mode = 'none'; this.lock = 0; this.take(sim, a, it, dt); this.pending = null; }
@@ -94,7 +94,7 @@ export class PlayerControl {
 
   /** 左键：悬停敌人=追击并攻击；地面=移动。 */
   private smart(sim: Sim, a: Actor, it: Intent, dt: number): void {
-    if (it.smartPressed) { this.pending = it.interact; if (it.hover) { this.mode = 'attack'; this.lock = it.hover; } else if (it.stand) { this.mode = 'none'; } else { this.mode = 'move'; this.lock = 0; } this.repath = 0; }
+    if (it.smartPressed) { if (it.interact?.kind !== 'near') this.pending = it.interact; if (it.hover) { this.mode = 'attack'; this.lock = it.hover; } else if (it.stand) { this.mode = 'none'; } else { this.mode = 'move'; this.lock = 0; } this.repath = 0; }
     if (it.smart && !it.stand && !this.pending) {
       if (this.mode === 'none' && hyp(it.moveX, it.moveZ) <= 0.15) { const id = this.alive(sim, it.hover) ? it.hover : this.lock; this.mode = this.alive(sim, id) ? 'attack' : 'move'; this.lock = this.mode === 'attack' ? id : 0; } // 被闪避/位移/技能打断后，按住即恢复
       if (it.hover && it.hover !== this.lock && (this.mode === 'move' || !this.alive(sim, this.lock))) { this.lock = it.hover; this.mode = 'attack'; }
@@ -151,7 +151,7 @@ export class PlayerControl {
     while (this.path.length) { const p = this.path[0]!; const L = hyp(p.x - a.x, p.z - a.z); if (L < 0.18 + sp / 60) { this.path.shift(); continue; } a.wantX = ((p.x - a.x) / L) * sp; a.wantZ = ((p.z - a.z) / L) * sp; return; }
   }
   private tryInteract(sim: Sim, a: Actor, _it: Intent): void {
-    const p = this.pending; if (!p) return; if (p.kind === 'near') { this.pending = null; const o = sim.nearestInteract(a.x, a.z, 3); if (o) sim.interact(o.id); return; }
+    const p = this.pending; if (!p) return; if (p.kind === 'near') { this.pending = null; const o = sim.interactPos(p.id); if (o && hyp(o.x - a.x, o.z - a.z) - o.r < 3) sim.interact(p.id); return; }
     // 被别的东西挡住、寸步难行时，够得着就算到了
     this.stuckT = hyp(a.x - this.lastX, a.z - this.lastZ) < 0.01 ? this.stuckT + 1 : 0; this.lastX = a.x; this.lastZ = a.z;
     const o = sim.interactPos(p.id); if (!o) { this.pending = null; return; } if (hyp(o.x - a.x, o.z - a.z) < o.r + (this.stuckT > 12 ? 2.6 : 1.1)) { this.pending = null; this.path = []; this.mode = 'none'; a.facing = dirOf(o.x - a.x, o.z - a.z); sim.interact(p.id); } else if (!this.path.length) { this.goTo(sim, a, o.x, o.z); const e = this.path.at(-1); if (!e || hyp(e.x - a.x, e.z - a.z) < 0.4) { this.pending = null; this.path = []; if (hyp(o.x - a.x, o.z - a.z) < o.r + 2.6) sim.interact(p.id); } }

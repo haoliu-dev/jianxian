@@ -45,6 +45,11 @@ describe('其余按键在顿帧、硬直、位移后照样生效', () => {
   it('过场结束前一瞬按下的技能，结束后打得出', () => { const a = hurt(); a.sim.hero.slots[0] = { skill: 'mo_fist', rune: null }; a.sim.cine = { until: a.sim.time + 0.3 } as never; a.idle(12); a.sim.step(press(a, { pressed: slot(0) })); expect(a.p.action).toBeNull(); a.idle(10); expect(a.p.action?.id).toBe('mo_fist'); });
   it('顿帧里能走、能转身；交互不丢', () => { const a = hurt(); a.p.hitstop = 9; const x = a.p.x; for (let i = 0; i < 8; i++) a.sim.step(press(a, { moveX: 1 })); expect(a.p.hitstop).toBeGreaterThan(0); expect(a.p.x).toBeGreaterThan(x + 0.3); expect(a.p.facing).toBeGreaterThan(0.8);
     const b = hurt(); let n = 0; b.sim.objects = [{ id: 9001, kind: 'shrine', def: 'x', data: '', x: b.p.x + 1, z: b.p.z, radius: 0.4, used: false, label: '', life: 1 } as never]; b.sim.interact = () => { n++; }; b.p.hitstop = 8; b.sim.step(press(b, { interact: { kind: 'near', id: 0 } })); b.idle(10); expect(n).toBe(1); });
+  it('交互键只触发提示写着的那一件：没提示就不触发，按下后旁边换了人也不改', () => {
+    const ob = (id: number, x: number, z: number, radius: number): never => ({ id, kind: 'shrine', def: 'x', data: '', x, z, radius, used: false, label: String(id), life: 1 }) as never;
+    for (const d of [0.5, 1.5, 2.4, 2.85, 2.95, 3.5, 3.9, 4.5]) for (const r of [0.4, 1]) { const a = hurt(), got: number[] = []; a.sim.objects = [ob(1, a.p.x + d, a.p.z, r), ob(2, a.p.x - d - 0.3, a.p.z, r)]; a.sim.interact = (i) => { got.push(i); }; const see = a.sim.atHand(); a.sim.step(press(a, { interact: { kind: 'near', id: 0 } })); a.idle(5); expect(got, `${d}米 半径${r}`).toEqual(see ? [see.id] : []); expect(!!see).toBe(d - r < 1.9); }
+    const b = hurt(), got: number[] = []; b.sim.objects = [ob(1, b.p.x + 1.5, b.p.z, 0.4)]; b.sim.interact = (i) => { got.push(i); }; b.p.hitstop = 8; b.sim.step(press(b, { interact: { kind: 'near', id: 0 } })); b.sim.objects.push(ob(2, b.p.x + 0.8, b.p.z, 0.4)); b.idle(12); expect(got).toEqual([1]);
+  });
 });
 
 it('密集重击时，任一秒内的顿帧不超过额度，且单次重击仍有分量', () => {
