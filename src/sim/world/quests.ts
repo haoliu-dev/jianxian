@@ -113,7 +113,7 @@ export class Quests {
     if (s.step >= q.steps.length) { s.done = true; this.reward(q); this.emit(q, 'done'); this.sim.count('quest:' + q.id); this.w.questDone(q); this.auto(); } else { this.emit(q, 'step'); this.begin(q); const nx = q.steps[s.step]!, P = this.sim.player, m = this.sim.map; if (nx.area && nx.area !== m.def.id && DB.areas.get(nx.area)?.kind === 'town') { const g = m.grid.nearest(P.x + 2.6, P.z - 1.4, 1, 8) ?? P; this.w.homeGate(g.x, g.z); } } this.w.refreshGates(); this.w.maybeBoss();
   }
   private clear(r: Run): void {
-    const s = this.sim; removeObjects(s, r.objs); for (const id of r.units) { const a = s.byId.get(id); if (!a || a.dead || !a.good) continue; if (a.kind === 'minion') { const n = DB.npcs.get(a.defId); if (n) { s.despawn(a); this.w.addNpc(n.id, a.x, a.z, a.facing); } else s.despawn(a); } }
+    const s = this.sim; if (r.step.target === 'bamboo_bloom') this.w.field.wilt(); removeObjects(s, r.objs); for (const id of r.units) { const a = s.byId.get(id); if (!a || a.dead || !a.good) continue; if (a.kind === 'minion') { const n = DB.npcs.get(a.defId); if (n) { s.despawn(a); this.w.addNpc(n.id, a.x, a.z, a.facing); } else s.despawn(a); } }
   }
   private reward(q: QuestDef): void {
     const s = this.sim, h = s.hero, R = q.rewards, p = s.player, k = R.scaled ? xpNeed(h.level) : 1; if (R.xp) grantXp(s, Math.round(R.xp * k)); const gold = Math.round((R.gold ?? 0) * (R.scaled ? goldDrop(h.level) : 1)); if (gold) { h.gold += gold; s.count('gold', gold); }
@@ -173,7 +173,12 @@ export class Quests {
     let left = 0; for (const id of r.units) { const a = s.byId.get(id); if (a && !a.dead && !a.good && (fresh || Math.min(hyp(a.x - x, a.z - z), hyp(a.x - P.x, a.z - P.z)) < 16)) left++; }
     if (r.order >= N) { if (!left) r.t = T; return; }
     if (left <= 2 && r.waveT > BREATH) { r.t += r.waveT - BREATH; r.waveT = BREATH; } r.t = Math.min(r.t, T - 0.5); if (r.waveT > 0) return; r.waveT = w.every; if (left > cap) return;
-    r.order++; const add = (spec: string): void => { for (const a of spawnWave(s, spec, x, z)) r.units.add(a.id); }; add(w.spawn); if (r.order > 2) add(`any:${Math.min(8, r.order + 1)}`); if (r.order === N) add('blue:1');
+    r.order++; const got: Actor[] = [], add = (spec: string): void => { for (const a of spawnWave(s, spec, x, z)) { r.units.add(a.id); got.push(a); } }; add(w.spawn); if (r.order > 2) add(`any:${Math.min(8, r.order + 1)}`); if (r.order === N) add('blue:1'); if (r.step.target === 'bamboo_bloom') this.bloom(r, got);
+  }
+  /** 竹花开时：竹子冒出来挡在你和竹妖之间，砍倒便砸它们一片。竹王在远处骂。 */
+  private bloom(r: Run, got: readonly Actor[]): void {
+    const s = this.sim, P = s.player, used: number[] = []; for (const a of got) { const u = dirOf(a.x - P.x, a.z - P.z); if (used.length > 1) break; if (used.some((v) => Math.cos(v - u) > 0.4)) continue; if (this.w.field.grow(P.x + dx(u) * 4.4, P.z + dz(u) * 4.4, u)) used.push(u); }
+    if (r.order === 1) s.bus.emit('notice', { text: '朝妖怪那边砍竹子，倒下去砸一片', tone: 'good' }); const t = ({ 1: '刚冒头的你也砍？那都是我孙子。', 3: '你拿我孙子，砸我孙子？', 6: '别得意。竹海尽头，我等着你。' } as Record<number, string>)[r.order]; if (t) s.bus.emit('voice', { id: 'mb_bamboo', name: '竹王·千节', text: t });
   }
   /** 出圈太久：钟停了，守过的几波照算，回来再敲便接着守。 */
   private lapse(r: Run): void {
@@ -184,7 +189,7 @@ export class Quests {
   hold(): { x: number; z: number; r: number; left: number | null; label: string } | null { for (const r of this.runs.values()) if (r.step.kind === 'defend' && r.on) return { ...r.home, r: BOUND, left: r.miss > 0 ? Math.max(0, GRACE - r.miss) : null, label: r.step.label ?? '' }; return null; }
   /** 守一处的任务栏文字：第几波、出圈倒数、停了怎么接。 */
   holdText(id: string): string | null {
-    const r = this.runs.get(id), st = r?.step; if (!r || st?.kind !== 'defend') return null; const l = st.label ?? '', N = waveCount(st); if (r.on && r.miss > 0) return `回到${l}旁的圈里，${Math.ceil(GRACE - r.miss - 0.01)} 秒后中断`;
+    const r = this.runs.get(id), st = r?.step; if (r?.on && st?.kind === 'survive') return `${st.text}　第 ${Math.max(1, r.order)} / ${waveCount(st)} 波`; if (!r || st?.kind !== 'defend') return null; const l = st.label ?? '', N = waveCount(st); if (r.on && r.miss > 0) return `回到${l}旁的圈里，${Math.ceil(GRACE - r.miss - 0.01)} 秒后中断`;
     return r.on ? `守在${l}旁，别出圈　第 ${Math.max(1, r.order)} / ${N} 波` : r.order ? `回去再点一次${l}，接着守第 ${r.order} 波` : null;
   }
   private one(r: Run, dt: number): void {
@@ -272,6 +277,6 @@ export class Quests {
     const n = this.aimAt(id, s.actors.filter((a) => a.kind === 'monster' && !a.dead && !a.good && this.w.reachable(a.x, a.z)));
     if (!n) return null; return to(n, { kind: 'kill', r: 10, what: 'kill', area: 'rift', label: '妖怪' });
   }
-  timeLeft(id: string): number | undefined { const r = this.runs.get(id), t = r?.step.time; return r && t && r.step.kind !== 'defend' && r.on ? Math.max(0, t - r.t) : undefined; }
+  timeLeft(id: string): number | undefined { const r = this.runs.get(id), t = r?.step.time; return r && t && !/^(defend|survive)$/.test(r.step.kind) && r.on ? Math.max(0, t - r.t) : undefined; }
   life(id: string): number | undefined { const u = this.runs.get(id)?.unit; return u?.good ? clamp(u.life / u.maxLife, 0, 1) : undefined; }
 }

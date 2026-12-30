@@ -75,4 +75,10 @@ describe('评审 A：不空跑', () => {
     const a = go(0.4); expect(a.v.text).toBe('追打小鬼，打漏它的口袋　已漏 60%'); expect(a.v.goal).toBe(1); run(a.sim, 34); expect(a.seen).toContain('ended'); expect(a.seen).not.toContain('failed');
     const b = go(0.003); run(b.sim, 34); expect(b.seen).toContain('success'); expect(b.seen).not.toContain('failed');
   });
+  const at = (area: string, quest: string, step: number) => { const sim = new Sim(new EventBus(), 5); sim.newHero('sword'); const Q = sim.hero.quests as Record<string, { step: number; progress: number; done: boolean }>; for (const q of DB.quests.values()) Q[q.id] = { step: q.steps.length, progress: 0, done: true }; Q[quest] = { step, progress: 0, done: false }; sim.enterArea(area); sim.guard = 0 as never; sim.debug.god = true; return { sim, Q }; };
+  it('竹花落尽：竹子冒出来拦在你和竹妖之间，朝外砍倒就砸到它们；守完全枯掉、不挡路', () => {
+    const { sim, Q } = at('xuezhu_sea', 'm2_1', 3), P = sim.player, grown = () => sim.objects.filter((o) => o.data === 'grown' && !o.used); for (let i = 0; i < 80 && !grown().length; i++) run(sim, 0.25); const o = grown()[0]!; expect(o).toBeTruthy(); expect(Math.hypot(o.x - P.x, o.z - P.z)).toBeLessThan(6); expect(sim.map.grid.dist(o.x, o.z)).toBeLessThanOrEqual(0);
+    const m = sim.spawnMonster('bamboo_fiend', o.x + Math.sin(o.dir) * 2.5, o.z + Math.cos(o.dir) * 2.5, {}), life = m.life; smash(sim, o, o.dir); run(sim, 0.6); expect(m.dead || m.life < life * 0.7).toBe(true); expect(sim.map.grid.dist(o.x, o.z)).toBeGreaterThan(0);
+    for (let i = 0; i < 400 && Q.m2_1!.step === 3; i++) { for (const a of sim.actors) if (a.kind === 'monster' && !a.dead) { a.life = 0.01; a.dead = true; a.deadT = 0; } run(sim, 0.25); } expect(Q.m2_1!.step).toBe(4); expect(sim.objects.some((k) => k.data === 'grown')).toBe(false);
+  });
 });

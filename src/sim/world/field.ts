@@ -23,6 +23,13 @@ export class Field {
     for (const k of s.map.markersOf('lamp')) addObject(s, { kind: 'custom', def: 'fate_lamp_off', x: k.x, z: k.z, dir: k.dir, radius: 0.4, used: true, label: '', data: 'lamp' });
     for (const o of s.objects) { const w = DB.props.get(o.def)?.wall; if (!w || o.used) continue; const undo = new Map<number, number>(); s.map.grid.stampBox(o.x, o.z, o.dir, w[0] * o.scale, w[1] * o.scale, undo); this.walls.set(o.id, undo); }
   }
+  /** 平地里冒出一丛老竹，横在 dir 方向上；斩断即朝外倒。 */
+  grow(x: number, z: number, dir: number): boolean {
+    const s = this.sim, g = s.map.grid; if (g.dist(x, z) < 1 || s.actors.some((a) => !a.dead && hyp(a.x - x, a.z - z) < 2) || s.objects.some((o) => !o.used && hyp(o.x - x, o.z - z) < 3)) return false; const w = DB.props.get('bam_cut')!.wall!, undo = new Map<number, number>();
+    const o = addObject(s, { kind: 'breakable', def: 'bam_cut', x, z, dir, radius: 1.7, label: '', data: 'grown' }); g.stampBox(x, z, dir, w[0], w[1], undo); this.walls.set(o.id, undo); s.bus.emit('fx', { id: 'summon_end', x, z, y: 0, dir, scale: 1.4, actor: 0 }); return true;
+  }
+  /** 冒出来的竹子枯掉。 */
+  wilt(): void { const s = this.sim, l = s.objects.filter((o) => o.data === 'grown'); for (const o of l) { const undo = this.walls.get(o.id); if (undo) for (const [i, v] of undo) s.map.grid.sdf[i] = v; this.walls.delete(o.id); } s.objects = s.objects.filter((o) => o.data !== 'grown'); }
   broken(o: WorldObject, dir: number): void {
     if (o.def === 'fate_chain') this.unchain(o);
     const undo = this.walls.get(o.id); if (undo) { for (const [i, v] of undo) this.sim.map.grid.sdf[i] = v; this.walls.delete(o.id); this.topple(o, dir); }
