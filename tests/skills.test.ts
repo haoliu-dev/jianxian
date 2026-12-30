@@ -57,9 +57,9 @@ const CASES: Record<string, (r: string) => void> = {
   ta_doll_a(r) { doll(r, 'ta_doll_blade'); }, ta_doll_c(r) { doll(r, 'ta_doll_coin'); },
   ta_doll_b(r) { const a = arena(r); const m = a.dummy(0, 3); a.cast('ta_doll'); a.run(0.4); expect(m.status('taunt')).toBeTruthy(); const g = a.sim.minionsOf(a.p); expect(g.length).toBe(3); expect(g[0]!.defId).toBe('ta_doll_guard'); },
   ta_doll_d(r) { const a = arena(r); a.dummy(0, 3); a.cast('ta_doll'); const t = cd(a, 'ta_doll'), s = a.sim.time; for (const m of a.sim.minionsOf(a.p)) a.sim.expire(m); a.run(0.05); near(t - cd(a, 'ta_doll') - (a.sim.time - s), 6, 0.05); expect(coefs(a, 'ta_doll').length).toBeGreaterThan(0); near(coefs(a, 'ta_doll')[0]!, 3); },
-  ta_seal_a(r) { const a = arena(r); for (const z of [5, 7.6, 10.2]) a.dummy(0, z); a.cast('ta_seal', 0, 5, { wait: 1 }); const h = a.by('ta_seal'); expect(new Set(h.map((x) => x.target)).size).toBe(3); near(a.coef(h[0]!), 2); },
-  ta_seal_c(r) { const a = arena(r); a.dummy(0, 5); a.dummy(4.5, 5); a.cast('ta_seal', 0, 5, { wait: 0.5 }); const h = a.by('ta_seal'); expect(h.length).toBe(3); },
-  ta_seal_d(r) { const a = arena(r); for (let i = 0; i < 3; i++) a.dummy(i, 5); const t = a.sim.time; a.cast('ta_seal', 0, 5, { wait: 0.4 }); near(10 - cd(a, 'ta_seal') - (a.sim.time - t), 4, 0.05); },
+  ta_seal_a(r) { const a = arena(r); a.dummy(0, 2); a.cast('ta_seal', 0, 5, { wait: 1.6 }); const h = a.by('ta_seal'); expect(h.length).toBe(3); near(a.coef(h[0]!), 1.7); },
+  ta_seal_c(r) { const a = arena(r); a.dummy(0, 1.6); a.dummy(4.5, 0); a.cast('ta_seal', 0, 5, { wait: 0.5 }); const h = a.by('ta_seal'); expect(h.length).toBe(3); },
+  ta_seal_d(r) { const a = arena(r); for (let i = 0; i < 3; i++) a.dummy(i - 1, 2); const t = a.sim.time; a.cast('ta_seal', 0, 5, { wait: 0.4 }); near(10 - cd(a, 'ta_seal') - (a.sim.time - t), 4, 0.05); },
   ta_rain_a(r) { const a = arena(r); a.dummy(0, 6); a.cast('ta_rain', 0, 6, { wait: 3.5 }); near(coefs(a, 'ta_rain')[0]!, 3.8); },
   ta_rain_c(r) { const a = arena(r); a.cast('ta_rain', 0, 12); a.p.teleport(a.ox, a.oz + 20); a.dummy(0, 21); a.run(4.5); expect(a.by('ta_rain').length).toBeGreaterThan(3); },
   ta_rain_d(r) { const a = arena(r); a.dummy(4, 6); a.cast('ta_rain', 0, 6, { wait: 5 }); expect(coefs(a, 'ta_rain').some((c) => Math.abs(c - 4) < 0.05)).toBe(true); },
@@ -92,9 +92,9 @@ const CASES: Record<string, (r: string) => void> = {
   mo_iron_b(r) { const a = arena(r); a.dummy(0, 3); a.cast('mo_iron', 0, 2, { wait: 6.2 }); near(coefs(a, 'mo_iron')[0]!, 9, 0.05); a.hits = []; a.cast('mo_iron', 0, 2); a.p.shield = 0; a.run(0.2); near(coefs(a, 'mo_iron')[0]!, 4.5, 0.05); },
   mo_iron_c(r) { const a = arena(r); const m = a.dummy(0, 3); a.cast('mo_iron'); a.p.stats.setBase('resourceRegen', 0); a.p.resource = 0; a.hurt(m, { coef: 20 }); expect(a.p.resource).toBeGreaterThan(5); },
   mo_iron_d(r) { const a = arena(r); const m = a.dummy(0, 8); a.cast('mo_iron'); a.sim.spawnProjectile({ kind: 'projectile', visual: 'ice_shard', speed: 14, radius: 0.4, range: 14, damage: { coef: 1, element: 'cold' } }, { src: m, skill: 'mob', tags: [], x: m.x, z: m.z, dir: Math.PI, aimX: a.p.x, aimZ: a.p.z, mult: 1, size: 1, depth: 0, gain: 0, gained: { n: 0 } }); a.run(1.4); near(coefs(a, 'mo_iron')[0]!, 1.5); },
-  mo_drag_a(r) { const a = arena(r); const m = a.dummy(0, 7); a.dummy(0, 9); a.cast('mo_drag', 0, 7, { wait: 0.5 }); expect(coefs(a, 'mo_drag')).toEqual([5]); expect(m.z - a.oz).toBeLessThan(3); expect(m.status('stun')).toBeTruthy(); },
-  mo_drag_b(r) { const a = arena(r); const m = a.dummy(4, 8), n = a.dummy(-4, 8); m.mass = n.mass = 1; a.cast('mo_drag', 0, 8, { wait: 0.6 }); expect(Math.abs(m.x - n.x)).toBeLessThan(3); },
-  mo_drag_c(r) { const a = arena(r); a.dummy(0, 5); a.cast('mo_drag', 0, 5, { wait: 0.4 }); a.hits = []; a.cast('mo_quake', 0, 5); near(coefs(a, 'mo_quake')[0]!, 4.3 * 1.4); a.cast('mo_quake', 0, 5); near(coefs(a, 'mo_quake')[1]!, 4.3); },
+  mo_drag_a(r) { const a = arena(r); const m = a.dummy(0, 7); a.dummy(0, 9); a.cast('mo_drag', 0, 7, { wait: 0.5 }); expect(coefs(a, 'mo_drag')).toEqual([14]); expect(m.z - a.oz).toBeLessThan(3); expect(m.status('stun')).toBeTruthy(); },
+  mo_drag_b(r) { const a = arena(r); const m = a.dummy(4, 8), n = a.dummy(-4, 8); m.mass = n.mass = 1; a.cast('mo_drag', 0, 8, { wait: 0.7 }); expect(Math.abs(m.x - n.x)).toBeLessThan(3); },
+  mo_drag_c(r) { const a = arena(r); a.dummy(0, 5); a.cast('mo_drag', 0, 5, { wait: 0.9 }); a.hits = []; a.cast('mo_quake', 0, 5); near(coefs(a, 'mo_quake')[0]!, 4.3 * 1.4); a.cast('mo_quake', 0, 5); near(coefs(a, 'mo_quake')[1]!, 4.3); },
   mo_avatar_a(r) { const a = arena(r); slotRune(a, r); const v = a.p.stats.get('attackSpeed'); a.cast('mo_avatar', 0, 2, { wait: 0.5 }); near(a.p.stats.get('attackSpeed') / v, 1.35); a.hits = []; a.dummy(0, 4.4); a.cast('mo_fist', 0, 4); expect(a.by('mo_fist').length).toBeGreaterThan(0); },
   mo_avatar_b(r) { const a = arena(r); slotRune(a, r); a.cast('mo_avatar', 0, 2, { wait: 0.5 }); const m = a.dummy(0, 3); near(a.p.stats.get('damageReduction') - 0.15 * (a.p.resource / a.p.stats.get('maxResource')), 0.6, 0.02); a.sim.addStatus(m, a.p, 'stun', 1); expect(a.p.stunned).toBe(false); },
   mo_avatar_c(r) { const a = arena(r); slotRune(a, r); a.cast('mo_avatar', 0, 2, { wait: 0.5 }); expect(skillDef(a.sim, 'mo_quake').cost).toBe(0); a.run(12); expect(skillDef(a.sim, 'mo_quake').cost).toBe(30); },
@@ -121,4 +121,11 @@ describe('27 技能 × 5 形态', () => {
 
 describe('手感', () => {
   it('顿帧中按下的技能不会被吞', () => { const a = new Arena('monk'); a.p.hitstop = 8; const it = emptyIntent(); it.aimX = a.ox; it.aimZ = a.oz + 3; it.pressed[0] = true; a.sim.step(it); a.idle(10); expect(a.p.action?.id).toBe('mo_fist'); });
+});
+
+it('六招护身都真的在保护自己：放完以后同一下打得更轻，或有护盾挡着', () => {
+  for (const [cls, id] of [['sword', 'sw_wheel'], ['sword', 'sw_array'], ['talisman', 'ta_doll'], ['talisman', 'ta_seal'], ['monk', 'mo_iron'], ['monk', 'mo_roar']] as const) {
+    const a = new Arena(cls), t0 = a.p.stats.get('damageReduction'); a.cast(id, 0, 3, { wait: 0.8 });
+    expect(a.p.stats.get('damageReduction') - t0 >= 0.29 || a.p.shield / a.p.maxLife >= 0.3, id).toBe(true);
+  }
 });

@@ -96,7 +96,7 @@ const EXEC: Exec = {
   blink(sim, e, c) {
     const a = c.src; if (e.onLeave) runEffects(sim, e.onLeave, at(c, a.x, a.z)); let x = a.x, z = a.z; const to = e.to ?? 'aim';
     if (to === 'aim') { const d = Math.min(e.range, hyp(c.aimX - a.x, c.aimZ - a.z)), k = dirOf(c.aimX - a.x, c.aimZ - a.z); x += dx(k) * d; z += dz(k) * d; } else if (to === 'behindTarget' && c.target) { x = c.target.x - dx(c.target.facing) * 1.6; z = c.target.z - dz(c.target.facing) * 1.6; } else { const base = to === 'away' && c.target ? dirOf(a.x - c.target.x, a.z - c.target.z) + sim.rng.range(-0.6, 0.6) : sim.rng.range(0, 6.28); x += dx(base) * e.range; z += dz(base) * e.range; }
-    const g = sim.map.grid.nearest(x, z, a.radius, 8); if (g) { sim.bus.emit('fx', { id: 'blink_out', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id }); a.teleport(g.x, g.z); sim.bus.emit('fx', { id: 'blink_in', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id }); }
+    const g = sim.map.grid.nearest(x, z, a.radius, 8); if (g) { sim.bus.emit('fx', { id: 'blink_out', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id }); const lx = g.x - a.x, lz = g.z - a.z; sim.bus.emit('fx', { id: 'blink_line', x: a.x, z: a.z, y: 0, dir: Math.atan2(lx, lz), scale: 1, actor: a.id, params: { len: Math.hypot(lx, lz) } }); a.teleport(g.x, g.z); sim.bus.emit('fx', { id: 'blink_in', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id }); }
     if (e.onArrive) runEffects(sim, e.onArrive, at(c, a.x, a.z));
   },
   status(sim, e, c) {

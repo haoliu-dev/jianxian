@@ -1,4 +1,5 @@
 import type { FxModule } from '../system';
+import { ward } from '../kit';
 const H = Math.PI / 2;
 const wave = (c: number, c2: number): import('../system').ProjectileVisual => ({
   draw(f, p, x, y, z, dt) { const d = p.dir, v = (p.def.speed ?? 20) * dt; if (Math.floor(p.dist / 1.1) !== Math.floor((p.dist - v) / 1.1)) { const r = 2.7 * p.ctx.size; f.shader('slash', { x: x - Math.sin(d) * r * 0.45, y: 0.95, z: z - Math.cos(d) * r * 0.45, dir: d, scale: r, life: 0.2, color: c, color2: c2, bright: 1.15, params: [2.5, 0.5, Math.floor(p.dist / 1.1) % 2, 1] }); } for (let i = -9; i <= 9; i++) { const u = i / 9, a = d + u * 1.15, r = 1.55 * p.ctx.size; const px = x + Math.sin(a) * r - Math.sin(d) * 1, pz = z + Math.cos(a) * r - Math.cos(d) * 1; const k = 1 - Math.abs(u) * 0.75; f.sprite('glow', px, y - 0.1, pz, 0.27 * k + 0.05, c, 0.42, 1.1); f.sprite('glow', px + Math.sin(d) * 0.08, y - 0.1, pz + Math.cos(d) * 0.08, 0.1 * k + 0.02, c2, 0.85, 2.2); if (Math.random() < dt * 8) f.emit({ tex: 'brush', x: px, y: y - 0.1, z: pz, dir: d + Math.PI, cone: 0.3, speed: [1, 4], size: [0.15, 0.4], life: [0.12, 0.3], color: c, bright: 1.1, alpha: 0.7 }); } if (Math.random() < dt * 40) f.emit({ tex: 'smoke', x, y: y - 0.8, z, spread: 0.9, size: [0.3, 0.6], grow: 0.8, life: [0.25, 0.5], color: 0x0c1418, add: 0, alpha: 0.4 }); f.glow(x, y, z, c, 34, 8); },
@@ -35,6 +36,6 @@ export const fx: FxModule = {
   },
   attach: {
     /** 护身罩：翠色罩壳扣在身上，脚下一圈实线。五招里只有护身有罩。 */
-    sword_ward(f, a, x, y, z, h, dt) { if (Math.floor(f.time / 0.5) !== Math.floor((f.time - dt) / 0.5)) f.shader('dome', { x, z, follow: a, scale: h * 0.82, life: 1, color: 0x18a068, color2: 0xa8ffd8, bright: 1.5 }); f.footRing(x, z, h * 0.8, 0x2fe098, 0.8); for (let i = 0; i < 6; i++) { const q = f.time * 1.1 + i * 1.047; f.sprite('rune', x + Math.sin(q) * h * 0.8, y + 0.25, z + Math.cos(q) * h * 0.8, 0.12, 0x5fffc0, 0.7, 1.4); } },
+    sword_ward(f, a, x, y, z, h, dt) { ward(f, a, x, z, h, dt); for (let i = 0; i < 6; i++) { const q = f.time * 1.1 + i * 1.047; f.sprite('rune', x + Math.sin(q) * h * 0.8, y + 0.25, z + Math.cos(q) * h * 0.8, 0.12, 0x5fffc0, 0.7, 1.4); } },
   },
 };

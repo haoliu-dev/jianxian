@@ -123,7 +123,7 @@ export const FX: Rules = [
   [/^(shout|dust_puff|boss_|trib_|line_burst|arc_burst|spear_line|claw_arc)/, null],
   [/^(dash|dodge|afterimage)$/, null],
   [/^leap/, 'mob_swing_heavy'], [/charge_full/, 'sword_intent'], [/transform_/, 'giant_on'], [/cheat_death/, 'realm_ready'], [/summon_end/, 'doll_poof'],
-  [/blink_out/, 'blink'], [/blink_in/, null], [/rain_sword|sword_rain/, 'sword_rain_hit'], [/giant_sword|heaven_(land|impact|slam)|sword_fall/, 'sword_ult_impact'],
+  [/blink_out/, 'blink'], [/blink_in|blink_line/, null], [/rain_sword|sword_rain/, 'sword_rain_hit'], [/giant_sword|heaven_(land|impact|slam)|sword_fall/, 'sword_ult_impact'],
   [/sword_(burst|explode)|focus/, 'sword_burst'], [/sword/, null],
   [/frost_burst|ice_(burst|nova)|freeze/, 'frost_burst'], [/shatter/, 'status_shatter'], [/thunder_ring|elite_thunder/, 'mob_lightning'],
   [/chain/, 'bolt'], [/lightning|thunder|bolt/, 'mob_lightning'], [/meteor/, 'meteor_hit'], [/seal/, 'seal_impact'],

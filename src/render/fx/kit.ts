@@ -1,8 +1,9 @@
+import type { Actor } from '../../sim/actor';
 import type { Fx } from './system';
 
 /** 几份配方共用的笔法。三种电色：蓝=寻常天雷，金=天罚，紫=牵引/雷池。 */
 export type P3 = [number, number, number];
-export const VOLT = { blue: [0x9ab8ff, 0x3a60ff], gold: [0xffe0a0, 0xc07018], violet: [0xc8b0ff, 0x6030e0], jade: [0xa8ffe0, 0x18a078] } as const;
+export const VOLT = { blue: [0x9ab8ff, 0x3a60ff], gold: [0xffc850, 0xe08a08], violet: [0xc8b0ff, 0x6030e0], jade: [0xa8ffe0, 0x18a078], white: [0xffffff, 0xa8c4b8] } as const;
 export type Volt = keyof typeof VOLT;
 
 /** 折线电光：先折成大段，每段三层光丝叠出白芯彩边。 */
@@ -12,7 +13,7 @@ export function bolt(f: Fx, a: P3, b: P3, jag: number, size: number, life: numbe
     const u = i / k, w = i === k ? 0 : jag, r = (): number => (Math.random() - 0.5) * 2 * w; const q: P3 = [a[0] + (b[0] - a[0]) * u + r(), a[1] + (b[1] - a[1]) * u + r() * 0.5, a[2] + (b[2] - a[2]) * u + r()];
     // 每段一根拉长的光丝：外晕定色，芯子近白；段间略微交叠，拐角不断开
     const d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) || 0.01, v = 0.02, seg = (w: number, color: number, bright: number, alpha: number, l: number): void => f.emit({ tex: 'glow', x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, z: (p[2] + q[2]) / 2, vel: [(q[0] - p[0]) / d * v, (q[1] - p[1]) / d * v, (q[2] - p[2]) / d * v], size: [w, w], life: [l * 0.75, l], color, bright, alpha, stretch: (d * 0.95) / v });
-    seg(size * 3.4, halo, 0.9, 0.75, life); seg(size * 1.5, core, 2, 0.9, life); seg(size * 0.8, 0xffffff, 5, 1, life);
+    const g = volt === 'gold'; seg(size * (g ? 5 : 3.4), halo, g ? 1.5 : 0.9, g ? 0.95 : 0.75, life); seg(size * 1.5, core, 2, 0.9, life); seg(size * (g ? 0.5 : 0.8), g ? 0xfff0b0 : 0xffffff, g ? 3 : 5, 1, life); // 金雷若用白芯，白天里看着就是普攻的白
     p = q;
   }
 }
@@ -23,6 +24,8 @@ export function flame(f: Fx, x: number, y: number, z: number, r: number): void {
   f.emit({ tex: 'glow', x: px, y: y + 0.08, z: pz, up: [0.8 * k, 1.6 * k], size: [0.07, 0.13], grow: -0.2, life: [0.15, 0.3], color: 0xffc060, bright: 3, stretch: 0.1 });
   if (Math.random() < 0.12) f.emit({ tex: 'ember', x: px, y: y + 0.3, z: pz, up: [2, 4], size: [0.02, 0.05], life: [0.5, 1], color: 0xffa040, bright: 5 });
 }
+/** 护身罩：三派护身共用。翠色罩壳扣在身上，脚下一圈实线；五招里只有护身有罩。 */
+export function ward(f: Fx, a: Actor, x: number, z: number, h: number, dt: number): void { if (Math.floor(f.time / 0.5) !== Math.floor((f.time - dt) / 0.5)) f.shader('dome', { x, z, follow: a, scale: h * 0.82, life: 1, color: 0x18a068, color2: 0xa8ffd8, bright: 1.5 }); f.footRing(x, z, h * 0.8, 0x2fe098, 0.8); }
 /** 每秒 rate 次的泊松触发，逐帧绘制里用 */
 export const per = (dt: number, rate: number, fn: () => void): void => { for (let k = dt * rate; k > 0; k--) if (Math.random() < k) fn(); };
 /** 一把向外的火星/电星 */
