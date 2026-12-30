@@ -4,7 +4,7 @@ import type { Sim } from '../sim/sim';
 import type { AreaTheme } from '../data/types';
 import './shading';
 import { assets } from './assets';
-import { CameraRig } from './camera';
+import { CameraRig, type Framed } from './camera';
 import { Customs } from './custom';
 import { GuideView } from './guide';
 import { CloudSea, Water } from './water';
@@ -23,6 +23,7 @@ import { Props } from './props';
 import { Terrain, loadGround } from './terrain';
 import { Weather } from './weather';
 
+const NOBODY: readonly Framed[] = [];
 /** 吃紧时的退让次序 [抗锯齿, 分辨率]：实测单降抗锯齿几乎不省时，省在分辨率上，所以一起让。只重建离屏缓冲，画布尺寸不动(改画布要等显卡把活干完，混战里会顿 0.1 秒) */
 const LADDER: readonly (readonly [number, number])[] = [[4, 1], [2, 0.85], [0, 0.8], [0, 0.65]];
 /** 渲染总装：订阅事件 + 每帧读 sim 插值绘制，绝不回写 sim。 */
@@ -65,11 +66,13 @@ export class Renderer {
   frame(sim: Sim, al: number, dt: number, aimX: number, aimZ: number, real = dt): void {
     this.adapt(real); this.resize(); U.uTime.value += dt; const fx = this.fx, p = sim.player; fx.begin(); this.hero.update(sim, al, dt, fx); const h = this.hero.pos; U.uHero.value.set(h.x, h.y + 1, h.z); this.monsters.update(sim, al, dt, fx); this.monsters.attach(fx, p, h.x, h.y, h.z, dt); this.lights.dim = sim.map.def.theme.lampK ?? 1; this.objects.update(sim, dt, fx); this.customs.update(sim, dt, fx); this.lights.dim = 1; this.guide.update(sim, dt, fx); fx.frame(sim, al, dt);
     const t = fx.time, lk = sim.map.def.theme.lampK ?? 1; for (const l of this.props?.lights ?? []) { if (Math.abs(l.x - h.x) > 26 || Math.abs(l.z - h.z) > 24) continue; const f = 1 - l.flicker * (0.5 + 0.5 * Math.sin(t * 9 + l.x * 3) * Math.sin(t * 5.3 + l.z)); this.lights.add(l.x, l.y, l.z, l.color, l.intensity * f * lk, l.radius); if (l.flame) fire(fx, l.x, l.y, l.z, l.color, dt, 0.9); }
-    this.rig.cine = sim.cine; this.rig.foe = p.dead ? null : (sim.actors.find((a) => a.boss?.started && !a.dead && !a.hidden) ?? null); this.rig.update(h.x, h.y, h.z, p.dead ? h.x : aimX, p.dead ? h.z : aimZ, real); { const c = this.rig.cam; c.updateMatrixWorld(); const a = this.dir.set(h.x, this.hero.root.position.y, h.z).project(c); U.uHS.value.x = (a.x * 0.5 + 0.5) * this.w; U.uHS.value.y = (a.y * 0.5 + 0.5) * this.h; a.set(h.x, this.hero.root.position.y + 1.85, h.z).project(c); U.uHS.value.z = (a.x * 0.5 + 0.5) * this.w; U.uHS.value.w = (a.y * 0.5 + 0.5) * this.h; } this.lights.update(h.x, h.y, h.z, dt); this.props?.occlude(this.rig.cam.position, U.uHero.value, real); this.props?.update(h.x, h.z); fx.end(dt);
+    this.rig.cine = sim.cine; this.rig.foes = p.dead ? NOBODY : this.framed(sim); this.rig.update(h.x, h.y, h.z, p.dead ? h.x : aimX, p.dead ? h.z : aimZ, real); { const c = this.rig.cam; c.updateMatrixWorld(); const a = this.dir.set(h.x, this.hero.root.position.y, h.z).project(c); U.uHS.value.x = (a.x * 0.5 + 0.5) * this.w; U.uHS.value.y = (a.y * 0.5 + 0.5) * this.h; a.set(h.x, this.hero.root.position.y + 1.85, h.z).project(c); U.uHS.value.z = (a.x * 0.5 + 0.5) * this.w; U.uHS.value.w = (a.y * 0.5 + 0.5) * this.h; } this.lights.update(h.x, h.y, h.z, dt); this.props?.occlude(this.rig.cam.position, U.uHero.value, real); this.props?.update(h.x, h.z); fx.end(dt);
     if (this.rainy && (this.thunderT -= dt) < 0) { this.thunderT = 14 + Math.random() * 22; const k = 0.5 + Math.random() * 0.5; this.lights.flash = k; this.bus.emit('thunder', { x: h.x + (Math.random() - 0.5) * 60, z: h.z - 40, delay: 0.5 + Math.random() * 1.6, intensity: k }); }
     const M = this.post.mix.uniforms; this.hurt = Math.max(0, this.hurt - real * 1.7); this.dead += ((p.dead ? 0.85 : 0) - this.dead) * Math.min(1, real * 2); M.hurt!.value = this.hurt; M.low!.value = this.low && !p.dead ? 0.45 : 0; M.dead!.value = this.dead;
     const undo = this.warming ? this.showAll() : null; this.gl.info.reset(); this.post.render(this.scene, this.rig.cam); undo?.(); this.numbers.render(this.gl, this.rig.cam, real, this.w / this.h); this.drawCalls = this.gl.info.render.calls; this.triangles = this.gl.info.render.triangles;
   }
+  /** 首领战要装进画面的：首领自己，外加长在它身边的头颅。隐身换形时沿用上一刻的位置，镜头不来回收放。 */
+  private framed(sim: Sim): readonly Framed[] { const b = sim.actors.find((a) => a.boss?.started && !a.dead); if (!b) return NOBODY; if (b.hidden) return this.rig.foes; const parts = b.def?.radius && b.def.radius > 1.2 ? sim.actors.filter((a) => !a.good && !a.dead && !a.hidden && a !== b && a.def?.id.startsWith('nine_head') && Math.hypot(a.x - b.x, a.z - b.z) < 9) : NOBODY; return [b, ...parts]; }
   /** 屏幕像素 → 地面点与悬停敌人。 */
   pick(sim: Sim, px: number, py: number, out: { x: number; z: number; hover: number }): void {
     const ray = this.rig.screenRay((px / (this.box.w || innerWidth)) * 2 - 1, 1 - (py / (this.box.h || innerHeight)) * 2); this.rig.ground(ray, (x, z) => sim.map.height(x, z), out); let best = 0, bs = 1; const o = ray.origin, d = ray.direction;

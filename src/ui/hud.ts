@@ -162,7 +162,7 @@ export class Hud {
   /** 顶部血条占的屏幕区域(NDC：半宽、下沿)；飘字据此让开。没有血条则为 null。
    *  要在一帧最开头调：那时界面还没改动，量尺寸不会逼浏览器当场重排。冒话框让不让位也趁此时量。 */
   barZone(): { w: number; y: number } | null {
-    if (this.frame % 6 === 0) { let w = 0, b = 0; for (const e of [this.target, this.boss]) if (e.classList.contains('on')) { const r = e.getBoundingClientRect(); w = Math.max(w, r.width / innerWidth); b = Math.max(b, r.bottom); } this.zone = b ? { w, y: 1 - (2 * b) / innerHeight } : null; for (const k of this.barks) k.ok = this.clearOf(k.e); }
+    if (this.frame % 6 === 0) { let w = 0, b = 0; for (const e of [this.target, this.boss]) if (e.classList.contains('on')) { const r = e.getBoundingClientRect(); w = Math.max(w, r.width / innerWidth); b = Math.max(b, r.bottom); } this.zone = b ? { w, y: 1 - (2 * b) / innerHeight } : null; if (this.bId) { const m = this.mom.getBoundingClientRect(), S = this.cam.safe, B = this.boss.getBoundingClientRect(); if (B.height) S.top = 0.95 - (2 * B.bottom) / innerHeight; if (m.height) S.bottom = 1 - (2 * m.top) / innerHeight + 0.09; } /* 首领战取景的上下沿：血条之下、技能栏之上 */ for (const k of this.barks) k.ok = this.clearOf(k.e); }
     return this.zone;
   }
   private zone: { w: number; y: number } | null = null;
