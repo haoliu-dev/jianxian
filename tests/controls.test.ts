@@ -9,6 +9,7 @@ import { autoSlot } from '../src/sim/hero';
 import { DB } from '../src/data/registry';
 import { emptyIntent, type Intent } from '../src/sim/player';
 import { beginDash } from '../src/sim/actions';
+import { Sim } from '../src/sim/sim';
 import { Arena } from './helpers/arena';
 
 const press = (a: Arena, o: Partial<Intent>): Intent => Object.assign(emptyIntent(), { aimX: a.ox, aimZ: a.oz + 3 }, o);
@@ -94,4 +95,14 @@ it('自动装入：三招依次落 B、RT、LT，大招落 A；玩家排过的�
     const ids = (a: Arena): unknown[] => a.sim.hero.slots.slice(2).map((s) => s?.skill); const a = new Arena(cls); a.sim.hero.slots.fill(null); for (const id of free) autoSlot(a.sim, [id]); expect(ids(a)).toEqual(free); autoSlot(a.sim, [ult]); expect(ids(a)).toEqual([...free.slice(0, 3), ult]);
     const b = new Arena(cls); b.sim.hero.slots.fill(null); autoSlot(b.sim, free); const s = b.sim.hero.slots; [s[2], s[3]] = [s[3]!, s[2]!]; const was = ids(b); autoSlot(b.sim, [ult]); expect(ids(b)).toEqual(was);
   }
+});
+
+it('按住鼠标走路：箱子、石碑挡在正前方也会自己绕过去，不会原地磨', () => {
+  let n = 0; const bad: string[] = [];
+  for (const seed of [154, 231]) { const sim = new Sim(new EventBus(), seed / 77); sim.debug.noSpawn = sim.debug.god = true; sim.newHero('sword'); sim.enterArea('huangci_village', seed); const g = sim.map.grid, p = sim.player;
+    for (const o of sim.objects.filter((k) => (k.kind === 'chest' || k.kind === 'lore') && k.radius > 0)) for (let i = 0; i < 4; i++) for (const off of [0, 0.7]) {
+      const u = (i * Math.PI) / 2, R = o.radius + 0.36, x = o.x + Math.sin(u) * R, z = o.z + Math.cos(u) * R, v = u + Math.PI + off, tx = o.x + Math.sin(v) * 6, tz = o.z + Math.cos(v) * 6; if (g.dist(x, z) < p.radius || g.dist(tx, tz) < 0.6) continue; const path = g.findPath(x, z, tx, tz, 0.5); if (!path?.length || Math.hypot(path.at(-1)!.x - tx, path.at(-1)!.z - tz) > 0.1) continue;
+      let len = 0, lx = x, lz = z; for (const q of path) { len += Math.hypot(q.x - lx, q.z - lz); lx = q.x; lz = q.z; } if (len > 12) continue; p.teleport(x, z); sim.control.reset(); n++; let ok = false; for (let k = 0; k < 240 && !ok; k++) { sim.step({ ...emptyIntent(), smart: true, smartPressed: k === 0, aimX: tx, aimZ: tz }); ok = Math.hypot(p.x - tx, p.z - tz) < 0.8; } if (!ok) bad.push(`${seed} ${o.def} ${i} ${off}`);
+    } }
+  expect(n).toBeGreaterThan(40); expect(bad).toEqual([]);
 });

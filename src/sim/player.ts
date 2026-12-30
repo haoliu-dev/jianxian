@@ -103,7 +103,7 @@ export class PlayerControl {
     if (this.mode === 'attack' && !it.smart && a.action) this.mode = 'none';        // 单击只打一下
     if (this.mode === 'attack') { const t = sim.byId.get(this.lock); if (t && !this.inReach(sim, a, t, 0) && (this.repath -= dt) <= 0) { this.repath = 0.12; this.goTo(sim, a, t.x, t.z); } else if (t && this.inReach(sim, a, t, 0)) this.path = []; }
   }
-  goTo(sim: Sim, a: Actor, x: number, z: number): void { if (hyp(x - a.x, z - a.z) < 0.35) { this.path = []; return; } const g = sim.map.grid; if (g.clear(a.x, a.z, x, z, a.radius)) this.path = [{ x, z }]; else this.path = g.findPath(a.x, a.z, x, z, a.radius) ?? []; }
+  goTo(sim: Sim, a: Actor, x: number, z: number): void { if (hyp(x - a.x, z - a.z) < 0.35) { this.path = []; return; } sim.refreshSolids(); const g = sim.map.grid; if (g.clear(a.x, a.z, x, z, a.radius) && g.open(a.x, a.z, x, z)) this.path = [{ x, z }]; else this.path = g.findPath(a.x, a.z, x, z, a.radius) ?? []; }
   private alive(sim: Sim, id: number): boolean { const t = sim.byId.get(id); return !!t && !t.dead && !t.hidden; }
   private inReach(sim: Sim, a: Actor, t: Actor, slot: number): boolean { const s = sim.hero.slots[slot]; if (!s) return true; const d = skillDef(sim, s.skill); return hyp(t.x - a.x, t.z - a.z) - t.radius < d.range * 0.92 && (d.range < 4 || sim.map.grid.clear(a.x, a.z, t.x, t.z, 0.1)); }
 

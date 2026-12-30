@@ -98,9 +98,18 @@ export class NavGrid {
   private aG: Float32Array | null = null; private aP!: Int32Array; private aS!: Uint32Array; private stamp = 0;
   /** 靠不住的格子(坠台)：自动寻路宁可绕远，除非只此一条。 */
   risk: Uint8Array | null = null;
+  /** 箱子、祭坛、坛罐这类可推开视线但会挡脚的物件：到其接触圈的有符号距离(米)。只管寻路，不管视线与弹道。 */
+  solid: Float32Array | null = null;
+  setSolids(list: readonly { x: number; z: number; radius: number }[], body: number): void {
+    const s = this.solid ??= new Float32Array(this.cols * this.rows); s.fill(9);
+    for (const o of list) { const R = o.radius + body, reach = R + 1; const c0 = Math.max(0, this.cx(o.x - reach)), c1 = Math.min(this.cols - 1, this.cx(o.x + reach)), r0 = Math.max(0, this.cz(o.z - reach)), r1 = Math.min(this.rows - 1, this.cz(o.z + reach)); for (let j = r0; j <= r1; j++) for (let i = c0; i <= c1; i++) { const d = hyp(this.wx(i) - o.x, this.wz(j) - o.z) - R, k = j * this.cols + i; if (d < s[k]!) s[k] = d; } }
+  }
+  private solidAt(x: number, z: number): number { const s = this.solid!, fx = (x - this.ox) / this.cell - 0.5, fz = (z - this.oz) / this.cell - 0.5, i = Math.floor(fx), j = Math.floor(fz); if (i < 0 || j < 0 || i >= this.cols - 1 || j >= this.rows - 1) return 9; const u = fx - i, v = fz - j, k = j * this.cols + i; return (s[k]! * (1 - u) + s[k + 1]! * u) * (1 - v) + (s[k + this.cols]! * (1 - u) + s[k + this.cols + 1]! * u) * v; }
+  /** 直线上没有挡脚的物件；已贴着一件时只要不往里顶就算通。 */
+  open(x0: number, z0: number, x1: number, z1: number): boolean { if (!this.solid) return true; const L = hyp(x1 - x0, z1 - z0), lim = Math.min(0, this.solidAt(x0, z0)) - 0.03; for (let t = 0.12; t < L; t += 0.12) if (this.solidAt(x0 + ((x1 - x0) * t) / L, z0 + ((z1 - z0) * t) / L) < lim) return false; return true; }
   findPath(x0: number, z0: number, x1: number, z1: number, radius: number, maxExpand = 24000): { x: number; z: number }[] | null {
     const goal = this.nearest(x1, z1, radius); if (!goal) return null;
-    if (!this.risk && this.clear(x0, z0, goal.x, goal.z, radius)) return [goal];
+    if (!this.risk && this.clear(x0, z0, goal.x, goal.z, radius) && this.open(x0, z0, goal.x, goal.z)) return [goal];
     const { cols, rows } = this; const n = cols * rows;
     if (!this.aG) { this.aG = new Float32Array(n); this.aP = new Int32Array(n); this.aS = new Uint32Array(n); }
     const G = this.aG, P = this.aP, S = this.aS; const st = (this.stamp += 2); // st=open, st+1=closed
@@ -121,7 +130,7 @@ export class NavGrid {
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
         if (!i && !j) continue; const nc = c + i, nr = r + j; if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
         const nk = nr * cols + nc; if (S[nk] === st + 1) continue; const d = this.sdf[nk]!; if (d < radius * 0.92) continue;
-        const g = G[k]! + (i && j ? 1.414 : 1) * (d < radius + 0.5 ? 1.6 : 1) * (this.risk?.[nk] ? 9 : 1);
+        const g = G[k]! + (i && j ? 1.414 : 1) * (d < radius + 0.5 ? 1.6 : 1) * (this.risk?.[nk] ? 9 : 1) * (this.solid && this.solid[nk]! < 0 ? 14 : 1);
         if (S[nk] === st && G[nk]! <= g) continue;
         G[nk] = g; P[nk] = k; S[nk] = st; push(nk, g + H(nk));
       }
@@ -132,7 +141,7 @@ export class NavGrid {
     raw.reverse(); if (found) raw[raw.length - 1] = goal;
     // 拉直
     const out: { x: number; z: number }[] = []; let ax = x0, az = z0, i = 0;
-    while (i < raw.length) { let j = Math.min(raw.length - 1, i + 60); while (j > i && !this.clear(ax, az, raw[j]!.x, raw[j]!.z, radius * 0.95)) j--; const p = raw[j]!; out.push(p); ax = p.x; az = p.z; i = j + 1; }
+    while (i < raw.length) { let j = Math.min(raw.length - 1, i + 60); while (j > i && !(this.clear(ax, az, raw[j]!.x, raw[j]!.z, radius * 0.95) && this.open(ax, az, raw[j]!.x, raw[j]!.z))) j--; const p = raw[j]!; out.push(p); ax = p.x; az = p.z; i = j + 1; }
     return out.length ? out : null;
   }
 }
