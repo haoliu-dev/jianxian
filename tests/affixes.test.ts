@@ -7,7 +7,7 @@ import { SKILL_REFS } from '../src/data/skill_ids';
 import { startAction } from '../src/sim/actions';
 import { runEffects } from '../src/sim/effects';
 import { makeCtx } from '../src/sim/actions';
-import { cooldownOf, costOf } from '../src/sim/hero';
+import { cdOf, cooldownOf, costOf } from '../src/sim/hero';
 import { affixPool, affixRange } from '../src/sim/itemgen';
 import { describeAffix } from '../src/sim/items';
 import { emptyIntent } from '../src/sim/player';
@@ -41,7 +41,7 @@ const PROBES: Partial<Record<StatId, Probe>> = {
   minionDamage: { f: doll((m) => m.stats.get('weaponDamage')), want: mul }, minionSpeed: { f: doll((m) => m.stats.get('moveSpeed')), want: mul },
   cooldown: { f: (a) => cooldownOf(a.sim, 'sw_dash'), want: cut }, resourceCost: { f: (a) => costOf(a.sim, 'sw_wave'), want: cut }, resourceGain: { f: resAfter((a) => void a.hit(a.dummy(0, 2), { gain: 20 })), want: mul },
   resourceRegen: { f: resAfter((a) => a.run(2)), want: (b, v) => b + v * 2, tol: 0.03 }, resourceOnCrit: { next: 0.001, f: resAfter((a) => void a.hit(a.dummy(0, 2))), want: add },
-  moveSpeed: { f: (a) => { const z = a.p.z; for (let i = 0; i < 30; i++) { const t = emptyIntent(); t.moveZ = 1; a.sim.step(t); } return a.p.z - z; }, want: mul, tol: 0.02 }, dodgeRecharge: { f: (a) => { const t = emptyIntent(); t.dodge = true; t.aimZ = a.oz + 5; t.aimX = a.ox; a.sim.step(t); let n = 0; while (a.sim.hero.dodge.charges < a.sim.hero.dodge.max && n < 900) { a.idle(1); n++; } return n / 60; }, want: mul, tol: 0.02 },
+  moveSpeed: { f: (a) => { const z = a.p.z; for (let i = 0; i < 30; i++) { const t = emptyIntent(); t.moveZ = 1; a.sim.step(t); } return a.p.z - z; }, want: mul, tol: 0.02 }, dodgeRecharge: { f: (a) => { const t = emptyIntent(); t.dodge = true; t.aimZ = a.oz + 5; t.aimX = a.ox; a.sim.step(t); let n = 0; const c = cdOf(a.sim, 'sw_dash'); while (c.charges < c.max && n < 900) { a.idle(1); n++; } return n / 60; }, want: mul, tol: 0.02 },
 };
 function probeOf(d: AffixDef): Probe {
   if (d.stat === 'armor') return { f: taken(), want: (b, v, a) => { const A = a.p.stats.get('armor'), B = d.kind === 'inc' ? A * (1 + v) : A + v; return (b * (1 - armorDR(B, 60))) / (1 - armorDR(A, 60)); } };

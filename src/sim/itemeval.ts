@@ -3,7 +3,7 @@ import { DB, need } from '../data/registry';
 import { armorDR } from '../data/curves';
 import { Actor } from './actor';
 import { offense } from './combat';
-import { Hero, cooldownOf, costOf, refreshHero, skillDef } from './hero';
+import { Hero, SLOT, cooldownOf, costOf, refreshHero, skillDef } from './hero';
 import { updatePowers } from './powers';
 import type { Sim } from './sim';
 
@@ -21,14 +21,14 @@ function coefOf(l: readonly Effect[]): { c: number; spec: DamageSpec | null } {
 export function evaluate(sim: Sim): Power {
   const p = sim.player, h = sim.hero, s = p.stats; const crit = Math.min(1, s.get('critChance')); let cond = 1 + crit * s.get('critDamage'); cond *= 1 + s.get('dmgVsElite') * 0.4; cond *= 1 + s.get('dmgVsCC') * 0.35; cond *= 1 + s.get('dmgVsLowLife') * 0.3; cond *= 1 + s.get('dmgVsHealthy') * 0.25; cond *= 1 + (s.get('dmgClose') + s.get('dmgFar')) * 0.5;
   let dps = 0; const one = (d: SkillDef): { v: number; t: number } => { let v = 0, t = 0; for (const g of d.stages) { let c = 0, sp: DamageSpec | null = null; for (const x of g.timeline) { const q = coefOf(x.do); c += q.c; sp ??= q.spec; } if (sp) v += c * offense(p, d.id, d.tags, sp.element); t += (g.cancelAt ?? g.duration) / (g.speed === 'none' ? 1 : Math.max(0.3, s.get('attackSpeed'))); } return { v, t }; };
-  h.slots.forEach((l, i) => { if (!l || !DB.skills.has(l.skill)) return; const d = skillDef(sim, l.skill), q = one(d); const cd = cooldownOf(sim, l.skill), cost = costOf(sim, l.skill); if (i === 0) dps += q.v / Math.max(0.1, q.t); else dps += q.v / Math.max(cd, q.t, cost / (18 * (1 + s.get('resourceGain')) + s.get('resourceRegen') + 1), 0.4) * (i === 1 ? 0.8 : 0.6); });
+  h.slots.forEach((l, i) => { if (!l || !DB.skills.has(l.skill)) return; const d = skillDef(sim, l.skill), q = one(d); const cd = i === SLOT.ultimate ? 15 / (1 + s.get('momentumGain')) : i === SLOT.mobility ? 9 : cooldownOf(sim, l.skill), cost = costOf(sim, l.skill); if (i === 0) dps += q.v / Math.max(0.1, q.t); else dps += q.v / Math.max(cd, q.t, cost / (18 * (1 + s.get('resourceGain')) + s.get('resourceRegen') + 1), 0.4) * (i === 1 ? 0.8 : 0.6); });
   if (!dps) dps = offense(p, '', [], 'physical') * s.get('attackSpeed') * 2;
   let ehp = p.maxLife / (1 - armorDR(Math.max(0, s.get('armor')), p.level)); ehp /= 1 - Math.min(0.8, s.get('resAll')); ehp /= Math.max(0.1, 1 - s.get('damageReduction')); ehp /= 1 - Math.min(0.6, s.get('dodgeChance')); ehp *= 1 + s.get('blockChance') * 0.3; ehp *= 1 + (s.get('eliteReduction') + s.get('meleeReduction')) * 0.4; ehp += (s.get('lifeRegen') * 6 + s.get('lifeOnHit') * 12) / (1 - armorDR(Math.max(0, s.get('armor')), p.level));
   return { damage: dps * cond, toughness: ehp };
 }
 /** 在替身上换装计算，不触碰真实角色（不重置触发冷却、不发事件）。 */
 export function withEquip(sim: Sim, patch: Partial<Record<SlotId, ItemInstance | null>>): Sim {
-  const h = Object.assign(new Hero(), sim.hero) as Hero; h.equip = { ...sim.hero.equip }; h.cds = new Map(); h.dodge = { ...sim.hero.dodge }; for (const [k, v] of Object.entries(patch) as [SlotId, ItemInstance | null][]) { if (v) h.equip[k] = v; else delete h.equip[k]; }
+  const h = Object.assign(new Hero(), sim.hero) as Hero; h.equip = { ...sim.hero.equip }; h.cds = new Map(); for (const [k, v] of Object.entries(patch) as [SlotId, ItemInstance | null][]) { if (v) h.equip[k] = v; else delete h.equip[k]; }
   const a = new Actor(-1, 'player', h.cls, null, '', true); const v = Object.create(sim) as Sim; v.hero = h; v.player = a; refreshHero(v); a.life = a.maxLife; if (sim.map) updatePowers(v, a); return v;
 }
 /** 换上这件后伤害/坚韧的相对变化（0.12 = +12%）。戒指不指定槽位时取更优的一侧。 */

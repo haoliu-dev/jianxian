@@ -1,27 +1,22 @@
 import type { EventBus } from '../core/events';
+import { DB } from '../data/registry';
 import { emptyIntent, type Intent } from '../sim/player';
-import type { PadA } from './pad_a';
 
-export type Action = 'primary' | 'core' | 'skill1' | 'skill2' | 'skill3' | 'skill4' | 'dodge' | 'stand' | 'potion' | 'interact' | 'wear' | 'guide' | 'trial' | 'bag' | 'char' | 'skills' | 'map' | 'quests' | 'portal' | 'minimap' | 'menu' | 'up' | 'down' | 'left' | 'right';
+export type Action = 'primary' | 'core' | 'guard' | 'ultimate' | 'dodge' | 'stand' | 'potion' | 'interact' | 'wear' | 'guide' | 'trial' | 'bag' | 'char' | 'skills' | 'map' | 'quests' | 'portal' | 'minimap' | 'menu' | 'up' | 'down' | 'left' | 'right';
 export type Keys = Record<Action, string[]>; export type PadMap = Partial<Record<Action, number>>;
 /** 键码 → KeyboardEvent.code；鼠标用 Mouse0/1/2。可在设置里改绑。 */
 export const DEFAULT_KEYS: Keys = {
-  primary: [], core: ['Mouse2'], skill1: ['Digit1'], skill2: ['Digit2'], skill3: ['Digit3'], skill4: ['Digit4'], dodge: ['Space'], stand: ['ShiftLeft', 'ShiftRight'], potion: ['KeyQ'], interact: ['KeyE'], wear: ['KeyF'], guide: ['KeyV'], trial: ['KeyR'],
+  primary: [], core: ['Mouse2'], guard: ['Digit1'], ultimate: ['Digit2'], dodge: ['Space'], stand: ['ShiftLeft', 'ShiftRight'], potion: ['KeyQ'], interact: ['KeyE'], wear: ['KeyF'], guide: ['KeyV'], trial: ['KeyR'],
   bag: ['KeyI'], char: ['KeyC'], skills: ['KeyK'], map: ['KeyM'], quests: ['KeyJ'], portal: ['KeyT'], minimap: ['Tab'], menu: ['Escape'], up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
 };
 /** 标准手柄按钮：0A 1B 2X 3Y 4LB 5RB 6LT 7RT 8Back 9Start 10L3 11R3 12↑ 13↓ 14← 15→ */
-export const DEFAULT_PAD: PadMap = { primary: 2, core: 3, skill1: 1, skill2: 7, skill3: 6, skill4: 0, interact: 0, dodge: 5, potion: 4, menu: 9, map: 8, portal: 12, trial: 10, guide: 11, wear: 13, skills: 14, bag: 15 };
-/** 2026-12 以前的默认键位；存着它的玩家自动换到新默认 */
-export const OLD_PAD: PadMap = { primary: 2, core: 7, skill1: 1, skill2: 3, skill3: 5, skill4: 11, dodge: 0, potion: 4, stand: 6, menu: 9, map: 8, portal: 12, trial: 10, wear: 13, skills: 14, bag: 15 };
-/** 改绑一个动作：被占的键与它对调；唯独招式四与交互可以同键 */
-export function rebind(p: PadMap, a: Action, i: number): PadMap {
-  const P = { ...p }, old = P[a], pair = (x: Action): boolean => (x === 'skill4' && a === 'interact') || (x === 'interact' && a === 'skill4');
-  for (const x of Object.keys(P) as Action[]) if (x !== a && P[x] === i && !pair(x)) { if (old === undefined) delete P[x]; else P[x] = old; } P[a] = i; return P;
-}
+export const DEFAULT_PAD: PadMap = { primary: 2, core: 3, guard: 1, ultimate: 7, interact: 0, dodge: 5, potion: 4, menu: 9, map: 8, portal: 12, trial: 10, guide: 11, wear: 13, skills: 14, bag: 15 };
+/** 改绑一个动作：被占的键与它对调。 */
+export function rebind(p: PadMap, a: Action, i: number): PadMap { const P = { ...p }, old = P[a]; for (const x of Object.keys(P) as Action[]) if (x !== a && P[x] === i) { if (old === undefined) delete P[x]; else P[x] = old; } P[a] = i; return P; }
 /** 界面动词：手柄/方向键统一翻译成这些，面板不关心设备。 */
 export type Verb = 'up' | 'down' | 'left' | 'right' | 'ok' | 'okUp' | 'back' | 'alt' | 'cmp' | 'tabL' | 'tabR' | 'subL' | 'subR' | 'sel' | 'start' | 'skip';
 const PAD_VERB: Verb[] = ['ok', 'back', 'alt', 'cmp', 'tabL', 'tabR', 'subL', 'subR', 'sel', 'start']; const KEY_VERB: Record<string, Verb> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', NumpadEnter: 'ok', Space: 'skip' };
-const SLOT: Action[] = ['primary', 'core', 'skill1', 'skill2', 'skill3', 'skill4'];
+const SLOT: Action[] = ['primary', 'core', 'guard', 'ultimate'];
 const PANEL: Action[] = ['bag', 'char', 'skills', 'map', 'quests', 'portal', 'minimap', 'menu', 'wear', 'guide'];
 type Pad = Gamepad & { vibrationActuator?: { playEffect(t: string, o: object): Promise<unknown> } };
 
@@ -37,7 +32,7 @@ export class Input {
   blocked = false; onAction: (a: Action) => void = () => {}; onWheel: (d: number) => void = () => {}; onUi: (v: Verb) => void = () => {}; onScroll: (d: number) => void = () => {};
   /** 改键时独占下一次按键；返回后自动清除。null 表示取消(Esc)。 */
   capture: { pad: boolean; done: (code: string | number | null) => void } | null = null;
-  private down = new Set<string>(); private pressed = new Map<Action, number>(); private lmb = false; private lmbEdge = false; private click: Intent['interact'] = null; private padPrev: boolean[] = []; private padHeld = new Set<Action>(); private mute = new Set<number>(); private stick = { x: 0, z: 0, rx: 0, rz: 0 }; private navT = 0; private navD: Verb | null = null; private wasBlocked = false; private halt = false; private four = false;
+  private down = new Set<string>(); private pressed = new Map<Action, number>(); private lmb = false; private lmbEdge = false; private click: Intent['interact'] = null; private padPrev: boolean[] = []; private padHeld = new Set<Action>(); private mute = new Set<number>(); private stick = { x: 0, z: 0, rx: 0, rz: 0 }; private navT = 0; private navD: Verb | null = null; private wasBlocked = false; private halt = false;
   constructor(private el: HTMLElement, private bus: EventBus) {
     addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || e.code === 'Space' || e.altKey || e.code === 'AltLeft' || e.code.startsWith('Arrow')) e.preventDefault(); if (this.capture) { e.preventDefault(); if (!this.capture.pad || e.code === 'Escape') this.captured(e.code === 'Escape' ? null : e.code); return; } if ((e.target as HTMLElement).tagName === 'INPUT') return; this.dev('kbm');
@@ -53,7 +48,10 @@ export class Input {
     addEventListener('pointermove', (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) { this.dev('kbm'); delete document.body.dataset.keynav; } this.mouse.x = e.clientX; this.mouse.y = e.clientY; });
     addEventListener('contextmenu', (e) => e.preventDefault()); el.addEventListener('wheel', (e) => { e.preventDefault(); this.onWheel(Math.sign(e.deltaY)); }, { passive: false }); addEventListener('blur', () => { this.release(); this.halt = true; }); document.addEventListener('visibilitychange', () => { this.release(); this.halt = true; });
     addEventListener('gamepaddisconnected', () => { if (this.device === 'pad' && !this.blocked) this.onAction('menu'); });
-    const buzz = (s: number, w: number, ms: number): void => this.rumble(s, w, ms); bus.on('player:hurt', (e) => buzz(Math.min(1, 0.3 + e.pct * 3), 0.4, 140)); bus.on('shake', (e) => { if (e.strength > 0.25) buzz(e.strength * 0.7, e.strength * 0.4, 120); }); bus.on('hit', (e) => { if (e.byPlayer && !e.dot && e.combo === 0 && (e.crit || e.weight === 'heavy' || e.weight === 'massive')) buzz(0.22, 0.35, 70); }); bus.on('drop:land', (e) => { if (e.quality === 'legendary' || e.quality === 'set') buzz(0.5, 0.9, 260); }); bus.on('player:level', () => buzz(0.4, 0.8, 320));
+    const buzz = (s: number, w: number, ms: number): void => this.rumble(s, w, ms); bus.on('player:hurt', (e) => buzz(Math.min(1, 0.3 + e.pct * 3), 0.4, 140)); bus.on('shake', (e) => { if (e.strength > 0.25) buzz(e.strength * 0.7, e.strength * 0.4, 120); }); bus.on('hit', (e) => { if (e.byPlayer && !e.dot && e.combo === 0 && (e.crit || e.weight === 'heavy' || e.weight === 'massive')) buzz(0.22, 0.35, 70); }); bus.on('drop:land', (e) => { if (e.quality === 'legendary' || e.quality === 'set') buzz(0.5, 0.9, 260); }); bus.on('player:level', () => buzz(0.4, 0.8, 320)); 
+    // 五键五种手感：范围短而脆、护身轻轻两下、绝技一记长震、身法一跳；普攻不震，命中才震
+    bus.on('skill:cast', (e) => { if (e.kind !== 'player') return; const c = DB.skills.get(e.skill)?.category; if (c === 'core') buzz(0.2, 0.45, 80); else if (c === 'guard') { buzz(0, 0.5, 70); setTimeout(() => buzz(0, 0.5, 90), 130); } else if (c === 'ultimate') buzz(0.7, 0.7, 320); else if (c === 'mobility') buzz(0, 0.7, 45); });
+    bus.on('player:momentum', (e) => { if (e.filled) buzz(0.15, 0.6, 180); });
   }
   private let(b: number): void { if (b === 0) this.lmb = false; this.down.delete('Mouse' + b); }
   private captured(c: string | number | null): void { const q = this.capture; this.capture = null; this.down.clear(); q?.done(c); }
@@ -85,10 +83,10 @@ export class Input {
     } else for (const [a, i] of Object.entries(this.pad) as [Action, number][]) { if (this.mute.has(i)) { this.padHeld.delete(a); continue; } if (edge(i)) this.fire(a); if (b[i] && !this.blocked) this.padHeld.add(a); else this.padHeld.delete(a); }
     this.padPrev = b;
   }
-  /** 取走本 tick 意图；px/pz 主角位置与朝向，four 为招式四与交互同键时这一下算什么（见 pad_a.ts）。 */
-  take(px: number, pz: number, facing: number, four: PadA): Intent {
+  /** 取走本 tick 意图；px/pz 主角位置与朝向。 */
+  take(px: number, pz: number, facing: number): Intent {
     const it = emptyIntent(); it.halt = this.halt; this.halt = false; if (this.blocked) { this.pressed.clear(); this.lmbEdge = false; this.click = null; it.aimX = px + Math.sin(facing) * 3; it.aimZ = pz + Math.cos(facing) * 3; return it; } const P = this.pressed; for (const [a, t] of P) if (performance.now() - t > 600) P.delete(a); SLOT.forEach((a, i) => { it.held[i] = this.held(a); it.pressed[i] = P.has(a); }); it.potion = P.has('potion'); it.stand = this.held('stand'); it.dodge = P.has('dodge'); if (P.has('interact')) it.interact = { kind: 'near', id: 0 };
-    if (this.device === 'pad') { it.assist = true; it.moveX = it.stand ? 0 : this.stick.x; it.moveZ = it.stand ? 0 : this.stick.z; const r = Math.hypot(this.stick.rx, this.stick.rz) > 0.25, m = Math.hypot(this.stick.x, this.stick.z) > 0.15; const ax = r ? this.stick.rx : m ? this.stick.x : Math.sin(facing), az = r ? this.stick.rz : m ? this.stick.z : Math.cos(facing), l = Math.hypot(ax, az) || 1; it.aimX = px + (ax / l) * 7; it.aimZ = pz + (az / l) * 7; if (this.pad.skill4 === this.pad.interact) { if (it.pressed[5]) this.four = four === 'skill'; if (!this.four) it.pressed[5] = it.held[5] = false; if (four !== 'use') it.interact = null; } }
+    if (this.device === 'pad') { it.assist = true; it.moveX = it.stand ? 0 : this.stick.x; it.moveZ = it.stand ? 0 : this.stick.z; const r = Math.hypot(this.stick.rx, this.stick.rz) > 0.25, m = Math.hypot(this.stick.x, this.stick.z) > 0.15; const ax = r ? this.stick.rx : m ? this.stick.x : Math.sin(facing), az = r ? this.stick.rz : m ? this.stick.z : Math.cos(facing), l = Math.hypot(ax, az) || 1; it.aimX = px + (ax / l) * 7; it.aimZ = pz + (az / l) * 7; }
     else { it.aimX = this.aim.x; it.aimZ = this.aim.z; it.hover = this.aim.hover; if (this.wasd) { it.moveX = (this.held('right') ? 1 : 0) - (this.held('left') ? 1 : 0); it.moveZ = (this.held('down') ? 1 : 0) - (this.held('up') ? 1 : 0); const l = Math.hypot(it.moveX, it.moveZ); if (l > 1) { it.moveX /= l; it.moveZ /= l; } it.held[0] ||= this.lmb; it.pressed[0] ||= this.lmbEdge; } else { it.smart = this.lmb; it.smartPressed = this.lmbEdge; } if (this.lmbEdge && !this.wasd && !it.stand && this.object && !this.click) this.click = this.object; if (this.click) { it.interact = this.click; if (!this.wasd) { it.smart = true; it.smartPressed = true; } } }
     P.clear(); this.lmbEdge = false; this.click = null; return it;
   }

@@ -28,8 +28,8 @@
 // src/data/content/sword/skills_extra.ts
 import { defineContent } from '../../types';
 export default defineContent({ skills: [{
-  id: 'sw_echo', cls: 'sword', name: '回声剑', icon: 'wave', color: 0x8fd8ff, category: 'free', tags: ['melee', 'aoe'],
-  unlock: 5, cost: 15, cooldown: 6, targeting: 'direction', range: 3,
+  id: 'sw_echo', cls: 'sword', name: '回声剑', icon: 'wave', color: 0x8fd8ff, category: 'core', tags: ['core', 'melee', 'aoe'],
+  unlock: 5, cost: 30, targeting: 'direction', range: 3,
   desc: () => '向前重斩，造成 220% 伤害并击退。',
   stages: [{ anim: 'attack3', duration: 0.6, cancelAt: 0.4, timeline: [{ at: 0.18, do: [
     { kind: 'fx', id: 'slash', params: { r: 3.4, arc: 200, color: 0xffc46a, heavy: 1 } },
@@ -39,6 +39,7 @@ export default defineContent({ skills: [{
     apply: (s) => { s.stages[0]!.timeline[0]!.do.push({ kind: 'strike', delay: 0.4, shape: { kind: 'circle', r: 3 }, damage: { coef: 0.9, element: 'physical', weight: 'medium' } }); } }],
 }] });
 ```
+每招归一个固定键：`category` 取 primary 普攻 / core 范围(耗资源) / guard 护身(有冷却，必须真的保护自己) / ultimate 绝技(势满才放，不写冷却与消耗) / mobility 身法(次数与冷却由属性定)，`tags` 里要带同名标签；同键多招由玩家切换。颜色跟键走：素白、湛蓝、翠绿、鎏金、紫。
 手感：`timeline[0].at` 是命中帧（主攻 ≤0.14 才脆）；`cancelAt` 决定连招节奏；`moveCancelAt` 决定收招能否走开；`weight` 决定顿帧、震屏、飘字与音效档位（数值在 `src/data/curves.ts` 的 `WEIGHT`）。视图会自动把剪辑里的 `hit` 事件对齐到 `timeline[0].at`。
 
 ## 怪物

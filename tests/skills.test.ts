@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DB, need } from '../src/data/registry';
 import type { ClassId, Effect, PowerDef } from '../src/data/types';
-import { cdOf, refreshHero, skillDef } from '../src/sim/hero';
+import { cdOf, refreshHero, skillDef, SLOT } from '../src/sim/hero';
 import { removePower } from '../src/sim/powers';
 import { emptyIntent } from '../src/sim/player';
 import type { FxModule } from '../src/render/fx/system';
@@ -11,7 +11,7 @@ const near = (a: number, b: number, tol = 0.03): void => { expect(Math.abs(a - b
 /** 带符纹的试验场 */
 const arena = (rune: string): Arena => { const s = [...DB.skills.values()].find((k) => k.runes.some((r) => r.id === rune))!; const a = new Arena(s.cls); a.sim.hero.runes[s.id] = rune; refreshHero(a.sim); return a; };
 const S = (rune: string): string => rune.slice(0, -2);
-const slotRune = (a: Arena, rune: string): void => { const id = S(rune), c = need(DB.skills, id).category, i = c === 'primary' ? 0 : c === 'core' ? 1 : 2; a.sim.hero.slots[i] = { skill: id, rune }; refreshHero(a.sim); };
+const slotRune = (a: Arena, rune: string): void => { const id = S(rune), i = SLOT[need(DB.skills, id).category]; a.sim.hero.slots[i] = { skill: id, rune }; refreshHero(a.sim); };
 const coefs = (a: Arena, id: string): number[] => a.by(id).map((h) => Math.round(a.coef(h) * 100) / 100);
 const cd = (a: Arena, id: string): number => cdOf(a.sim, id).t;
 
@@ -24,15 +24,15 @@ const CASES: Record<string, (r: string) => void> = {
   sw_wave_c(r) { const a = arena(r); a.dummy(0, 5); a.dummy(0, 14); a.cast('sw_wave', 0, 10, { wait: 0.8 }); const c = coefs(a, 'sw_wave'); near(c[1]! / c[0]!, 1.5); },
   sw_wave_d(r) { const a = arena(r); for (let i = 0; i < 7; i++) a.dummy(0, 3 + i); a.p.resource = 25; a.cast('sw_wave', 0, 10, { wait: 0.6, free: false }); near(a.p.resource, 20); },
   sw_rain_c(r) { const a = arena(r); a.cast('sw_rain', 0, 12, { wait: 0.2 }); a.p.teleport(a.ox, a.oz + 20); a.dummy(0, 21); a.run(3.2); expect(a.by('sw_rain').length).toBeGreaterThan(3); },
-  sw_rain_d(r) { const a = arena(r); a.dummy(0, 6); a.cast('sw_wheel'); a.cast('sw_array', 0, 9); const b = cd(a, 'sw_wheel'); const t = a.sim.time; a.cast('sw_rain', 0, 6, { wait: 1.6 }); expect(a.by('sw_rain').length).toBeGreaterThanOrEqual(8); near(b - cd(a, 'sw_wheel'), 2 + (a.sim.time - t), 0.03); },
+  sw_rain_d(r) { const a = arena(r); a.dummy(0, 6); a.cast('sw_array', 0, 12); const b = cd(a, 'sw_array'); const t = a.sim.time; a.cast('sw_rain', 0, 6, { wait: 1.6 }); expect(a.by('sw_rain').length).toBeGreaterThanOrEqual(8); near(b - cd(a, 'sw_array'), 2 + (a.sim.time - t), 0.03); },
   sw_dash_c(r) { const a = arena(r); const z = a.p.z; a.dummy(0, 4); a.cast('sw_dash', 0, 8); const c = cdOf(a.sim, 'sw_dash').charges; a.cast('sw_dash', 0, 30, { free: false }); near(a.p.z + 100, z + 100, 0.005); expect(cdOf(a.sim, 'sw_dash').charges).toBe(c); expect(a.by('sw_dash').length).toBe(2); },
-  sw_wheel_c(r) { const a = arena(r); a.dummy(0, 4.6); a.cast('sw_wheel', 0, 2, { wait: 1 }); const c = coefs(a, 'sw_wheel'); expect(c.length).toBeGreaterThan(2); near(c[0]!, 0.25); },
+  sw_wheel_c(r) { const a = arena(r); a.dummy(0, 4.6); a.cast('sw_wheel', 0, 2, { wait: 1 }); const c = coefs(a, 'sw_wheel'); expect(c.length).toBeGreaterThan(2); near(c[1]!, 0.25); },
   sw_wheel_d(r) { const a = arena(r); slotRune(a, r); a.p.stats.setBase('critChance', 1); a.dummy(0, 2); a.cast('sw_wheel', 0, 2, { wait: 7.5 }); expect(a.sim.zones.length).toBe(1); a.run(3); expect(a.sim.zones.length).toBe(0); },
-  sw_array_c(r) { const a = arena(r); a.cast('sw_array', 0, 5); const z = a.sim.zones[0]!; const c = cdOf(a.sim, 'sw_array').charges; a.cast('sw_array', 6, 0, { free: false }); near(z.x - a.ox, 6); expect(cdOf(a.sim, 'sw_array').charges).toBe(c); expect(a.sim.zones.length).toBe(1); },
-  sw_array_d(r) { const a = arena(r); slotRune(a, r); const t = a.dummy(0, 6); a.dummy(1, 4, { life: 10 }); a.cast('sw_array', 0, 5, { wait: 1 }); expect(a.hits.some((h) => h.target === t.id && Math.abs(a.coef(h) - 1.2) < 0.05)).toBe(true); },
-  sw_focus_c(r) { const a = arena(r); slotRune(a, r); const m = a.dummy(0, 8); const h0 = a.hurt(m); a.run(1); const it = emptyIntent(); it.aimZ = a.oz + 8; it.aimX = a.ox; it.pressed[2] = it.held[2] = true; a.p.resource = 100; for (let i = 0; i < 12; i++) { it.pressed[2] = i === 0; a.sim.step(it); } expect(a.p.action).toBeTruthy(); const h1 = a.hurt(m); near(h1 / h0, 0.6); a.sim.addStatus(m, a.p, 'stun', 1); expect(a.p.stunned).toBe(false); },
+  sw_array_c(r) { const a = arena(r); a.cast('sw_array', 0, 5); const z = a.sim.zones[0]!; const c = cdOf(a.sim, 'sw_array').charges; a.p.teleport(a.ox + 6, a.oz); a.cast('sw_array', 6, 0, { free: false }); near(z.x - a.ox, 6); expect(cdOf(a.sim, 'sw_array').charges).toBe(c); expect(a.sim.zones.length).toBe(1); },
+  sw_array_d(r) { const a = arena(r); slotRune(a, r); const t = a.dummy(0, 3); a.dummy(1, 3, { life: 10 }); a.cast('sw_array', 0, 5, { wait: 1 }); expect(a.hits.some((h) => h.target === t.id && Math.abs(a.coef(h) - 1.2) < 0.05)).toBe(true); },
+  sw_focus_c(r) { const a = arena(r); slotRune(a, r); const m = a.dummy(0, 8); const h0 = a.hurt(m); a.run(1); const it = emptyIntent(); it.aimZ = a.oz + 8; it.aimX = a.ox; it.held[SLOT.ultimate] = true; a.sim.hero.momentum = 100; for (let i = 0; i < 12; i++) { it.pressed[SLOT.ultimate] = i === 0; a.sim.step(it); } expect(a.p.action).toBeTruthy(); const h1 = a.hurt(m); near(h1 / h0, 0.6); a.sim.addStatus(m, a.p, 'stun', 1); expect(a.p.stunned).toBe(false); },
   sw_focus_d(r) { const a = arena(r); a.dummy(0, 4); a.cast('sw_focus', 0, 8); expect(a.by('sw_focus')[0]!.crit).toBe(true); },
-  sw_heaven_c(r) { const a = arena(r); for (let i = 0; i < 7; i++) a.dummy(i * 0.6 - 2, 6, { life: 10 }); const t = a.sim.time; a.cast('sw_heaven', 0, 6, { wait: 0.1 }); near(45 - cd(a, 'sw_heaven') - (a.sim.time - t), 15, 0.05); },
+  sw_heaven_c(r) { const a = arena(r); for (let i = 0; i < 7; i++) a.dummy(i * 0.6 - 2, 6, { life: 10 }); const t = a.sim.time; a.cast('sw_heaven', 0, 6, { wait: 0.1 }); expect(a.sim.time).toBeGreaterThan(t); near(a.p.stats.get('momentumGain'), 0.6, 1e-6); },
   sw_heaven_d(r) { const a = arena(r); a.cast('sw_heaven', 0, 6); expect(skillDef(a.sim, 'sw_wave').cost).toBe(0); a.run(6.2); expect(skillDef(a.sim, 'sw_wave').cost).toBe(25); },
   // ── 符修 ──
   ta_fire_a(r) { const a = arena(r); a.dummy(0, 4); a.dummy(4 * Math.sin(0.23), 4 * Math.cos(0.23)); a.cast('ta_fire', 0, 8, { wait: 0.5 }); expect(a.by('ta_fire').length).toBeGreaterThanOrEqual(2); near(coefs(a, 'ta_fire')[0]!, 0.5); },

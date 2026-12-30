@@ -2,7 +2,8 @@ import { hyp } from '../core/math';
 import { DB } from '../data/registry';
 import { equipBest } from './itemeval';
 import { temperAll } from './crafting';
-import { cdOf, costOf, skillDef } from './hero';
+import { cdOf, costOf, skillDef, SLOT } from './hero';
+import { MOMENTUM } from '../data/curves';
 import { emptyIntent, type Intent } from './player';
 import type { Actor } from './actor';
 import type { Sim } from './sim';
@@ -11,9 +12,9 @@ import type { Sim } from './sim';
 export class Bot {
   private way = 0; private t = 0; private stuck = 0; private lx = 0; private lz = 0; autoEquip = true; useSkills = true; dodge = true;
   next(sim: Sim): Intent {
-    const it = emptyIntent(), p = sim.player, h = sim.hero; this.t++; if (p.dead) return it; const foe = this.foe(sim);
+    const it = emptyIntent(), p = sim.player, h = sim.hero, mv = h.slots[SLOT.mobility]; this.t++; if (p.dead) return it; const foe = this.foe(sim);
     if (this.autoEquip && this.t % 60 === 0) { equipBest(sim); temperAll(sim); }
-    if (this.dodge && h.dodge.charges > 0) for (const g of sim.telegraphs) if (!g.src.good && g.time - g.t < 0.25 && hyp(g.x - p.x, g.z - p.z) < 3.2) { it.dodge = true; it.aimX = p.x + (p.x - g.x) * 5; it.aimZ = p.z + (p.z - g.z) * 5 + 0.5; return it; }
+    if (this.dodge && mv && cdOf(sim, mv.skill).charges > 0) for (const g of sim.telegraphs) if (!g.src.good && g.time - g.t < 0.25 && hyp(g.x - p.x, g.z - p.z) < 3.2) { it.dodge = true; it.aimX = p.x + (p.x - g.x) * 5; it.aimZ = p.z + (p.z - g.z) * 5 + 0.5; return it; }
     if (this.dodge && this.sidestep(sim, it)) return it;
     if (p.life / p.maxLife < 0.4 && h.potions > 0) it.potion = true;
     if (foe) { it.aimX = foe.x; it.aimZ = foe.z; it.hover = foe.id; it.smart = true; if (!sim.control.lock || sim.byId.get(sim.control.lock)?.dead !== false) it.smartPressed = true; if (this.useSkills && this.t % 8 === 0) this.fight(sim, it, foe); return it; }
@@ -27,14 +28,14 @@ export class Bot {
     let best = 99, bx = 0, bz = 0; for (const d of [1.6, 2.8, 4]) for (let i = 0; i < 12; i++) { const a = i * 0.5236, c = Math.cos(a), q = Math.sin(a), x = p.x + c * d, z = p.z + q * d; if (!sim.map.grid.clear(p.x, p.z, x, z, p.radius)) continue; const v = hit(x, z) * 10 + d; if (v < best) { best = v; bx = c; bz = q; } }
     if (best > 98) return false; it.moveX = bx; it.moveZ = bz; if (p.life / p.maxLife < 0.4 && sim.hero.potions > 0) it.potion = true; return true;
   }
-  /** 三派共用的出招判断：按标签选时机，符修会拉开距离，体修、剑修用位移贴上去。 */
+  /** 三派共用的出招判断：势满见群或强敌就清场，被围或气血不稳就护身，资源够就放范围；身法留一次保命，多的用来贴近或拉开。 */
   private fight(sim: Sim, it: Intent, foe: Actor): void {
     const h = sim.hero, p = sim.player, far = hyp(foe.x - p.x, foe.z - p.z), near = sim.countEnemies(p, p.x, p.z, 4.5), pack = sim.countEnemies(p, foe.x, foe.z, 4), hard = foe.elite || !!foe.boss, soft = h.cls === 'talisman';
-    for (let s = 5; s >= 1; s--) {
-      const l = h.slots[s]; if (!l) continue; const d = skillDef(sim, l.skill), tag = (t: (typeof d.tags)[number]): boolean => d.tags.includes(t); if (cdOf(sim, l.skill).charges < 1 || p.resource < costOf(sim, l.skill) || sim.control.recasts.has(l.skill)) continue;
-      let ok: boolean; if (tag('mobility')) ok = soft ? near >= 2 && far < 3.5 : far > 3.5 && far < 9; else if (tag('defensive')) ok = near >= 4 || (near >= 1 && (hard || p.life < p.maxLife * 0.7)); else if (tag('ultimate')) ok = far < 8 && (hard || pack >= 5); else if (tag('summon')) ok = sim.minionsOf(p).length < 3 || hard; else ok = far < d.range && (s === 1 || pack >= 3 || hard);
-      if (!ok) continue; if (soft && tag('mobility')) { it.aimX = p.x + (p.x - foe.x) * 5; it.aimZ = p.z + (p.z - foe.z) * 5; it.hover = 0; it.smart = false; } it.pressed[s] = it.held[s] = true; return;
-    }
+    const can = (s: number): boolean => { const l = h.slots[s]; return !!l && cdOf(sim, l.skill).charges > 0 && p.resource >= costOf(sim, l.skill); }, go = (s: number): void => { it.pressed[s] = it.held[s] = true; };
+    if (can(SLOT.ultimate) && h.momentum >= MOMENTUM.max && far < 8 && (hard || pack >= 4)) return go(SLOT.ultimate);
+    if (can(SLOT.guard) && (near >= 3 || (near >= 1 && (hard || p.life < p.maxLife * 0.7)))) return go(SLOT.guard);
+    if (can(SLOT.core) && far < skillDef(sim, h.slots[SLOT.core]!.skill).range) return go(SLOT.core);
+    const mv = h.slots[SLOT.mobility]; if (this.dodge && mv && cdOf(sim, mv.skill).charges >= 2 && (soft ? near >= 2 && far < 3.5 : far > 3.5 && far < 9)) { it.dodge = true; it.hover = 0; it.smart = false; if (soft) { it.aimX = p.x + (p.x - foe.x) * 5; it.aimZ = p.z + (p.z - foe.z) * 5; } }
   }
   protected foe(sim: Sim): Actor | undefined { return sim.nearestEnemy(sim.player, sim.player.x, sim.player.z, 11); }
   get progress(): number { return this.way; }

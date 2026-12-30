@@ -269,7 +269,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
     return id ? at(id, e) : null;
   },
   'skill:end': null,
-  'skill:denied': (e) => (e.reason === 'cc' && e.skill !== 'dodge' ? null : 'ui_denied'),
+  'skill:denied': (e) => (e.reason === 'cc' && !/_(dash|blink|charge)$/.test(e.skill) ? null : 'ui_denied'),
   'skill:ready': () => 'ui_ready',
   'hit': (e, c) => {
     if (e.targetKind === 'player') return e.blocked ? at('block', e) : null;            // 玩家受击由 player:hurt 负责
@@ -332,6 +332,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'player:death': () => 'player_death',
   'player:respawn': () => 'respawn',
   'player:potion': () => 'potion',
+  'player:momentum': (e) => (e.filled ? 'power_full' : null),
   'player:resourceFull': (e, c) => (e.on ? (c.cls === 'monk' ? 'rage_full' : c.cls === 'sword' ? 'sword_intent' : 'power_full') : null),
   'player:xp': null,
   'player:level': (e) => ['levelup', e.unlockedSkills.length > 0 && { id: 'skill_unlock', delay: 1.6 }],

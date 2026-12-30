@@ -1,5 +1,5 @@
-import type { ClassId, ItemInstance, PotionDef, PowerDef, SkillDef, SlotId, StatId } from '../data/types';
-import { SLOTS } from '../data/types';
+import type { ClassId, ItemInstance, PotionDef, PowerDef, SkillCategory, SkillDef, SlotId, StatId } from '../data/types';
+import { SLOT_CATS, SLOTS } from '../data/types';
 import { DB, need } from '../data/registry';
 import { heroLife, weaponBase, xpNeed, MAX_LEVEL } from '../data/curves';
 import { temperMods } from '../data/loot_tables';
@@ -10,14 +10,17 @@ import { removePower, removePowers, setPower, skillVer } from './powers';
 
 export interface Loadout { skill: string; rune: string | null }
 export interface SkillCd { charges: number; t: number; max: number }
-export const SLOT_COUNT = 6;
+/** 五格下标 */
+export const SLOT = { primary: 0, core: 1, guard: 2, ultimate: 3, mobility: 4 } as const satisfies Record<SkillCategory, number>;
 export const BAG_SIZE = 60;
 
 /** 主角长期状态（进存档）+ 运行时冷却等。 */
 export class Hero {
   cls: ClassId = 'sword'; name = '无名'; level = 1; xp = 0; realm = 0; gold = 0;
-  /** 0 主攻, 1 核心, 2–5 自由 */
-  slots: (Loadout | null)[] = [null, null, null, null, null, null];
+  /** 0 普攻 1 范围 2 护身 3 绝技 4 身法；没解锁的键为 null */
+  slots: (Loadout | null)[] = [null, null, null, null, null];
+  /** 势 0–100，满了才能放绝技；换绝技不清零 */
+  momentum = 0;
   runes: Record<string, string | null> = {};           // 每技能记住所选符纹
   passives: (string | null)[] = [null, null, null, null];
   equip: Partial<Record<SlotId, ItemInstance>> = {};
@@ -40,9 +43,9 @@ export class Hero {
   // 运行时
   /** 每次重算递增，供装备评估缓存。 */
   gearVer = 0;
-  cds = new Map<string, SkillCd>(); dodge: SkillCd = { charges: 2, t: 0, max: 2 }; potions = 4; potionCd = 0; streak = 0; streakT = 0; bestStreak = 0;
+  cds = new Map<string, SkillCd>(); potions = 4; potionCd = 0; streak = 0; streakT = 0; bestStreak = 0;
 }
-export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'gold', 'slots', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'gems', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats'] as const;
+export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'gold', 'slots', 'momentum', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'gems', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats'] as const;
 
 const RESOURCE: Record<ClassId, { name: string; max: number; regen: number; start: number; color: number }> = {
   sword: { name: '剑意', max: 100, regen: 0, start: 40, color: 0x6fb4ff }, talisman: { name: '灵力', max: 200, regen: 14, start: 200, color: 0x5fb8a0 }, monk: { name: '血怒', max: 100, regen: -2.5, start: 0, color: 0xc8321e },
@@ -55,7 +58,7 @@ export const potionOf = (h: Hero): PotionDef => [...DB.potions.values()].filter(
 export function refreshHero(sim: Sim): void {
   const h = sim.hero, a = sim.player, s = a.stats; h.gearVer++; const ratio = a.life / Math.max(1, a.maxLife); a.level = h.level;
   s.setBase('maxLife', heroLife(h.level)); s.setBase('main', 10 + h.level * 3); s.setBase('vit', 0); s.setBase('critChance', 0.06); s.setBase('critDamage', 0.5); s.setBase('attackSpeed', 1); s.setBase('moveSpeed', 6.3); s.setBase('lifeRegen', 1 + h.level * 0.5);
-  s.setBase('dodgeCharges', 2); s.setBase('dodgeRecharge', 4); const pot = potionOf(h); s.setBase('potionCharges', pot.charges); s.setBase('blockAmount', heroLife(h.level) * 0.12); s.setBase('armor', 10 + h.level * 5); const R = RESOURCE[h.cls]; s.setBase('maxResource', R.max); s.setBase('resourceRegen', R.regen);
+  s.setBase('dodgeCharges', 2); s.setBase('dodgeRecharge', 4.5); const pot = potionOf(h); s.setBase('potionCharges', pot.charges); s.setBase('blockAmount', heroLife(h.level) * 0.12); s.setBase('armor', 10 + h.level * 5); const R = RESOURCE[h.cls]; s.setBase('maxResource', R.max); s.setBase('resourceRegen', R.regen);
   removePowers(a, 'gear:'); removePowers(a, 'passive:'); removePowers(a, 'set:'); removePowers(a, 'codex:'); removePowers(a, 'realm:'); removePowers(a, 'rune:'); removePower(a, 'paragon'); removePower(a, 'potion'); if (pot.power) setPower(a, 'potion', pot.power);
   let wd = weaponBase(1) * 0.8, aps = 1.3; const sets = new Map<string, number>();
   for (const slot of SLOTS) {
@@ -74,7 +77,7 @@ export function refreshHero(sim: Sim): void {
   for (const r of DB.realms.values()) if (r.id <= h.realm) setPower(a, 'realm:' + r.id, r.power);
   if (h.paragonLevel) setPower(a, 'paragon', { mods: [...DB.paragon.values()].filter((p) => h.paragon[p.id]).map((p) => ({ stat: p.stat, value: p.per * h.paragon[p.id]!, ...(p.kind ? { kind: p.kind } : {}) })) });
   for (const l of h.slots) if (l?.rune) { const r = DB.skills.get(l.skill)?.runes.find((x) => x.id === l.rune); if (r?.power) setPower(a, 'rune:' + r.id, r.power); }
-  const vit = s.get('vit'); s.set('derived', [{ stat: 'maxLife', value: vit * 10 }]); a.life = Math.max(1, ratio * a.maxLife); h.dodge.max = Math.round(s.get('dodgeCharges')); h.dodge.charges = Math.min(h.dodge.charges, h.dodge.max);
+  const vit = s.get('vit'); s.set('derived', [{ stat: 'maxLife', value: vit * 10 }]); a.life = Math.max(1, ratio * a.maxLife);
   defs.delete(h); for (const l of h.slots) if (l) cdOf(sim, l.skill);
 }
 
@@ -89,18 +92,26 @@ export function skillDef(sim: Sim, id: string): SkillDef {
   const base = need(DB.skills, id); d = cloneDef(base); const rune = sim.hero.runes[id]; if (rune) base.runes.find((r) => r.id === rune)?.apply(d);
   for (const { power } of sim.player.powers.values()) power.skills?.forEach((k) => { if (k.skill === id || k.skill === '*') k.apply(d!); }); m.set(id, d); return d;
 }
-export function cdOf(sim: Sim, id: string): SkillCd { const max = skillDef(sim, id).charges ?? 1; let c = sim.hero.cds.get(id); if (!c) sim.hero.cds.set(id, (c = { charges: max, t: 0, max })); c.max = max; if (c.charges > max) c.charges = max; return c; }
-export function cooldownOf(sim: Sim, id: string): number { const d = skillDef(sim, id), s = sim.player.stats; return (d.cooldown ?? 0) * Math.max(0.25, (1 - Math.min(0.6, s.get('cooldown'))) * (1 - s.get(`cd:${id}` as StatId))); }
+export function cdOf(sim: Sim, id: string): SkillCd { const d = skillDef(sim, id), max = d.category === 'mobility' ? Math.max(1, Math.round(sim.player.stats.get('dodgeCharges'))) : d.charges ?? 1; let c = sim.hero.cds.get(id); if (!c) sim.hero.cds.set(id, (c = { charges: max, t: 0, max })); c.max = max; if (c.charges > max) c.charges = max; return c; }
+export function cooldownOf(sim: Sim, id: string): number { const d = skillDef(sim, id), s = sim.player.stats; if (d.category === 'ultimate') return 0; if (d.category === 'mobility') return Math.max(1, s.get('dodgeRecharge') * (1 - Math.min(0.6, s.get('cooldown')))); return (d.cooldown ?? 0) * Math.max(0.25, (1 - Math.min(0.6, s.get('cooldown'))) * (1 - s.get(`cd:${id}` as StatId))); }
 export function costOf(sim: Sim, id: string): number { const d = skillDef(sim, id), s = sim.player.stats; return (d.cost ?? 0) * Math.max(0.2, 1 - s.get('resourceCost') - s.get(`cost:${id}` as StatId)); }
 export function isUnlocked(sim: Sim, id: string): boolean { const d = DB.skills.get(id); return !!d && d.cls === sim.hero.cls && sim.hero.level >= d.unlock; }
 
-export function setSlot(sim: Sim, slot: number, skill: string | null): void { const h = sim.hero; if (skill) { if (!isUnlocked(sim, skill)) return; const old = h.slots.findIndex((s) => s?.skill === skill); if (old >= 0 && old !== slot) h.slots[old] = h.slots[slot] ?? null; } h.slots[slot] = skill ? { skill, rune: h.runes[skill] ?? null } : null; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'skill' }); }
+/** 同一个键上的几招，按解锁先后（含未解锁的）。 */
+export const variantsOf = (sim: Sim, slot: number): SkillDef[] => [...DB.skills.values()].filter((d) => d.cls === sim.hero.cls && SLOT[d.category] === slot).sort((x, y) => x.unlock - y.unlock);
+/** 换用同键的另一招；它自会落到该在的键上。 */
+export function setVariant(sim: Sim, skill: string): void { if (!isUnlocked(sim, skill)) return; const h = sim.hero; h.slots[SLOT[need(DB.skills, skill).category]] = { skill, rune: h.runes[skill] ?? null }; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'skill' }); }
+/** 读档后对齐五键：旧档六格随意摆放，每键留玩家装着的那招（多于一招取靠前的），没装则给最早学会的。 */
+export function fitSlots(h: Hero): void {
+  const old = (h.slots as (Loadout | null)[]).filter((l): l is Loadout => !!l && DB.skills.has(l.skill));
+  h.slots = SLOT_CATS.map((c) => { const open = [...DB.skills.values()].filter((d) => d.cls === h.cls && d.category === c && d.unlock <= h.level).sort((x, y) => x.unlock - y.unlock), id = old.find((l) => open.some((d) => d.id === l.skill))?.skill ?? open[0]?.id; return id ? { skill: id, rune: h.runes[id] ?? null } : null; }); if (!Number.isFinite(h.momentum)) h.momentum = 0;
+}
 export function setRune(sim: Sim, skill: string, rune: string | null): void { const h = sim.hero; const r = DB.skills.get(skill)?.runes.find((x) => x.id === rune); if (rune && (!r || h.level < r.unlock)) return; h.runes[skill] = rune; const s = h.slots.find((x) => x?.skill === skill); if (s) s.rune = rune; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'rune' }); }
 /** 心法槽数：炼气 1 格，此后每境 1 格，至多 4 格。 */
 const passiveSlots = (realm: number): number => Math.min(4, 1 + realm);
 export function setPassive(sim: Sim, slot: number, id: string | null): void { const h = sim.hero; if (slot < 0 || slot >= passiveSlots(h.realm)) return; if (id) { const p = DB.passives.get(id); if (!p || h.level < p.unlock) return; const o = h.passives.indexOf(id); if (o >= 0) h.passives[o] = null; } h.passives[slot] = id; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'passive' }); }
-/** 把新解锁的技能自动放进合适的空位。大招归招式四：那格若还是自动装的第四招就让给它，玩家排过的不动。 */
-export function autoSlot(sim: Sim, ids: string[]): void { const h = sim.hero; for (const id of ids) { if (h.slots.some((s) => s?.skill === id)) continue; const c = need(DB.skills, id).category; if (c === 'ultimate' && h.slots[5]) { const auto = [...DB.skills.values()].filter((d) => d.cls === h.cls && d.category === 'free').sort((a, b) => a.unlock - b.unlock); if ([2, 3, 4, 5].every((i, k) => h.slots[i]?.skill === auto[k]?.id)) h.slots[5] = null; } const cand = c === 'primary' ? [0] : c === 'core' ? [1] : c === 'ultimate' ? [5, 2, 3, 4] : [2, 3, 4, 5]; const s = cand.find((i) => !h.slots[i]); if (s !== undefined) h.slots[s] = { skill: id, rune: h.runes[id] ?? null }; } }
+/** 新解锁的招：所属的键还空着就装上；已有招在用则不替换，由玩家自己切换。 */
+export function autoSlot(sim: Sim, ids: string[]): void { const h = sim.hero; for (const d of ids.map((id) => need(DB.skills, id)).sort((x, y) => x.unlock - y.unlock)) h.slots[SLOT[d.category]] ??= { skill: d.id, rune: h.runes[d.id] ?? null }; }
 
 // ───── 道行 ─────
 /** 升到下一重道行所需经验。 */

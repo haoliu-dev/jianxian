@@ -1,4 +1,4 @@
-import { Hero, HERO_SAVE_KEYS } from './hero';
+import { fitSlots, Hero, HERO_SAVE_KEYS } from './hero';
 import type { ItemInstance, SlotId } from '../data/types';
 import { QUALITY_NAME } from '../data/types';
 import { DB } from '../data/registry';
@@ -10,7 +10,7 @@ export interface SaveData { version: number; savedAt: number; hero: Record<strin
 /** 纯 JSON。只存主角长期状态；区域内容由种子重生成。 */
 export function serialize(sim: Sim): SaveData { sim.world.persist(); const h = sim.hero as unknown as Record<string, unknown>; const hero: Record<string, unknown> = {}; for (const k of HERO_SAVE_KEYS) hero[k] = h[k]; return { version: SAVE_VERSION, savedAt: Date.now(), hero: JSON.parse(JSON.stringify(hero)) as Record<string, unknown>, areaSeed: sim.areaSeed }; }
 export function deserialize(sim: Sim, d: SaveData): void {
-  if (d.version > SAVE_VERSION) throw new Error('存档来自更新的版本'); const h = new Hero(); const t = h as unknown as Record<string, unknown>; for (const k of HERO_SAVE_KEYS) if (d.hero[k] !== undefined) t[k] = d.hero[k]; scrub(h); sim.hero = h; sim.world.forget(); let m = 0; for (const i of [...h.bag, ...Object.values(h.equip)]) if (i && i.uid > m) m = i.uid; setUid(m + 1);
+  if (d.version > SAVE_VERSION) throw new Error('存档来自更新的版本'); const h = new Hero(); const t = h as unknown as Record<string, unknown>; for (const k of HERO_SAVE_KEYS) if (d.hero[k] !== undefined) t[k] = d.hero[k]; scrub(h); fitSlots(h); sim.hero = h; sim.world.forget(); let m = 0; for (const i of [...h.bag, ...Object.values(h.equip)]) if (i && i.uid > m) m = i.uid; setUid(m + 1);
 }
 /** 旧存档里已删除的词条、底材、仙器不得让游戏崩溃：认不出的词缀去掉，认不出底材的物品去掉。 */
 function scrub(h: Hero): void {

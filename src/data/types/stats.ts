@@ -22,7 +22,8 @@ export type CoreStat =
   | 'maxResource' | 'resourceRegen' | 'resourceCost' | 'resourceGain' | 'cooldown' // cooldown=冷却缩减
   | 'lifeOnHit' | 'lifeOnKill' | 'lifeSteal' | 'resourceOnCrit' | 'resourceOnKill'
   // 杂项
-  | 'moveSpeed' | 'dodgeCharges' | 'dodgeRecharge' | 'potionCharges';
+  | 'moveSpeed' | 'dodgeCharges' | 'dodgeRecharge' | 'potionCharges'
+  | 'momentumGain';   // 涨势加成
 export type StatId = CoreStat
   | `res:${Element}`       // 单系抗性
   | `dmg:${Element}`       // 元素伤桶
@@ -31,7 +32,7 @@ export type StatId = CoreStat
   | `cd:${string}`         // 指定技能冷却缩减
   | `cost:${string}`;      // 指定技能消耗降低
 
-export type SkillTag = 'primary' | 'core' | 'mobility' | 'ultimate' | 'melee' | 'ranged' | 'aoe' | 'projectile' | 'zone' | 'summon' | 'defensive' | 'channel' | 'dash' | 'flyingSword' | 'burst';
+export type SkillTag = 'primary' | 'core' | 'guard' | 'mobility' | 'ultimate' | 'melee' | 'ranged' | 'aoe' | 'projectile' | 'zone' | 'summon' | 'defensive' | 'channel' | 'dash' | 'flyingSword' | 'burst';
 
 export interface StatMod {
   stat: StatId;

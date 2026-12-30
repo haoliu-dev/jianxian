@@ -13,12 +13,12 @@ export default defineContent({
   passives: [
     ...set('sword', [
       ['heart', '剑心通明', '暴击率提高 5%；暴击时回复 2 点剑意。', 'crit', { mods: [{ stat: 'critChance', value: 0.05 }], triggers: [{ on: 'crit', icd: 0.15, do: [{ kind: 'resource', amount: 2 }] }] }],
-      ['swallow', '身轻如燕', '闪避或游龙步斩后 2.5 秒内，移动速度提高 20%，伤害提高 14%。', 'speed', { triggers: [{ on: 'dodge', do: [{ kind: 'status', to: 'self', id: 'sw_swift' }] }, { on: 'cast', if: { tag: 'mobility' }, do: [{ kind: 'status', to: 'self', id: 'sw_swift' }] }] }],
+      ['swallow', '身轻如燕', '施展身法后 2.5 秒内，移动速度提高 20%，伤害提高 14%。', 'speed', { triggers: [{ on: 'dodge', do: [{ kind: 'status', to: 'self', id: 'sw_swift' }] }] }],
       ['ward', '剑气护体', '剑意越满受到的伤害越低，剑意满时降低 15%。', 'shield', { dynamic: [{ per: 'resource', max: 1, mod: { stat: 'damageReduction', value: 0.15 } }] }],
       ['vanguard', '破军', '对气血高于 80% 的敌人伤害提高 25%。', 'sword', { mods: [{ stat: 'dmgVsHealthy', value: 0.25 }] }],
       ['flight', '御剑术', '飞剑伤害提高 20%，投射物多穿透 1 名敌人。', 'swords', { mods: [{ stat: 'tag:flyingSword', value: 0.2 }, { stat: 'pierce', value: 1 }] }],
       ['point', '寸剑寸险', '对 5 米内敌人伤害提高 16%，受到的近战伤害降低 8%。', 'fist', { mods: [{ stat: 'dmgClose', value: 0.16 }, { stat: 'meleeReduction', value: 0.08 }] }],
-      ['follow', '剑出法随', '施放核心技能使其余技能冷却缩短 0.4 秒。', 'hourglass', { triggers: [{ on: 'cast', if: { tag: 'core' }, icd: 0.2, do: [{ kind: 'cooldown', skill: 'all', reduce: 0.4 }] }] }],
+      ['follow', '剑出法随', '施放范围攻击使护身与身法的冷却缩短 0.4 秒。', 'hourglass', { triggers: [{ on: 'cast', if: { tag: 'core' }, icd: 0.2, do: [{ kind: 'cooldown', skill: 'all', reduce: 0.4 }] }] }],
       ['drink', '饮血剑', '暴击回复 0.6% 气血上限；气血低于一半时效果翻倍。', 'blood', { triggers: [{ on: 'crit', icd: 0.15, do: [{ kind: 'heal', pct: 0.006 }, { kind: 'heal', pct: 0.006, if: { lifeBelow: 0.5 } }] }] }],
       ['endless', '剑意不绝', '剑意上限 +25；击杀敌人回复 4 点剑意。', 'cycle', { mods: [{ stat: 'maxResource', value: 25 }, { stat: 'resourceOnKill', value: 4 }] }],
       ['guardian', '归剑护主', '受到致命伤害时不死，回复 30% 气血并震开 5 米内敌人。冷却 90 秒。', 'heart', { flags: { cheatDeath: 90, cheatHeal: 0.3 } }],
@@ -28,7 +28,7 @@ export default defineContent({
     { id: 'talisman_innate', cls: 'talisman', name: '周天', desc: '灵力高于七成时施法加快 15%；低于三成时每秒多回 10 点灵力。', icon: 'cycle', unlock: 0, power: { triggers: [{ on: 'interval', every: 0.25, if: { resourceAtLeast: 0.7 }, do: [{ kind: 'status', to: 'self', id: 'ta_flow' }] }, { on: 'interval', every: 0.25, if: { resourceBelow: 0.3 }, do: [{ kind: 'resource', amount: 2.5 }] }] } },
     ...set('talisman', [
       ['gather', '聚灵', '灵力上限 +30，每秒多回 4 点灵力。', 'cycle', { mods: [{ stat: 'maxResource', value: 30 }, { stat: 'resourceRegen', value: 4 }] }],
-      ['veil', '符影', '闪避或风遁符后 3 秒内伤害提高 15%。', 'speed', { triggers: [{ on: 'dodge', do: [{ kind: 'status', to: 'self', id: 'ta_veil' }] }, { on: 'cast', if: { tag: 'mobility' }, do: [{ kind: 'status', to: 'self', id: 'ta_veil' }] }] }],
+      ['veil', '符影', '施展身法后 3 秒内伤害提高 15%。', 'speed', { triggers: [{ on: 'dodge', do: [{ kind: 'status', to: 'self', id: 'ta_veil' }] }] }],
       ['aegis', '玄灵护体', '施放核心技能获得 4% 气血上限的护盾，至多叠到 20%。', 'shield', { triggers: [{ on: 'cast', if: { tag: 'core' }, do: [{ kind: 'call', fn: 'it_add_shield', args: { pct: 0.04, max: 0.2, dur: 6 } }] }] }],
       ['phases', '五行相生', '以火、雷、冰命中敌人后，4 秒内伤害各提高 7%，三系齐备时共提高 21%。', 'lotus', { triggers: [{ on: 'hit', if: { element: 'fire' }, icd: 0.5, do: [{ kind: 'status', to: 'self', id: 'ta_ph_fire' }] }, { on: 'hit', if: { element: 'lightning' }, icd: 0.5, do: [{ kind: 'status', to: 'self', id: 'ta_ph_storm' }] }, { on: 'hit', if: { element: 'cold' }, icd: 0.5, do: [{ kind: 'status', to: 'self', id: 'ta_ph_cold' }] }] }],
       ['conduct', '引雷入骨', '感电的敌人死去时，落雷对 3.5 米内造成 150% 雷霆伤害。', 'shock', { triggers: [{ on: 'kill', if: { targetStatus: 'shock' }, icd: 0.3, do: [{ kind: 'fx', id: 'bolt_strike', anchor: 'origin' }, NOVA(1.5, 'lightning', 3.5)] }] }],

@@ -4,7 +4,7 @@ import type { ClassId, Element, ItemInstance, SkillTag, SlotId } from '../../src
 import type { Actor } from '../../src/sim/actor';
 import { makeCtx } from '../../src/sim/actions';
 import { strike } from '../../src/sim/combat';
-import { refreshHero } from '../../src/sim/hero';
+import { refreshHero, SLOT } from '../../src/sim/hero';
 import { emptyIntent, type Intent } from '../../src/sim/player';
 import { Sim } from '../../src/sim/sim';
 import { newUid } from '../../src/sim/itemgen';
@@ -35,7 +35,7 @@ export class Arena {
   run(sec: number): this { this.idle(Math.round(sec * 60)); return this; }
   /** 用 slot 键位施放 skill，瞄准相对中心的点，等到动作结束。 */
   cast(skill: string, dx = 0, dz = 2, o: { hold?: number; wait?: number; free?: boolean } = {}): this {
-    const h = this.sim.hero, slot = need(DB.skills, skill).category === 'primary' ? 0 : need(DB.skills, skill).category === 'core' ? 1 : 2; if (h.slots[slot]?.skill !== skill) { h.slots[slot] = { skill, rune: h.runes[skill] ?? null }; refreshHero(this.sim); } if (o.free !== false) { const c = h.cds.get(skill); if (c) { c.charges = c.max; c.t = 0; } if (h.cls !== 'monk' || this.p.resource < 50) this.p.resource = this.p.stats.get('maxResource'); }
+    const h = this.sim.hero, slot = SLOT[need(DB.skills, skill).category]; if (slot === SLOT.ultimate) h.momentum = 100; if (h.slots[slot]?.skill !== skill) { h.slots[slot] = { skill, rune: h.runes[skill] ?? null }; refreshHero(this.sim); } if (o.free !== false) { const c = h.cds.get(skill); if (c) { c.charges = c.max; c.t = 0; } if (h.cls !== 'monk' || this.p.resource < 50) this.p.resource = this.p.stats.get('maxResource'); }
     const mk = (): Intent => { const it = emptyIntent(); it.aimX = this.ox + dx; it.aimZ = this.oz + dz; return it; }; let i = mk(); i.pressed[slot] = true; i.held[slot] = !!o.hold; this.sim.step(i); for (let k = 0; k < 90 && (this.p.action || this.p.dash); k++) { i = mk(); i.held[slot] = k < (o.hold ?? 0) * 60; this.sim.step(i); } return o.wait ? this.run(o.wait) : this;
   }
   /** 主角直接命中一次（绕过技能）。 */

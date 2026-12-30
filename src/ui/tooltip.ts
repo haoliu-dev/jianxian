@@ -57,13 +57,13 @@ export function itemHtml(sim: Sim, it: ItemInstance, o: { cmp?: ItemInstance | u
   return s;
 }
 const firstDamage = (l: readonly Effect[]): DamageSpec | null => { for (const e of l) { const d = (e as { damage?: DamageSpec }).damage; if (d) return d; for (const k of ['do', 'onEnd', 'onLand', 'onHit', 'onTick'] as const) { const c = (e as unknown as Record<string, Effect[] | undefined>)[k]; if (Array.isArray(c)) { const r = firstDamage(c); if (r) return r; } } } return null; };
-const CAT = { primary: '主攻', core: '核心', free: '自由', ultimate: '大招' };
+const CAT = { primary: '普攻', core: '范围', guard: '护身', ultimate: '绝技', mobility: '身法' };
 /** 技能浮窗：描述从当前最终定义取数，另给出按现有装备算的实际单击伤害。 */
 /** 按现有装备算的实际单击伤害 */
 export function hitHtml(sim: Sim, id: string): string { const base = need(DB.skills, id), mine = base.cls === sim.hero.cls, s: SkillDef = mine ? skillDef(sim, id) : base; let sp: DamageSpec | null = null; for (const g of s.stages) for (const t of g.timeline) sp ??= firstDamage(t.do); if (!sp || !mine) return ''; const v = offense(sim.player, id, s.tags, sp.element) * sp.coef, c = 1 + sim.player.stats.get('critDamage'); return `<div class="hit"><span>${ELEMENT_NAME[sp.element]}</span>单次命中 <b>${big(v)}</b>　暴击 <b class="cr">${big(v * c)}</b></div>`; }
 export function skillHtml(sim: Sim, id: string, o: { rune?: string | null } = {}): string {
   const base = need(DB.skills, id), mine = base.cls === sim.hero.cls, s: SkillDef = mine ? skillDef(sim, id) : base; const cd = mine ? cooldownOf(sim, id) : (s.cooldown ?? 0), co = Math.round(mine ? costOf(sim, id) : (s.cost ?? 0)), R = resourceInfo(s.cls);
-  const meta = [co ? `消耗 <b>${co}</b> ${R.name}` : '', s.gain ? `命中得 <b>${s.gain}</b> ${R.name}` : '', cd ? `冷却 <b>${cd.toFixed(1)}</b> 秒` : '', (s.charges ?? 1) > 1 ? `充能 <b>${s.charges}</b>` : ''].filter(Boolean).join('<i>·</i>'); const hit = hitHtml(sim, id);
+  const meta = [co ? `消耗 <b>${co}</b> ${R.name}` : '', s.gain ? `命中得 <b>${s.gain}</b> ${R.name}` : '', cd ? `冷却 <b>${cd.toFixed(1)}</b> 秒` : '', s.category === 'ultimate' ? '势满可放' : '', (s.charges ?? 1) > 1 ? `充能 <b>${s.charges}</b>` : ''].filter(Boolean).join('<i>·</i>'); const hit = hitHtml(sim, id);
   const rn = base.runes.find((r) => r.id === (o.rune === undefined ? sim.hero.runes[id] : o.rune)); return `<div class="tt sk"><div class="hd"><div><h4>${s.name}</h4><div class="sub">${CAT[s.category]}　${s.tags.filter((t) => t !== s.category).map(tagName).join(' ')}</div></div></div>${meta ? `<div class="meta">${meta}</div>` : ''}<p>${s.desc(s)}</p>${hit}${rn && mine ? `<div class="pw rn"><b>符纹·${rn.name}</b>${rn.desc}</div>` : ''}${s.flavor ? `<div class="lore">${s.flavor}</div>` : ''}${sim.hero.level < s.unlock && mine ? `<div class="req">${s.unlock} 级习得</div>` : ''}</div>`;
 }
 const simple = (t: string, d: string, x = ''): string => `<div class="tt sk"><h4>${t}</h4><p>${d}</p>${x}</div>`;

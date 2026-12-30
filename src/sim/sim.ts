@@ -1,7 +1,7 @@
 import type { ActorId, ActorKind, Tier, EventBus } from '../core/events';
 import type { ClassId, EliteAffixDef, ItemInstance, MonsterDef, PackDef, ProjectileEffect, PropDef, SlotId, SummonEffect, ZoneEffect, Surface } from '../data/types';
 import { DB, need } from '../data/registry';
-import { SLOW, STOP, TIER, diffAt, type Diff, monsterDamage, eliteLife, monsterLife, monsterXp } from '../data/curves';
+import { MOMENTUM, SLOW, STOP, TIER, diffAt, type Diff, monsterDamage, eliteLife, monsterLife, monsterXp } from '../data/curves';
 import { Rng } from '../core/rng';
 import { clamp, dirOf, dx, dz, hyp, turnTo } from '../core/math';
 import { AreaMap, FlowField, generateArea, type Marker, type PackSpawn } from '../world';
@@ -13,7 +13,7 @@ import { runEffects } from './effects';
 import { fire, setPower, tickIntervals, updatePowers } from './powers';
 import { addStatus, removeStatus, tickStatuses } from './statuses';
 import { createProjectile, tickProjectile, tickZone, type Projectile, type Telegraph, type Zone } from './projectiles';
-import { Hero, autoSlot, cdOf, cooldownOf, grantXp, potionOf, refreshHero, resourceInfo } from './hero';
+import { Hero, SLOT, autoSlot, cdOf, cooldownOf, grantXp, potionOf, refreshHero, resourceInfo } from './hero';
 import { PlayerControl, emptyIntent, type Intent } from './player';
 import { Director } from './ai/director';
 import { newAI, tickAI } from './ai';
@@ -129,7 +129,14 @@ export class Sim {
   startDash(a: Actor, o: DashOpt): void { beginDash(a, o); }
   heal(a: Actor, v: number, source: 'potion' | 'orb' | 'hit' | 'skill' | 'regen', quiet = false): void { if (a.dead || v <= 0) return; const b = a.life; a.life = Math.min(a.maxLife, a.life + v); if (!quiet && a.life - b > 0) this.bus.emit('heal', { target: a.id, amount: a.life - b, x: a.x, z: a.z, source }); }
   addResource(a: Actor, v: number): void { if (a.kind !== 'player') return; const m = a.stats.get('maxResource'); a.resource = clamp(a.resource + v, 0, m); const f = a.resource >= m - 0.01; if (f !== this.full) { this.full = f; this.bus.emit('player:resourceFull', { on: f }); if (f) fire(this, a, 'resourceFull'); } }
-  reduceCooldown(skill: string, sec: number, pct: number, reset: boolean): void { const h = this.hero; const red = (c: { charges: number; t: number; max: number }) => { if (c.charges >= c.max) return; c.t = reset ? 0.001 : c.t - sec - c.t * pct; if (c.t <= 0) c.t = 0.001; }; if (skill === 'dodge') red(h.dodge); else if (skill === 'potion') h.potions = Math.min(h.potions + 1, this.player.stats.get('potionCharges')); else if (skill === 'all') h.cds.forEach(red); else red(cdOf(this, skill)); }
+  /** 势的唯一入口。每秒合计有上限，绝技动作与法相期间不涨；没学绝技前不涨。 */
+  addMomentum(v: number): void { const h = this.hero; if (!h.slots[SLOT.ultimate] || this.player.action?.skill?.category === 'ultimate' || this.player.status('form_avatar')) return; v = Math.min(v * (1 + this.player.stats.get('momentumGain')), this.momFuel, MOMENTUM.max - h.momentum); if (v <= 0) return; this.momFuel -= v; h.momentum += v; const filled = h.momentum >= MOMENTUM.max - 1e-6; if (filled) h.momentum = MOMENTUM.max; this.bus.emit('player:momentum', { value: h.momentum, delta: v, filled }); }
+  spendMomentum(): void { const h = this.hero, v = h.momentum; h.momentum = 0; this.momFuel = 0; this.bus.emit('player:momentum', { value: 0, delta: -v, filled: false }); }
+  /** 主角一次出招首个命中：普攻每三下算打完一套；范围攻击按原价占比涨（省耗、免耗照涨，引导类按每跳的耗费）。 */
+  landed(skill: string, tags: readonly string[]): void { if (tags.includes('primary')) { if (++this.setHits >= MOMENTUM.hits) { this.setHits = 0; this.addMomentum(MOMENTUM.set); } } else if (tags.includes('core')) { const c = this.player.action?.def.channel, cost = c ? c.cost * c.interval : DB.skills.get(skill)?.cost ?? 0; this.addMomentum((cost / resourceInfo(this.hero.cls).max) * MOMENTUM.core); } }
+  private momFuel = 0; private setHits = 0;
+  /** 'all' 与 'dodge'(当前身法) 之外按技能 id；绝技没有冷却，不受影响。 */
+  reduceCooldown(skill: string, sec: number, pct: number, reset: boolean): void { const h = this.hero; const red = (c: { charges: number; t: number; max: number }) => { if (c.charges >= c.max) return; c.t = reset ? 0.001 : c.t - sec - c.t * pct; if (c.t <= 0) c.t = 0.001; }; if (skill === 'dodge') { const l = h.slots[SLOT.mobility]; if (l) red(cdOf(this, l.skill)); } else if (skill === 'potion') h.potions = Math.min(h.potions + 1, this.player.stats.get('potionCharges')); else if (skill === 'all') h.cds.forEach(red); else red(cdOf(this, skill)); }
   slowmo(k: number, t: number): void { this.slowK = k; this.slowT = t; this.bus.emit('slowmo', { scale: k, duration: t }); }
   /** 循环层用：当前时间流速。 */
   get timeScale(): number { return this.slowT > 0 ? this.slowK : 1; }
@@ -154,7 +161,7 @@ export class Sim {
     h.streak++; h.streakT = 3; h.bestStreak = Math.max(h.bestStreak, h.streak); if (h.streak >= 5) this.bus.emit('player:streak', { count: h.streak, best: h.bestStreak, bonusXp: 0 });
     grantXp(this, monsterXp(t.level) * (t.def?.xp ?? 1) * TIER[t.tier].xp * this.diff.xp * clamp(1.15 - 0.15 * (h.level - t.level), 0.1, 1)); const P = this.player; if (P.stats.get('lifeOnKill') > 0) this.heal(P, P.stats.get('lifeOnKill'), 'hit', true); if (P.stats.get('resourceOnKill') > 0) this.addResource(P, P.stats.get('resourceOnKill'));
     const pot = Math.round(P.stats.get('potionCharges')); if (h.potions < pot && (h.killsToPotion += t.elite ? 5 : 1) >= potionOf(h).killsPerCharge) { h.killsToPotion = 0; h.potions++; this.bus.emit('player:potion', { charges: h.potions }); }
-    fire(this, P, 'kill', { x: t.x, z: t.z, target: t, skill: i.skill, killed: true, crit: i.crit, element: i.element, depth: i.depth }); if (t.boss) bossDeath(this, t); else dropFor(this, t); if (t.tier === 'gold' || t.tier === 'miniboss') this.slowmo(SLOW[t.tier].k, SLOW[t.tier].t); 
+    fire(this, P, 'kill', { x: t.x, z: t.z, target: t, skill: i.skill, tags: DB.skills.get(i.skill)?.tags ?? [], killed: true, crit: i.crit, element: i.element, depth: i.depth }); if (t.boss) bossDeath(this, t); else dropFor(this, t); if (t.tier === 'gold' || t.tier === 'miniboss') this.slowmo(SLOW[t.tier].k, SLOW[t.tier].t); 
   }
 
   // ═════ 玩家交互 ═════
@@ -224,7 +231,7 @@ export class Sim {
   }
   private tickPlayerMeta(P: Actor, dt: number): void {
     const h = this.hero, s = P.stats; for (const [id, c] of h.cds) if (c.charges < c.max) { if ((c.t -= dt) <= 0) { c.charges++; c.t = c.charges < c.max ? cooldownOf(this, id) : 0; this.bus.emit('skill:ready', { skill: id, charges: c.charges }); } }
-    if (h.dodge.charges < h.dodge.max && (h.dodge.t -= dt) <= 0) { h.dodge.charges++; h.dodge.t = s.get('dodgeRecharge'); } if (h.potionCd > 0) h.potionCd -= dt; const rg = s.get('resourceRegen'); if (rg && (rg > 0 || this.combatT <= 0)) this.addResource(P, rg * dt); if (this.tick % 15 === 0) this.heal(P, s.get('lifeRegen') * 0.25, 'regen', true);
+    this.momFuel = Math.min(MOMENTUM.burst, this.momFuel + MOMENTUM.rate * dt); if (h.potionCd > 0) h.potionCd -= dt; const rg = s.get('resourceRegen'); if (rg && (rg > 0 || this.combatT <= 0)) this.addResource(P, rg * dt); if (this.tick % 15 === 0) this.heal(P, s.get('lifeRegen') * 0.25, 'regen', true);
     if (h.streak > 0 && (h.streakT -= dt) <= 0) { if (h.streak >= 5) { const bonus = Math.round(h.streak * monsterXp(h.level) * 0.12); grantXp(this, bonus); this.bus.emit('player:streak', { count: 0, best: h.streak, bonusXp: bonus }); } h.streak = 0; } const low = P.life / P.maxLife < 0.3; if (low !== this.lowLife) { this.lowLife = low; this.bus.emit('player:lowlife', { on: low }); }
   }
   respawn(): void { const p = this.player; p.dead = false; this.hero.potions = Math.max(this.hero.potions, Math.round(p.stats.get('potionCharges'))); p.deadT = 0; for (const st of [...p.statuses]) this.removeStatus(p, st.def.id); p.life = p.maxLife; p.statuses = []; p.stunned = p.rooted = p.frozen = p.feared = p.silenced = false; p.slow = 0; p.vulnerable = 0; p.staggerT = 0; p.kx = p.kz = 0; p.invuln = 2; p.teleport(this.checkpoint.x, this.checkpoint.z); this.control.reset(); this.respawnT = 0; this.projectiles = []; this.zones = this.zones.filter((z) => z.ctx.src.good); for (const a of this.actors) if (a.ai && a.kind === 'monster' && !a.dead && a.ai.mode !== 'ambush') { a.ai.mode = 'idle'; if (a.id !== this.world.rf.run?.guardian) a.life = a.elite ? a.maxLife : a.life; const g = this.map.grid.nearest(a.ai.homeX, a.ai.homeZ, a.radius); if (g) a.teleport(g.x, g.z); } this.bus.emit('player:respawn', { x: p.x, z: p.z }); }

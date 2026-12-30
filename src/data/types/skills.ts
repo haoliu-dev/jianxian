@@ -2,7 +2,9 @@ import type { ClassId } from './common';
 import type { ActionDef, StatusApply, TriggerDef } from './effects';
 import type { SkillTag, StatMod } from './stats';
 
-export type SkillCategory = 'primary' | 'core' | 'free' | 'ultimate';
+/** 五键职能，与 hero.slots 下标一一对应：0 普攻 / 1 范围 / 2 护身 / 3 绝技 / 4 身法（GDD §14.1）。 */
+export const SLOT_CATS = ['primary', 'core', 'guard', 'ultimate', 'mobility'] as const;
+export type SkillCategory = (typeof SLOT_CATS)[number];
 
 export interface SkillDef {
   id: string;                       // 例 sw_flow；前缀 sw_/ta_/mo_
@@ -14,6 +16,7 @@ export interface SkillDef {
   desc: (s: SkillDef) => string;
   icon: string;                     // ui/icons 里的程序图标 id
   color: number;                    // 主色，图标/光效
+  /** 决定它落在哪个键；tags 里须带同名标签。绝技不写 cooldown，只看势；身法不写 cooldown/charges，只看 dodgeRecharge/dodgeCharges。 */
   category: SkillCategory;
   tags: SkillTag[];
   unlock: number;

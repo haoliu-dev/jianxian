@@ -121,6 +121,7 @@ const EXEC: Exec = {
   heal(sim, e, c) { const list = e.to === 'allies' ? sim.alliesIn(c.src, c.x, c.z, e.radius ?? 8) : [c.src]; for (const t of list) sim.heal(t, (e.pct ?? 0) * t.maxLife + (e.flat ?? 0), 'skill'); },
   resource(sim, e, c) { sim.addResource(c.src, e.amount); },
   shield(sim, e, c) { const a = c.src; a.shield = Math.max(a.shield, a.maxLife * e.pct * (1 + a.stats.get('shieldPower'))); a.shieldT = Math.max(a.shieldT, e.duration); },
+  momentum(sim, e, c) { if (c.src.kind === 'player' && !c.tags.includes('ultimate')) sim.addMomentum(e.amount); },
   cooldown(sim, e, c) { if (c.src.kind === 'player') sim.reduceCooldown(e.skill, e.reduce ?? 0, e.pct ?? 0, e.reset ?? false); },
   repeat(sim, e, c) { for (let i = 0; i < e.count; i++) { const cc = e.turnPer ? { ...c, dir: c.dir + e.turnPer * DEG * i } : c; if (i === 0) runEffects(sim, e.do, cc); else sim.after(e.interval * i, () => { if (!c.src.dead || c.force) runEffects(sim, e.do, cc); }); } },
   scatter(sim, e, c) {

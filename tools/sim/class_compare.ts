@@ -4,19 +4,19 @@ import type { Sim } from '../../src/sim/sim';
 import { Bot } from '../../src/sim/bot';
 import { compareEquip } from '../../src/sim/itemeval';
 import { rollItem } from '../../src/sim/itemgen';
-import { refreshHero, setRune, setSlot } from '../../src/sim/hero';
+import { refreshHero, setRune, setVariant } from '../../src/sim/hero';
 import { lab } from './loot_report';
 
 /** 三派同级同装对照：机器人真打。清图=连清 4 波各 14 只杂兵的秒数；单体=打一只金精英的秒数；险=清图时损失的气血倍数。 */
 const LOAD: Record<ClassId, [string, string?][]> = {
-  sword: [['sw_flow', 'sw_flow_b'], ['sw_wave', 'sw_wave_a'], ['sw_dash', 'sw_dash_b'], ['sw_wheel', 'sw_wheel_a'], ['sw_array', 'sw_array_a'], ['sw_heaven', 'sw_heaven_b']],
-  talisman: [['ta_fire', 'ta_fire_a'], ['ta_chain', 'ta_chain_b'], ['ta_blink', 'ta_blink_b'], ['ta_doll', 'ta_doll_a'], ['ta_seal', 'ta_seal_c'], ['ta_storm', 'ta_storm_a']],
-  monk: [['mo_fist', 'mo_fist_b'], ['mo_quake', 'mo_quake_a'], ['mo_charge', 'mo_charge_b'], ['mo_roar', 'mo_roar_b'], ['mo_drag', 'mo_drag_b'], ['mo_avatar', 'mo_avatar_a']],
+  sword: [['sw_flow', 'sw_flow_b'], ['sw_wave', 'sw_wave_a'], ['sw_wheel', 'sw_wheel_a'], ['sw_focus', 'sw_focus_a'], ['sw_heaven', 'sw_heaven_b'], ['sw_dash', 'sw_dash_b']],
+  talisman: [['ta_fire', 'ta_fire_a'], ['ta_chain', 'ta_chain_b'], ['ta_doll', 'ta_doll_a'], ['ta_rain', 'ta_rain_a'], ['ta_storm', 'ta_storm_a'], ['ta_blink', 'ta_blink_b']],
+  monk: [['mo_fist', 'mo_fist_b'], ['mo_quake', 'mo_quake_a'], ['mo_iron', 'mo_iron_b'], ['mo_drag', 'mo_drag_b'], ['mo_avatar', 'mo_avatar_a'], ['mo_charge', 'mo_charge_b']],
 };
 const SL: SlotId[] = ['weapon', 'offhand', 'head', 'chest', 'bracer', 'belt', 'boots', 'amulet', 'ring1', 'ring2'];
 export function fighter(cls: ClassId, lv: number, seed: number): Sim {
   const s = lab(lv, cls, seed), h = s.hero; h.level = lv; h.slots.fill(null); refreshHero(s);
-  LOAD[cls].forEach(([id, r], i) => { setSlot(s, i, id); if (r) setRune(s, id, r); });
+  LOAD[cls].forEach(([id, r]) => { setVariant(s, id); if (r) setRune(s, id, r); });
   h.equip = { weapon: rollItem(s, lv, { quality: 'rare', slot: 'weapon' }) }; refreshHero(s);
   for (const sl of SL) { let bv = -9; for (let i = 0; i < 3; i++) { const it = rollItem(s, lv, { quality: 'rare', slot: sl.replace(/\d/, '') as 'ring' }), c = compareEquip(s, it, sl), v = c.damage + c.toughness; if (v > bv) { bv = v; h.equip[sl] = it; } } refreshHero(s); }
   Object.assign(s.map.grid, { dist: () => 50, clear: () => true, resolve: () => undefined }); s.debug.noSpawn = true; s.player.life = s.player.maxLife; return s;

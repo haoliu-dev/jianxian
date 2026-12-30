@@ -7,7 +7,7 @@ import { compareEquip, equipBest, evaluate } from '../../src/sim/itemeval';
 import { collectDrops, dropFor } from '../../src/sim/loot';
 import { temperAll } from '../../src/sim/crafting';
 import { rollItem } from '../../src/sim/itemgen';
-import { refreshHero, setSlot, skillDef } from '../../src/sim/hero';
+import { refreshHero, setVariant, skillDef } from '../../src/sim/hero';
 import { Bot } from '../../src/sim/bot';
 import { offense } from '../../src/sim/combat';
 import { MIX, lab } from './loot_report';
@@ -23,19 +23,19 @@ export function measure(s: Sim, lv = s.hero.level): Row {
 }
 /** 实战 TTK：机器人真打一只会动的金精英，主角无敌，取秒数。 */
 export function duel(s: Sim, tier: 'blue' | 'gold', id = 'walking_corpse'): number { const b = new Bot(); b.autoEquip = false; s.debug.god = true; for (const a of s.actors) if (a !== s.player) s.despawn(a); s.zones = []; s.projectiles = []; s.telegraphs = []; s.hero.cds.clear(); s.player.resource = 0; const m = s.spawnMonster(id, s.player.x + 4, s.player.z, { level: s.hero.level, tier }); s.wake(m); let t = 0; while (!m.dead && t < 60 * 90) { s.step(b.next(s)); t++; } s.debug.god = false; return t / 60; }
-const LOAD: Record<ClassId, [string, number][]> = { sword: [['sw_flow', 1], ['sw_wave', 1], ['sw_dash', 2], ['sw_wheel', 3], ['sw_rain', 8], ['sw_heaven', 16]], talisman: [], monk: [] };
+const LOAD: Record<ClassId, [string, number][]> = { sword: [['sw_flow', 1], ['sw_wave', 1], ['sw_dash', 1], ['sw_wheel', 3], ['sw_focus', 6], ['sw_heaven', 16]], talisman: [], monk: [] };
 export function level(cls: ClassId, seed: number, at: (s: Sim, lv: number) => void): Sim {
   const s = lab(1, cls, seed), h = s.hero; const load = LOAD[cls].length ? LOAD[cls] : [...DB.skills.values()].filter((k) => k.cls === cls).map((k): [string, number] => [k.id, k.unlock]);
   h.equip = { weapon: h.equip.weapon ?? rollItem(s, 1, { quality: 'magic', slot: 'weapon' }) }; refreshHero(s);
   for (let lv = 1; lv <= 60; lv++) {
-    h.level = lv; load.forEach(([id, u], i) => { if (u <= lv && i < 6 && h.slots[i]?.skill !== id) setSlot(s, i, id); }); refreshHero(s); at(s, lv); if (lv === 60) break;
+    h.level = lv; load.forEach(([id, u]) => { if (u === lv) setVariant(s, id); }); refreshHero(s); at(s, lv); if (lv === 60) break;
     const w = MIX.reduce((x, y) => x + y[1], 0), xp = MIX.reduce((x, [t, k]) => x + (k / w) * TIER[t].xp, 0) * monsterXp(lv), kills = Math.max(12, Math.round(xpNeed(lv) / xp)); const mons = new Map(MIX.map(([t]) => [t, s.spawnMonster('walking_corpse', 0, 0, { level: lv, tier: t })]));
     for (let i = 0; i < kills; i++) dropFor(s, mons.get(s.rng.weighted(MIX, (m) => m[1])[0])!); collectDrops(s); equipBest(s); temperAll(s); for (const a of s.actors) if (a !== s.player) s.despawn(a);
   } return s;
 }
 /** 终局标杆：同等级满身某品质（取 5 套平均）。 */
 export function gearset(cls: ClassId, kind: 'naked' | 'rare' | 'leg' | 'ancient', seed: number): Sim {
-  const s = lab(60, cls, seed); LOAD[cls].forEach(([id], i) => setSlot(s, i, id)); s.hero.equip = { weapon: rollItem(s, 60, { quality: 'magic', slot: 'weapon' }) }; refreshHero(s); if (kind === 'naked') return s; s.hero.temper = Object.fromEntries(SLOTS.map((x) => [x, temperCapAt(60)]));
+  const s = lab(60, cls, seed); LOAD[cls].forEach(([id]) => setVariant(s, id)); s.hero.equip = { weapon: rollItem(s, 60, { quality: 'magic', slot: 'weapon' }) }; refreshHero(s); if (kind === 'naked') return s; s.hero.temper = Object.fromEntries(SLOTS.map((x) => [x, temperCapAt(60)]));
   const slots: SlotId[] = ['weapon', 'offhand', 'head', 'chest', 'bracer', 'belt', 'boots', 'amulet', 'ring1', 'ring2'];
   for (const sl of slots) { const slot = sl.startsWith('ring') ? 'ring' : sl; let best: ItemInstance | null = null, bv = -9; for (let i = 0; i < (kind === 'rare' ? 12 : 5); i++) { const it = rollItem(s, 60, { quality: kind === 'rare' ? 'rare' : 'legendary', slot: slot as 'ring', ancientChance: kind === 'ancient' ? 1 : 0 }); if (kind !== 'rare') it.sockets = [{ gem: 'gem_fire', tier: kind === 'ancient' ? 7 : 4 }]; if (kind !== 'rare' && it.quality !== 'legendary') continue; const c = compareEquip(s, it, sl); const v = c.damage * 1.2 + c.toughness; if (v > bv) { bv = v; best = it; } } if (best) { s.hero.equip[sl] = best; refreshHero(s); } } return s;
 }

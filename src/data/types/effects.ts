@@ -159,8 +159,10 @@ export interface SummonEffect extends Base {
 export interface ChainEffect extends Base { kind: 'chain'; visual: string; damage: DamageSpec; jumps: number; radius: number; falloff?: number; range?: number; interval?: number; onHit?: Effect[]; rehit?: boolean; /** 同时从 N 名不同敌人起链 */ forks?: number; /** 最后一跳触发 */ onLast?: Effect[] }
 export interface HealEffect extends Base { kind: 'heal'; to?: 'self' | 'allies'; pct?: number; flat?: number; radius?: number }
 export interface ResourceEffect extends Base { kind: 'resource'; amount: number }
+/** 涨势（满 100 可放绝技）。由绝技触发的一律不算。 */
+export interface MomentumEffect extends Base { kind: 'momentum'; amount: number }
 export interface ShieldEffect extends Base { kind: 'shield'; pct: number; duration: number }
-export interface CooldownEffect extends Base { kind: 'cooldown'; skill: string | 'all' | 'dodge' | 'potion'; reduce?: number; pct?: number; reset?: boolean }
+export interface CooldownEffect extends Base { kind: 'cooldown'; /** all=护身与身法；dodge=当前身法。绝技没有冷却，写了无效 */ skill: string | 'all' | 'dodge' | 'potion'; reduce?: number; pct?: number; reset?: boolean }
 export interface RepeatEffect extends Base { kind: 'repeat'; count: number; interval: number; do: Effect[]; turnPer?: number }
 /** 在 anchor 周围随机撒点，每点以该点为 origin 执行 do。 */
 export interface ScatterEffect extends Base { kind: 'scatter'; count: number; radius: number; interval: number; anchor?: Anchor; do: Effect[]; seekEnemies?: number; /** 中心随施法者移动 */ follow?: boolean }
@@ -181,7 +183,7 @@ export interface CallEffect extends Base { kind: 'call'; fn: string; args?: Reco
 
 export type Effect =
   | StrikeEffect | ProjectileEffect | ZoneEffect | DashEffect | LeapEffect | BlinkEffect | StatusEffect | KnockEffect
-  | SummonEffect | ChainEffect | HealEffect | ResourceEffect | ShieldEffect | CooldownEffect | RepeatEffect | ScatterEffect
+  | SummonEffect | ChainEffect | HealEffect | ResourceEffect | MomentumEffect | ShieldEffect | CooldownEffect | RepeatEffect | ScatterEffect
   | RandomEffect | TelegraphEffect | CorpseEffect | TransformEffect | ZonesEffect | FxEffect | SfxEffect | ShakeEffect | SlowmoEffect | CallEffect;
 export type EffectKind = Effect['kind'];
 

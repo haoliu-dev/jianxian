@@ -1,6 +1,7 @@
 import { dirOf, dx, dz, hyp } from '../../core/math';
 import { damage, push } from '../combat';
 import { runEffects } from '../effects';
+import { SLOT } from '../hero';
 import type { Behavior } from './index';
 
 /** 三派技能/被动用到、DSL 拼不出来的小机关。 */
@@ -30,7 +31,7 @@ export const behaviors: Record<string, Behavior> = {
   /** 解除自身一切控制与减速 */
   cleanse(sim, c) { for (const st of [...c.src.statuses]) if (!st.good && (st.def.cc || st.def.slow)) sim.removeStatus(c.src, st.def.id); c.src.staggerT = 0; },
   /** 把自己的某类区域搬到瞄准处 */
-  zone_move(sim, c, a) { for (const z of sim.zones) if (z.ctx.src === c.src && z.def.tag === a.tag && z.life > 0) { sim.bus.emit('fx', { id: 'zone_shift', x: z.x, z: z.z, y: 0, dir: 0, scale: z.size * 4.5, actor: 0 }); z.x = z.px = c.aimX; z.z = z.pz = c.aimZ; z.caged?.clear(); sim.bus.emit('fx', { id: 'zone_shift', x: z.x, z: z.z, y: 0, dir: 0, scale: z.size * 4.5, actor: 0 }); } },
+  zone_move(sim, c, a) { for (const z of sim.zones) if (z.ctx.src === c.src && z.def.tag === a.tag && z.life > 0) { sim.bus.emit('fx', { id: 'zone_shift', x: z.x, z: z.z, y: 0, dir: 0, scale: z.size * 4.5, actor: 0 }); const q = a.self ? c.src : { x: c.aimX, z: c.aimZ }; z.x = z.px = q.x; z.z = z.pz = q.z; z.caged?.clear(); sim.bus.emit('fx', { id: 'zone_shift', x: z.x, z: z.z, y: 0, dir: 0, scale: z.size * 4.5, actor: 0 }); } },
   /** 延长自己的某类区域，总计不超过 max 秒 */
   zone_extend(sim, c, a) { for (const z of sim.zones) if (z.ctx.src === c.src && z.def.tag === a.tag && z.life > 0) { const add = Math.min(Number(a.sec), z.def.duration + Number(a.max) - z.dur); if (add > 0) { z.life += add; z.dur += add; } } },
   /** 阵中死者化剑：若死亡点在某类区域内，则在区域里掷剑 */
@@ -40,7 +41,6 @@ export const behaviors: Record<string, Behavior> = {
   /** 每次命中回资源，单次施放封顶 */
   capped_gain(sim, c, a) { if (c.gained.n * Number(a.amount) > Number(a.max)) return; sim.addResource(c.src, Number(a.amount)); if (c.target) sim.bus.emit('fx', { id: 'mana_wisp', x: c.target.x, z: c.target.z, y: 0, dir: 0, scale: 1, actor: 0 }); },
   /** 引星：一次施放命中数达标时缩短剑轮与剑阵冷却 */
-  sw_star(sim, c, a) { const g = c.gained as { n: number; star?: boolean }; if (g.star || g.n < Number(a.hits)) return; g.star = true; for (const id of ['sw_wheel', 'sw_array']) sim.reduceCooldown(id, Number(a.sec), 0, false); sim.bus.emit('fx', { id: 'star_fall', x: c.src.x, z: c.src.z, y: 0, dir: 0, scale: 1, actor: c.src.id }); },
+  sw_star(sim, c, a) { const g = c.gained as { n: number; star?: boolean }; if (g.star || g.n < Number(a.hits)) return; g.star = true; const l = sim.hero.slots[SLOT.guard]; if (l) sim.reduceCooldown(l.skill, Number(a.sec), 0, false); sim.bus.emit('fx', { id: 'star_fall', x: c.src.x, z: c.src.z, y: 0, dir: 0, scale: 1, actor: c.src.id }); },
   /** 归鞘：击杀返还大招冷却，单次封顶 */
-  sw_return(sim, c, a) { const g = c.gained as { n: number; ret?: number }; if (!c.target?.dead || (g.ret ?? 0) >= Number(a.max)) return; g.ret = (g.ret ?? 0) + Number(a.sec); sim.reduceCooldown('sw_heaven', Number(a.sec), 0, false); },
 };

@@ -2,8 +2,9 @@ import type { SkillDef } from '../data/types';
 import { angDiff, dirOf, dx, dz, hyp } from '../core/math';
 import type { Actor } from './actor';
 import type { Sim } from './sim';
-import { beginDash, finish, startAction } from './actions';
-import { cdOf, cooldownOf, costOf, skillDef } from './hero';
+import { finish, startAction } from './actions';
+import { cdOf, cooldownOf, costOf, skillDef, SLOT } from './hero';
+import { MOMENTUM } from '../data/curves';
 import { fire } from './powers';
 
 /** 每 tick 的玩家意图。输入层只负责填它；测试脚本/回放也可直接构造。 */
@@ -14,7 +15,7 @@ export interface Intent {
   smart: boolean; smartPressed: boolean;
   /** 瞄准点与悬停目标 */
   aimX: number; aimZ: number; hover: number;
-  /** 6 个技能键 */
+  /** 普攻 / 范围 / 护身 / 绝技；身法(第 5 格)走 dodge */
   held: boolean[]; pressed: boolean[];
   dodge: boolean; potion: boolean; stand: boolean;
   /** 点击/按键交互的对象 */
@@ -24,7 +25,7 @@ export interface Intent {
   /** 手柄：自动锁定 */
   assist: boolean;
 }
-export const emptyIntent = (): Intent => ({ moveX: 0, moveZ: 0, smart: false, smartPressed: false, aimX: 0, aimZ: 0, hover: 0, held: [false, false, false, false, false, false], pressed: [false, false, false, false, false, false], dodge: false, potion: false, stand: false, interact: null, assist: false });
+export const emptyIntent = (): Intent => ({ moveX: 0, moveZ: 0, smart: false, smartPressed: false, aimX: 0, aimZ: 0, hover: 0, held: [false, false, false, false, false], pressed: [false, false, false, false, false], dodge: false, potion: false, stand: false, interact: null, assist: false });
 
 const BUFFER = 0.28;
 /** 保命键（闪避、丹药）最多替玩家记这么久；技能在身不由己时也不超过它。 */
@@ -43,12 +44,13 @@ export class PlayerControl {
   recasts = new Map<string, { until: number; x: number; z: number }>();
   reset(): void { this.recasts.clear(); this.buf = null; this.dodgeBuf = this.potionBuf = 0; this.lock = 0; this.mode = 'none'; this.path = []; this.goal = null; this.pending = null; }
 
+  private canDodge(sim: Sim, id: string): boolean { return cdOf(sim, id).charges > 0 || sim.time < (this.recasts.get(id)?.until ?? 0); }
   /** 收下这一 tick 的按键。闪避与丹药是保命键：此刻用不了就记着，到能用为止。 */
   private take(sim: Sim, a: Actor, it: Intent, dt: number): void {
     const h = sim.hero, held = a.hitstop > 0 || !!a.dash || !a.canAct;
     if (this.buf) { this.buf.age += dt; if (!held) this.buf.t -= dt; if (this.buf.t <= 0 || this.buf.age > SAVE) this.buf = null; } this.dodgeBuf -= dt; this.potionBuf -= dt;
-    for (let i = 0; i < 6; i++) if (it.pressed[i] && h.slots[i]) this.buf = { slot: i, t: BUFFER, age: 0 };
-    if (it.dodge) { this.dodgeBuf = SAVE; const why = h.dodge.charges <= 0 ? 'cooldown' : a.stunned || a.feared || a.rooted ? 'cc' : null; if (why) sim.bus.emit('skill:denied', { skill: 'dodge', reason: why }); }
+    for (let i = 0; i < SLOT.mobility; i++) if (it.pressed[i] && h.slots[i]) this.buf = { slot: i, t: BUFFER, age: 0 };
+    const mv = h.slots[SLOT.mobility]; if ((it.dodge || it.pressed[SLOT.mobility]) && mv) { this.dodgeBuf = SAVE; const why = !this.canDodge(sim, mv.skill) ? 'cooldown' : a.stunned || a.feared || a.rooted ? 'cc' : null; if (why) sim.bus.emit('skill:denied', { skill: mv.skill, reason: why }); }
     // 刚喝下的一瞬连按算同一口，免得手抖喝掉两瓶
     if (it.potion && sim.time - this.drank > 0.2) { const why = h.potions <= 0 ? 'empty' : a.life >= a.maxLife ? 'full' : h.potionCd > 0 ? 'cooldown' : null; if (why) sim.bus.emit('skill:denied', { skill: 'potion', reason: why }); if (!why || why === 'cooldown') this.potionBuf = SAVE + dt; }
     if (this.potionBuf > 0 && sim.usePotion()) { this.potionBuf = 0; this.drank = sim.time; }
@@ -62,11 +64,13 @@ export class PlayerControl {
     if (it.smartPressed) this.holdT = 0; if (it.smart) this.holdT += dt; else { if (this.holdT > HOLD && !this.pending || it.halt) { this.path = []; this.goal = null; this.mode = 'none'; this.lock = 0; if (it.halt) this.pending = null; } this.holdT = 0; }
     this.take(sim, a, it, dt);
     const moving = hyp(it.moveX, it.moveZ) > 0.15; if (moving) { this.path = []; this.goal = null; this.mode = 'none'; if (this.pending?.kind !== 'near') this.pending = null; }
-    // ── 闪避：可取消一切，包括顿帧与受击硬直；只有眩晕冰冻恐惧困得住 ──
-    if (this.dodgeBuf > 0 && h.dodge.charges > 0 && !a.dash && !a.rooted && !a.stunned && !a.feared) {
-      this.dodgeBuf = 0; a.hitstop = 0; a.staggerT = 0; if (a.action) finish(sim, a, true); h.dodge.charges--; if (h.dodge.t <= 0) h.dodge.t = a.stats.get('dodgeRecharge');
-      const dir = moving ? dirOf(it.moveX, it.moveZ) : hyp(it.aimX - a.x, it.aimZ - a.z) > 0.4 && !it.assist ? dirOf(it.aimX - a.x, it.aimZ - a.z) : a.facing; const dist = 5.4;
-      beginDash(a, { dist, time: 0.3, dir, iframe: true, through: true, visual: 'dodge' }); this.path = []; this.goal = null; sim.bus.emit('player:dodge', { x: a.x, z: a.z, dir, charges: h.dodge.charges }); fire(sim, a, 'dodge', { dir }); return;
+    // ── 身法：闪避、位移、伤害是同一下。可取消一切，包括顿帧与受击硬直；只有眩晕冰冻恐惧困得住 ──
+    const mv = h.slots[SLOT.mobility];
+    if (mv && this.dodgeBuf > 0 && this.canDodge(sim, mv.skill) && !a.dash && !a.rooted && !a.stunned && !a.feared) {
+      this.dodgeBuf = 0; a.hitstop = 0; a.staggerT = 0; if (a.action) finish(sim, a, true);
+      const dir = moving ? dirOf(it.moveX, it.moveZ) : hyp(it.aimX - a.x, it.aimZ - a.z) > 0.4 && !it.assist ? dirOf(it.aimX - a.x, it.aimZ - a.z) : a.facing;
+      this.path = []; this.goal = null; const x = a.x, z = a.z, c = cdOf(sim, mv.skill), R = skillDef(sim, mv.skill).range; a.invuln = Math.max(a.invuln, 0.3); fire(sim, a, 'dodge', { x, z, dir });
+      this.cast(sim, a, { ...it, hover: 0, assist: false, aimX: x + dx(dir) * R, aimZ: z + dz(dir) * R }, SLOT.mobility, true); sim.bus.emit('player:dodge', { x, z, dir, charges: c.charges }); return;
     }
     if (!a.canAct) { const s = this.buf && h.slots[this.buf.slot]; if (s && skillDef(sim, s.skill).unstoppable && !a.dash && this.cast(sim, a, it, this.buf!.slot, true)) this.buf = null; return; }
     this.smart(sim, a, it, dt);
@@ -111,7 +115,7 @@ export class PlayerControl {
   private next(sim: Sim, a: Actor, it: Intent): boolean {
     if (a.dash || a.silenced) return false;
     if (this.buf) { const s = this.buf.slot; if (this.cast(sim, a, it, s, true)) { this.buf = null; return true; } if (!a.action) { const l = sim.hero.slots[s], c = l && cdOf(sim, l.skill); if (!c || c.charges > 0 || c.t > this.buf.t) this.buf = null; } }
-    for (let i = 5; i >= 1; i--) if (it.held[i]) { const l = sim.hero.slots[i]; if (l && skillDef(sim, l.skill).repeat !== false && this.cast(sim, a, it, i, false)) return true; }
+    for (let i = SLOT.ultimate; i >= 1; i--) if (it.held[i]) { const l = sim.hero.slots[i]; if (l && skillDef(sim, l.skill).repeat !== false && this.cast(sim, a, it, i, false)) return true; }
     if (it.held[0] || (it.smart && it.stand && !this.pending)) return this.cast(sim, a, it, 0, false);
     if (this.mode === 'attack') { const t = sim.byId.get(this.lock); if (t && !t.dead && this.inReach(sim, a, t, 0)) { this.blocked = 0; return this.cast(sim, a, it, 0, false, t); }
       // 被怪群堵住够不着目标：先砍身前的，杀出一条路
@@ -122,6 +126,7 @@ export class PlayerControl {
     const l = sim.hero.slots[slot]; if (!l) return false; const id = l.skill, d = skillDef(sim, id); const cd = cdOf(sim, id), cost = costOf(sim, id);
     const rc = this.recasts.get(id); if (rc && d.recast && sim.time < rc.until && (explicit || cd.charges <= 0)) { this.recasts.delete(id); if (a.action) finish(sim, a, false); const h = d.recast.home ?? false; startAction(sim, a, d.recast.action, { id, stage: 9, skill: d, aimX: h ? rc.x : it.aimX, aimZ: h ? rc.z : it.aimZ }).lockAim = h; sim.count('recast:' + id); return true; }
     if (cd.charges <= 0) { if (explicit && it.pressed[slot]) sim.bus.emit('skill:denied', { skill: id, reason: 'cooldown' }); return false; }
+    if (d.category === 'ultimate' && sim.hero.momentum < MOMENTUM.max) { if (explicit && it.pressed[slot]) sim.bus.emit('skill:denied', { skill: id, reason: 'momentum' }); return false; }
     if (a.resource < cost) { if (explicit && it.pressed[slot]) sim.bus.emit('skill:denied', { skill: id, reason: 'resource' }); return false; }
     // ── 目标选择：显式悬停 > 软锁定 ──
     let ax = it.aimX, az = it.aimZ; let t = forced ?? (it.hover ? sim.byId.get(it.hover) : undefined); if (t?.dead) t = undefined;
@@ -132,8 +137,8 @@ export class PlayerControl {
     if (a.action) finish(sim, a, false);
     const stage = a.comboSkill === id && a.comboT > 0 ? a.comboStage % d.stages.length : 0; if (cost > 0) sim.addResource(a, -cost); if (d.gainOnCast) sim.addResource(a, d.gainOnCast);
     if (d.recast) this.recasts.set(id, { until: sim.time + d.recast.window, x: a.x, z: a.z });
-    if (d.cooldown) { cd.charges--; if (cd.t <= 0) cd.t = cooldownOf(sim, id); }
-    startAction(sim, a, d.stages[stage]!, { id, stage, skill: d, aimX: ax, aimZ: az, target: t }); this.path = []; if (this.mode === 'move') this.mode = 'none'; sim.count('cast:' + id);
+    if (d.category === 'ultimate') sim.spendMomentum(); else if (d.cooldown || d.category === 'mobility') { cd.charges--; if (cd.t <= 0) cd.t = cooldownOf(sim, id); }
+    const run = startAction(sim, a, d.stages[stage]!, { id, stage, skill: d, aimX: ax, aimZ: az, target: t }); if (slot === SLOT.mobility) run.lockAim = true; this.path = []; if (this.mode === 'move') this.mode = 'none'; sim.count('cast:' + id);
     fire(sim, a, 'cast', { skill: id, tags: d.tags, x: ax, z: az, target: t }); return true;
   }
   /** 近战吸附/手柄锁定：朝向锥内代价最小的敌人。 */

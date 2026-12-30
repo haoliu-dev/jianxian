@@ -6,7 +6,7 @@ import { Bot } from '../src/sim/bot';
 import { emptyIntent } from '../src/sim/player';
 import { STAND } from '../src/sim/world/spawn';
 import { deserialize, serialize } from '../src/sim/save';
-import { refreshHero, setRune, setSlot, skillDef } from '../src/sim/hero';
+import { refreshHero, setRune, setVariant, skillDef, SLOT } from '../src/sim/hero';
 import { behavior } from '../src/sim/behaviors';
 import type { Effect } from '../src/data/types';
 import { installDummy } from './fixtures/dummy';
@@ -30,7 +30,7 @@ describe('战斗', () => {
   it('每个技能×每个符纹都能放出并造成伤害', () => {
     const { sim, bus } = make(5); sim.hero.level = 60; refreshHero(sim); sim.debug.god = true; const t0 = sim.player; let dmg = 0; bus.on('hit', (e) => { if (e.byPlayer && !e.dot) dmg += e.amount; });
     for (const s of [...DB.skills.values()].filter((k) => k.cls === 'sword')) for (const r of [null, ...s.runes.map((k) => k.id)]) {
-      setSlot(sim, 1, s.id); setRune(sim, s.id, r); const slot = 1; sim.hero.cds.clear(); { const m = sim.map.marker('start')!; t0.teleport(m.x, m.z); } t0.resource = 100; for (const a of sim.actors) if (a !== t0) sim.despawn(a); for (let i = 0; i < 40; i++) sim.step(emptyIntent()); const d = sim.spawnMonster('walking_corpse', t0.x + 2, t0.z, { tier: 'miniboss' }); d.stats.setBase('maxLife', 1e9); d.life = 1e9; d.stats.setBase('moveSpeed', 0); dmg = 0; sim.step(emptyIntent());
+      setVariant(sim, s.id); setRune(sim, s.id, r); const slot = SLOT[s.category]; sim.hero.momentum = 100; sim.hero.cds.clear(); { const m = sim.map.marker('start')!; t0.teleport(m.x, m.z); } t0.resource = 100; for (const a of sim.actors) if (a !== t0) sim.despawn(a); for (let i = 0; i < 40; i++) sim.step(emptyIntent()); const d = sim.spawnMonster('walking_corpse', t0.x + 2, t0.z, { tier: 'miniboss' }); d.stats.setBase('maxLife', 1e9); d.life = 1e9; d.stats.setBase('moveSpeed', 0); dmg = 0; sim.step(emptyIntent());
       for (let i = 0; i < 130; i++) { const it = emptyIntent(); it.aimX = d.x; it.aimZ = d.z; it.hover = d.id; if (i === 0) it.pressed[slot] = true; it.held[slot] = i < 70 && s.id === 'sw_focus'; if (i > 2) sim.hero.slots[slot]; sim.step(it); }
       expect(dmg, `${s.id} ${r}`).toBeGreaterThan(0); expect(skillDef(sim, s.id).desc(skillDef(sim, s.id))).not.toMatch(/NaN|undefined/);
     }

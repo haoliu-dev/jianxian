@@ -32,7 +32,7 @@ export default defineContent({
       ],
     },
     {
-      id: 'ta_bolt', cls: 'talisman', name: '引雷诀', flavor: '指处即雷泽。', icon: 'ta_bolt', color: BOLT, category: 'primary', tags: ['primary', 'ranged'], unlock: 5, gain: 7, targeting: 'point', range: 12,
+      id: 'ta_bolt', cls: 'talisman', name: '引雷诀', flavor: '指处即雷泽。', icon: 'ta_bolt', color: BOLT, category: 'primary', tags: ['primary', 'ranged'], unlock: 8, gain: 7, targeting: 'point', range: 12,
       desc: (s) => { const e = effs(s, 'strike')[0]!; return `引一道落雷劈在所指之处，对 ${radius(e)} 米内造成 ${pct(e.damage.coef)} 雷霆伤害，30% 概率感电。即时落下，不会落空。命中回复 ${s.gain} 灵力。`; },
       stages: [{ anim: 'cast_point', duration: 0.44, cancelAt: 0.3, moveCancelAt: 0.3, moveSpeed: 0.5, timeline: [{ at: 0.1, do: [{ kind: 'fx', id: 'bolt_strike', anchor: 'aim', scale: 1.5 }, { kind: 'strike', anchor: 'aim', shape: { kind: 'circle', r: 1.5 }, damage: { coef: 1.1, element: 'lightning', weight: 'medium', knock: 0.2, statuses: [{ id: 'shock', chance: 0.3 }] } }] }] }],
       runes: [
@@ -53,29 +53,29 @@ export default defineContent({
       ],
     },
     {
-      id: 'ta_frost', cls: 'talisman', name: '玄冰咒', flavor: '呵气成霜，落指成狱。', icon: 'ta_frost', color: ICE, category: 'core', tags: ['core', 'ranged', 'projectile', 'aoe'], unlock: 8, cost: 50, targeting: 'self', range: 6,
+      id: 'ta_frost', cls: 'talisman', name: '玄冰咒', flavor: '呵气成霜，落指成狱。', icon: 'ta_frost', color: ICE, category: 'core', tags: ['core', 'ranged', 'projectile', 'aoe'], unlock: 10, cost: 50, targeting: 'self', range: 6,
       desc: (s) => { const p = effs(s, 'projectile')[0]; if (!p) { const e = effs(s, 'strike')[0]!; return `一圈冰环向外推开，对 ${radius(e)} 米内造成 ${pct(e.damage.coef)} 冰霜伤害，必定迟缓并击退。`; } const f = p.damage!.statuses?.find((q) => q.id === 'freeze'); return `向四周射出 ${p.count} 枚冰锥，贯穿敌人造成 ${pct(p.damage!.coef)} 冰霜伤害并迟缓，${pct(f?.chance ?? 0)} 概率冰封。`; },
       stages: [{ anim: 'cast_slam', duration: 0.5, cancelAt: 0.32, moveCancelAt: 0.32, timeline: [{ at: 0.13, do: [{ kind: 'fx', id: 'frost_seal', scale: 2.2 }, { kind: 'projectile', visual: 'ice_spike', count: 12, spread: 360, speed: 18, radius: 0.5, range: 7, pierce: -1, wall: 'pass', hitsOnce: true, damage: { coef: 1.8, element: 'cold', weight: 'medium', knock: 0.6, statuses: [{ id: 'chill' }, { id: 'freeze', chance: 0.25 }] } }, { kind: 'shake', strength: 0.08 }] }] }],
       runes: [
-        { id: 'ta_frost_a', name: '霜环', desc: '改为一圈向外推开的冰环，对 7 米内造成 220% 伤害，必定迟缓并击退。', unlock: 10, apply: (s) => { for (const g of s.stages) for (const t of g.timeline) t.do = t.do.flatMap((e): Effect[] => (e.kind === 'projectile' && e.visual === 'ice_spike' ? [{ kind: 'fx', id: 'frost_ring', scale: 7 }, { kind: 'strike', shape: { kind: 'circle', r: 7 }, damage: { ...e.damage!, coef: 2.2, weight: 'heavy', knock: 5, statuses: [{ id: 'chill' }] } }] : [e])); s.tags = s.tags.filter((t) => t !== 'projectile'); } },
+        { id: 'ta_frost_a', name: '霜环', desc: '改为一圈向外推开的冰环，对 7 米内造成 220% 伤害，必定迟缓并击退。', unlock: 12, apply: (s) => { for (const g of s.stages) for (const t of g.timeline) t.do = t.do.flatMap((e): Effect[] => (e.kind === 'projectile' && e.visual === 'ice_spike' ? [{ kind: 'fx', id: 'frost_ring', scale: 7 }, { kind: 'strike', shape: { kind: 'circle', r: 7 }, damage: { ...e.damage!, coef: 2.2, weight: 'heavy', knock: 5, statuses: [{ id: 'chill' }] } }] : [e])); s.tags = s.tags.filter((t) => t !== 'projectile'); } },
         { id: 'ta_frost_b', name: '冰封', desc: '冰封概率提高到 60%，伤害降为 130%。', unlock: 15, apply: (s) => { for (const p of effs(s, 'projectile')) if (p.visual === 'ice_spike') { p.damage!.coef = 1.3; p.visual = 'ice_spike_deep'; for (const q of p.damage!.statuses ?? []) if (q.id === 'freeze') q.chance = 0.6; } } },
         { id: 'ta_frost_c', name: '碎玉', desc: '冰锥命中冰封的敌人时造成 2 倍伤害，并击碎其冰封。', unlock: 20, apply: (s) => { for (const p of effs(s, 'projectile')) if (p.visual === 'ice_spike') { (p.damage!.bonusVs ??= []).push({ status: 'freeze', mult: 2, consume: true }); p.visual = 'ice_spike_jade'; } } },
         { id: 'ta_frost_d', name: '玄甲', desc: '每命中一名敌人获得气血上限 2% 的护盾，至多 16%，持续 5 秒。', unlock: 26, apply: (s) => { for (const p of effs(s, 'projectile')) if (p.visual === 'ice_spike') (p.onHit ??= []).push({ kind: 'call', fn: 'it_add_shield', args: { pct: 0.02, max: 0.16, dur: 5 } }); append(s, { kind: 'status', to: 'self', id: 'ta_frostarmor', delay: 0.15, if: { hits: 1 } }); } },
       ],
     },
     {
-      id: 'ta_blink', cls: 'talisman', name: '风遁符', flavor: '你看见的，是一瞬之前的我。', icon: 'ta_blink', color: JADE, category: 'free', tags: ['mobility'], unlock: 2, cooldown: 8, charges: 2, targeting: 'point', range: 8, repeat: false,
-      desc: (s) => { const b = effs(s, 'blink')[0]!, e = effs(s, 'strike')[0]; return `瞬移至多 ${b.range} 米，可越过障碍。原地留下纸影${e ? `，片刻后爆开，对 ${radius(e)} 米内造成 ${pct(e.damage.coef)} 火焰伤害` : ''}。${s.charges} 次充能。`; },
-      stages: [{ anim: 'cast_up', speed: 'none', duration: 0.26, cancelAt: 0.12, moveCancelAt: 0.12, timeline: [{ at: 0.03, do: [{ kind: 'blink', range: 8, onLeave: [{ kind: 'zone', visual: 'paper_shadow', anchor: 'origin', shape: { kind: 'circle', r: 3 }, duration: 0.6, interval: 0, onEnd: boom(3, 2) }] }] }] }],
+      id: 'ta_blink', cls: 'talisman', name: '风遁符', flavor: '你看见的，是一瞬之前的我。', icon: 'ta_blink', color: JADE, category: 'mobility', tags: ['mobility'], unlock: 1, targeting: 'point', range: 8, repeat: false,
+      desc: (s) => { const b = effs(s, 'blink')[0]!, e = effs(s, 'strike')[0]; return `瞬移至多 ${b.range} 米，可越过障碍。原地留下纸影${e ? `，片刻后爆开，对 ${radius(e)} 米内造成 ${pct(e.damage.coef)} 火焰伤害` : ''}。`; },
+      stages: [{ anim: 'cast_up', speed: 'none', duration: 0.26, cancelAt: 0.12, moveCancelAt: 0.12, timeline: [{ at: 0, do: [{ kind: 'blink', range: 8, onLeave: [{ kind: 'zone', visual: 'paper_shadow', anchor: 'origin', shape: { kind: 'circle', r: 3 }, duration: 0.6, interval: 0, onEnd: boom(3, 2) }] }] }] }],
       runes: [
         { id: 'ta_blink_a', name: '纸替身', desc: '纸影不立即爆炸，改为嘲讽附近敌人 3 秒，消失时爆开，造成 250% 伤害。', unlock: 7, apply: (s) => { for (const b of effs(s, 'blink')) b.onLeave = [...(b.onLeave ?? []).filter((e) => !(e.kind === 'zone' && e.visual === 'paper_shadow')), { kind: 'summon', unit: 'ta_shadow', anchor: 'origin', count: 1, max: 2, radius: 0.01, duration: 3, lifeMult: 1.5, onExpire: boom(3, 2.5) }]; } },
         { id: 'ta_blink_b', name: '风行', desc: '落地后 3 秒内移动速度提高 30%，伤害提高 10%。', unlock: 12, apply: (s) => { for (const b of effs(s, 'blink')) (b.onArrive ??= []).push({ kind: 'status', to: 'self', id: 'ta_wind' }); } },
         { id: 'ta_blink_c', name: '双生', desc: '落点也会爆开一次，伤害相同。', unlock: 18, apply: (s) => { for (const b of effs(s, 'blink')) (b.onArrive ??= []).push(...boom(3, 2)); } },
-        { id: 'ta_blink_d', name: '断影', desc: '8 秒内再次施放会瞬移回原处，不耗充能。', unlock: 23, apply: (s) => { s.recast = { window: 8, home: true, action: { anim: 'cast_up', speed: 'none', duration: 0.26, cancelAt: 0.12, timeline: [{ at: 0.03, do: [{ kind: 'blink', range: 40 }, { kind: 'fx', id: 'paper_return' }] }] } }; } },
+        { id: 'ta_blink_d', name: '断影', desc: '8 秒内再次施放会瞬移回原处，不耗充能。', unlock: 23, apply: (s) => { s.recast = { window: 8, home: true, action: { anim: 'cast_up', speed: 'none', duration: 0.26, cancelAt: 0.12, timeline: [{ at: 0, do: [{ kind: 'blink', range: 40 }, { kind: 'fx', id: 'paper_return' }] }] } }; } },
       ],
     },
     {
-      id: 'ta_doll', cls: 'talisman', name: '纸人傀儡', flavor: '剪纸点睛，便多了三个不怕死的兄弟。', icon: 'ta_doll', color: PAPER, category: 'free', tags: ['summon'], unlock: 3, cooldown: 14, targeting: 'self', range: 9, repeat: false,
+      id: 'ta_doll', cls: 'talisman', name: '纸人傀儡', flavor: '剪纸点睛，便多了三个不怕死的兄弟。', icon: 'ta_doll', color: PAPER, category: 'guard', tags: ['guard', 'summon', 'defensive'], unlock: 3, cooldown: 14, targeting: 'self', range: 9, repeat: false,
       desc: (s) => { const u = effs(s, 'summon')[0]!; return `召出 ${u.count} 具纸人作战 ${u.duration} 秒（至多 ${u.max} 具），每击造成你 ${pct(u.inheritDamage!)} 的伤害。`; },
       stages: [{ anim: 'cast_slam', duration: 0.44, cancelAt: 0.28, moveCancelAt: 0.28, timeline: [{ at: 0.12, do: [{ kind: 'fx', id: 'paper_burst', scale: 2 }, { kind: 'summon', unit: 'ta_doll', count: 3, max: 3, duration: 20, inheritDamage: 0.6, lifeMult: 0.4 }] }] }],
       runes: [
@@ -86,7 +86,7 @@ export default defineContent({
       ],
     },
     {
-      id: 'ta_seal', cls: 'talisman', name: '镇岳印', flavor: '山在此，鬼神退。', icon: 'ta_seal', color: GOLD, category: 'free', tags: ['ranged', 'aoe', 'burst'], unlock: 10, cooldown: 10, targeting: 'point', range: 12, repeat: false,
+      id: 'ta_seal', cls: 'talisman', name: '镇岳印', flavor: '山在此，鬼神退。', icon: 'ta_seal', color: GOLD, category: 'guard', tags: ['guard', 'ranged', 'aoe', 'burst', 'defensive'], unlock: 12, cooldown: 10, targeting: 'point', range: 12, repeat: false,
       desc: (s) => { const p = effs(s, 'projectile')[0]!, q = p.damage!.statuses?.find((x) => x.id === 'stun'); return `召山岳大印自天而落，对 ${p.radius} 米内造成 ${pct(p.damage!.coef)} 物理伤害，并眩晕 ${q?.duration ?? 0} 秒。`; },
       stages: [{ anim: 'cast_slam', duration: 0.52, cancelAt: 0.34, moveCancelAt: 0.34, timeline: [{ at: 0.12, do: [{ kind: 'fx', id: 'seal_mark', anchor: 'aim', scale: 3.5 }, { kind: 'projectile', visual: 'mountain_seal', anchor: 'aim', speed: 0, radius: 3.5, range: 0, sky: { height: 14, time: 0.45 }, damage: { coef: 4.6, element: 'physical', weight: 'massive', knock: 0.4, statuses: [{ id: 'stun', duration: 1.5 }] }, onEnd: [{ kind: 'shake', strength: 0.35 }] }] }] }],
       runes: [
@@ -96,17 +96,17 @@ export default defineContent({
       ],
     },
     {
-      id: 'ta_rain', cls: 'talisman', name: '焚天火雨', flavor: '天若有泪，今夜是烫的。', icon: 'ta_rain', color: FIRE, category: 'free', tags: ['ranged', 'aoe', 'zone', 'projectile'], unlock: 13, cost: 40, cooldown: 14, targeting: 'point', range: 13, repeat: false,
+      id: 'ta_rain', cls: 'talisman', name: '焚天火雨', flavor: '天若有泪，今夜是烫的。', icon: 'ta_rain', color: FIRE, category: 'ultimate', tags: ['ultimate', 'ranged', 'aoe', 'zone', 'projectile'], unlock: 6, targeting: 'point', range: 13, repeat: false,
       desc: (s) => { const c = effs(s, 'scatter')[0]!, p = effs(s, 'projectile')[0]!; return `召 ${c.count} 团天火砸向 ${c.radius} 米范围，每团对 ${p.radius} 米内造成 ${pct(p.damage!.coef)} 火焰伤害并灼烧。`; },
       stages: [{ anim: 'cast_up', duration: 0.56, cancelAt: 0.36, moveCancelAt: 0.36, timeline: [{ at: 0.16, do: [{ kind: 'fx', id: 'fire_circle', anchor: 'aim', scale: 5 }, { kind: 'scatter', anchor: 'aim', count: 24, radius: 5, interval: 0.15, seekEnemies: 0.4, do: [{ kind: 'projectile', visual: 'fire_rain', anchor: 'origin', speed: 0, radius: 1.5, range: 0, sky: { height: 13, time: 0.4 }, damage: { coef: 0.9, element: 'fire', weight: 'medium', knock: 0.4, statuses: [{ id: 'burn' }] } }] }] }] }],
       runes: [
-        { id: 'ta_rain_a', name: '流星', desc: '改为 6 颗大陨火，每颗对 2.6 米内造成 380% 伤害。', unlock: 16, apply: (s) => { for (const c of effs(s, 'scatter')) { c.count = 6; c.interval = 0.45; c.radius = 4; c.seekEnemies = 0.8; } for (const p of effs(s, 'projectile')) if (p.visual === 'fire_rain') { p.visual = 'fire_meteor'; p.radius = 2.6; p.sky = { height: 16, time: 0.55 }; p.damage!.coef = 3.8; p.damage!.weight = 'heavy'; p.damage!.knock = 1.4; (p.onEnd ??= []).push({ kind: 'shake', strength: 0.18 }); } } },
+        { id: 'ta_rain_a', name: '流星', desc: '改为 6 颗大陨火，每颗对 2.6 米内造成 380% 伤害。', unlock: 9, apply: (s) => { for (const c of effs(s, 'scatter')) { c.count = 6; c.interval = 0.45; c.radius = 4; c.seekEnemies = 0.8; } for (const p of effs(s, 'projectile')) if (p.visual === 'fire_rain') { p.visual = 'fire_meteor'; p.radius = 2.6; p.sky = { height: 16, time: 0.55 }; p.damage!.coef = 3.8; p.damage!.weight = 'heavy'; p.damage!.knock = 1.4; (p.onEnd ??= []).push({ kind: 'shake', strength: 0.18 }); } } },
         { id: 'ta_rain_c', name: '引火', desc: '火雨改为以你为中心，随你移动 5 秒。', unlock: 26, apply: (s) => { s.targeting = 'self'; s.range = 6; for (const c of effs(s, 'scatter')) { c.anchor = 'self'; c.follow = true; c.interval = 5 / c.count; c.seekEnemies = 0.6; } for (const f of effs(s, 'fx')) if (f.id === 'fire_circle') f.anchor = 'self'; } },
         { id: 'ta_rain_d', name: '烬土', desc: '火雨结束时落区整体起爆，对 5 米内造成 400% 伤害。', unlock: 31, apply: (s) => { const c = effs(s, 'scatter')[0]; const delay = c ? c.count * c.interval + 0.5 : 4; append(s, { kind: 'fx', id: 'inferno', anchor: 'aim', scale: 5, delay }, { kind: 'strike', anchor: 'aim', delay, shape: { kind: 'circle', r: 5 }, damage: { coef: 4, element: 'fire', weight: 'massive', knock: 1.6, up: 0.8 } }, { kind: 'shake', strength: 0.4, delay }); } },
       ],
     },
     {
-      id: 'ta_storm', cls: 'talisman', name: '雷池·九霄', flavor: '九霄之上，尚有一池未干的怒意。', icon: 'ta_storm', color: 0x9f9aff, category: 'ultimate', tags: ['ultimate', 'aoe', 'zone'], unlock: 16, cooldown: 50, targeting: 'point', range: 12, repeat: false,
+      id: 'ta_storm', cls: 'talisman', name: '雷池·九霄', flavor: '九霄之上，尚有一池未干的怒意。', icon: 'ta_storm', color: 0x9f9aff, category: 'ultimate', tags: ['ultimate', 'aoe', 'zone'], unlock: 16, targeting: 'point', range: 12, repeat: false,
       desc: (s) => { const z = effs(s, 'zone')[0]!, e = effs(s, 'strike')[0]; return z.damage ? `化 ${radius(z)} 米之地为雷池 ${z.duration} 秒，每 ${z.interval} 秒对池中敌人造成 ${pct(z.damage.coef)} 雷霆伤害，30% 概率感电。` : `雷云压顶，蓄 ${z.duration} 秒后一次劈下，对 ${radius(z)} 米内造成 ${pct(e?.damage.coef ?? 0)} 雷霆伤害。`; },
       stages: [{ anim: 'cast_up', speed: 'none', duration: 0.8, cancelAt: 0.55, poise: true, timeline: [{ at: 0.3, do: [{ kind: 'fx', id: 'storm_call', anchor: 'aim', scale: 7 }, { kind: 'zone', visual: 'thunder_sea', anchor: 'aim', shape: { kind: 'circle', r: 7 }, duration: 8, interval: 0.4, damage: { coef: 0.75, element: 'lightning', weight: 'light', statuses: [{ id: 'shock', chance: 0.3 }] } }, { kind: 'shake', strength: 0.4, duration: 0.5 }] }] }],
       runes: [

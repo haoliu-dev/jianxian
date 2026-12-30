@@ -11,7 +11,7 @@
 
 | 约定 | 谁依赖它 |
 |---|---|
-| `category` 与 `tags` 按下表填；主攻带 `primary`，核心带 `core`，大招带 `ultimate`，位移带 `mobility` | 词缀 `t_*`、`cast/hit` 触发条件 |
+| `category` 与 `tags` 按下表填；主攻带 `primary`，核心带 `core`，护身带 `guard`，绝技带 `ultimate`，身法带 `mobility` | 词缀 `t_*`、`cast/hit` 触发条件 |
 | 主效果 kind 按下表（projectile / strike / chain / zone / dash / summon / transform），不要藏进 `call` | `src/data/patch.ts` 的 `effs(skill, kind)` 遍历整个技能找到并改写它 |
 | 动作里嵌套的效果用标准字段 `do / onEnd / onLand / onLeave / onHit / charge.full` | 同上，遍历只认这些 |
 | 伤害写在 `damage.coef`，`desc(s)` 从 `s` 里读数字，不写死 | 改写后描述自动变 |

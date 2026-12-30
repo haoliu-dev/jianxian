@@ -4,7 +4,7 @@ import { CLASS_IDS, type ClassId, type SlotId } from '../src/data/types';
 import { MAIN } from './helpers/gear';
 import { runEffects } from '../src/sim/effects';
 import { makeCtx } from '../src/sim/actions';
-import { cooldownOf, costOf, potionOf, refreshHero, skillDef, setRune } from '../src/sim/hero';
+import { cdOf, cooldownOf, costOf, potionOf, refreshHero, skillDef, setRune } from '../src/sim/hero';
 import { removePower } from '../src/sim/powers';
 import { evaluate, withEquip } from '../src/sim/itemeval';
 import { emptyIntent } from '../src/sim/player';
@@ -73,7 +73,7 @@ const CHECK: Record<string, T> = {
   leg_tunyun(a, b, r) { for (const x of [a, b]) { x.p.life *= 0.5; x.p.resource = 5; x.sim.usePotion(); } expect(a.p.resource).toBe(a.p.stats.get('maxResource')); expect(b.p.resource).toBe(5); near(a.p.stats.get('damage') - b.p.stats.get('damage'), r); a.run(6.2); expect(a.p.status('it_tunyun')).toBeUndefined(); },
   leg_niepan(a, _b, r) { const m = a.dummy(1, 3); const d = a.dummy(0, 2, { life: 1 }); a.sim.addStatus(a.p, d, 'burn'); a.hit(d); procCoef(a, 'leg_niepan', r); expect(m.status('burn')).toBeDefined(); },
   leg_dingfeng(a, _b, r) { a.idle(8); dmgUp(a, r); near(a.p.stats.get('damageReduction'), 0.1); for (let i = 0; i < 40; i++) { const t = emptyIntent(); t.moveZ = 1; a.sim.step(t); } expect(Math.abs(a.p.stats.get('damage'))).toBeLessThan(0.01); },
-  leg_jifeng(a, b, r) { expect(a.sim.hero.dodge.max).toBe(b.sim.hero.dodge.max + 1); dodge(a); dmgUp(a, r); a.run(3.2); dmgUp(a, 0); },
+  leg_jifeng(a, b, r) { const m = (x: Arena): number => cdOf(x.sim, 'sw_dash').max; expect(m(a)).toBe(m(b) + 1); dodge(a); dmgUp(a, r); a.run(3.2); dmgUp(a, 0); },
   leg_qiankun(a, b, r) { const n: number[] = []; for (const x of [a, b]) { let k = 0; x.bus.on('projectile:spawn', () => k++); x.dummy(0, 4); x.cast('sw_flying', 0, 4, { wait: 0.6 }); n.push(k); } expect(n).toEqual([2, 1]); near(a.by('sw_flying')[0]!.amount / b.by('sw_flying')[0]!.amount, 1 + r); },
   leg_duopo(a, b, r) { for (const x of [a, b]) { x.p.life = x.p.maxLife * 0.4; kill(x); dmgUp(x, 0); kill(x, 1, { tier: 'blue' }); } dmgUp(a, r); near((a.p.life - b.p.life) / a.p.maxLife, 0.2, 0.05); a.run(15.2); dmgUp(a, 0); },
   leg_yinguo(a, _b, r) { a.pin(0.02); for (let i = 0; i < 6; i++) a.dummy(i, 3); a.hit(a.sim.nearestEnemy(a.p, a.p.x, a.p.z, 9)!); a.run(0.6); expect(a.by(L('leg_yinguo')).length).toBe(4); procCoef(a, 'leg_yinguo', r, 0.02); },

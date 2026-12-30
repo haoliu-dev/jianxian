@@ -29,7 +29,7 @@ export default defineContent({
       ],
     },
     {
-      id: 'mo_palm', cls: 'monk', name: '裂地掌', flavor: '一掌按下去，地先开口。', icon: 'mo_palm', color: EARTH, category: 'primary', tags: ['primary', 'melee', 'aoe'], unlock: 5, gain: 9, targeting: 'direction', range: 3.9,
+      id: 'mo_palm', cls: 'monk', name: '裂地掌', flavor: '一掌按下去，地先开口。', icon: 'mo_palm', color: EARTH, category: 'primary', tags: ['primary', 'melee', 'aoe'], unlock: 8, gain: 9, targeting: 'direction', range: 3.9,
       desc: (s) => { const e = effs(s, 'strike')[0], p = effs(s, 'projectile')[0], d = (p?.damage ?? e?.damage)!; return `推出掌风，对身前 ${p ? p.range : e ? reach(e) : 0} 米一线敌人造成 ${pct(d.coef)} ${d.element === 'fire' ? '火焰' : '物理'}伤害。命中获得 ${s.gain} 血怒。`; },
       stages: [{ anim: 'thrust', duration: 0.56, cancelAt: 0.4, moveCancelAt: 0.42, poise: true, lunge: { dist: 0.7, from: 0.02, to: 0.15 }, timeline: [{ at: 0.16, do: [{ kind: 'fx', id: 'palm_wave', scale: 5 }, { kind: 'strike', shape: { kind: 'line', len: 5, width: 2 }, damage: { coef: 1.65, element: 'physical', weight: 'heavy', knock: 0.9 } }] }] }],
       runes: [
@@ -50,20 +50,20 @@ export default defineContent({
       ],
     },
     {
-      id: 'mo_sweep', cls: 'monk', name: '横扫千军', flavor: '四面八方，皆在一扫之间。', icon: 'mo_sweep', color: BLOOD, category: 'core', tags: ['core', 'melee', 'aoe'], unlock: 8, cost: 25, targeting: 'self', range: 3.5,
+      id: 'mo_sweep', cls: 'monk', name: '横扫千军', flavor: '四面八方，皆在一扫之间。', icon: 'mo_sweep', color: BLOOD, category: 'core', tags: ['core', 'melee', 'aoe'], unlock: 10, cost: 25, targeting: 'self', range: 3.5,
       desc: (s) => { const e = st(s), c = s.stages[0]!.channel; return c ? `按住持续旋身横扫，可移动，每 ${c.interval} 秒对 ${reach(e)} 米内造成 ${pct(e.damage.coef)} 伤害，每圈耗 ${Math.round(c.cost * c.interval)} 血怒。` : `旋身横扫，对 ${reach(e)} 米内所有敌人造成 ${pct(e.damage.coef)} 伤害。`; },
       stages: [{ anim: 'spin', duration: 0.58, cancelAt: 0.4, moveCancelAt: 0.42, poise: true, moveSpeed: 0.3, timeline: [{ at: 0.17, do: [{ kind: 'fx', id: 'sweep_ring', scale: 3.8 }, { kind: 'strike', shape: { kind: 'circle', r: 3.8 }, damage: { coef: 4, element: 'physical', weight: 'heavy', knock: 1.1 } }, { kind: 'shake', strength: 0.18 }] }] }],
       runes: [
-        { id: 'mo_sweep_a', name: '旋风', desc: '按住持续旋转，可以移动，每 0.4 秒造成 90% 伤害，每圈耗 10 血怒。', unlock: 10, apply: (s) => { const g = s.stages[0]!; const base = g.timeline[0]!.do.filter((e) => e.kind === 'strike' || e.kind === 'fx'); for (const e of base) { if (e.kind === 'strike') { e.damage.coef = 0.9; e.damage.weight = 'medium'; e.damage.knock = 0.2; } if (e.kind === 'fx') e.id = 'sweep_whirl'; } g.timeline[0]!.do = base; s.cost = s.cost ? 10 : 0; s.tags.push('channel'); g.moveSpeed = 0.8; g.channel = { interval: 0.4, cost: s.cost ? 25 : 0, max: 30, do: base }; g.timeline[0]!.at = 0.12; s.stages[0]!.cancelAt = 0.3; } },
+        { id: 'mo_sweep_a', name: '旋风', desc: '按住持续旋转，可以移动，每 0.4 秒造成 90% 伤害，每圈耗 10 血怒。', unlock: 12, apply: (s) => { const g = s.stages[0]!; const base = g.timeline[0]!.do.filter((e) => e.kind === 'strike' || e.kind === 'fx'); for (const e of base) { if (e.kind === 'strike') { e.damage.coef = 0.9; e.damage.weight = 'medium'; e.damage.knock = 0.2; } if (e.kind === 'fx') e.id = 'sweep_whirl'; } g.timeline[0]!.do = base; s.cost = s.cost ? 10 : 0; s.tags.push('channel'); g.moveSpeed = 0.8; g.channel = { interval: 0.4, cost: s.cost ? 25 : 0, max: 30, do: base }; g.timeline[0]!.at = 0.12; s.stages[0]!.cancelAt = 0.3; } },
         { id: 'mo_sweep_b', name: '破阵', desc: '命中 4 名以上敌人时返还 15 点血怒。', unlock: 15, apply: (s) => append(s, { kind: 'resource', amount: 15, if: { hits: 4 } }, { kind: 'fx', id: 'rage_flare', if: { hits: 4 } }) },
         { id: 'mo_sweep_c', name: '棍影', desc: '外圈再扫一次，对 3.8 至 6 米内造成 140% 伤害。', unlock: 20, apply: (s) => append(s, { kind: 'fx', id: 'sweep_shadow', scale: 6, delay: 0.16 }, { kind: 'strike', delay: 0.16, shape: { kind: 'ring', r: 4.9, width: 2.2 }, damage: { coef: 1.4, element: 'physical', weight: 'heavy', knock: 1.2 } }) },
         { id: 'mo_sweep_d', name: '血祭', desc: '命中的敌人流血，4 秒内共受到 200% 伤害。', unlock: 26, apply: (s) => { for (const e of effs(s, 'strike')) (e.damage.statuses ??= []).push({ id: 'mo_bleed' }); for (const f of effs(s, 'fx')) if (f.id === 'sweep_ring') f.id = 'sweep_blood'; } },
       ],
     },
     {
-      id: 'mo_charge', cls: 'monk', name: '金刚冲', flavor: '路，是撞出来的。', icon: 'mo_charge', color: GOLD, category: 'free', tags: ['mobility', 'melee', 'dash'], unlock: 2, cooldown: 8, charges: 2, targeting: 'direction', range: 8, repeat: false,
-      desc: (s) => { const d = effs(s, 'dash')[0]!; return `向前冲撞 ${d.distance} 米，推着沿途敌人走，造成 ${pct(d.damage!.coef)} 伤害，期间免疫伤害。${s.charges} 次充能。`; },
-      stages: [{ anim: 'thrust', speed: 'none', duration: 0.46, cancelAt: 0.34, moveCancelAt: 0.36, poise: true, timeline: [{ at: 0.05, do: [{ kind: 'fx', id: 'charge_start' }, { kind: 'dash', distance: 8, time: 0.28, iframe: true, width: 3.2, drag: true, damage: { coef: 2.6, element: 'physical', weight: 'heavy', knock: 0.6 }, trail: { every: 1.1, do: [{ kind: 'fx', id: 'charge_step', anchor: 'origin' }] } }, { kind: 'shake', strength: 0.16 }] }] }],
+      id: 'mo_charge', cls: 'monk', name: '金刚冲', flavor: '路，是撞出来的。', icon: 'mo_charge', color: GOLD, category: 'mobility', tags: ['mobility', 'melee', 'dash'], unlock: 1, targeting: 'direction', range: 8, repeat: false,
+      desc: (s) => { const d = effs(s, 'dash')[0]!; return `向前冲撞 ${d.distance} 米，推着沿途敌人走，造成 ${pct(d.damage!.coef)} 伤害，期间免疫伤害。`; },
+      stages: [{ anim: 'thrust', speed: 'none', duration: 0.46, cancelAt: 0.34, moveCancelAt: 0.36, poise: true, timeline: [{ at: 0, do: [{ kind: 'fx', id: 'charge_start' }, { kind: 'dash', distance: 8, time: 0.28, iframe: true, width: 3.2, drag: true, damage: { coef: 2.6, element: 'physical', weight: 'heavy', knock: 0.6 }, trail: { every: 1.1, do: [{ kind: 'fx', id: 'charge_step', anchor: 'origin' }] } }, { kind: 'shake', strength: 0.16 }] }] }],
       runes: [
         { id: 'mo_charge_a', name: '撞钟', desc: '撞到墙或精英时停下，震开 4 米内敌人，造成 300% 伤害。', unlock: 7, apply: (s) => { for (const d of effs(s, 'dash')) d.onImpact = [{ kind: 'fx', id: 'bell_toll', anchor: 'origin', scale: 4 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 4 }, damage: { coef: 3, element: 'holy', weight: 'massive', knock: 3 } }, { kind: 'shake', strength: 0.5 }]; } },
         { id: 'mo_charge_b', name: '不退', desc: '冲锋获得气血上限 12% 的护盾，持续 3 秒。', unlock: 12, apply: (s) => append(s, { kind: 'shield', pct: 0.12, duration: 3 }, { kind: 'status', to: 'self', id: 'mo_ward' }) },
@@ -72,37 +72,37 @@ export default defineContent({
       ],
     },
     {
-      id: 'mo_roar', cls: 'monk', name: '狮吼', flavor: '佛门狮子吼，一声破万障。', icon: 'mo_roar', color: GOLD, category: 'free', tags: ['defensive', 'aoe'], unlock: 3, cooldown: 14, targeting: 'self', range: 7, repeat: false,
+      id: 'mo_roar', cls: 'monk', name: '狮吼', flavor: '佛门狮子吼，一声破万障。', icon: 'mo_roar', color: GOLD, category: 'guard', tags: ['guard', 'defensive', 'aoe'], unlock: 12, cooldown: 14, targeting: 'self', range: 7, repeat: false,
       desc: (s) => { const e = st(s), f = e.damage.statuses?.find((x) => x.id === 'stun'); return `怒吼震慑 ${reach(e)} 米内敌人，造成 ${pct(e.damage.coef)} 金光伤害${f ? `，将其震晕 ${f.duration} 秒` : ''}。自身 5 秒内受到的伤害降低 30%。`; },
       stages: [{ anim: 'cast_up', speed: 'none', duration: 0.6, cancelAt: 0.4, moveCancelAt: 0.42, poise: true, timeline: [{ at: 0.18, do: [{ kind: 'fx', id: 'lion_roar', scale: 8 }, { kind: 'strike', shape: { kind: 'circle', r: 8 }, damage: { coef: 0.6, element: 'holy', weight: 'medium', knock: 0.6, statuses: [{ id: 'stun', duration: 1.2 }] } }, { kind: 'status', to: 'self', id: 'mo_roar' }, { kind: 'shake', strength: 0.4, duration: 0.45 }] }] }],
       runes: [
-        { id: 'mo_roar_a', name: '怒目', desc: '改为嘲讽：敌人 4 秒内只攻击你，你的荆棘提高 100%。', unlock: 8, apply: (s) => { for (const e of effs(s, 'strike')) { for (const q of e.damage.statuses ?? []) if (q.id === 'stun') { q.id = 'taunt'; q.duration = 4; } e.damage.knock = 0; } append(s, { kind: 'status', to: 'self', id: 'mo_glare' }); for (const f of effs(s, 'fx')) if (f.id === 'lion_roar') f.id = 'lion_glare'; note(s, '敌人被嘲讽 4 秒，你的荆棘提高 100%。'); } },
-        { id: 'mo_roar_b', name: '梵音', desc: '每命中一名敌人获得 6 点血怒。', unlock: 13, apply: (s) => { for (const e of effs(s, 'strike')) (e.onHit ??= []).push({ kind: 'resource', amount: 6 }, { kind: 'fx', id: 'rage_wisp', anchor: 'origin' }); } },
+        { id: 'mo_roar_a', name: '怒目', desc: '改为嘲讽：敌人 4 秒内只攻击你，你的荆棘提高 100%。', unlock: 14, apply: (s) => { for (const e of effs(s, 'strike')) { for (const q of e.damage.statuses ?? []) if (q.id === 'stun') { q.id = 'taunt'; q.duration = 4; } e.damage.knock = 0; } append(s, { kind: 'status', to: 'self', id: 'mo_glare' }); for (const f of effs(s, 'fx')) if (f.id === 'lion_roar') f.id = 'lion_glare'; note(s, '敌人被嘲讽 4 秒，你的荆棘提高 100%。'); } },
+        { id: 'mo_roar_b', name: '梵音', desc: '每命中一名敌人获得 6 点血怒。', unlock: 16, apply: (s) => { for (const e of effs(s, 'strike')) (e.onHit ??= []).push({ kind: 'resource', amount: 6 }, { kind: 'fx', id: 'rage_wisp', anchor: 'origin' }); } },
         { id: 'mo_roar_d', name: '醍醐', desc: '被控制时也能施放；清除自身控制与减速，并回复 15% 气血。', unlock: 27, apply: (s) => { s.unstoppable = true; append(s, { kind: 'call', fn: 'cleanse' }, { kind: 'heal', pct: 0.15 }, { kind: 'fx', id: 'heal' }); } },
       ],
     },
     {
-      id: 'mo_iron', cls: 'monk', name: '铁布衫', flavor: '皮肉是借来的，借到今天还没还。', icon: 'mo_iron', color: GOLD, category: 'free', tags: ['defensive'], unlock: 10, cooldown: 16, targeting: 'self', range: 3, repeat: false,
+      id: 'mo_iron', cls: 'monk', name: '铁布衫', flavor: '皮肉是借来的，借到今天还没还。', icon: 'mo_iron', color: GOLD, category: 'guard', tags: ['guard', 'defensive'], unlock: 3, cooldown: 16, targeting: 'self', range: 3, repeat: false,
       desc: (s) => { const e = effs(s, 'shield')[0]!; return `运起护体罡气，获得气血上限 ${pct(e.pct)} 的护盾，持续 ${e.duration} 秒；期间荆棘大幅提高。`; },
       stages: [{ anim: 'cast_slam', speed: 'none', duration: 0.4, cancelAt: 0.22, moveCancelAt: 0.24, poise: true, timeline: [{ at: 0.08, do: [{ kind: 'fx', id: 'iron_shirt' }, { kind: 'shield', pct: 0.35, duration: 6 }, { kind: 'status', to: 'self', id: 'mo_iron' }] }] }],
       runes: [
-        { id: 'mo_iron_b', name: '炸罡', desc: '护盾结束或破碎时炸开，对 5 米内造成 450% 金光伤害，剩余护盾越多越强，至多翻倍。', unlock: 19, apply: (s) => append(s, { kind: 'call', fn: 'mo_burst', args: { coef: 4.5, r: 5, dur: 5.9 } }) },
+        { id: 'mo_iron_b', name: '炸罡', desc: '护盾结束或破碎时炸开，对 5 米内造成 450% 金光伤害，剩余护盾越多越强，至多翻倍。', unlock: 8, apply: (s) => append(s, { kind: 'call', fn: 'mo_burst', args: { coef: 4.5, r: 5, dur: 5.9 } }) },
         { id: 'mo_iron_c', name: '血衣', desc: '期间每受到相当于 1% 气血上限的伤害，额外获得 1.5 点血怒。', unlock: 25, apply: (s) => append(s, { kind: 'status', to: 'self', id: 'mo_bloodcoat' }) },
         { id: 'mo_iron_d', name: '移花', desc: '护盾存在时，敌方投射物会被弹回，造成 1.5 倍伤害。', unlock: 30, apply: (s) => append(s, { kind: 'status', to: 'self', id: 'mo_mirror' }) },
       ],
     },
     {
-      id: 'mo_drag', cls: 'monk', name: '擒龙', flavor: '过来。', icon: 'mo_drag', color: 0x8fb0a0, category: 'free', tags: ['ranged', 'aoe'], unlock: 13, cooldown: 9, targeting: 'direction', range: 11, repeat: false,
-      desc: (s) => { const e = st(s); return `探掌擒龙，对前方 ${reach(e)} 米内敌人造成 ${pct(e.damage.coef)} 伤害，并把它们拉到身前。${(s.charges ?? 1) > 1 ? `${s.charges} 次充能。` : ''}`; },
+      id: 'mo_drag', cls: 'monk', name: '擒龙', flavor: '过来。', icon: 'mo_drag', color: 0x8fb0a0, category: 'ultimate', tags: ['ultimate', 'ranged', 'aoe'], unlock: 6, targeting: 'direction', range: 11, repeat: false,
+      desc: (s) => { const e = st(s); return `探掌擒龙，对前方 ${reach(e)} 米内敌人造成 ${pct(e.damage.coef)} 伤害，并把它们拉到身前。`; },
       stages: [{ anim: 'cast_point', duration: 0.52, cancelAt: 0.32, moveCancelAt: 0.34, poise: true, timeline: [{ at: 0.14, do: [{ kind: 'fx', id: 'dragon_claw', scale: 11 }, { kind: 'strike', shape: { kind: 'line', len: 11, width: 3 }, damage: { coef: 1.2, element: 'physical', weight: 'medium', knock: 0.01, stagger: 40 } }, { kind: 'knock', shape: { kind: 'line', len: 11, width: 3 }, dist: 9, dir: 'toward' }, { kind: 'shake', strength: 0.14 }] }] }],
       runes: [
-        { id: 'mo_drag_a', name: '锁喉', desc: '只擒最近的一名敌人，造成 500% 伤害并眩晕 2 秒。', unlock: 16, apply: (s) => { for (const e of effs(s, 'strike')) { e.maxTargets = 1; e.damage.coef = 5; e.damage.weight = 'massive'; (e.damage.statuses ??= []).push({ id: 'stun', duration: 2 }); (e.onHit ??= []).push({ kind: 'call', fn: 'mo_pull_target' }, { kind: 'fx', id: 'claw_grip', anchor: 'origin' }); } for (const g of s.stages) for (const t of g.timeline) t.do = t.do.filter((e) => e.kind !== 'knock'); note(s, '只擒一人，眩晕 2 秒。'); } },
+        { id: 'mo_drag_a', name: '锁喉', desc: '只擒最近的一名敌人，造成 500% 伤害并眩晕 2 秒。', unlock: 9, apply: (s) => { for (const e of effs(s, 'strike')) { e.maxTargets = 1; e.damage.coef = 5; e.damage.weight = 'massive'; (e.damage.statuses ??= []).push({ id: 'stun', duration: 2 }); (e.onHit ??= []).push({ kind: 'call', fn: 'mo_pull_target' }, { kind: 'fx', id: 'claw_grip', anchor: 'origin' }); } for (const g of s.stages) for (const t of g.timeline) t.do = t.do.filter((e) => e.kind !== 'knock'); note(s, '只擒一人，眩晕 2 秒。'); } },
         { id: 'mo_drag_b', name: '龙卷', desc: '把瞄准处 6 米内的敌人卷到瞄准处，而非拉到身前。', unlock: 21, apply: (s) => { s.targeting = 'point'; for (const e of effs(s, 'strike')) { e.shape = { kind: 'circle', r: 6 }; e.anchor = 'aim'; } for (const e of effs(s, 'knock')) { e.shape = { kind: 'circle', r: 6 }; e.anchor = 'aim'; } for (const f of effs(s, 'fx')) if (f.id === 'dragon_claw') { f.id = 'dragon_twister'; f.anchor = 'aim'; f.scale = 6; } s.desc = (x) => `在瞄准处卷起龙卷，对 6 米内敌人造成 ${pct(st(x).damage.coef)} 伤害，并把它们聚到中心。`; } },
         { id: 'mo_drag_c', name: '龙吟', desc: '拉中敌人后，5 秒内下一次核心技能伤害提高 40%。', unlock: 26, apply: (s) => { for (const e of effs(s, 'strike')) (e.onFirstHit ??= []).push({ kind: 'status', to: 'self', id: 'mo_dragonsong' }); } },
       ],
     },
     {
-      id: 'mo_avatar', cls: 'monk', name: '法相天地', flavor: '他站起来的时候，天矮了一截。', icon: 'mo_avatar', color: 0xffd98a, category: 'ultimate', tags: ['ultimate'], unlock: 16, cooldown: 60, targeting: 'self', range: 4, repeat: false,
+      id: 'mo_avatar', cls: 'monk', name: '法相天地', flavor: '他站起来的时候，天矮了一截。', icon: 'mo_avatar', color: 0xffd98a, category: 'ultimate', tags: ['ultimate'], unlock: 16, targeting: 'self', range: 4, repeat: false,
       desc: (s) => { const t = effs(s, 'transform')[0]!, e = effs(s, 'strike')[0]; return `显化金身法相 ${t.duration} 秒：伤害提高 30%，范围扩大 25%，受到的伤害降低 20%，拳风附带金光震波。显化时震开周围敌人${e ? `，造成 ${pct(e.damage.coef)} 金光伤害` : ''}。`; },
       stages: [{ anim: 'breakthrough', speed: 'none', duration: 0.9, cancelAt: 0.66, poise: true, iframe: [0, 0.6], timeline: [{ at: 0.4, do: [{ kind: 'transform', form: 'avatar', duration: 12 }, { kind: 'strike', shape: { kind: 'circle', r: 6 }, damage: { coef: 5, element: 'holy', weight: 'massive', knock: 3, up: 1 } }, { kind: 'shake', strength: 0.8, duration: 0.6 }, { kind: 'slowmo', scale: 0.35, duration: 0.16 }] }] }],
       runes: [

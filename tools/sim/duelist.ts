@@ -9,6 +9,8 @@ import type { Intent } from '../../src/sim/player';
 import type { Actor } from '../../src/sim/actor';
 import type { Sim } from '../../src/sim/sim';
 import { level } from './gear_curve';
+import { cdOf, SLOT } from '../../src/sim/hero';
+const ready = (s: Sim): boolean => { const l = s.hero.slots[SLOT.mobility]; return !!l && cdOf(s, l.skill).charges > 0; };
 
 /** 会看圈的机器人：0.3 秒反应、按失误率漏看，走位优先、来不及才闪避。代表认真打的普通玩家。 */
 export class Duelist extends Bot {
@@ -20,7 +22,7 @@ export class Duelist extends Bot {
     const rad = p.radius + 0.25, inn = (x: number, z: number, now: number): number => { let n = 0; for (const t of bad) if (t.time - t.t < 0.95 && inShape(t.shape, t.x + dx(t.dir) * t.forward, t.z + dz(t.dir) * t.forward, t.dir, x, z, rad)) n += t.time - t.t < now + 0.25 ? 3 : 1; for (const z2 of sim.zones) if (!z2.ctx.src.good && z2.def.damage && inShape(z2.def.shape, z2.x, z2.z, z2.dir, x, z, rad + 0.2)) n += 1; for (const q of sim.projectiles) if (!q.ctx.src.good && !q.def.lob && !q.def.sky) { const u = (x - q.x) * dx(q.dir) + (z - q.z) * dz(q.dir), s = Math.abs((x - q.x) * dz(q.dir) - (z - q.z) * dx(q.dir)); if (u > 0 && u < 4 && s < rad + q.radius) n += 1; } return n; };
     const here = inn(p.x, p.z, 0); if (!here) return it; let best = { s: here * 10, x: p.x, z: p.z, d: 0 };
     for (let i = 0; i < 16; i++) for (const d of [0.8, 1.6, 2.6, 3.8, 5.2]) { const a = (i / 16) * 6.283, x = p.x + dx(a) * d, z = p.z + dz(a) * d; if (g.dist(x, z) < 0.5) continue; const s = inn(x, z, d / 5.5) * 10 + d; if (s < best.s) best = { s, x, z, d }; }
-    if (!best.d) return it; const m = { ...it, smart: false, smartPressed: false, held: it.held.map(() => false), pressed: it.pressed.map(() => false), moveX: (best.x - p.x) / best.d, moveZ: (best.z - p.z) / best.d, aimX: best.x, aimZ: best.z }; const left = Math.min(9, ...bad.filter((t) => inShape(t.shape, t.x + dx(t.dir) * t.forward, t.z + dz(t.dir) * t.forward, t.dir, p.x, p.z, rad)).map((t) => t.time - t.t)); if (left < best.d / 6 && left < 0.3 && sim.hero.dodge.charges > 0) m.dodge = true; return m;
+    if (!best.d) return it; const m = { ...it, smart: false, smartPressed: false, held: it.held.map(() => false), pressed: it.pressed.map(() => false), moveX: (best.x - p.x) / best.d, moveZ: (best.z - p.z) / best.d, aimX: best.x, aimZ: best.z }; const left = Math.min(9, ...bad.filter((t) => inShape(t.shape, t.x + dx(t.dir) * t.forward, t.z + dz(t.dir) * t.forward, t.dir, p.x, p.z, rad)).map((t) => t.time - t.t)); if (left < best.d / 6 && left < 0.3 && ready(sim)) m.dodge = true; return m;
   }
 }
 export interface Fight { won: boolean; t: number; taken: number; potions: number; low: number; src: Map<string, [number, number]>; big: number }

@@ -37,6 +37,7 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   if (ts.get('blockChance') > 0 && sim.rng.chance(Math.min(0.75, ts.get('blockChance')))) { dmg = Math.max(dmg * 0.2, dmg - ts.get('blockAmount')); blocked = true; }
   dmg = mitigate(a, t, dmg, el, opt.melee ?? false);
   const src = { skill: ctx.skill, crit, element: el, weight: w, dir, x: opt.x ?? t.x, z: opt.z ?? t.z, dot: false, blocked, combo: ctx.gained.n, byPlayer, depth: ctx.depth };
+  if (a.kind === 'player' && ctx.depth === 0 && ctx.gained.n === 0) sim.landed(ctx.skill, ctx.tags);
   ctx.gained.n++;
   // 顿帧：近战命中才顿自己
   if (opt.melee && a.kind === 'player') { const n = Math.min(Math.round(W.self * F.self) + (crit ? 1 : 0) - a.hitstop, Math.floor(a.stopFuel)); if (n > 0) { a.hitstop += n; a.stopFuel -= n; } }
