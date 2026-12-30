@@ -9777,6 +9777,56 @@
    ],
    "use": "祭池菌脉 R5.5–14.6(九婴场贴地纹，厚 2cm，套在 hive_altar 外、同一原点)：暗纹打底、亮丝描线，不挡视线",
    "walk": 0.02
+  },
+  "rabbit_lantern": {
+   "file": "models/env/rabbit_lantern.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.617,
+   "radius": 0.4,
+   "use": "任务件·小满的兔子灯(亮)，正面 +Z",
+   "light": [
+    [
+     0,
+     0.45,
+     0.25,
+     "#ffe2b0",
+     12,
+     5
+    ]
+   ],
+   "bbox": [
+    [
+     -0.71,
+     -0.01,
+     -0.45
+    ],
+    [
+     0.13,
+     0.62,
+     0.32
+    ]
+   ]
+  },
+  "rabbit_lantern_off": {
+   "file": "models/env/rabbit_lantern_off.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.617,
+   "radius": 0.4,
+   "use": "任务件·小满的兔子灯(灭)，正面 +Z",
+   "bbox": [
+    [
+     -0.71,
+     -0.01,
+     -0.45
+    ],
+    [
+     0.13,
+     0.62,
+     0.32
+    ]
+   ]
   }
  },
  "audio": {

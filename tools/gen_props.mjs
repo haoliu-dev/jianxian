@@ -5,7 +5,7 @@ const area = readFileSync('src/data/content/act1/area.ts', 'utf8'); const taken 
 const BREAK = { town_barrels: 'wood', dun_urns: 'stone', dun_figurine_broken: 'stone', bamboo_urn: 'stone', bam_cut: 'wood', hive_eggs: 'flesh', fate_chain: 'armor' };
 /** 路障(立着挡路，按盒碰撞) 与 会孵的卵囊 */
 const WALL = new Set(['bam_cut']), HATCH = { hive_eggs: 'moth_spirit:3' };
-const FLAME = /brazier|candles|stove|debris|tree_a|rift_altar|prayer_tree|smithy|firehead|lantern|torch|incense/; const out = [];
+const FLAME = /brazier|candles|stove|debris|tree_a|rift_altar|prayer_tree|smithy|firehead|(?<!rabbit_)lantern|torch|incense/; const out = [];
 for (const f of readdirSync('public/assets/models/env').sort()) {
   const id0 = f.replace('.glb', ''), m = M[id0]; if (!m || !f.endsWith('.glb')) continue; const id = id0.replace(/^act1_/, ''); if (taken.has(id) || taken.has(id0)) continue; if (id === 'shrine' && taken.has('shrine_ruin')) continue;
   const L = m.light ? (Array.isArray(m.light[0]) ? m.light : [m.light]) : []; const lit = (/^(sunk_lotus|hive_wall|fate_shelf)$/.test(id) ? [] : L).map(([x, y, z, c, i, r], k) => `{ x: ${x}, y: ${y}, z: ${z}, color: 0x${String(c).replace('#', '')}, intensity: ${i}, radius: ${r}, flicker: 0.22${FLAME.test(id) && k === 0 ? ', flame: true' : ''} }`);
