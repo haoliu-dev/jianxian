@@ -23,7 +23,7 @@ export function getItem(sim: Sim, r: ItemRef): ItemInstance | null { const h = s
 function setItem(sim: Sim, r: ItemRef, it: ItemInstance | null): void { const h = sim.hero; if (r.at === 'equip') { if (it) h.equip[r.slot] = it; else delete h.equip[r.slot]; } else h.bag[r.i] = it; changed(sim, r); }
 function changed(sim: Sim, r: ItemRef): void { sim.hero.gearVer++; if (r.at === 'equip') { refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'equip' }); } }
 export const slotOf = (it: ItemInstance): ItemSlot => need(DB.itemBases, it.base).slot;
-export function lacking(sim: Sim, c: Cost): string | null { const h = sim.hero; return (c.gold ?? 0) > h.gold ? '灵石不足' : (c.ember ?? 0) > h.ember ? '余烬不足' : null; }
+export function lacking(sim: Sim, c: Cost): string | null { const h = sim.hero, e = (c.ember ?? 0) - h.ember, g = (c.gold ?? 0) - h.gold; return e > 0 || g > 0 ? `还差 ${[e > 0 ? `${Math.ceil(e)} 余烬` : '', g > 0 ? `${Math.ceil(g)} 灵石` : ''].filter(Boolean).join('、')}` : null; }
 function pay(sim: Sim, c: Cost): void { sim.hero.gold -= c.gold ?? 0; sim.hero.ember -= c.ember ?? 0; }
 const lvK = (lv: number): number => 1 + lv / 12;
 
@@ -40,8 +40,10 @@ const temperBar = (sim: Sim, slot: SlotId): string | null => !sim.hero.equip[slo
 export function temper(sim: Sim, slot: SlotId): Result<{ level: number }> { const bad = temperBar(sim, slot); if (bad) return no(bad); pay(sim, temperCost(sim, slot)); const level = (sim.hero.temper[slot] ?? 0) + 1; sim.hero.temper[slot] = level; refreshHero(sim); sim.count('temper'); sim.bus.emit('item:craft', { kind: 'temper', quality: sim.hero.equip[slot]!.quality }); return { ok: true, level }; }
 /** 当前强化得起的部位里最低的一个（兵刃优先）。 */
 export function temperReady(sim: Sim): SlotId | null { let best: SlotId | null = null, bn = 1e9; for (const s of SLOTS) { const n = (sim.hero.temper[s] ?? 0) - (s === 'weapon' ? 1.5 : 0); if (n < bn && !temperBar(sim, s)) { bn = n; best = s; } } return best; }
+/** 一处都强化不了时，差的是什么：说最便宜那一处 */
+export function temperWhy(sim: Sim): string { let best: Cost | null = null; for (const s of SLOTS) { if (!sim.hero.equip[s] || (sim.hero.temper[s] ?? 0) >= temperCap(sim)) continue; const c = temperCost(sim, s); if (!best || c.ember! < best.ember!) best = c; } return best ? lacking(sim, best) ?? '' : Object.keys(sim.hero.equip).length ? `各处都已强化到上限 +${temperCap(sim)}，升级后上限会涨` : '身上没有装备'; }
 /** 一键强化：由低到高直到钱料用尽。 */
-export function temperAll(sim: Sim): Result<{ count: number }> { let count = 0; for (let s = temperReady(sim); s && count < 999; s = temperReady(sim)) { pay(sim, temperCost(sim, s)); sim.hero.temper[s] = (sim.hero.temper[s] ?? 0) + 1; count++; } if (!count) return no('余烬不足，或已到上限'); refreshHero(sim); sim.count('temper', count); sim.bus.emit('item:craft', { kind: 'temper', quality: null }); return { ok: true, count }; }
+export function temperAll(sim: Sim): Result<{ count: number }> { let count = 0; for (let s = temperReady(sim); s && count < 999; s = temperReady(sim)) { pay(sim, temperCost(sim, s)); sim.hero.temper[s] = (sim.hero.temper[s] ?? 0) + 1; count++; } if (!count) return no(temperWhy(sim)); refreshHero(sim); sim.count('temper', count); sim.bus.emit('item:craft', { kind: 'temper', quality: null }); return { ok: true, count }; }
 
 // ───── 洗炼：一件物品只能洗同一条词缀；付费后从「原词缀 + 2 候选」中挑一 ─────
 export function reforgeCost(it: ItemInstance): Cost { const n = it.reforges ?? 0, k = lvK(it.ilvl), hi = it.quality === 'legendary' || it.quality === 'set'; return { gold: Math.round(120 * k * k * Math.pow(1.25, Math.min(n, 14))), ember: Math.round((hi ? 14 : 8) * k) }; }
