@@ -19,18 +19,18 @@ const T: Record<string, Row[]> = {
   ],
   // 竹妖成林：打倒一棵砸倒一片。青蛇女隔着竹丛放箭；蟹将军翻了个，正好滚进竹林
   xuezhu_sea: [
-    ['grove', 'bamboo_fiend:9-12', 1.4], ['grove_ambush', 'bamboo_fiend:9-12', 0.9, { formation: 'ring', ambush: 5 }], ['archers', 'bamboo_fiend:6-8 snake_archer:2', 1.2, { formation: 'front_back' }], ['robbers', 'bandit_blade:7-9 snake_archer:1-2', 0.7, { formation: 'front_back' }],
-    ['toad', 'gold_toad:1 bamboo_fiend:5-7', 0.8, { formation: 'front_back' }], ['weasels', 'weasel_spirit:4-5 bamboo_fiend:4-5', 0.7], ['moths', 'moth_spirit:9-12 mushroom_spirit:2', 0.7], ['boar', 'boar_brute:1 bamboo_fiend:6-8', 0.6],
+    ['grove', 'bamboo_fiend:9-12', 1.4], ['grove_ambush', 'bamboo_fiend:9-12', 0.9, { formation: 'ring', ambush: 5 }], ['archers', 'bamboo_fiend:6-8 snake_archer:2', 1.2, { formation: 'front_back' }], ['robbers', 'bandit_blade:7-9 snake_archer:1-2', 0.2, { formation: 'front_back' }],
+    ['toad', 'gold_toad:1 bamboo_fiend:5-7', 0.8, { formation: 'front_back' }], ['weasels', 'weasel_spirit:4-5 bamboo_fiend:4-5', 0.2], ['moths', 'moth_spirit:9-12 snake_archer:1', 0.9], ['boar', 'boar_brute:1 bamboo_fiend:6-8', 0.4],
   ],
   // 水城：影子在水里，蟹在桥头，蟾在宝库
   chenshui_city: [
-    ['koi', 'koi_spirit:4-5', 1.2, { formation: 'ring' }], ['guards', 'crab_general:3 snake_archer:2', 1.2, { formation: 'front_back' }], ['parade', 'crab_general:2-3 paper_doll:8-10', 1, { formation: 'front_back' }], ['court', 'snake_archer:3 koi_spirit:2-3', 1, { formation: 'front_back' }],
-    ['treasury', 'gold_toad:2 crab_general:1', 0.8], ['toad_koi', 'gold_toad:1 koi_spirit:3', 0.7], ['moths', 'moth_spirit:10-13 lantern_spirit:2', 1], ['ambush', 'koi_spirit:3 paper_doll:7-9', 0.7, { formation: 'ring', ambush: 4.5 }],
+    ['koi', 'koi_spirit:4-5', 1.2, { formation: 'ring' }], ['guards', 'crab_general:3 snake_archer:2', 1.2, { formation: 'front_back' }], ['parade', 'crab_general:2-3 moth_spirit:8-10', 1, { formation: 'front_back' }], ['court', 'snake_archer:3 koi_spirit:2-3', 1, { formation: 'front_back' }],
+    ['treasury', 'gold_toad:2 crab_general:1', 0.8], ['toad_koi', 'gold_toad:1 koi_spirit:3', 0.7], ['moths', 'moth_spirit:10-13 lantern_spirit:2', 1], ['ambush', 'koi_spirit:3 moth_spirit:7-9', 0.7, { formation: 'ring', ambush: 4.5 }],
   ],
   // 蛊母巢：蛾如云，灯笼是引子；巨蟾守道
   gumu_nest: [
     ['cloud', 'moth_spirit:14-18', 1.4, { formation: 'ring' }], ['lamps', 'moth_spirit:10-13 lantern_spirit:3', 1.3], ['toads', 'gold_toad:2 moth_spirit:6-8', 1, { formation: 'front_back' }], ['wardens', 'crab_general:3 moth_spirit:7-9', 0.9, { formation: 'front_back' }],
-    ['archers', 'snake_archer:3 bamboo_fiend:6-8', 0.8, { formation: 'front_back' }], ['roots', 'bamboo_fiend:8-10 snake_archer:1-2', 0.8, { formation: 'ring', ambush: 5 }], ['dolls', 'paper_doll:10-12 moth_spirit:6-8', 0.8],
+    ['archers', 'snake_archer:3 bamboo_fiend:6-8', 0.8, { formation: 'front_back' }], ['roots', 'bamboo_fiend:8-10 snake_archer:1-2', 0.8, { formation: 'ring', ambush: 5 }], ['dolls', 'paper_doll:10-12 moth_spirit:6-8', 0.2],
   ],
   // 雪岭：雪猿成群压冰，剑客踏雪，空甲守门——都怕脚下一空
   duantian_ridge: [
