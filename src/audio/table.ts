@@ -303,6 +303,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
     return id ? at(id, e) : null;
   },
   'skill:end': null,
+  'guard:auto': null,                                   // 切换音由界面出
   'skill:denied': (e) => (e.reason === 'cc' && !/_(dash|blink|charge)$/.test(e.skill) ? null : 'ui_denied'),
   'skill:ready': () => 'ui_ready',
   'hit': (e, c) => {

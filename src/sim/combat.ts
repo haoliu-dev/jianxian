@@ -57,7 +57,7 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   const kb = heavyDeath * fling * F.knock * (1 + as.get('knockback')) * TIER[t.tier].kb / Math.max(0.4, t.mass) * (blocked ? 0.3 : 1);
   if (kb > 0.02 && t.mass < 100 && !(t.kind === 'player' && (t.action?.def.poise || !spec.knock))) { push(t, dx(dir), dz(dir), kb); if (byPlayer && kb > 0.9 && !t.elite) t.shove = 2; }
   const up = spec.up ?? (w === 'massive' && byPlayer ? 0.55 : 0); if (up && t.mass < 3 && !t.elite && t.y <= 0) { t.vy = Math.sqrt(2 * 22 * up); t.staggerT = Math.max(t.staggerT, 0.55); }
-  damage(sim, a, t, dmg, src, heavyDeath * (crit ? 1.5 : 1) + up * 2);
+  damage(sim, a, t, dmg, src, heavyDeath * (crit ? 1.5 : 1) + up * 2); if (t.kind === 'player') sim.ward.hurt(sim, a, dmg, ctx);
   if (!t.dead) {
     react(sim, t, (spec.stagger ?? W.stagger) * (crit ? 1.4 : 1) * (blocked ? 0.35 : 1), w, blocked, Math.max(1, Math.sqrt(F.target)));
     if (spec.statuses) for (const s of spec.statuses) if (sim.rng.chance((s.chance ?? 1))) sim.addStatus(a, t, s.id, s.duration, s.stacks ?? 1);

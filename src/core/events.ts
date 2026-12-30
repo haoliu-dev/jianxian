@@ -18,7 +18,9 @@ export type DropKind = 'item' | 'gold' | 'ember' | 'gem' | 'orb';
 export interface EventMap {
   // ───── 战斗 ─────
   /** 动作开始（前摇第一帧）。actorDef: 职业 id 或怪物 id。stage: 连段序号 0 起。rate: 播放倍率(攻速)。 */
-  'skill:cast': { actor: ActorId; kind: ActorKind; actorDef: string; skill: string; stage: number; x: number; z: number; dir: number; rate: number };
+  'skill:cast': { actor: ActorId; kind: ActorKind; actorDef: string; skill: string; stage: number; x: number; z: number; dir: number; rate: number; /** 护身自动张开：没有姿势，不算玩家亲手放的 */ auto?: true };
+  /** 护身自动施放被切换 */
+  'guard:auto': { on: boolean };
   /** 动作的命中/释放帧。 */
   'skill:release': { actor: ActorId; kind: ActorKind; actorDef: string; skill: string; stage: number; x: number; z: number; dir: number };
   'skill:end': { actor: ActorId; skill: string; interrupted: boolean };

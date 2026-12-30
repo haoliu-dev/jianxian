@@ -45,12 +45,14 @@ export class Hero {
   world: WorldSave | null = null; area = ''; pity = 0; playTime = 0;
   /** 累计统计：kill:<id> 等键随用随加。 */
   stats: Record<string, number> & { damage: number; maxHit: number; kills: number; deaths: number } = { damage: 0, maxHit: 0, kills: 0, deaths: 0 };
+  /** 护身自动施放：挨打时自己张开。旧存档没有这一项，按开启算 */
+  guardAuto = true;
   // 运行时
   /** 每次重算递增，供装备评估缓存。 */
   gearVer = 0;
   cds = new Map<string, SkillCd>(); potions = 4; potionCd = 0; streak = 0; streakT = 0; bestStreak = 0;
 }
-export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'gold', 'slots', 'momentum', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'dry', 'gems', 'seals', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats'] as const;
+export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'gold', 'slots', 'momentum', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'dry', 'gems', 'seals', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats', 'guardAuto'] as const;
 
 const RESOURCE: Record<ClassId, { name: string; max: number; regen: number; start: number; color: number }> = {
   sword: { name: '剑意', max: 100, regen: 0, start: 40, color: 0x6fb4ff }, talisman: { name: '灵力', max: 200, regen: 14, start: 200, color: 0x5fb8a0 }, monk: { name: '血怒', max: 100, regen: -2.5, start: 0, color: 0xc8321e },
@@ -97,6 +99,8 @@ export function skillDef(sim: Sim, id: string): SkillDef {
   const base = need(DB.skills, id); d = cloneDef(base); const rune = sim.hero.runes[id]; if (rune) base.runes.find((r) => r.id === rune)?.apply(d);
   for (const { power } of sim.player.powers.values()) power.skills?.forEach((k) => { if (k.skill === id || k.skill === '*') k.apply(d!); }); m.set(id, d); return d;
 }
+/** 开关护身自动施放。按住护身键、右键点技能格都走这里。 */
+export function setGuardAuto(sim: Sim, on: boolean): void { if (sim.hero.guardAuto === on) return; sim.hero.guardAuto = on; sim.bus.emit('guard:auto', { on }); }
 export function cdOf(sim: Sim, id: string): SkillCd { const d = skillDef(sim, id), max = d.category === 'mobility' ? Math.max(1, Math.round(sim.player.stats.get('dodgeCharges'))) : d.charges ?? 1; let c = sim.hero.cds.get(id); if (!c) sim.hero.cds.set(id, (c = { charges: max, t: 0, max })); c.max = max; if (c.charges > max) c.charges = max; return c; }
 export function cooldownOf(sim: Sim, id: string): number { const d = skillDef(sim, id), s = sim.player.stats; if (d.category === 'ultimate') return 0; if (d.category === 'mobility') return Math.max(1, s.get('dodgeRecharge') * (1 - Math.min(0.6, s.get('cooldown')))); return (d.cooldown ?? 0) * Math.max(0.25, (1 - Math.min(0.6, s.get('cooldown'))) * (1 - s.get(`cd:${id}` as StatId))); }
 export function costOf(sim: Sim, id: string): number { const d = skillDef(sim, id), s = sim.player.stats; return (d.cost ?? 0) * Math.max(0.2, 1 - s.get('resourceCost') - s.get(`cost:${id}` as StatId)); }

@@ -9,7 +9,8 @@ import { spawnDrop } from '../loot';
 import { DB } from '../../data/registry';
 import { skillDef } from '../hero';
 import { tame } from '../trial';
-import { GUARDS, bark } from './monsters';
+import { guarded } from '../autoguard';
+import { bark } from './monsters';
 import type { Actor, Ctx } from '../actor';
 import type { Sim } from '../sim';
 import type { Behavior } from './index';
@@ -108,7 +109,7 @@ export const behaviors: Record<string, Behavior> = {
   },
   /** 血红双圈实打实挨了一下（没躲开、也没开护身）：天火入喉，一阵子喝不了药 */
   wx_brand(sim, c) {
-    const P = sim.player; if (P.dead || P.hurtT > 0 || P.lastSkill !== c.skill || GUARDS.some((g) => P.status(g))) return; const T = DB.statuses.get('wx_brand')!.duration;
+    const P = sim.player; if (P.dead || P.hurtT > 0 || P.lastSkill !== c.skill || guarded(sim)) return; const T = DB.statuses.get('wx_brand')!.duration;
     sim.addStatus(c.src, P, 'wx_brand', T); sim.hero.potionCd = Math.max(sim.hero.potionCd, T); sim.bus.emit('notice', { text: `天火入喉，${T} 秒喝不了药——血红双圈要躲开，或按 {guard} 护身挡下`, tone: 'bad' });
   },
   wx_wear(sim, c, a) { const s = c.src; for (const f of FACES) if (f !== a.face) sim.removeStatus(s, 'wx_face_' + f); sim.addStatus(s, s, 'wx_face_' + String(a.face)); },

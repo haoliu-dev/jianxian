@@ -16,7 +16,7 @@ type Hit = EventMap['hit'];
 export class Arena {
   readonly bus = new EventBus(); readonly sim: Sim; hits: Hit[] = []; heals: EventMap['heal'][] = []; ox = 0; oz = 0;
   constructor(readonly cls: ClassId = 'sword', next: number | null = 0.5, level = 60) {
-    const s = (this.sim = new Sim(this.bus, 11)); s.debug.noSpawn = true; s.debug.freezeAI = true; s.newHero(cls); s.hero.level = level; s.enterArea('qingming_road', 11); s.objects = [];
+    const s = (this.sim = new Sim(this.bus, 11)); s.debug.noSpawn = true; s.debug.freezeAI = true; s.newHero(cls); s.hero.guardAuto = false; s.hero.level = level; s.enterArea('qingming_road', 11); s.objects = [];
     let best = -1; for (const p of s.map.spine) { const d = s.map.grid.dist(p.x, p.z); if (d > best) { best = d; this.ox = p.x; this.oz = p.z; } } this.flat(); s.player.teleport(this.ox, this.oz); s.player.facing = 0;
     s.hero.equip = { weapon: this.item('weapon') }; if (next !== null) this.pin(next); this.refresh(); this.bus.on('hit', (e) => this.hits.push(e)); this.bus.on('heal', (e) => this.heals.push(e)); this.idle(2);
   }

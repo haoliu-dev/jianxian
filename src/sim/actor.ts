@@ -23,6 +23,8 @@ export interface Ctx {
   crit?: boolean | undefined; killed?: boolean | undefined;
   /** 受击类触发：本次伤害占最大气血比例 */
   amount?: number | undefined;
+  /** 留在地上的余伤（火场、毒雾），不是迎面一击 */
+  zone?: true | undefined;
 }
 
 export interface ActionRun {

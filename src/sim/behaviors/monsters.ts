@@ -9,6 +9,7 @@ import { spawnDrop } from '../loot';
 import type { Actor } from '../actor';
 import type { Sim } from '../sim';
 import type { Behavior } from './index';
+import { guarded } from '../autoguard';
 
 /** 怪物喊话（头顶气泡）。同一句式全场隔一阵才说一次，免得吵。 */
 export const BARK: Record<string, string[]> = {
@@ -39,8 +40,6 @@ export const BARK: Record<string, string[]> = {
   lamp_crave: ['亮……好亮……', '就看一眼……就一眼……'],
   weasel_spurn: ['三百年道行！你赔！', '不说就不说，打人做什么！'],
 };
-/** 三派护身留在身上的状态：有任何一个就算顶住了 */
-export const GUARDS = ['sw_ward', 'sw_ward2', 'ta_ward', 'ta_ward2', 'mo_iron', 'mo_roar'];
 const said = new WeakMap<Sim, Map<string, number>>();
 export function bark(sim: Sim, a: Actor, key: string, gap = 9): void { let m = said.get(sim); if (!m) said.set(sim, (m = new Map())); if ((m.get(key) ?? -99) + gap > sim.time) return; m.set(key, sim.time); sim.bus.emit('bark', { x: a.x, z: a.z, text: sim.rng.pick(BARK[key]!) }); }
 /** 从 (x,z) 朝 u 走到不撞墙的最远处，至多 d */
@@ -65,7 +64,7 @@ export const behaviors: Record<string, Behavior> = {
     const s = c.src, base = s.scale, t0 = sim.time, k = Number(a.k); const step = (): void => { const q = s.status('brace'); if (s.dead || !q) { s.scale = base; return; } s.scale = base * (1 + k * Math.min(1, (sim.time - t0) / 2.2)); sim.after(0.05, step); }; sim.after(0.05, step);
   },
   brace_burst(sim, c, a) {
-    const s = c.src, p = sim.player, r = Number(a.r), el = String(a.el) as Element, held = GUARDS.some((g) => p.status(g)) && hyp(p.x - s.x, p.z - s.z) < r + p.radius, coef = Number(a.coef) * (held ? 0.35 : 1); sim.removeStatus(s, 'brace');
+    const s = c.src, p = sim.player, r = Number(a.r), el = String(a.el) as Element, held = guarded(sim) && hyp(p.x - s.x, p.z - s.z) < r + p.radius, coef = Number(a.coef) * (held ? 0.35 : 1); sim.removeStatus(s, 'brace');
     runEffects(sim, [{ kind: 'fx', id: 'brace_blast', scale: r, params: { el, ...EL[el] } }, { kind: 'strike', shape: circle(r), damage: { ...dmg(coef, el, { knock: held ? 0 : 2.6 }), weight: held ? 'medium' : 'massive' } }, { kind: 'shake', strength: 0.6 }], c); if (held && !p.dead) sim.bus.emit('fx', { id: 'ward_open', x: p.x, z: p.z, y: 0, dir: 0, scale: 3, actor: p.id });
   },
   /** 头一回见蓄势：一句话说清怎么破 */

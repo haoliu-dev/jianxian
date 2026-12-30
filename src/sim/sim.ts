@@ -16,6 +16,7 @@ import { fire, setPower, tickIntervals, updatePowers } from './powers';
 import { addStatus, removeStatus, tickStatuses } from './statuses';
 import { createProjectile, tickProjectile, tickZone, type Projectile, type Telegraph, type Zone } from './projectiles';
 import { Hero, SLOT, autoSlot, cdOf, cooldownOf, grantXp, potionOf, refreshHero, resourceInfo } from './hero';
+import { AutoGuard } from './autoguard';
 import { PlayerControl, emptyIntent, type Intent } from './player';
 import { Director } from './ai/director';
 import { newAI, tickAI } from './ai';
@@ -36,7 +37,7 @@ export class Sim {
   time = 0; tick = 0; readonly rng: Rng; map!: AreaMap; flow!: FlowField; private flowT = 0; areaSeed = 1;
   actors: Actor[] = []; readonly byId = new Map<ActorId, Actor>(); goods: Actor[] = []; player!: Actor; hero = new Hero();
   projectiles: Projectile[] = []; zones: Zone[] = []; telegraphs: Telegraph[] = []; drops: Drop[] = []; objects: WorldObject[] = [];
-  readonly control = new PlayerControl(); readonly director = new Director(); diff: Diff = diffAt(1);
+  readonly control = new PlayerControl(); /** 护身自动施放 */ readonly ward = new AutoGuard(); readonly director = new Director(); diff: Diff = diffAt(1);
   /** 剧情/传送/秘境运行时；UI 只经由它读写世界状态。 */
   readonly world = new World(this);
   debug: SimDebug = { god: false, freezeAI: false, noSpawn: false };
@@ -52,7 +53,7 @@ export class Sim {
   enterArea(id: string, seed = this.world.seedOf(id), at?: string): void {
     this.trial = null;
     const def = need(DB.areas, id), from = this.map?.def.id ?? null; if (this.map) { collectDrops(this); this.bus.emit('area:leave', { area: this.map.def.id }); } const kept = this.world.swap(id, seed); this.areaSeed = seed; this.map = kept?.map ?? generateArea(def, seed); this.flow = kept?.flow ?? new FlowField(this.map.grid);
-    this.actors = []; this.byId.clear(); this.projectiles = []; this.zones = []; this.telegraphs = []; this.drops = []; this.objects = []; this.timers = []; if (kept) { this.objects = kept.objects; this.drops = kept.drops; } this.director.clear(); this.control.reset(); this.respawnT = 0; this.combatT = 0; this.intensity = 0; this.musicT = 0; /* 头一步就换好本区的曲子与混响：备混响要算十几毫秒，让它落在载入画面后面 */
+    this.actors = []; this.byId.clear(); this.projectiles = []; this.zones = []; this.telegraphs = []; this.drops = []; this.objects = []; this.timers = []; if (kept) { this.objects = kept.objects; this.drops = kept.drops; } this.director.clear(); this.control.reset(); this.ward.reset(); this.respawnT = 0; this.combatT = 0; this.intensity = 0; this.musicT = 0; /* 头一步就换好本区的曲子与混响：备混响要算十几毫秒，让它落在载入画面后面 */
     this.diff = diffAt(def.kind === 'rift' ? this.world.rift().running?.layer ?? 1 : 1);
     const old = this.player as Actor | undefined; const p = new Actor(this.nextId(), 'player', this.hero.cls, null, this.hero.name, true); p.surface = 'flesh'; p.mass = 1.6; p.radius = 0.42; this.player = p; this.add(p); refreshHero(this); applySeals(this); p.life = old && !old.dead ? Math.min(p.maxLife, (old.life / old.maxLife) * p.maxLife) : p.maxLife; p.resource = resourceInfo(this.hero.cls).start; this.hero.potions = Math.round(p.stats.get('potionCharges'));
     if (kept) for (const a of kept.actors) this.add(a);
@@ -198,7 +199,7 @@ export class Sim {
     const dt = DT; this.time += dt; this.tick++; this.hero.playTime += dt; for (const a of this.actors) { a.px = a.x; a.pz = a.z; a.py = a.y; a.pfacing = a.facing; }
     if (this.cine) { if (this.time > this.cine.until) this.cine = null; else this.player.invuln = Math.max(this.player.invuln, 0.1); }
     if (this.timers.length) { const due: (() => void)[] = []; this.timers = this.timers.filter((t) => (t.at <= this.time ? (due.push(t.fn), false) : true)); for (const f of due) f(); }
-    const P = this.player; if (P.dead) { P.wantX = P.wantZ = 0; if (this.respawnT > 0 && (this.respawnT -= dt) <= 0) this.respawn(); } else if (this.cine) this.control.watch(this, P, intent, dt); else this.control.tick(this, P, intent, dt); if (!P.dead) tickGuard(this, intent, dt);
+    const P = this.player; if (P.dead) { P.wantX = P.wantZ = 0; if (this.respawnT > 0 && (this.respawnT -= dt) <= 0) this.respawn(); } else if (this.cine) this.control.watch(this, P, intent, dt); else { this.control.tick(this, P, intent, dt); this.ward.tick(this, P, intent, dt); } if (!P.dead) tickGuard(this, intent, dt);
     if ((this.flowT -= dt) <= 0) { this.flowT = 0.15; this.flow.compute(P.x, P.z); }
     const list = this.actors; for (let i = 0; i < list.length; i++) { const a = list[i]!; if (a === P || !a.ai || this.debug.freezeAI) continue; if (!a.boss && a.kind === 'monster' && Math.abs(a.x - P.x) + Math.abs(a.z - P.z) > 60) { a.wantX = a.wantZ = 0; continue; } if (a.boss) tickBoss(this, a, dt); else if (a.def?.base) tickMiniboss(this, a); if (a.hitstop <= 0) tickAI(this, a, dt); }
     let fighting = false;
@@ -247,6 +248,6 @@ export class Sim {
     this.momFuel = Math.min(MOMENTUM.burst, this.momFuel + MOMENTUM.rate * Math.min(MOMENTUM.cap, 1 + s.get('momentumGain')) * dt); if (h.potionCd > 0) h.potionCd -= dt; const rg = s.get('resourceRegen'); if (rg && (rg > 0 || this.combatT <= 0)) this.addResource(P, rg * dt); if (this.tick % 15 === 0) this.heal(P, s.get('lifeRegen') * 0.25, 'regen', true);
     if (h.streak > 0 && (h.streakT -= dt) <= 0) { if (h.streak >= 5) { const bonus = Math.round(h.streak * monsterXp(h.level) * 0.12); grantXp(this, bonus); this.bus.emit('player:streak', { count: 0, best: h.streak, bonusXp: bonus }); } h.streak = 0; } const low = P.life / P.maxLife < 0.3; if (low !== this.lowLife) { this.lowLife = low; this.bus.emit('player:lowlife', { on: low }); }
   }
-  respawn(): void { const p = this.player; p.dead = false; this.hero.potionCd = 0; this.hero.potions = Math.max(this.hero.potions, Math.round(p.stats.get('potionCharges'))); p.deadT = 0; for (const st of [...p.statuses]) this.removeStatus(p, st.def.id); p.life = p.maxLife; p.statuses = []; p.stunned = p.rooted = p.frozen = p.feared = p.silenced = false; p.slow = 0; p.vulnerable = 0; p.staggerT = 0; p.kx = p.kz = 0; p.invuln = 2; p.teleport(this.checkpoint.x, this.checkpoint.z); this.control.reset(); this.respawnT = 0; this.projectiles = []; this.zones = this.zones.filter((z) => z.ctx.src.good); for (const a of this.actors) if (a.ai && a.kind === 'monster' && !a.dead && a.ai.mode !== 'ambush') { a.ai.mode = 'idle'; if (a.id !== this.world.rf.run?.guardian) a.life = a.elite ? a.maxLife : a.life; const g = this.map.grid.nearest(a.ai.homeX, a.ai.homeZ, a.radius); if (g) a.teleport(g.x, g.z); } this.refreshLists(); land(this); this.refreshLists(); this.bus.emit('player:respawn', { x: p.x, z: p.z }); }
+  respawn(): void { const p = this.player; p.dead = false; this.hero.potionCd = 0; this.hero.potions = Math.max(this.hero.potions, Math.round(p.stats.get('potionCharges'))); p.deadT = 0; for (const st of [...p.statuses]) this.removeStatus(p, st.def.id); p.life = p.maxLife; p.statuses = []; p.stunned = p.rooted = p.frozen = p.feared = p.silenced = false; p.slow = 0; p.vulnerable = 0; p.staggerT = 0; p.kx = p.kz = 0; p.invuln = 2; p.teleport(this.checkpoint.x, this.checkpoint.z); this.control.reset(); this.ward.reset(); this.respawnT = 0; this.projectiles = []; this.zones = this.zones.filter((z) => z.ctx.src.good); for (const a of this.actors) if (a.ai && a.kind === 'monster' && !a.dead && a.ai.mode !== 'ambush') { a.ai.mode = 'idle'; if (a.id !== this.world.rf.run?.guardian) a.life = a.elite ? a.maxLife : a.life; const g = this.map.grid.nearest(a.ai.homeX, a.ai.homeZ, a.radius); if (g) a.teleport(g.x, g.z); } this.refreshLists(); land(this); this.refreshLists(); this.bus.emit('player:respawn', { x: p.x, z: p.z }); }
 }
 const H = 2.5; const key = (x: number, z: number) => Math.floor(x / H) * 4096 + Math.floor(z / H);
