@@ -2,6 +2,7 @@ import { SLOT_CATS } from '../data/types';
 import type { EventBus } from '../core/events';
 import { DB } from '../data/registry';
 import { ELEMENT_NAME, type ItemInstance } from '../data/types';
+import { gateOf } from '../sim/combat';
 import { temperAll } from '../sim/crafting';
 import { equipBest, upgradeScore } from '../sim/itemeval';
 import { MAX_LEVEL, xpNeed, MOMENTUM } from '../data/curves';
@@ -55,7 +56,7 @@ export class Hud {
     this.potion = slot('po', 'potion'); this.potion.root.dataset.tip = 'potion:'; for (const i of [0, 1, 2, 3, 4]) { const s = slot(i === 3 ? 'ult' : 'main', SLOT_ACT[i]!); this.slots[i] = s; s.root.addEventListener('click', () => ui.toggle('skills')); }
     ui.tip.providers.potion = () => { const h = this.sim().hero, d = potionOf(h); return d ? `<div class="tt sk"><h4>${d.name}</h4><p>${d.desc}</p><div class="sub">再斩 ${Math.max(0, d.killsPerCharge - h.killsToPotion)} 敌回充一枚</div></div>` : ''; };
     const R = add(bar, 'div', 'orb r'); R.appendChild(this.mp.cv); this.mpT = add(R, 'span'); const xb = add(mid, 'div', 'xp'); this.xp = add(xb, 'i'); this.lv = add(xb, 'b'); this.xpT = add(xb, 'span'); this.lvup = add(mid, 'div', 'lvup'); this.trialEl = add(mid, 'button', 'trialb'); this.trialEl.dataset.tip = 't:劫云落雷九十秒，撑过去便破境；撑不过，不伤分毫'; const hold = (on: boolean) => (): void => { this.trialP = on; }; this.trialEl.addEventListener('pointerdown', hold(true)); for (const k of ['pointerup', 'pointerleave', 'pointercancel']) this.trialEl.addEventListener(k, hold(false)); this.trialEl.addEventListener('contextmenu', (e) => e.preventDefault());
-    this.target = add(this.root, 'div', 'target'); this.tName = add(this.target, 'h3'); const tb = add(this.target, 'div', 'hb'); this.tLag = add(tb, 'i', 'lag'); this.tBar = add(tb, 'i', 'v'); this.tSub = add(this.target, 'p'); this.boss = add(this.root, 'div', 'boss');
+    this.target = add(this.root, 'div', 'target'); this.tName = add(this.target, 'h3'); const tb = add(this.target, 'div', 'hb'); this.tLag = add(tb, 'i', 'lag'); this.tBar = add(tb, 'i', 'v'); add(tb, 'i', 'bk'); this.tSub = add(this.target, 'p'); this.boss = add(this.root, 'div', 'boss');
     const side = add(this.root, 'div', 'side'), mm = add(side, 'div', 'mini'); this.area = add(mm, 'div', 'an'); mm.appendChild(this.map.small); mm.insertAdjacentHTML('beforeend', `<div class="mk">${glyph('map')}</div>`); mm.addEventListener('click', () => { if (this.sim().combatT <= 0) ui.toggle('map'); }); this.track = add(side, 'div', 'track');
     this.map.over.className = 'over'; this.root.appendChild(this.map.over); this.prompt = add(this.root, 'div', 'prompt'); this.brk = add(this.root, 'div', 'prompt brk'); this.notices = add(this.root, 'div', 'notices'); this.betterEl = add(this.root, 'div', 'better'); this.betterEl.addEventListener('click', () => this.wear()); this.feed = add(this.root, 'div', 'feed'); this.title = add(this.root, 'div', 'title'); this.stage = add(this.root, 'div', 'stage'); this.streak = add(this.root, 'div', 'streak'); this.voice = add(this.root, 'div', 'voice'); this.saveEl = add(this.root, 'div', 'saving', `${icon('scroll', '#e8cf94', false)}<span>已录</span>`); this.fps = add(this.root, 'div', 'fps'); this.deadEl = add(this.root, 'div', 'dead');
     this.root.addEventListener('pointerover', (e) => { if (input.device === 'kbm') ui.tip.over((e.target as HTMLElement).closest<HTMLElement>('[data-tip]')); }); this.root.addEventListener('pointerleave', () => ui.tip.over(null));
@@ -175,17 +176,17 @@ export class Hud {
   }
   private zone: { w: number; y: number } | null = null;
   private psB = new PoiseBar(); private psT = new PoiseBar();
-  private bossBar(s: Sim, dt: number): void { if (!this.bId) return; const b = s.byId.get(this.bId); if (!b || b.dead) { if ((this.bT += dt) > 2.5) { this.bId = 0; cls(this.boss, 'on', false); } return; } const k = Math.max(0, b.life / b.maxLife); this.bLag += (k - this.bLag) * Math.min(1, dt * (this.bLag > k ? 3 : 30)); const v = this.boss.querySelector<HTMLElement>('.v'), l = this.boss.querySelector<HTMLElement>('.lag'); if (v && l) { css(v, 'transform', `scaleX(${k.toFixed(4)})`); css(l, 'transform', `scaleX(${this.bLag.toFixed(4)})`); } this.owed(b, k); cls(this.boss, 'inv', b.invuln > 0.3); this.psB.update(this.boss, b, dt); }
+  private bossBar(s: Sim, dt: number): void { if (!this.bId) return; const b = s.byId.get(this.bId); if (!b || b.dead) { if ((this.bT += dt) > 2.5) { this.bId = 0; cls(this.boss, 'on', false); } return; } const k = Math.max(0, b.life / b.maxLife); this.bLag += (k - this.bLag) * Math.min(1, dt * (this.bLag > k ? 3 : 30)); const v = this.boss.querySelector<HTMLElement>('.v'), l = this.boss.querySelector<HTMLElement>('.lag'); if (v && l) { css(v, 'transform', `scaleX(${k.toFixed(4)})`); css(l, 'transform', `scaleX(${this.bLag.toFixed(4)})`); } this.owed(this.boss, b, k); cls(this.boss, 'inv', b.invuln > 0.3); this.psB.update(this.boss, b, dt); }
   /** 血线锁住时打出的伤害先记着：血条右端往左一段亮色，记得越多越长越亮；转阶段一并扣掉时闪一下 */
-  private bank = 0;
-  private owed(b: Actor, k: number): void {
-    const e = this.boss.querySelector<HTMLElement>('.bk'), n = Math.min(k, ((b.boss as { bank?: number } | null)?.bank ?? 0) / b.maxLife); if (!e) return;
-    if (n > 0) { css(e, 'left', `${((k - n) * 100).toFixed(2)}%`); css(e, 'width', `${(n * 100).toFixed(2)}%`); css(e, '--k', Math.min(1, n / 0.08).toFixed(2)); e.classList.remove('pay'); } else if (this.bank > 0 && b.life < b.maxLife) pulse(e, 'pay');
-    cls(e, 'on', n > 0); this.bank = n;
+  private owed(bar: HTMLElement, b: Actor, k: number): void {
+    const e = bar.querySelector<HTMLElement>('.bk'), n = Math.min(k, (gateOf(b)?.bank ?? 0) / b.maxLife), was = this.bank.get(b) ?? 0; if (!e || (!n && !was && !e.classList.contains('on'))) return;
+    if (n > 0) { css(e, 'left', `${((k - n) * 100).toFixed(2)}%`); css(e, 'width', `${(n * 100).toFixed(2)}%`); css(e, '--k', Math.min(1, n / 0.08).toFixed(2)); e.classList.remove('pay'); } else if (was > 0 && b.life < b.maxLife) pulse(e, 'pay');
+    cls(e, 'on', n > 0); this.bank.set(b, n);
   }
+  private bank = new WeakMap<Actor, number>();
   private targetBar(s: Sim, dt: number): void {
     const hv = this.input.aim.hover, cur = s.byId.get(this.tid); if (hv && hv !== this.tid && hv !== this.bId && !(cur && !cur.dead && cur.elite && this.tT > 1)) { this.tid = hv; const q = s.byId.get(hv); this.lag = q ? q.life / q.maxLife : 1; } if (hv && hv === this.tid) this.tT = Math.max(this.tT, 0.4); this.tT -= dt; const t = s.byId.get(this.tid), on = !!t && this.tT > 0 && !t.hidden && !t.good && this.tid !== this.bId; cls(this.target, 'on', on); cls(this.target, 'low', !!this.bId); if (!t || !on) return; if (t.dead) this.tT = Math.min(this.tT, 0.7);
-    const k = Math.max(0, t.life / t.maxLife); this.lag += (k - this.lag) * Math.min(1, dt * (this.lag > k ? 5 : 30)); css(this.tBar, 'transform', `scaleX(${k.toFixed(4)})`); css(this.tLag, 'transform', `scaleX(${this.lag.toFixed(4)})`); text(this.tName, t.name); this.psT.update(this.target, t, dt); if (this.target.dataset.tier !== t.tier) this.target.dataset.tier = t.tier; html(this.tSub, t.affixes.length ? t.affixes.map((a) => { const d = DB.eliteAffixes.get(a); return d ? `<i style="--c:${hex(d.color)}">${d.name}</i>` : ''; }).join('') : this.weak(t.def?.resist));
+    const k = Math.max(0, t.life / t.maxLife); this.lag += (k - this.lag) * Math.min(1, dt * (this.lag > k ? 5 : 30)); css(this.tBar, 'transform', `scaleX(${k.toFixed(4)})`); css(this.tLag, 'transform', `scaleX(${this.lag.toFixed(4)})`); this.owed(this.target, t, k); text(this.tName, t.name); this.psT.update(this.target, t, dt); if (this.target.dataset.tier !== t.tier) this.target.dataset.tier = t.tier; html(this.tSub, t.affixes.length ? t.affixes.map((a) => { const d = DB.eliteAffixes.get(a); return d ? `<i style="--c:${hex(d.color)}">${d.name}</i>` : ''; }).join('') : this.weak(t.def?.resist));
   }
   private weak(r?: Partial<Record<keyof typeof ELEMENT_NAME, number>>): string { return r ? (Object.entries(r) as [keyof typeof ELEMENT_NAME, number][]).filter(([, v]) => v <= -0.2).map(([e]) => '畏' + ELEMENT_NAME[e]).join('　') : ''; }
   /** 字幕只有一条：剧情 3 > Boss 2 > 环境旁白 1。高者打断低者，其余排队；等太久的闲话直接作罢。 */
