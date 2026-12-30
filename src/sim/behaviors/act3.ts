@@ -110,7 +110,7 @@ export const behaviors: Record<string, Behavior> = {
   /** 血红双圈实打实挨了一下（没躲开、也没开护身）：天火入喉，一阵子喝不了药 */
   wx_brand(sim, c) {
     const P = sim.player; if (P.dead || P.hurtT > 0 || P.lastSkill !== c.skill || guarded(sim)) return; const T = DB.statuses.get('wx_brand')!.duration;
-    sim.addStatus(c.src, P, 'wx_brand', T); sim.hero.potionCd = Math.max(sim.hero.potionCd, T); sim.bus.emit('notice', { text: `天火入喉，${T} 秒喝不了药——血红双圈要躲开，或按 {guard} 护身挡下`, tone: 'bad' });
+    sim.addStatus(P, P, 'wx_brand', T); /* 记在自己名下：重击后的一瞬无敌会挡掉敌方加的状态 */ sim.hero.potionCd = Math.max(sim.hero.potionCd, T); sim.bus.emit('notice', { text: `天火入喉，${T} 秒喝不了药——血红双圈要躲开，或按 {guard} 护身挡下`, tone: 'bad' });
   },
   wx_wear(sim, c, a) { const s = c.src; for (const f of FACES) if (f !== a.face) sim.removeStatus(s, 'wx_face_' + f); sim.addStatus(s, s, 'wx_face_' + String(a.face)); },
   /** 照你：依次还你最近按过的三个键。还的是绝技，它就脱力 */
