@@ -10,7 +10,7 @@ const st = (s: SkillDef, i = 0): StrikeEffect => effs(s, 'strike')[i]!;
 const third = (s: SkillDef): StrikeEffect | undefined => s.stages[2]?.timeline[0]?.do.find((e) => e.kind === 'strike') as StrikeEffect | undefined;
 
 /** 擒龙的第二下：人都到跟前了，一掌拍下 */
-const SLAM = (): Effect[] => [{ kind: 'fx', id: 'gold_seal', scale: 4.5, forward: 1.5 }, { kind: 'strike', forward: 1.5, shape: { kind: 'circle', r: 4.5 }, damage: { coef: 9, element: 'holy', weight: 'massive', knock: 2, up: 1.4 } }, { kind: 'shake', strength: 0.7 }, { kind: 'slowmo', scale: 0.35, duration: 0.12 }];
+const SLAM = (): Effect[] => [{ kind: 'fx', id: 'gold_seal', scale: 4.5, forward: 1.5 }, { kind: 'strike', forward: 1.5, shape: { kind: 'circle', r: 4.5 }, damage: { coef: 9, element: 'holy', weight: 'massive', knock: 1.2, up: 1.4 } }, { kind: 'shake', strength: 0.7 }, { kind: 'slowmo', scale: 0.35, duration: 0.12 }];
 
 /**
  * 体修：沉、近、硬。出手比剑修晚 0.03–0.08 秒但每一下都有前冲与重顿帧（FEEL.monk），
