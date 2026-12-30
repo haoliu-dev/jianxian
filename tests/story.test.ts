@@ -44,10 +44,8 @@ describe('剧情：引用', () => {
     }
     for (const q of Q.filter((k) => k.kind === 'side')) expect(D.some((d) => d.onEnd?.startQuest === q.id), `${q.id} 无人发布`).toBe(true);
   });
-  it('事件、成就、台词、残碑、图鉴、区域', () => {
+  it('事件、台词、残碑、图鉴、区域', () => {
     for (const e of E) { for (const a of e.areas ?? []) expect(area.has(a), e.id).toBe(true); for (const [k, v] of Object.entries(e.params ?? {})) { if (typeof v === 'string' && v.includes(':')) spawn(v, `${e.id}.${k}`, true); if (['npc', 'captive'].includes(k)) expect(DB.npcs.has(String(v)), e.id + v).toBe(true); if (k === 'monster') expect(mon.has(String(v)), e.id).toBe(true); } expect(e.lines, e.id).toBeTruthy(); if (e.time) expect(e.lines!.fail, e.id).toBeTruthy(); }
-    for (const a of DB.achievements.values()) { const [k, v] = a.stat.split(':'); if (!v) continue; if (k === 'kill') expect(mon.has(v), a.id).toBe(true); if (k === 'quest') expect(DB.quests.has(v), a.id).toBe(true); if (k === 'flag') expect(flags.has(v), a.id).toBe(true); if (k === 'event') expect(DB.events.has(v), a.id).toBe(true); }
-    expect(DB.achievements.get('ach_lore2')!.goal).toBe(L.length);
     for (const b of BOSSES) { const v = DB.voices.get(b)!; expect(v.phases?.[1]?.length && v.phases[2]?.length && v.end?.length, b).toBeTruthy(); } for (const c of CLASS_IDS) expect(DB.voices.has('heart_' + c)).toBe(true); for (const l of [10, 20, 30, 40, 50, 60]) expect(DB.voices.has('trial_' + l)).toBe(true);
     for (const l of L) expect(area.has(l.area!), l.id).toBe(true); for (const id of area) { expect(DB.areaTexts.has(id), id).toBe(true); expect(L.some((l) => l.area === id), id).toBe(true); } expect([...DB.bestiary.keys()].sort()).toEqual([...mon].sort());
     for (const a of DB.areas.values()) { const t = DB.areaTexts.get(a.id); if (t) expect(a.name).toBe(t.name); }
@@ -58,7 +56,7 @@ describe('剧情：引用', () => {
 describe('剧情：分量与文字', () => {
   it('数量达标', () => {
     for (const n of TOWNSFOLK) { for (const act of [1, 2, 3]) expect(D.filter((d) => d.npc === n && d.when?.act === act && d.kind !== 'scripted' && !d.when.cls && !d.when.flag && !d.onEnd).length, `${n} 幕${act}`).toBeGreaterThanOrEqual(3); for (const c of CLASS_IDS) expect(D.some((d) => d.npc === n && d.when?.cls === c), n + c).toBe(true); }
-    expect(L.length).toBeGreaterThanOrEqual(24); expect(E.length).toBeGreaterThanOrEqual(4); expect(DB.achievements.size).toBeGreaterThanOrEqual(40); expect(DB.tips.size).toBeGreaterThanOrEqual(30); expect(C.filter((c) => c.kind === 'ending')).toHaveLength(3);
+    expect(L.length).toBeGreaterThanOrEqual(24); expect(E.length).toBeGreaterThanOrEqual(4); expect(DB.tips.size).toBeGreaterThanOrEqual(30); expect(C.filter((c) => c.kind === 'ending')).toHaveLength(3);
   });
   const texts: [string, string, number][] = [
     ...D.flatMap((d) => [...d.lines.map((l, i): [string, string, number] => [`${d.id}.${i}`, l.text, 60]), ...(d.choices ?? []).map((c, i): [string, string, number] => [`${d.id}?${i}`, c.text, 20])]),

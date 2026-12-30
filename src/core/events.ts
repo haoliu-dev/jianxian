@@ -125,7 +125,6 @@ export interface EventMap {
   'bark': { x: number; z: number; text: string };
   /** 播放字幕演出（CinematicDef id）；UI 播完或被跳过后发 end。 */
   'cinematic': { id: string; phase: 'start' | 'end' };
-  'achievement': { id: string };
   'game:save': { slot: number; ok: boolean };
   'notice': { text: string; tone: 'info' | 'good' | 'bad' | 'epic' };
 

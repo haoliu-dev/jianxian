@@ -49,3 +49,10 @@ describe('首枚符纹自动附上', () => {
     const id = Object.keys(h.runes)[0]!; setRune(s, id, null); to(30); expect(h.runes[id]).toBeNull();
   });
 });
+
+describe('旧存档带功业字段', () => {
+  it('照常读入，字段不再留存', () => {
+    const { s } = setup(20); s.hero.gold = 321; const d = JSON.parse(JSON.stringify(serialize(s))) as ReturnType<typeof serialize>; d.hero.achievements = { ach_kill1: true, ach_gone: true };
+    deserialize(s, d); s.enterArea('qingming_road', 3); expect(s.hero.level).toBe(20); expect(s.hero.gold).toBe(321); expect('achievements' in s.hero).toBe(false); expect('achievements' in serialize(s).hero).toBe(false);
+  });
+});

@@ -9,7 +9,7 @@ import { MOTIF, motifId, type Motif } from './motifs';
  *   符纹  = 符纸 + 朱砂单字（取自符纹名，同技能四枚各不同字）+ 技能色火印
  *   被动  = 玉牌 + 母题或单字        状态 = 方印底 + 母题（增益青框、减益朱框由 HUD 画）
  *   装备  = 器物本体（透明底，品质底色由格子画）；仙器各有独立配色/部件/点缀
- *   成就  = 朱文印章                 宝石 = 琢型按种类、层次按阶
+ *   宝石 = 琢型按种类、层次按阶
  * 返回 <img> 字符串，首次绘制后缓存为 dataURL。
  */
 const SIZE = 144; const cache = new Map<string, string>(); let cv: HTMLCanvasElement | null = null;
@@ -45,8 +45,6 @@ export const legendaryIcon = (id: string): string => hasItem(id) ? img(paint('it
 export const gemIcon = (id: string, tier: number): string => img(paint(`gm:${id}:${tier}`, (g) => drawGem(g, id, tier)));
 export const legGemIcon = (id: string): string => img(paint('lg:' + id, (g) => drawLegGem(g, id)));
 export const matIcon = (id: string): string => img(paint('mt:' + id, (g) => (MATERIAL[id] ?? MATERIAL.gold!)(g)), 'mat');
-/** 成就印：白文为未得，朱文为已得（CSS 控制灰度）。 */
-export const stampIcon = (id: string, name: string): string => img(paint('ach:' + id, (g) => { const p = g.solid('M10 12 90 9 92 50 90 91 11 90 8 48Z', 0xb82a18, { edge: 1 }); g.inside(p, () => { g.thin('M17 18 83 16 85 84 17 83Z', '#f0dcc0', 2.4, 0.9); const l = [...name.replace(/[，。·？]/g, '')].slice(0, 4), n = l.length; l.forEach((ch, i) => { const s = n === 1 ? 56 : n === 2 ? 36 : 31, x = n <= 2 ? 50 : i < 2 ? 67 : 33, y = n === 1 ? 51 : n === 2 ? 34 + i * 33 : n === 3 && i === 2 ? 50 : 34 + (i % 2) * 33; g.char(ch, x, y, s, '#f6e6cc', 'serif'); }); g.c.globalCompositeOperation = 'destination-out'; g.splat(50, 50, 52, 40, 'rgba(0,0,0,.5)'); }); }));
 /** 丹药/闪避等固定图标与任意母题。 */
 export const icon = (id: string, color: number | string = 0xd8b468, bg = true): string => img(paint(`ic:${id}:${color}:${bg}`, (g) => { if (bg) ground(g, color); motifOr(g, id, id, color); if (bg) vignette(g); }));
 const POTION_C: Record<string, number> = { basic: 0xb8301e, zhuji: 0xc86a2a, jindan: 0xe0b040, yuanying: 0xd87aa0, huashen: 0x7a9ae0, dujie: 0x8a6ad8, dacheng: 0xff8a30 };

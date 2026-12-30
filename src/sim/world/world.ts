@@ -8,7 +8,7 @@ import type { Drop } from '../loot';
 import type { Result } from '../crafting';
 import { makeCtx } from '../actions';
 import { strike } from '../combat';
-import { BasicWorld, checkAchievements, type EventView, type QuestView, type RiftView, type Waypoint } from '../world_api';
+import { BasicWorld, type EventView, type QuestView, type RiftView, type Waypoint } from '../world_api';
 import type { Sim, WorldObject } from '../sim';
 import { Events, type Ev } from './events';
 import { Fog } from './fog';
@@ -182,7 +182,7 @@ export class World extends BasicWorld {
     const s = this.sim, cine = q.id === 'm1_3' ? 'interlude_1' : q.id === 'm2_3' ? 'interlude_2' : q.id === 'm3_3' ? 'ending_' + (['fire', 'names', 'crown'].find((k) => s.hero.seen['flag:ending_' + k]) ?? 'fire') : null; if (cine) { s.hero.seen['cine:' + cine] = true; s.bus.emit('cinematic', { id: cine, phase: 'start' }); } if (s.map.def.kind === 'town') for (const k of s.map.markersOf('npc')) if (k.data && this.present(k.data) && !s.objects.some((o) => o.kind === 'npc' && o.def === k.data)) this.addNpc(k.data, k.x, k.z, k.dir);
   }
   tick(dt: number): void {
-    const s = this.sim, P = s.player; if (s.tick % 60 === 0) checkAchievements(s); if ((this.lineT -= dt) <= 0 && this.lines.length) { const l = this.lines.shift()!; const T = l.time ?? 1.5 + l.text.length * 0.1; this.lineT = T; s.bus.emit('voice', { ...l, text: l.text.replace(/^#/, ''), time: T }); }
+    const s = this.sim, P = s.player; if ((this.lineT -= dt) <= 0 && this.lines.length) { const l = this.lines.shift()!; const T = l.time ?? 1.5 + l.text.length * 0.1; this.lineT = T; s.bus.emit('voice', { ...l, text: l.text.replace(/^#/, ''), time: T }); }
     if (s.debug.noSpawn || !this.fog) return; if (s.tick % 10 === 0) { this.rescue(); this.fog.reveal(P.x, P.z); const w = s.map.marker('waypoint'); if (w && hyp(w.x - P.x, w.z - P.z) < 5) this.unlock(); }
     if (this.chan) this.tickRecall(this.chan, dt);
     this.q.tick(dt); this.ev.tick(dt); this.rf.tick(dt); this.stroll(dt); this.field.tick(); this.tickTraps(); this.barks(dt);

@@ -76,9 +76,5 @@
 幕三：snow_ape 雪猿、crane_swordsman 白鹤剑客、heaven_remnant 天兵空甲、mirror_spirit 铜镜妖、fallen_immortal 坠仙、heaven_colossus 天将巨灵。
 幕一小头目台词：mb_bandit 大当家·过山响、mb_papermaker 纸扎匠·裘三、mb_terracotta 陶俑将军。
 
-## 7. 成就统计键
-已有：kills elites chests breaks shrines gold legendary deaths kill:<怪>。
-需补：streak_best level realm（已渡天劫次数）trial_fail demon_bolt lore quest:<id> flag:<id> events event:<id> bounties rifts grift_best gambles sockets extracts。其中 streak_best、level、realm、grift_best 取最大值，lore 按不同 id 计。
-
 ## 8. 文风
 短句，具体物件，先事后情。旁白不解释感受。一屏 ≤60 字。不用「命运」「黑暗」一类大词，不连用排比。笑话由人物的正经来，不由作者来。

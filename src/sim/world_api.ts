@@ -63,8 +63,3 @@ export const REALM_NAMES = ['炼气', '筑基', '金丹', '元婴', '化神', '�
 export const passiveSlots = (realm: number): number => Math.min(4, 1 + realm);
 export const npcServices = (n: NpcDef): string[] => n.services ?? [];
 
-/** 成就：每秒由循环层调用一次；取最大值类的统计键在这里补齐。 */
-export function checkAchievements(sim: Sim): void {
-  const h = sim.hero, s = h.stats, top = (k: string, v: number): void => { if (v > (s[k] ?? 0)) s[k] = v; }; top('level', h.level); top('realm', h.realm); top('streak_best', h.bestStreak); s.lore = [...DB.lore.keys()].filter((k) => h.seen['lore:' + k]).length;
-  for (const a of DB.achievements.values()) if (!h.achievements[a.id] && (s[a.stat] ?? 0) >= a.goal) { h.achievements[a.id] = true; sim.bus.emit('achievement', { id: a.id }); }
-}

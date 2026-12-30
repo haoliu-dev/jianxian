@@ -8,7 +8,7 @@ interface Hint { id: string; text: () => string; ok?: () => boolean; max?: numbe
 const KEY = 'jinxiaolu.hints';
 /** 情境教程：碰到什么讲什么，每条只出现一次，做到了就收。不打断操作。 */
 export class Tutorial {
-  enabled = true; private seen: Record<string, 1> = {}; private cur: Hint | null = null; private t = 0; private wait = 1.5; private queue: Hint[] = []; private done = new Set<string>(); private moved = 0; private lx = 0; private lz = 0;
+  enabled = true; /** 渡劫按钮亮着：提示先让位，正讲的那条放回队首，按钮收起后再讲 */ hold = false; private seen: Record<string, 1> = {}; private cur: Hint | null = null; private t = 0; private wait = 1.5; private queue: Hint[] = []; private done = new Set<string>(); private moved = 0; private lx = 0; private lz = 0;
   constructor(private e: HTMLElement, bus: EventBus, private input: Input, private sim: () => Sim) {
     try { this.seen = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, 1>; } catch { /* 读不到就从头教 */ } const pad = (): boolean => input.device === 'pad', D = (k: string) => () => this.done.has(k); const use = (): void => { this.done.add('use'); };
     bus.on('skill:cast', (e) => { if (e.kind !== 'player') return; this.done.add('cast'); if (DB.skills.get(e.skill)?.category === 'core') this.done.add('core'); }); bus.on('player:dodge', () => { this.done.add('dodge'); }); bus.on('player:potion', () => { this.done.add('potion'); }); bus.on('ui:panel', (e) => { if (e.open) this.done.add('ui:' + e.panel); }); bus.on('object:interact', use); bus.on('shrine:use', use); bus.on('chest:open', use);
@@ -22,6 +22,7 @@ export class Tutorial {
     const s = this.sim(), p = s.player; this.moved += Math.min(1, Math.hypot(p.x - this.lx, p.z - this.lz)); this.lx = p.x; this.lz = p.z; if (!this.enabled) { if (this.cur) this.end(); return; }
     this.push({ id: 'move', text: () => (this.input.device === 'pad' ? '{move} 行走' : this.input.wasd ? '{up}{left}{down}{right} 行走，鼠标瞄准' : '左键点地行走，按住不放便一直走'), ok: () => this.moved > 8, max: 14 }); const h = s.hero; if (p.resource > 60 && this.done.has('cast') && !this.done.has('core') && s.combatT > 0) this.push({ id: 'core', text: () => `${resourceInfo(h.cls).name}够了，{core} 放核心技`, ok: () => this.done.has('core'), max: 9 });
      const n = this.input.device === 'pad' && s.combatT > 0 ? null : s.nearestInteract(p.x, p.z, 1.9); if (n) this.push({ id: 'use', text: () => '{interact} 与眼前之物打交道', ok: () => this.done.has('use'), max: 7 });
+    if (this.hold) { if (this.cur) { this.queue.unshift(this.cur); this.cur = null; this.wait = 0.6; this.e.classList.remove('on'); } return; }
     if (this.cur) { this.t += dt; if ((this.cur.ok?.() && this.t > 1.2) || this.t > (this.cur.max ?? 9)) this.end(); return; } if ((this.wait -= dt) > 0) return; const q = this.queue.shift(); if (!q || q.ok?.()) { if (q) this.mark(q.id); return; } this.cur = q; this.t = 0; this.e.innerHTML = `<p>${withKeys(q.text())}</p>`; this.e.classList.add('on');
   }
   private mark(id: string): void { this.seen[id] = 1; try { localStorage.setItem(KEY, JSON.stringify(this.seen)); } catch { /* 存不下就下次再教 */ } }

@@ -34,15 +34,15 @@ export class Hero {
   codex: Record<string, number> = {}; codexActive: (string | null)[] = [null, null, null];
   paragon: Record<string, number> = {}; paragonLevel = 0; paragonXp = 0;
   quests: Record<string, { step: number; progress: number; done: boolean }> = {}; seen: Record<string, boolean> = {};
-  achievements: Record<string, boolean> = {}; world: WorldSave | null = null; area = ''; pity = 0; playTime = 0;
-  /** 累计统计：成就/图鉴读这里。kill:<id> 等键随用随加。 */
+  world: WorldSave | null = null; area = ''; pity = 0; playTime = 0;
+  /** 累计统计：kill:<id> 等键随用随加。 */
   stats: Record<string, number> & { damage: number; maxHit: number; kills: number; deaths: number } = { damage: 0, maxHit: 0, kills: 0, deaths: 0 };
   // 运行时
   /** 每次重算递增，供装备评估缓存。 */
   gearVer = 0;
   cds = new Map<string, SkillCd>(); dodge: SkillCd = { charges: 2, t: 0, max: 2 }; potions = 4; potionCd = 0; streak = 0; streakT = 0; bestStreak = 0;
 }
-export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'gold', 'slots', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'gems', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'achievements', 'world', 'area', 'pity', 'playTime', 'stats'] as const;
+export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'gold', 'slots', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'gems', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats'] as const;
 
 const RESOURCE: Record<ClassId, { name: string; max: number; regen: number; start: number; color: number }> = {
   sword: { name: '剑意', max: 100, regen: 0, start: 40, color: 0x6fb4ff }, talisman: { name: '灵力', max: 200, regen: 14, start: 200, color: 0x5fb8a0 }, monk: { name: '血怒', max: 100, regen: -2.5, start: 0, color: 0xc8321e },

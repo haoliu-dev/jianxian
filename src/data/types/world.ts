@@ -217,5 +217,4 @@ export interface RealmDef {
 }
 export interface PotionDef { id: string; name: string; desc: string; heal: number; charges: number; killsPerCharge: number; unlockRealm: number; extra?: Effect[]; power?: PowerDef }
 export interface ParagonDef { id: string; name: string; group: 'offense' | 'defense' | 'utility' | 'resource'; stat: import('./stats').StatId; kind?: 'flat' | 'inc'; per: number; max: number; text: string }
-export interface AchievementDef { id: string; name: string; desc: string; points: number; hidden?: boolean; /** 累计统计项(sim.stats 键)与目标值 */ stat: string; goal: number }
 export interface RiftThemeDef { id: string; name: string; area: string; packs: string[]; guardians: string[] }
