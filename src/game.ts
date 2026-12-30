@@ -15,6 +15,7 @@ import { Input, type Action } from './input/input';
 import { Hud } from './ui/hud';
 import { prepareIcons } from './ui/icons';
 import { refreshGlyphs } from './ui/glyph';
+import { FullScreen } from './ui/screen';
 import type { Bot } from './sim/bot';
 import { DT, Sim } from './sim/sim';
 import { emptyIntent } from './sim/player';
@@ -31,11 +32,13 @@ export class Game {
   manual = false; bot: Bot | null = null;
   readonly perf = { fps: 0, sim: 0, cpu: 0, samples: [] as number[] }; private fpsN = 0; private fpsT = 0;
 
+  private screen: FullScreen;
   constructor(private o: GameOpts) {
     this.settings = loadSettings(); if (o.quality) this.settings.quality = o.quality;
     this.sim = new Sim(this.bus, o.seed ?? Date.now()); this.view = new Renderer(o.canvas, this.bus, this.settings.quality); this.input = new Input(o.canvas, this.bus); this.audio = createAudio(this.bus);
-    this.stage = new TitleStage(this.view.gl); const hooks = { get: <K extends keyof Settings>(k: K): Settings[K] => this.settings[k], set: <K extends keyof Settings>(k: K, v: Settings[K]): void => this.set(k, v), reset: () => { this.settings = structuredClone(DEFAULTS); this.applyAll(); storeSettings(this.settings); }, toTitle: () => void this.toTitle(), resetTutorial: () => this.hud.tutorial.reset() };
+    this.stage = new TitleStage(this.view.gl); const hooks = { get: <K extends keyof Settings>(k: K): Settings[K] => this.settings[k], set: <K extends keyof Settings>(k: K, v: Settings[K]): void => this.set(k, v), reset: () => { this.settings = structuredClone(DEFAULTS); this.applyAll(); storeSettings(this.settings); }, toTitle: () => void this.toTitle(), resetTutorial: () => this.hud.tutorial.reset(), screen: () => this.screen };
     this.hud = new Hud(o.ui, () => this.sim, this.bus, this.input, this.view.rig, hooks, () => this.doll()); this.title = titleView(this.hud.ui, { play: (n, d) => void this.play(n, d), create: (n, c, name) => void this.create(n, c, name), stage: (c) => this.stage.show(c) });
+    this.screen = new FullScreen(o.ui, this.hud.ui, this.input, { want: () => this.settings.full, save: (on) => this.set('full', on) });
     this.input.onAction = (a) => this.action(a); this.input.onWheel = (d) => { if (this.inPlay && !this.input.blocked) this.view.rig.zoom(d * 0.9); }; this.applyAll();
     addEventListener('beforeunload', () => this.save()); addEventListener('pagehide', () => this.save()); o.canvas.addEventListener('webglcontextlost', () => this.ctxLost()); o.canvas.addEventListener('webglcontextrestored', () => void this.ctxBack()); document.addEventListener('visibilitychange', () => { this.last = performance.now(); if (document.hidden) this.save(); else if (this.lost) this.ctxLost(); });
     this.sim.onExit = (a, at) => void this.enter(a, undefined, at); this.bus.on('checkpoint', () => this.save());
@@ -44,12 +47,12 @@ export class Game {
   private applyAll(): void { for (const k of Object.keys(this.settings) as (keyof Settings)[]) this.apply(k); }
   private apply(k: keyof Settings): void {
     const s = this.settings; switch (k) {
-      case 'quality': if (this.view.quality !== s.quality) { if (this.view.terrain) this.view.setQuality(s.quality); else this.view.quality = s.quality; } break; case 'fps': this.hud.showFps = s.fps; break; case 'upAt': this.hud.upAt = s.upAt / 100; break; case 'uiScale': applyScale(s.uiScale / 100); break; case 'colorblind': document.body.toggleAttribute('data-cb', s.colorblind); break; case 'keys': this.input.keys = structuredClone(s.keys); refreshGlyphs(); break; case 'pad': this.input.pad = { ...s.pad }; refreshGlyphs(); break; case 'glyphs': this.input.glyphs = s.glyphs; refreshGlyphs(); break; case 'keep': this.sim.hero.keep = s.keep; break; case 'tutorial': this.hud.tutorial.enabled = s.tutorial; break; case 'wasd': this.input.wasd = s.wasd; break; case 'numbers': this.view.numbers.enabled = s.numbers; break; case 'vibration': this.input.vibration = s.vibration; break; case 'dynRes': this.view.dynamicRes = s.dynRes; break; case 'shake': this.view.rig.shakeScale = s.shake / 100; break;
+      case 'quality': if (this.view.quality !== s.quality) { if (this.view.terrain) this.view.setQuality(s.quality); else this.view.quality = s.quality; } break; case 'fps': this.hud.showFps = s.fps; break; case 'upAt': this.hud.upAt = s.upAt / 100; break; case 'uiScale': applyScale(s.uiScale / 100); break; case 'colorblind': document.body.toggleAttribute('data-cb', s.colorblind); break; case 'keys': this.input.keys = structuredClone(s.keys); refreshGlyphs(); break; case 'pad': this.input.pad = { ...s.pad }; refreshGlyphs(); break; case 'glyphs': this.input.glyphs = s.glyphs; refreshGlyphs(); break; case 'keep': this.sim.hero.keep = s.keep; break; case 'tutorial': this.hud.tutorial.enabled = s.tutorial; break; case 'wasd': this.input.wasd = s.wasd; break; case 'numbers': this.view.numbers.enabled = s.numbers; break; case 'vibration': this.input.vibration = s.vibration; break; case 'dynRes': this.view.dynamicRes = s.dynRes; break; case 'full': break; case 'shake': this.view.rig.shakeScale = s.shake / 100; break;
       default: this.bus.emit('settings:change', { key: k, value: s[k] / 100 });
     }
   }
   private action(a: Action): void {
-    const P = this.hud.ui; if (a === 'menu') { if (P.onScreen && !P.any) return; if (P.any) { if (P.modal) P.verb('back'); else P.closeAll(); } else if (!this.loading) P.open('menu'); return; } if (!this.inPlay || this.loading || P.modal) return; if (a === 'minimap') { this.hud.toggleOverlay(); return; } if (a === 'wear') { if (P.any) return; this.hud.wear(); return; }
+    const P = this.hud.ui; if (a === 'full') { this.screen.toggle(); return; } if (a === 'menu') { if (P.onScreen && !P.any) return; if (P.any) { if (P.modal) P.verb('back'); else P.closeAll(); } else if (!this.loading) P.open('menu'); return; } if (!this.inPlay || this.loading || P.modal) return; if (a === 'minimap') { this.hud.toggleOverlay(); return; } if (a === 'wear') { if (P.any) return; this.hud.wear(); return; }
     if (a === 'guide') { if (P.any) return; this.hud.tutorial.did('guide'); if (this.view.guide.ping()) this.bus.emit('ui:sound', { id: 'confirm' }); else this.hud.notice('眼下没有要去的地方', 'info'); return; } if (a === 'portal') { if (P.any) return; const r = this.sim.world.recall(); if (!r.ok) this.hud.notice(r.reason, 'bad'); return; } const id = a === 'char' ? 'bag' : a; if (P.has(id)) P.toggle(id);
   }
   /** 行囊人像：当前穿戴的立绘；模型缺席时用墨绘头像 */
