@@ -1,5 +1,5 @@
 /** 首遇卡顿: 冷缓存进区，逐种首次刷出本区的怪/精英/头目/随从，记每次首遇的最长帧与缘由。
- *  LOCK 下跑: ../../tools/lock.sh node tools/shot.mjs --script tools/hitch.mjs   环境变量 AREA=qingming_road|huangci_village|zhenhun_tomb|gumu_nest|siming_hall */
+ *  把关: 新怪接入必须跑过，首遇最长帧 >33ms 即失败退出。先开安静时段(见 lock.sh)，再 QUIET_OK=1 tools/lock.sh node tools/shot.mjs --script tools/hitch.mjs   环境变量 AREA=qingming_road|huangci_village|zhenhun_tomb|xuezhu_sea|gumu_nest|siming_hall；新怪把 id 加进下面的 CAST */
 import { loadavg } from 'node:os';
 const CAST = {
   qingming_road: ['', 1, ['bandit_blade', 'mushroom_spirit', 'weasel_spirit', 'boar_brute', 'lantern_spirit', 'paper_doll', 'mb_bandit', 'npc:xiaoman']],
@@ -39,4 +39,6 @@ export default async (g) => {
   console.log(`${area} 进区 ${load}ms 空场最长帧 ${base}ms 机器负载 ${loadavg()[0].toFixed(1)}(高于 6 的结果作废)\n首遇(ms) CPU | 出手(ms) CPU | 刷怪耗时 | 新着色器 新贴图 | 缘由`);
   for (const r of rows) console.log(`${f(r.first)}${f(r.cpu)} |${f(r.act)}${f(r.acpu)} |${r.spawn.toFixed(1).padStart(6)} |${f(r.prog)}${f(r.tex)} | ${r.name} ${r.late.length ? '现载模型:' + r.late.join(',') : ''} ${r.pn.join(',')}`);
   console.log(JSON.stringify(await g.ev("const s=G.stats();return {heap:s.heapMB,tex:s.textures,prog:s.programs,crowds:G.game.view.monsters.crowds.size}")));
+  const over = rows.filter((r) => Math.max(r.first, r.act) > 33), hot = loadavg()[0] > 6;
+  if (over.length) { const m = `未达标(>33ms): ${over.map((r) => r.name.trim()).join('、')}`; if (hot) console.log(m + ' —— 机器太忙，开安静时段重测再定'); else throw new Error(m); } else console.log('达标: 首遇与首次出手最长帧都 ≤33ms');
 };
