@@ -40,6 +40,7 @@ export const GROUND: Record<string, { scale: number; glsl: string; tex?: string 
   marsh: { scale: 4.0, tex: 'ground_swamp', glsl: `rough = 0.6; return vec4(T.rgb * 1.35, T.a);` },
   // —— 亮场景手绘地材：大色块、少噪点 ——
   meadow: { scale: 6.0, tex: 'ground_meadow', glsl: `float a = tn(p, 3.); rough = .95; vec3 g = mix(T.rgb, vec3(.34, .46, .19), .12) * (.94 + a * .2); return vec4(g, T.a);` },
+  moonshoal: { scale: 4.5, tex: 'ground_shoal', glsl: `rough = .8; float l = dot(T.rgb, vec3(.3, .5, .2)); return vec4(mix(vec3(l), T.rgb, .4) * vec3(.30, .52, .60), T.a);` },
   shoal: { scale: 4.5, tex: 'ground_shoal', glsl: `rough = .8; return vec4(T.rgb * 1.05, T.a);` },
   teasoil: { scale: 4.0, tex: 'ground_teasoil', glsl: `rough = .95; return vec4(T.rgb * 1.1, T.a);` },
   warmslab: { scale: 1.9, tex: 'ground_warmslab', glsl: `rough = .78; return vec4(T.rgb * .95, T.a);` },
@@ -67,6 +68,8 @@ float tv(vec2 p, float s){ return tv3(p, s).x; }`;
 
 let bakeCache: { key: string; col: THREE.WebGLArrayRenderTarget; nrm: THREE.WebGLArrayRenderTarget } | null = null;
 /** GPU 烘焙 4 层：颜色+高度、法线xy+粗糙。 */
+/** 显卡上下文丢过之后，烘焙结果已空，下次进区重烘。 */
+export function dropGround(): void { bakeCache = null; }
 function bakeGround(r: THREE.WebGLRenderer, ids: string[]): NonNullable<typeof bakeCache> {
   const key = ids.join(); if (bakeCache?.key === key) return bakeCache; bakeCache?.col.dispose(); bakeCache?.nrm.dispose(); const S = 1024;
   const mk = () => { const t = new THREE.WebGLArrayRenderTarget(S, S, 4, { depthBuffer: false }); t.texture.generateMipmaps = true; t.texture.minFilter = THREE.LinearMipmapLinearFilter; t.texture.magFilter = THREE.LinearFilter; t.texture.wrapS = t.texture.wrapT = THREE.RepeatWrapping; t.texture.anisotropy = 4; return t; }; const col = mk(), nrm = mk();
@@ -86,7 +89,7 @@ export async function loadGround(ids: string[]): Promise<void> { await Promise.a
 export class Terrain {
   readonly group = new THREE.Group(); private heightTex: THREE.DataTexture; private mat: THREE.MeshStandardMaterial; private geos: THREE.BufferGeometry[] = [];
   constructor(renderer: THREE.WebGLRenderer, readonly map: AreaMap) {
-    const { hc, hr } = map; this.heightTex = new THREE.DataTexture(map.heights as unknown as Float32Array<ArrayBuffer>, hc, hr, THREE.RedFormat, THREE.FloatType); this.heightTex.minFilter = this.heightTex.magFilter = renderer.extensions.has('OES_texture_float_linear') ? THREE.LinearFilter : THREE.NearestFilter; this.heightTex.needsUpdate = true; U.uHeightTex.value = this.heightTex; U.uHeightXf.value.set(map.width / 2 + 0.5, map.depth / 2 + 0.5, 1 / hc, 1 / hr);
+    const { hc, hr } = map; this.heightTex = new THREE.DataTexture(Uint16Array.from(map.heights, THREE.DataUtils.toHalfFloat), hc, hr, THREE.RedFormat, THREE.HalfFloatType); /* 半浮点的线性过滤是 WebGL2 必备能力；32 位浮点的在 iPad 上多半没有，会让贴地预警成台阶 */ this.heightTex.unpackAlignment = 2; this.heightTex.minFilter = this.heightTex.magFilter = THREE.LinearFilter; this.heightTex.needsUpdate = true; U.uHeightTex.value = this.heightTex; U.uHeightXf.value.set(map.width / 2 + 0.5, map.depth / 2 + 0.5, 1 / hc, 1 / hr);
     this.mat = this.material(renderer); const C = 24; for (let z = 0; z < hr - 1; z += C) for (let x = 0; x < hc - 1; x += C) this.chunk(x, z, Math.min(C, hc - 1 - x), Math.min(C, hr - 1 - z)); for (const l of map.ruts) this.rut(l);
   }
   /** 车辙：沿路两道压痕，时深时浅。 */

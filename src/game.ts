@@ -2,6 +2,7 @@ import { EventBus } from './core/events';
 import { createAudio, type GameAudio } from './audio';
 import { assets } from './render/assets';
 import { Renderer } from './render/renderer';
+import { dropGround } from './render/terrain';
 import type { Quality } from './render/globals';
 import { TitleStage, type Look } from './render/title_stage';
 import type { ClassId } from './data/types';
@@ -36,7 +37,7 @@ export class Game {
     this.stage = new TitleStage(this.view.gl); const hooks = { get: <K extends keyof Settings>(k: K): Settings[K] => this.settings[k], set: <K extends keyof Settings>(k: K, v: Settings[K]): void => this.set(k, v), reset: () => { this.settings = structuredClone(DEFAULTS); this.applyAll(); storeSettings(this.settings); }, toTitle: () => void this.toTitle(), resetTutorial: () => this.hud.tutorial.reset() };
     this.hud = new Hud(o.ui, () => this.sim, this.bus, this.input, this.view.rig, hooks, () => this.doll()); this.title = titleView(this.hud.ui, { play: (n, d) => void this.play(n, d), create: (n, c, name) => void this.create(n, c, name), stage: (c) => this.stage.show(c) });
     this.input.onAction = (a) => this.action(a); this.input.onWheel = (d) => { if (this.inPlay && !this.input.blocked) this.view.rig.zoom(d * 0.9); }; this.applyAll();
-    addEventListener('beforeunload', () => this.save()); document.addEventListener('visibilitychange', () => { this.last = performance.now(); if (document.hidden) this.save(); });
+    addEventListener('beforeunload', () => this.save()); addEventListener('pagehide', () => this.save()); o.canvas.addEventListener('webglcontextlost', () => this.ctxLost()); o.canvas.addEventListener('webglcontextrestored', () => void this.ctxBack()); document.addEventListener('visibilitychange', () => { this.last = performance.now(); if (document.hidden) this.save(); else if (this.lost) this.ctxLost(); });
     this.sim.onExit = (a, at) => void this.enter(a, undefined, at); this.bus.on('checkpoint', () => this.save());
   }
   private set<K extends keyof Settings>(k: K, v: Settings[K]): void { this.settings[k] = v; this.apply(k); storeSettings(this.settings); }
@@ -65,7 +66,15 @@ export class Game {
   private async begin(seed?: number): Promise<void> { this.sim.hero.keep = this.settings.keep; this.audio.setClass(this.sim.hero.cls); this.loading = true; const area = this.sim.hero.area && DB.areas.has(this.sim.hero.area) ? this.sim.hero.area : START; this.o.progress(0.02, DB.areas.get(area)?.name ?? ''); await new Promise((r) => setTimeout(r, 30)); this.stage.leave(); this.hud.ui.show(null); await this.enter(area, seed, 'cp'); }
   async enter(area: string, seed?: number, at?: string): Promise<void> { this.loading = true; this.inPlay = false; const name = DB.areas.get(area)?.name ?? '', l0 = assets.loaded; let top = 0; const prog = (k: number): void => { top = Math.max(top, Math.min(k, 0.99)); this.o.progress(top, name); }; prog(0.05); const tick = setInterval(() => prog(0.05 + (0.68 * (assets.loaded - l0)) / Math.max(assets.total - l0, 24)), 90); await new Promise((r) => setTimeout(r, 30)); this.sim.enterArea(area, seed, at); try { await this.view.load(this.sim, prog); } finally { clearInterval(tick); } this.o.progress(1, name); this.loading = false; this.inPlay = true; this.acc = 0; this.last = performance.now(); this.hud.show(true); this.hud.arrived(); this.save(true); }
   save(quiet = false): void { if (this.o.noSave || !this.inPlay || !this.sim.map) return; const ok = saveSlot(this.sim, this.slot); if (!quiet || !ok) this.bus.emit('game:save', { slot: this.slot, ok }); }
-  private loop = (now: number): void => { if (!this.running) return; requestAnimationFrame(this.loop); const real = Math.min(0.25, Math.max(0.0001, (now - this.last) / 1000)); this.last = now; if (this.loading) return; if (this.stage.active) { this.input.poll(real); this.stage.frame(real); this.audio.update(real); this.hud.update(real); return; } if (!this.manual) this.frame(real); };
+  /** 切后台后系统可能收走显卡上下文（iPad 常见）：停住战局并存档，等它回来重铺画面；久等不来就重开页面，从存档继续。 */
+  private lost = false; private lostT = 0;
+  private ctxLost(): void { if (!this.lost) { this.lost = true; this.input.release(); this.save(true); } clearTimeout(this.lostT); if (!document.hidden) this.lostT = window.setTimeout(() => { if (this.lost && !document.hidden) location.reload(); }, 6000); }
+  private async ctxBack(): Promise<void> {
+    clearTimeout(this.lostT); while (this.loading) await new Promise((r) => setTimeout(r, 100)); dropGround();
+    if (this.inPlay) { this.loading = true; const n = DB.areas.get(this.sim.hero.area)?.name ?? ''; try { await this.view.load(this.sim, (k) => this.o.progress(Math.min(k, 0.99), n)); } finally { this.loading = false; this.o.progress(1, n); } }
+    this.lost = false; this.acc = 0; this.last = performance.now();
+  }
+  private loop = (now: number): void => { if (!this.running) return; requestAnimationFrame(this.loop); const real = Math.min(0.25, Math.max(0.0001, (now - this.last) / 1000)); this.last = now; if (this.loading || this.lost) return; if (this.stage.active) { this.input.poll(real); this.stage.frame(real); this.audio.update(real); this.hud.update(real); return; } if (!this.manual) this.frame(real); };
   /** 推进并绘制一帧 */
   frame(real: number): void {
     const t0 = performance.now(), s = this.sim, hold = Math.min(real, 0.1), paused = this.hud.panels.paused; this.input.poll(real);

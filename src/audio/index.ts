@@ -41,11 +41,13 @@ export function createAudio(bus: EventBus, opts: { base?: string } = {}): GameAu
   let eng: AudioEngine | null = null, music: MusicDirector | null = null, lastMusic: EventMap['music:state'] | null = null;
   let lx = 0, lz = 0, rx = 1, rz = 0, low = false, beat = 0, slow = 0, paused = false, disposed = false, starting = false;
 
+  /** 手柄按键在 Safari 不算手势、切后台回来可能停在 interrupted：凡没在响就再请一次，请不动不报错。 */
+  let live: AudioContext | null = null, nudge = 0; const wake = (): void => { if (live && live.state !== 'running' && live.state !== 'closed' && !document.hidden) live.resume().catch(() => {}); };
   const start = async (): Promise<void> => {
-    if (eng) { if (eng.ctx.state !== 'running' && !document.hidden) void eng.ctx.resume(); return; }
+    if (live) { wake(); if (eng || starting) return; }
     if (starting || disposed) return; starting = true;
-    const ac = new AudioContext({ latencyHint: 'interactive' });
-    void ac.resume();                                          // 必须在手势回调栈内调用
+    const ac = live ??= new AudioContext({ latencyHint: 'interactive' });
+    wake();                                                    // 必须在手势回调栈内调用
     try {
       const r = await fetch(base + 'audio/audio.json'); if (!r.ok) throw new Error('audio.json ' + r.status);
       const man = await r.json() as AudioManifest;
@@ -62,7 +64,7 @@ export function createAudio(bus: EventBus, opts: { base?: string } = {}): GameAu
   const GESTURES = ['pointerdown', 'keydown', 'touchend', 'gamepadconnected'] as const;
   const gesture = (): void => void start();
   for (const g of GESTURES) window.addEventListener(g, gesture, { capture: true, passive: true });
-  const visibility = (): void => { if (!eng) return; if (document.hidden) void eng.ctx.suspend(); else void eng.ctx.resume(); };
+  const visibility = (): void => { if (!eng) return; if (document.hidden) void eng.ctx.suspend(); else wake(); };
   document.addEventListener('visibilitychange', visibility);
 
   const offs: (() => void)[] = [];
@@ -85,7 +87,7 @@ export function createAudio(bus: EventBus, opts: { base?: string } = {}): GameAu
   const api: GameAudio = {
     setListener(x, z, rightX, rightZ) { lx = x; lz = z; if (rightX !== undefined && rightZ !== undefined) { rx = rightX; rz = rightZ; } if (eng) { eng.lx = lx; eng.lz = lz; eng.rx = rx; eng.rz = rz; } },
     update(dt) {
-      if (!eng) return;
+      if (!eng) return; if ((nudge -= dt) <= 0) { nudge = 1; wake(); }
       if (low && !paused && (beat -= dt) <= 0) { beat = 0.92; eng.play({ id: 'heartbeat' }); }
       if (slow > 0 && (slow -= dt) <= 0) { eng.timeScale = 1; refreshTone(); }
     },
