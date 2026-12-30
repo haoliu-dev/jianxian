@@ -4,6 +4,7 @@ import { dirOf, dx, dz, hyp } from '../../core/math';
 import { damage, push } from '../combat';
 import { runEffects } from '../effects';
 import { castMonster } from '../ai';
+import { SLOT } from '../hero';
 import { spawnDrop } from '../loot';
 import type { Actor } from '../actor';
 import type { Sim } from '../sim';
@@ -61,7 +62,10 @@ export const behaviors: Record<string, Behavior> = {
     runEffects(sim, [{ kind: 'fx', id: 'brace_blast', scale: r, params: { el, ...EL[el] } }, { kind: 'strike', shape: circle(r), damage: { ...dmg(coef, el, { knock: held ? 0 : 2.6 }), weight: held ? 'medium' : 'massive' } }, { kind: 'shake', strength: 0.6 }], c); if (held && !p.dead) sim.bus.emit('fx', { id: 'ward_open', x: p.x, z: p.z, y: 0, dir: 0, scale: 3, actor: p.id });
   },
   /** 头一回见蓄势：一句话说清怎么破 */
-  brace_tip(sim) { const h = sim.hero; if ((h.seen['tip:brace'] as unknown as number) || sim.player.dead) return; h.seen['tip:brace'] = true; sim.bus.emit('notice', { text: '它在蓄势，普攻敲不动：按 {core} 用范围招打散，或按 {guard} 护身顶住', tone: 'info' }); },
+  brace_tip(sim) {
+    const h = sim.hero, guard = !!h.slots[SLOT.guard], first = !h.seen['tip:brace']; if (sim.player.dead || !first && (!guard || h.seen['tip:brace_guard'])) return; h.seen['tip:brace'] = true; if (guard) h.seen['tip:brace_guard'] = true; // 护身没学会就先不提，学会后再遇上补说一次
+    sim.bus.emit('notice', { text: first ? `它在蓄势，普攻敲不动：按 {core} 用范围招打散${guard ? '，或按 {guard} 护身顶住' : ''}` : '蓄势打不散时，按 {guard} 护身也顶得住', tone: 'info' });
+  },
   bark(sim, c, a) { bark(sim, c.src, String(a.key)); },
   /** 立刻放出自己的某一招（受击反应用）：打断手上的动作；被控时放不出 */
   cast_skill(sim, c, a) { const s = c.src, k = s.def?.skills.find((q) => q.id === a.id); if (!k || !s.canAct || s.spawnT > 0 || s.dash) return; sim.cancelAction(s, true); castMonster(sim, s, k, sim.player); },
