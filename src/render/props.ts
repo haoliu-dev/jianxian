@@ -25,7 +25,7 @@ interface Batch { def: PropDef; list: PropInstance[]; meshes: THREE.InstancedMes
 export class Props {
   readonly group = new THREE.Group(); private batches: Batch[] = []; private hidden = new Set<number>(); private lastX = 1e9; private lastZ = 1e9; private dirty = true; private alive = true;
   /** 全部场景件就位(加载画面等它，免得开打了还在往里冒) */
-  private jobs: Promise<void>[] = []; get ready(): Promise<unknown> { return Promise.all(this.jobs); }
+  readonly models = new Set<string>(); private jobs: Promise<void>[] = []; get ready(): Promise<unknown> { return Promise.all(this.jobs); }
   readonly lights: { x: number; y: number; z: number; color: number; intensity: number; radius: number; flicker: number; flame: boolean }[] = []; private grass: Grass | null = null; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private UP = new THREE.Vector3(0, 1, 0); radius = 27;
   /** 正在淡出/淡入的高件：prop id → 不透明度。整件一个值，不会碎。 */
   private fade = new Map<number, { p: PropInstance; b: Batch; a: number; on: boolean }>(); private near: { p: PropInstance; b: Batch }[] = []; private tick = 0; private eye = new THREE.Vector3(); private occ = new THREE.Vector3(); private ray = new THREE.Ray();
@@ -39,7 +39,7 @@ export class Props {
       // 替身：先只写深度再上色，于是只见最外一层、不露内脏；排在特效之后，挡不住剑光与预警
       g.computeBoundingBox(); b.box.union(g.boundingBox!); const gg = new THREE.BufferGeometry(); gg.index = g.index; for (const k of Object.keys(g.attributes)) gg.setAttribute(k, g.attributes[k]!); gg.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(GHOSTS), 1));
       for (const pre of [true, false]) { const gm = patchProp(mat, b.def.sway ?? 0, true, /^(vale|town)_/.test(b.def.id), b.def.id === 'vale_waterfall', true); gm.transparent = true; gm.colorWrite = !pre; gm.depthWrite = pre; const q = new THREE.InstancedMesh(gg, gm, GHOSTS); q.renderOrder = pre ? 900 : 901; q.frustumCulled = false; q.castShadow = pre && b.cast; q.receiveShadow = true; q.count = 0; q.visible = false; b.ghosts.push(q); this.group.add(q); } };
-    const model = assets.has('env/' + b.def.model) ? await assets.model('env/' + b.def.model) : await assets.model(b.def.model); if (!this.alive) return;
+    const env = 'env/' + b.def.model, id = assets.has(env) ? env : b.def.model; this.models.add(id); const model = await assets.model(id, true); if (!this.alive) return;
     if (model) { model.scene.updateMatrixWorld(true); const by = new Map<THREE.Material, THREE.BufferGeometry[]>(); model.scene.traverse((o) => { const k = o as THREE.Mesh; if (!k.isMesh) return; const mt = (Array.isArray(k.material) ? k.material[0]! : k.material); (by.get(mt) ?? by.set(mt, []).get(mt)!).push(k.geometry.clone().applyMatrix4(k.matrixWorld)); }); for (const [mt, gs] of by) mesh(gs.length > 1 ? (mergeGeometries(gs) ?? gs[0]!) : gs[0]!, mt); }
     else mesh(fallbackGeometry(b.def.fallback), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, side: /bush|fern|stalks|paper/.test(b.def.fallback) ? THREE.DoubleSide : THREE.FrontSide })); this.dirty = true;
   }
