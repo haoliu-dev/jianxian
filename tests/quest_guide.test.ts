@@ -45,6 +45,17 @@ describe('任务指路', () => {
     expect(bad).toEqual([]);
   }, 180_000);
 
+  it('各区的怪、箱子、祭坛、引魂灯都从起点走得到，没有压在竹障底下的；竹障后头的箱子砍开就到', () => {
+    const bad: string[] = [], all = Object.fromEntries([...DB.quests.values()].map((q) => [q.id, { step: q.steps.length, progress: 0, done: true }]));
+    for (const a of DB.areas.values()) if (a.kind !== 'town' && a.id !== 'rift') for (let k = 1; k <= SEEDS + 3; k++) {
+      const s = new Sim(new EventBus(), `land${k}`); s.newHero('sword'); s.hero.level = 20; s.hero.quests = structuredClone(all); s.enterArea(a.id, k * 7919); const walk = flood(s), g = s.map.grid, by = (x: number, z: number, r: number): boolean => { for (let u = -r; u <= r; u += 0.5) for (let v = -r; v <= r; v += 0.5) if (Math.hypot(u, v) <= r && walk(x + u, z + v)) return true; return false; };
+      for (const m of s.actors) if (m.kind === 'monster' && (!by(m.x, m.z, 0.5) || g.dist(m.x, m.z) < m.radius - 0.11)) bad.push(`${a.id}#${k} ${m.name} (${m.x.toFixed(1)},${m.z.toFixed(1)}) 离边 ${g.dist(m.x, m.z).toFixed(2)}`);
+      for (const undo of s.map.walls?.values() ?? []) for (const [i, v] of undo) g.sdf[i] = v; const open = flood(s), to = (x: number, z: number): boolean => { for (let u = -2; u <= 2; u += 0.5) for (let v = -2; v <= 2; v += 0.5) if (Math.hypot(u, v) <= 2 && open(x + u, z + v)) return true; return false; };
+      for (const o of s.objects) if (/^(chest|shrine|checkpoint|lore|exit|waypoint)$/.test(o.kind) && !to(o.x, o.z)) bad.push(`${a.id}#${k} ${o.label || o.kind} (${o.x.toFixed(1)},${o.z.toFixed(1)})`);
+    }
+    expect(bad).toEqual([]);
+  }, 120_000);
+
   it('灯笼从脚下排到小满跟前：下一盏总在前头不远，走近自动拾起', () => {
     for (let k = 0; k < SEEDS; k++) {
       const s = start(`l${k}`, 'qingming_road', 'm1_1', 1), n = DB.quests.get('m1_1')!.steps[1]!.count!; let px = s.player.x, pz = s.player.z;

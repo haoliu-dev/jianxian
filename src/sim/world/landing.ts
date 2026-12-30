@@ -12,7 +12,7 @@ export function land(sim: Sim): void {
   const P = sim.player; sim.guard = null; if (sim.debug.noSpawn || sim.map.def.kind === 'town') return;
   for (const a of sim.actors) { if (a.good || a.dead || a.kind !== 'monster') continue; sim.cancelAction(a, false); a.dash = null; a.wantX = a.wantZ = 0; if (a.ai) a.ai.target = 0; }
   for (const g of sim.telegraphs) if (!g.src.good) g.dead = true;
-  stepBack(sim); makeRoom(sim); P.invuln = Math.max(P.invuln, 0.1); sim.guard = { t: LANDING.wait, x: P.x, z: P.z }; sim.addStatus(P, P, WARD, LANDING.wait);
+  unbury(sim); stepBack(sim); makeRoom(sim); P.invuln = Math.max(P.invuln, 0.1); sim.guard = { t: LANDING.wait, x: P.x, z: P.z }; sim.addStatus(P, P, WARD, LANDING.wait);
 }
 /** 每帧在主角操作之后调用。 */
 export function tickGuard(sim: Sim, i: Intent, dt: number): void {
@@ -23,6 +23,13 @@ export function tickGuard(sim: Sim, i: Intent, dt: number): void {
 }
 
 interface Pt { x: number; z: number }
+/** 竹障等是刷怪之后才立起来的：被压在底下的怪请到旁边，否则它卡着不动，任务也够不着它。 */
+function unbury(sim: Sim): void {
+  const g = sim.map.grid; for (const a of sim.actors) {
+    if (a.good || a.dead || a.kind !== 'monster' || g.dist(a.x, a.z) >= a.radius - 0.1 && sim.world.reachable(a.x, a.z)) continue; const f = sim.world.foothold(a.x, a.z, 40), n = f && g.nearest(f.x, f.z, a.radius, 6), q = n && sim.world.reachable(n.x, n.z) ? n : f; if (!q) continue;
+    a.teleport(q.x, q.z); if (a.ai) { a.ai.homeX = a.ai.goalX = q.x; a.ai.homeZ = a.ai.goalZ = q.z; a.ai.path = null; }
+  }
+}
 /** 不在薄冰、浮台上：一队怪挤上去会自己掉下去，白送经验 */
 const firm = (sim: Sim, x: number, z: number): boolean => !sim.map.hazards.some((h) => hyp(h.x - x, h.z - z) < h.r + 3.5);
 /** 头目守着自己的场子，不挪；落点离它太近就由主角退开几步。 */
