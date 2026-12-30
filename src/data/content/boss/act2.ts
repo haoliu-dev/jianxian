@@ -13,7 +13,7 @@ const head = (el: string, name: string, tint: number, glow: number, lore: string
 /** 每一阶段都得让她咬过一轮才打得过去 */
 const SIGN = { id: 'nine_devour_all', after: 1.8 };
 const NINE: BossDef = {
-  id: 'boss_nine_infant', name: '九婴蛊母·阿蘅', title: '有的吐水，有的吐火', act: 2, role: 'boss', surface: 'flesh', life: 470, damage: 3, xp: 90, armor: 0.2, speed: 0, radius: 1.9, height: 4.3, mass: 999, poise: 999, tint: 0x7a5a78, glow: 0xb070d0, immune: ['cc'], resist: { poison: 0.4, fire: -0.15 },
+  id: 'boss_nine_infant', name: '九婴蛊母·阿蘅', title: '有的吐水，有的吐火', act: 2, role: 'boss', surface: 'flesh', life: 610, damage: 3, xp: 90, armor: 0.2, speed: 0, radius: 1.9, height: 4.3, mass: 999, poise: 999, tint: 0x7a5a78, glow: 0xb070d0, immune: ['cc'], resist: { poison: 0.4, fire: -0.15 },
   ai: { brain: 'hold', aggro: 14, leash: 999, wander: false }, gap: [1.2, 2], rest: { heat: 9, time: 3 }, arenaR: 14, arena: 'nine_nest', enrage: 260, music: 'boss2', intro: { time: 4.4 }, lore: '她捡来九个没人要的孩子，喂不活，便把他们缝在了一处。', drops: { guaranteed: 2 },
   phases: [{ at: 1, name: '三首', sign: SIGN }, { at: 0.75, name: '五首', sign: SIGN, transition: { time: 1.8, anim: 'cast_up' } }, { at: 0.5, name: '七首', sign: SIGN, transition: { time: 1.8, anim: 'cast_up' } }, { at: 0.25, name: '九首', sign: SIGN, transition: { time: 2.2, anim: 'cast_up' }, power: { mods: [{ stat: 'attackSpeed', kind: 'inc', value: 0.1 }] } }],
   skills: [
@@ -25,7 +25,7 @@ const NINE: BossDef = {
 export default defineContent({
   monsters: [
     mb({ // 血竹海：砍一节矮一截，矮一截快一截，砍下的那节还能砸死他的儿孙
-      id: 'mb_bamboo', base: 'bamboo_fiend', area: 'xuezhu_sea', name: '竹王·千节', title: '九百孙子的爷爷', role: 'brute', surface: 'wood', life: 1.8, damage: 2.3, xp: 1, speed: 2.4, radius: 0.75, height: 3.1, mass: 9, tint: 0x4a7a34, glow: 0xb0e070, resist: { fire: -0.3 },
+      id: 'mb_bamboo', base: 'bamboo_fiend', area: 'xuezhu_sea', name: '竹王·千节', title: '九百孙子的爷爷', role: 'brute', surface: 'wood', life: 3, damage: 2.3, xp: 1, speed: 2.4, radius: 0.75, height: 3.1, mass: 9, tint: 0x4a7a34, glow: 0xb0e070, resist: { fire: -0.3 },
       signs: [{ id: 'king_topple', after: 0.5 }, { id: 'king_hop_leap', after: 1.6 }], power: { triggers: [{ on: 'interval', every: 0.1, do: [call('bamboo_king')] }] },
       skills: [
         { id: 'king_sweep', name: '扫山', range: [0, 3.8], cooldown: 3.4, phases: P1, weight: 1.3, chain: [{ to: 'king_sweep_back', chance: 0.6 }], telegraph: { shape: arc(5, 150) }, action: move('attack1', 0.85, 0.25, [...swing(5, 150, dmg(1.25, 'physical', { knock: 2 }), 0xc0f090), shake(0.2)]) },
@@ -39,7 +39,7 @@ export default defineContent({
       ],
     }),
     mb({ // 沉水幽都：箭能打回去，酒要抢着喝
-      id: 'mb_liu', base: 'snake_archer', area: 'chenshui_city', name: '城守夫人·柳氏', title: '席还没散', role: 'ranged', surface: 'flesh', life: 1.6, damage: 2.3, xp: 1, speed: 3.6, radius: 0.5, height: 2, mass: 4, tint: 0x3a7a78, glow: 0x70e0c8, resist: { poison: 0.5 }, ai: { brain: 'ranged', prefer: 7, flee: 3, strafe: 0.4 }, signs: [{ id: 'liu_cups', after: 2.4 }, { id: 'liu_rain', after: 1.6 }],
+      id: 'mb_liu', base: 'snake_archer', area: 'chenshui_city', name: '城守夫人·柳氏', title: '席还没散', role: 'ranged', surface: 'flesh', life: 2.3, damage: 2.3, xp: 1, speed: 3.6, radius: 0.5, height: 2, mass: 4, tint: 0x3a7a78, glow: 0x70e0c8, resist: { poison: 0.5 }, ai: { brain: 'ranged', prefer: 7, flee: 3, strafe: 0.4 }, signs: [{ id: 'liu_cups', after: 2.4 }, { id: 'liu_rain', after: 1.6 }],
       skills: [
         { id: 'liu_cups', name: '罚酒三杯', range: [0, 16], cooldown: 17, initialCooldown: 2.5, weight: 6, heat: 2, action: move('cast_up', 0.6, 0.6, [call('liu_cups', { r: 3.8, time: 5 })]) },
         { id: 'liu_draw', name: '满弓', range: [3, 15], cooldown: 4, weight: 1.6, lockBefore: 0.3, telegraph: { shape: line(15, 0.8) }, windup: [fx('bow_draw', 1, { time: 0.95 }, { attach: true })], chain: [{ to: 'liu_fan', chance: 0.5 }], action: move('attack1', 0.95, 0.35, [call('snake_shoot', { speed: 12, len: 17, coef: 1.4 })]) },
@@ -49,7 +49,7 @@ export default defineContent({
       ],
     }),
     mb({ // 蛊母巢：她扔灯，她也扑灯。你若烧死几只蛾子，那火她也忍不住
-      id: 'mb_moth', base: 'moth_spirit', area: 'gumu_nest', name: '灯婆', title: '就看一眼', role: 'ranged', surface: 'chitin', life: 1.8, damage: 2.2, xp: 1, speed: 3.8, radius: 0.55, height: 1.7, mass: 3, fly: 0.7, tint: 0x9a70a8, glow: 0xffb060, resist: { fire: -0.25 }, ai: { brain: 'ranged', prefer: 6, flee: 2.5, strafe: 0.5 },
+      id: 'mb_moth', base: 'moth_spirit', area: 'gumu_nest', name: '灯婆', title: '就看一眼', role: 'ranged', surface: 'chitin', life: 2.6, damage: 2.2, xp: 1, speed: 3.8, radius: 0.55, height: 1.7, mass: 3, fly: 0.7, tint: 0x9a70a8, glow: 0xffb060, resist: { fire: -0.25 }, ai: { brain: 'ranged', prefer: 6, flee: 2.5, strafe: 0.5 },
       signs: [{ id: 'granny_lamp', after: 2.6 }, { id: 'granny_spiral', after: 2.4 }], power: { triggers: [{ on: 'interval', every: 0.25, do: [call('lamp_crave')] }] },
       skills: [
         { id: 'granny_lamp', name: '掷灯', range: [0, 14], cooldown: 7, initialCooldown: 1.2, weight: 4, heat: 2, action: move('attack1', 0.5, 0.9, [call('lamp_throw')]) },

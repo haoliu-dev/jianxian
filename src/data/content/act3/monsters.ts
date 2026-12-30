@@ -48,7 +48,7 @@ export default defineContent({
       ai: { brain: 'brute', aggro: 14 }, lore: '天宫的柱子原是他们扛着。那夜他们松了手，至今觉得是自己的错。', skills: [S.colossus_hammer, S.colossus_sweep, S.colossus_stomp] },
 
     // ── 小头目：同一问，问得更急 ──
-    mb({ id: 'mb_colossus', base: 'heaven_colossus', area: 'duantian_ridge', name: '北门巨灵', title: '抬柱子的', role: 'brute', surface: 'flesh', life: 1.9, damage: 2.1, xp: 1, speed: 2.8, radius: 1, height: 3.1, mass: 8, tint: 0xc07048, glow: 0xffc060, armor: 0.1, signs: [{ id: 'colossus_hammer', after: 2.2 }, { id: 'colossus_quake', after: 1.2 }],
+    mb({ id: 'mb_colossus', base: 'heaven_colossus', area: 'duantian_ridge', name: '北门巨灵', title: '抬柱子的', role: 'brute', surface: 'flesh', life: 2.6, damage: 2.1, xp: 1, speed: 2.8, radius: 1, height: 3.1, mass: 8, tint: 0xc07048, glow: 0xffc060, armor: 0.1, signs: [{ id: 'colossus_hammer', after: 2.2 }, { id: 'colossus_quake', after: 1.2 }],
       skills: [ // 一二三：里、外、里外连着问
         { ...oneBeat(HAMMER, 0.35), cooldown: 5, weight: 3, chain: [{ to: 'colossus_stomp', chance: 0.65 }, { to: 'colossus_again' }] }, chain(oneBeat(S.colossus_stomp, 0.35), 'colossus_again', 0.45),
         { ...oneBeat(HAMMER, 1.2), id: 'colossus_again', chainOnly: true, cooldown: 0, range: [0, 99], heat: 2, windup: [call('bark', { key: 'colossus_three' })] }, S.colossus_sweep,
@@ -61,14 +61,14 @@ export default defineContent({
         { id: 'lu_spin', range: [0, 99], cooldown: 0, chainOnly: true, heat: 2, telegraph: { shape: circle(3.4) }, action: move('attack2', 0.85, 1.4, [hitSelf(circle(3.4), dmg(1.7, 'physical', { knock: 2.4 })), fx('claw_arc', 3.4, { angle: 340, color: 0x9fd0ff }), { kind: 'status', to: 'self', id: 'shield_down', duration: 1.4 }]) },
         { id: 'lu_chain', name: '拿人', range: [5, 14], cooldown: 9, initialCooldown: 2, heat: 2, lockBefore: 0.3, telegraph: { shape: line(14, 1.1) }, action: move('attack1', 0.85, 0.7, [fx('chain_throw', 1, { len: 14, color: 0x9fd0ff }), { kind: 'strike', shape: line(14, 1.1), damage: dmg(0.7, 'cold', { knock: 0 }), onHit: [call('pull_player', { dist: 12, link: 'chain' })] }]) },
       ] }),
-    mb({ id: 'mb_usher', base: 'fallen_immortal', area: 'tiangong_ruin', name: '司礼仙官', title: '客到，奏乐', role: 'ranged', surface: 'flesh', life: 1.5, damage: 2, xp: 1, speed: 3.4, radius: 0.5, height: 2.1, mass: 3, fly: 0.2, tint: 0xe0a0b0, glow: 0xffb0c8,
+    mb({ id: 'mb_usher', base: 'fallen_immortal', area: 'tiangong_ruin', name: '司礼仙官', title: '客到，奏乐', role: 'ranged', surface: 'flesh', life: 1.8, damage: 2, xp: 1, speed: 3.4, radius: 0.5, height: 2.1, mass: 3, fly: 0.2, tint: 0xe0a0b0, glow: 0xffb0c8,
       ai: { brain: 'ranged', prefer: 7, flee: 2.5, strafe: 0.4 }, signs: [{ id: 'fallen_blink', after: 1.8 }, { id: 'usher_seat', after: 1.8 }], power: { triggers: [{ on: 'hurt', if: { selfStatus: 'fallen_landing' }, do: [call('fallen_trip', { down: 2.6 })] }] },
       skills: [
         { ...S.fallen_blink, range: [0, 9], cooldown: 7, weight: 4, heat: 2, windup: [call('fallen_mark', { near: 3.5, far: 6.5 })] }, { ...S.fallen_verdict, cooldown: 4, weight: 1.6 },
         { id: 'usher_seat', name: '请上座', range: [0, 16], cooldown: 9, initialCooldown: 3, heat: 2, action: move('attack2', 0.7, 2, [rain(1.6, 10, 5.5, 0.16, 0.95, dmg(1.2, 'holy'), { seek: 0.35, also: [fx('ink_verdict', 1.6, undefined, { anchor: 'origin' })] })]) },
         { id: 'usher_band', name: '奏乐', range: [0, 16], cooldown: 18, initialCooldown: 6, action: move('special', 0.8, 0.6, [call('summon_cap', { unit: 'heaven_remnant', n: 4, max: 4, r: 3 }), fx('shout', 6, { color: 0xffb0c8 })]) },
       ] }),
-    mb({ id: 'mb_double', base: 'mirror_spirit', area: 'siming_hall', name: '你', title: '照过你的镇子了', role: 'ranged', surface: 'pottery', life: 1.5, damage: 2, xp: 1, speed: 3.6, radius: 0.5, height: 2.1, mass: 3, fly: 0.15, tint: 0xd0e0d8, glow: 0xc8f0ff, deathStyle: 'shatter',
+    mb({ id: 'mb_double', base: 'mirror_spirit', area: 'siming_hall', name: '你', title: '照过你的镇子了', role: 'ranged', surface: 'pottery', life: 1.9, damage: 2, xp: 1, speed: 3.6, radius: 0.5, height: 2.1, mass: 3, fly: 0.15, tint: 0xd0e0d8, glow: 0xc8f0ff, deathStyle: 'shatter',
       power: { triggers: [{ on: 'interval', every: 0.1, do: [call('mirror_watch')] }] }, ai: { brain: 'ranged', prefer: 5.5, flee: 1.8, strafe: 0.5 }, signs: [{ id: 'mirror_copy', after: 1.2 }, { id: 'double_ult', after: 1.6 }],
       skills: [
         chain({ ...S.mirror_copy, cooldown: 3.6, weight: 4, windup: [call('mirror_copy', { time: 1.05 })], action: move('attack1', 1.05, 0.35, [fx('mirror_split', 1)]) }, 'double_again', 0.6),

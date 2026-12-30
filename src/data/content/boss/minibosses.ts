@@ -20,7 +20,7 @@ export default defineContent({
       onDeath: [call('gang_rout')],
     }),
     mb({ // 荒祠·折纸：满地撒纸，纸落处站起新的纸人；纸人站在你身边久了越来越多。火一烧一片
-      id: 'mb_papermaker', model: 'mb_papermaker', base: 'paper_doll', area: 'huangci_village', name: '纸扎匠·裘三', title: '还差一张纸', role: 'ranged', surface: 'flesh', life: 2.2, damage: 2.9, power: { triggers: [{ on: 'hurt', do: [call('mob_gate', { unit: 'paper_doll', n: 7, r: 4.4, key: 'paper_shield' })] }] }, xp: 1, speed: 3.6, radius: 0.45, height: 1.85, mass: 3, tint: 0xe0d0b0, glow: 0xf0e0c0, resist: { fire: -0.25 }, ai: { brain: 'ranged', prefer: 5, flee: 2, strafe: 0.4 },
+      id: 'mb_papermaker', model: 'mb_papermaker', base: 'paper_doll', area: 'huangci_village', name: '纸扎匠·裘三', title: '还差一张纸', role: 'ranged', surface: 'flesh', life: 3, damage: 2.9, power: { triggers: [{ on: 'hurt', do: [call('mob_gate', { unit: 'paper_doll', n: 7, r: 4.4, key: 'paper_shield' })] }] }, xp: 1, speed: 3.6, radius: 0.45, height: 1.85, mass: 3, tint: 0xe0d0b0, glow: 0xf0e0c0, resist: { fire: -0.25 }, ai: { brain: 'ranged', prefer: 5, flee: 2, strafe: 0.4 },
       skills: [
         { id: 'maker_fold_summon', name: '折人', range: [0, 14], cooldown: 6, initialCooldown: 0.8, weight: 5, action: move('special', 0.7, 0.8, [fx('paper_toss', 1), call('fold_dolls', { unit: 'paper_doll', n: 5, max: 12, r: 2.8, time: 1 })]) },
         { id: 'maker_scissor_bolt', name: '剪', range: [2, 12], cooldown: 4, chain: [{ to: 'maker_scissor_bolt2', chance: 0.7 }], action: move('attack1', 0.55, 0.15, [{ kind: 'projectile', visual: 'paper_blade', speed: 10, radius: 0.3, range: 14, count: 3, spread: 40, hitsOnce: true, damage: dmg(0.9) }]) },
@@ -32,7 +32,7 @@ export default defineContent({
       ],
     }),
     mb({ // 古墓·列阵：点四名陶俑结阵护驾；长戟八方；半血后满场枪林
-      id: 'mb_terracotta', model: 'mb_terracotta', base: 'terracotta_guard', area: 'zhenhun_tomb', name: '陶俑将军', title: '将军是我', role: 'shield', surface: 'pottery', life: 1.05, damage: 2.1, xp: 1, speed: 3, radius: 0.7, height: 2.2, mass: 8, tint: 0x9a5a38, glow: 0xffb060, armor: 0.2, immune: ['poison', 'fear'], deathStyle: 'shatter', shield: { arc: 130, reduce: 0.6, guard: 45 },
+      id: 'mb_terracotta', model: 'mb_terracotta', base: 'terracotta_guard', area: 'zhenhun_tomb', name: '陶俑将军', title: '将军是我', role: 'shield', surface: 'pottery', life: 2.7, damage: 2.1, xp: 1, speed: 3, radius: 0.7, height: 2.2, mass: 8, tint: 0x9a5a38, glow: 0xffb060, armor: 0.2, immune: ['poison', 'fear'], deathStyle: 'shatter', shield: { arc: 130, reduce: 0.6, guard: 45 },
       skills: [
         { id: 'general_sweep', range: [0, 3.4], cooldown: 3.4, weight: 1.4, chain: [{ to: 'general_thrust', chance: 0.75 }], telegraph: { shape: arc(4.2, 150) }, action: move('attack1', 0.75, 0.2, [...swing(4.2, 150, dmg(1.2, 'physical', { knock: 1.4 })), { kind: 'status', to: 'self', id: 'shield_down', duration: 1.1 }]) },
         { id: 'general_thrust', range: [0, 99], cooldown: 0, chainOnly: true, heat: 2, telegraph: { shape: line(8, 1.5) }, action: move('thrust', 0.7, 0.9, [{ kind: 'dash', distance: 5.5, time: 0.2, width: 1.5, damage: dmg(1.6, 'physical', { knock: 1.6 }) }, fx('spear_line', 1, { len: 8, color: 0xffb060 }), { kind: 'status', to: 'self', id: 'shield_down', duration: 0.9 }]) },
