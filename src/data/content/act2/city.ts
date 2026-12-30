@@ -6,7 +6,7 @@ export default defineContent({
     id: 'chenshui_city', name: '沉水幽都', subtitle: '水下三十年 · 灯未熄', act: 2, kind: 'field', level: [26, 32],
     theme: {
       // 月夜碧水：青碧与月白为底，莲灯粉与暖橙点睛，看得清、不脏黑
-      ground: ['drowned', 'moonslab', 'moonslab', 'rock'], sun: { color: 0xd4e2ff, intensity: 1.45, azimuth: -0.8, elevation: 0.95 }, hemi: { sky: 0x7ea2cc, ground: 0x3a5470, intensity: 0.72 }, heroLight: { color: 0xffeede, intensity: 7, radius: 11 },
+      ground: ['moonshoal', 'moonslab', 'moonslab', 'moonshoal'], sun: { color: 0xd4e2ff, intensity: 1.45, azimuth: -0.8, elevation: 0.95 }, hemi: { sky: 0x7ea2cc, ground: 0x3a5470, intensity: 0.72 }, heroLight: { color: 0xffeede, intensity: 7, radius: 11 },
       fog: { color: 0x2c6c88, high: 0x5a9cc0, density: 0.006, height: 1.6, start: 20, mist: 0.28 }, grade: { tint: 0xf0f8ff, shadow: 0x0a1c44, saturation: 1.05, contrast: 1.06, exposure: 1.04, vignette: 0.24 },
       weather: 'petals', weatherIntensity: 0.25, wetness: 0.5, wind: 0.35, edge: 'water', water: { y: 0, color: 0x2f98a6, deep: 0x164f7e, still: true }, relief: 0.05, backdrop: 'none',
       sky: { top: 0x24407c, horizon: 0x7cb8d8, glow: 0xe0f0ff, intensity: 0.55 }, cloud: 0.25, shafts: { color: 0xbfe0ff, strength: 0.05 }, lampK: 1.15, propGain: 1.15,
