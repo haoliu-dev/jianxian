@@ -5,7 +5,8 @@ import { StoryBot } from '../src/sim/bot';
 import { emptyIntent } from '../src/sim/player';
 import { Sim } from '../src/sim/sim';
 
-const SEEDS = 10;
+/** 日常 2 个种子；发版前 npm run test:guide 跑满 10 个。 */
+const SEEDS = Number(process.env.GUIDE_SEEDS ?? 2);
 const start = (seed: string, area: string, quest: string, step: number): Sim => {
   const s = new Sim(new EventBus(), seed); s.newHero('sword'); s.debug.god = true; const Q = s.hero.quests;
   // 其余任务一律算作已了结，只留被测这一条

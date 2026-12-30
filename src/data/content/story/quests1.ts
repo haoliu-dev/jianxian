@@ -5,7 +5,7 @@ export default defineContent({
   quests: [
     { id: 'm1_1', name: '下山', kind: 'main', act: 1, auto: true, next: 'm1_2', desc: '山门没了，天倒是晴了。山下有个栖霞镇，据说还亮着灯。', rewards: { ...pay(5, 0.5, 20), item: 'rare' }, steps: [
       { kind: 'kill', target: 'any', area: 'qingming_road', count: 25, text: '沿山道下山，击败25个敌人' },
-      { kind: 'track', target: 'lantern_drop', area: 'qingming_road', count: 6, at: 'path', label: '掉落的灯笼', prop: 'lantern', text: '沿路拾起六盏带金圈的灯笼', onStart: { dialogue: 'q11_track' } },
+      { kind: 'track', target: 'lantern_drop', area: 'qingming_road', count: 6, at: 'path', label: '小满的兔子灯', prop: 'rabbit_lantern', text: '沿路拾起小满掉落的兔子灯', onStart: { dialogue: 'q11_track' } },
       { kind: 'talk', target: 'xiaoman', area: 'qingming_road', at: 'landmark', dialogue: 'q11_man', text: '和檐下避雨的小满说话' },
       { kind: 'escort', target: 'xiaoman', area: 'qingming_road', at: 'end', text: '带小满走到山口', waves: { spawn: 'bandit_blade:5,weasel_spirit:2', every: 18 }, fail: { text: '风一吹，满树的水珠都下来了。小满退回檐下等你。' }, onDone: { dialogue: 'q11_arrive' } },
       { kind: 'kill', target: 'bandit_blade', area: 'qingming_road', count: 1, tier: 'miniboss', name: '大当家·过山响', voice: 'mb_bandit', at: 'end', text: '在山口击败过山响', waves: { spawn: 'bandit_blade:6', every: 20 } },
@@ -38,8 +38,8 @@ export default defineContent({
     ] },
   ],
   dialogues: [
-    scene('q11_track', 'narrator', ['#草里有一盏小灯笼，还亮着。旁边的脚印很浅，连露水都没踩散。']),
-    scene('q11_man', 'xiaoman', ['你别踩水，会溅到我。', '>你一个人？', '阿娘收账去了，叫我在檐下等雨停。', '>雨停了。', '树上还在滴水，不算停。', '>……我送你去镇上。', '那你走慢点。', '#她撑开一把比自己还大的油伞。']),
+    scene('q11_track', 'narrator', ['#草里蹲着一盏兔子灯，还亮着，耳朵上写着「小满」。旁边的脚印很浅，连露水都没踩散。']),
+    scene('q11_man', 'xiaoman', ['我的兔子灯！一、二……六只，都在。它们嫌我慢，自己先跑了。', '你别踩水，会溅到我。', '>你一个人？', '阿娘收账去了，叫我在檐下等雨停。', '>雨停了。', '树上还在滴水，不算停。', '>……我送你去镇上。', '那你走慢点。', '#她撑开一把比自己还大的油伞。']),
     scene('q11_arrive', 'xiaoman', ['到啦！你看，一滴都没有。', '……你头上有片叶子。']),
     scene('q11_han', 'hanshiqi', ['小满是你送来的？她不在失踪名册上，户籍里也没有。先按人算。', '>山上的人都死了。', '知道了。那这案子的苦主就是你。', '#她记下一笔，字写得很慢。', '荒祠村三个月没交公文。你往那边走，替我敲敲门。']),
     scene('q12_door', 'narrator', ['#敲了四户。三户没人应。', '#第四户应了。应门的是张纸糊的脸，笑得很周到。']),

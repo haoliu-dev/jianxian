@@ -7,7 +7,7 @@ export default defineContent({
   lore: [
     // 栖霞镇 / 青冥山道
     { id: 'qx_1', kind: 'stele', area: 'qixia_town', title: '镇口石', text: '栖霞镇。来者请报姓名。\n走的时候也报一声，免得人等。' },
-    { id: 'qm_5', kind: 'letter', area: 'qingming_road', title: '沈三娘手札·三', text: '天金点睛的事传出去了，有人来买她的眼睛。我说在山上，领他们上山。\n小满，你在檐下等雨停。雨停了我没回来，会有别人来的。' },
+    { id: 'qm_5', kind: 'letter', area: 'qingming_road', title: '沈三娘手札·三', text: '天金点睛的事传出去了，有人来买她的眼睛。我说在山上，领他们上山。\n小满，你在檐下等雨停，兔子灯别打湿了。雨停了我没回来，会有别人来的。' },
     // 荒祠村
     { id: 'hc_1', kind: 'letter', area: 'huangci_village', title: '里正的收药簿', text: '收栖霞白芷施药一百五十一服。村中一百二十一口，余三十服，暂存我家。\n又：我娘嫌苦，我替她都喝了。' },
     { id: 'hc_2', kind: 'letter', area: 'huangci_village', title: '没有寄出的信', text: '阿生，上一封信收到了，请先生念了三遍。金子别要了，瓦房也别盖了。天冷，你把它搁下，人回来。\n（信封上不知该写哪里，空着。）' },
