@@ -130,11 +130,13 @@ export class Terrain {
         // 陡坡岩石改用侧面投影，避免拉丝
         float steep = smoothstep(.82, .6, normalize(vWN).y); vec2 side = vec2(abs(vWN.x) > abs(vWN.z) ? wp.y : wp.x, vW.y * 1.1);
         vec2 u0 = wp * gScale.x, u1 = wp * gScale.y, u2 = wp * gScale.z, u3 = mix(wp, side, step(.5, steep)) * gScale.w;
-        vec4 c0 = texture(gCol, vec3(u0, 0.)), c1 = texture(gCol, vec3(u1, 1.)), c2 = texture(gCol, vec3(u2, 2.)), c3 = texture(gCol, vec3(u3, 3.));
+        // 多数像素只有一两种地材：没铺到的层不取样(取样梯度须在分支外先算好)。权重不到 .004 的本来就不参与混合，画面逐点不变
+        vec4 X0 = vec4(dFdx(wp), dFdy(wp)), X3 = vec4(dFdx(u3), dFdy(u3)), Z = vec4(0.), c0 = Z, c1 = Z, c2 = Z, c3 = Z; bvec4 on = greaterThanEqual(w, vec4(.004));
+        if (on.x) c0 = textureGrad(gCol, vec3(u0, 0.), X0.xy * gScale.x, X0.zw * gScale.x); if (on.y) c1 = textureGrad(gCol, vec3(u1, 1.), X0.xy * gScale.y, X0.zw * gScale.y); if (on.z) c2 = textureGrad(gCol, vec3(u2, 2.), X0.xy * gScale.z, X0.zw * gScale.z); if (on.w) c3 = textureGrad(gCol, vec3(u3, 3.), X3.xy, X3.zw);
         c2.rgb = mix(c2.rgb, mix(vec3(dot(c2.rgb, vec3(.3, .5, .2))), c2.rgb, .42) * .88, gPale * (1. - smoothstep(.55, .7, vPaint.y)));
         // 高度混合：高处的材质先露头
         vec4 hh = vec4(c0.a, c1.a + .08, c2.a, c3.a) + w * 1.6; hh *= step(.004, w); float mx = max(max(hh.x, hh.y), max(hh.z, hh.w)) - .22; vec4 b = max(hh - mx, 0.); b /= dot(b, vec4(1.));
-        vec3 alb = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w; vec3 n0 = texture(gNrm, vec3(u0, 0.)).xyz * b.x + texture(gNrm, vec3(u1, 1.)).xyz * b.y + texture(gNrm, vec3(u2, 2.)).xyz * b.z + texture(gNrm, vec3(u3, 3.)).xyz * b.w; float gh = c0.a * b.x + c1.a * b.y + c2.a * b.z + c3.a * b.w;
+        vec3 alb = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w; vec3 n0 = vec3(0.); if (b.x > 0.) n0 += textureGrad(gNrm, vec3(u0, 0.), X0.xy * gScale.x, X0.zw * gScale.x).xyz * b.x; if (b.y > 0.) n0 += textureGrad(gNrm, vec3(u1, 1.), X0.xy * gScale.y, X0.zw * gScale.y).xyz * b.y; if (b.z > 0.) n0 += textureGrad(gNrm, vec3(u2, 2.), X0.xy * gScale.z, X0.zw * gScale.z).xyz * b.z; if (b.w > 0.) n0 += textureGrad(gNrm, vec3(u3, 3.), X3.xy, X3.zw).xyz * b.w; float gh = c0.a * b.x + c1.a * b.y + c2.a * b.z + c3.a * b.w;
         alb = pow(alb, vec3(2.2)) * 1.5; alb *= mix(.74, 1.16, smoothstep(.22, .78, mac * .65 + mac2 * .35)); alb = mix(alb, alb * vec3(.86, .97, 1.08), smoothstep(.4, .7, mac2)); alb *= mix(.8, 1.08, smoothstep(.1, .75, gh)); gN = vec3((n0.xy - .5) * 2.4, 0.); gR = n0.z;
         // 湿润与水洼
         float damp = uWet * smoothstep(.25, .8, mac2 + .25); gPud = uWet * smoothstep(.56, .8, vPaint.w * .8 + mac2 * .42 - gh * .5) * smoothstep(.93, .985, normalize(vWN).y); alb *= mix(1., .58, damp); gR = mix(gR, gR * .55, damp); alb = mix(alb, alb * .3, gPud); gR = mix(gR, .06, gPud); gN *= 1. - gPud * .95; if (uRain > 0. && gPud > .1) gN.xy += ripple(wp) * .35 * gPud * uRain;
