@@ -23,6 +23,7 @@ import { compareEquip } from './itemeval';
 import { bossDeath, tickBoss, tickMiniboss } from './boss';
 import { reveal } from './ai';
 import { World } from './world/world';
+import { applySeals } from './world/seals';
 import { monsterOf } from './world/spawn';
 
 export const DT = 1 / 60;
@@ -52,7 +53,7 @@ export class Sim {
     const def = need(DB.areas, id), from = this.map?.def.id ?? null; if (this.map) { collectDrops(this); this.bus.emit('area:leave', { area: this.map.def.id }); } const kept = this.world.swap(id, seed); this.areaSeed = seed; this.map = kept?.map ?? generateArea(def, seed); this.flow = kept?.flow ?? new FlowField(this.map.grid);
     this.actors = []; this.byId.clear(); this.projectiles = []; this.zones = []; this.telegraphs = []; this.drops = []; this.objects = []; this.timers = []; if (kept) { this.objects = kept.objects; this.drops = kept.drops; } this.director.clear(); this.control.reset(); this.respawnT = 0; this.combatT = 0; this.intensity = 0;
     this.diff = diffAt(def.kind === 'rift' ? this.world.rift().running?.layer ?? 1 : 1);
-    const old = this.player as Actor | undefined; const p = new Actor(this.nextId(), 'player', this.hero.cls, null, this.hero.name, true); p.surface = 'flesh'; p.mass = 1.6; p.radius = 0.42; this.player = p; this.add(p); refreshHero(this); p.life = old && !old.dead ? Math.min(p.maxLife, (old.life / old.maxLife) * p.maxLife) : p.maxLife; p.resource = resourceInfo(this.hero.cls).start; this.hero.potions = Math.round(p.stats.get('potionCharges'));
+    const old = this.player as Actor | undefined; const p = new Actor(this.nextId(), 'player', this.hero.cls, null, this.hero.name, true); p.surface = 'flesh'; p.mass = 1.6; p.radius = 0.42; this.player = p; this.add(p); refreshHero(this); applySeals(this); p.life = old && !old.dead ? Math.min(p.maxLife, (old.life / old.maxLife) * p.maxLife) : p.maxLife; p.resource = resourceInfo(this.hero.cls).start; this.hero.potions = Math.round(p.stats.get('potionCharges'));
     if (kept) for (const a of kept.actors) this.add(a);
     const s = this.world.arrive(at, from); p.teleport(s.x, s.z); p.facing = p.pfacing = s.dir; this.checkpoint = { x: s.x, z: s.z }; if (!kept) { this.buildObjects(); if (!this.debug.noSpawn) for (const k of this.map.packs) this.spawnPack(k); }
     this.flow.compute(p.x, p.z); this.refreshLists(); const first = !this.hero.seen['area:' + id]; this.hero.seen['area:' + id] = true; if (def.kind !== 'rift') this.hero.area = id; else this.hero.area = this.hero.seen['area:qixia_town'] ? 'qixia_town' : this.hero.area; this.bus.emit('area:enter', { area: id, name: def.name, first }); this.world.entered(kept, first); this.refreshLists();

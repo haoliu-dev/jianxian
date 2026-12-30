@@ -93,6 +93,10 @@ export interface EventMap {
   'drop:pickup': { id: number; kind: DropKind; quality: ItemQuality | null; amount: number; name: string; x: number; z: number; chain: number; uid: number; upgrade: boolean; ember: number; /** 空着的部位已自动穿上 */ worn?: boolean };
   /** 同阶三枚自动合成，tier 为新阶。 */
   'gem:fuse': { gem: string; tier: number };
+  /** 过关三选一；没选会一直留着，祭坛处可补选。 */
+  'seal:offer': { layer: number; seals: string[] };
+  /** 换上一枚渊印。slot 0 普攻 1 范围 2 护身 3 绝技 4 身法。 */
+  'seal:wear': { seal: string; slot: number };
   'item:equip': { slot: SlotId; quality: ItemQuality };
   'item:salvage': { count: number };
   'item:craft': { kind: 'temper' | 'reforge' | 'socket' | 'extract'; quality: ItemQuality | null };

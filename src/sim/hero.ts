@@ -1,3 +1,4 @@
+import { newSeals, type SealSave } from './world/seals';
 import type { ClassId, ItemInstance, PotionDef, PowerDef, SkillCategory, SkillDef, SlotId, StatId } from '../data/types';
 import { SLOT_CATS, SLOTS } from '../data/types';
 import { DB, need } from '../data/registry';
@@ -34,6 +35,8 @@ export class Hero {
   /** 上次变强之后斩了多少，久旱则定向掉一件。 */
   dry = 0;
   gems: Record<string, number> = {};
+  /** 烬渊渊印 */
+  seals: SealSave = newSeals();
   killsToPotion = 0;
   /** 万宝录：已提取的仙器能力与启用的 3 个 */
   codex: Record<string, number> = {}; codexActive: (string | null)[] = [null, null, null];
@@ -47,7 +50,7 @@ export class Hero {
   gearVer = 0;
   cds = new Map<string, SkillCd>(); potions = 4; potionCd = 0; streak = 0; streakT = 0; bestStreak = 0;
 }
-export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'gold', 'slots', 'momentum', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'dry', 'gems', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats'] as const;
+export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'gold', 'slots', 'momentum', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'dry', 'gems', 'seals', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats'] as const;
 
 const RESOURCE: Record<ClassId, { name: string; max: number; regen: number; start: number; color: number }> = {
   sword: { name: '剑意', max: 100, regen: 0, start: 40, color: 0x6fb4ff }, talisman: { name: '灵力', max: 200, regen: 14, start: 200, color: 0x5fb8a0 }, monk: { name: '血怒', max: 100, regen: -2.5, start: 0, color: 0xc8321e },

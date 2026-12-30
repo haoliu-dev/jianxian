@@ -2,6 +2,8 @@ import type { AreaDef } from '../../data/types';
 import { DB } from '../../data/registry';
 import type { Actor } from '../actor';
 import { dropItem } from '../loot';
+import { guardOf, spawnGuard } from './guardian';
+import { GIFTS, giftLegendary, offerSeals } from './seals';
 import { addObject, monsterOf, spawnWave } from './spawn';
 import type { World } from './world';
 
@@ -23,11 +25,11 @@ export class Rift {
   get progress(): number { const r = this.run; return !r ? 0 : r.phase === 'fill' ? Math.min(1, r.kills / r.goal) : 1; }
   kill(a: Actor): void {
     const r = this.run, s = this.w.sim; if (!r || a.good || s.map.def.id !== 'rift') return; if (a.id === r.guardian && a.id) return this.clear(a); if (r.phase !== 'fill') return; r.kills += WORTH[a.tier] ?? 1; if (r.kills < r.goal) return;
-    r.phase = 'guard'; s.bus.emit('notice', { text: '守渊者醒了', tone: 'epic' }); const P = s.player, p = s.map.grid.nearest(P.x + s.rng.range(-5, 5), P.z - 6, 1.4, 10) ?? P; const pool = [...new Set(r.def.packs.flatMap((k) => DB.packs.get(k)?.members.map((m) => m.monster) ?? []))].filter((m) => { const d = DB.monsters.get(m); return d && d.role !== 'trash' && d.role !== 'bomber' && d.speed > 0; });
+    r.phase = 'guard'; const G = guardOf(r.layer); s.bus.emit('notice', { text: G ? `${G.name}醒了` : '守渊者醒了', tone: 'epic' }); if (G) { s.after(1.1, () => { r.guardian = spawnGuard(s, r.layer).id; }); return; } const P = s.player, p = s.map.grid.nearest(P.x + s.rng.range(-5, 5), P.z - 6, 1.4, 10) ?? P; const pool = [...new Set(r.def.packs.flatMap((k) => DB.packs.get(k)?.members.map((m) => m.monster) ?? []))].filter((m) => { const d = DB.monsters.get(m); return d && d.role !== 'trash' && d.role !== 'bomber' && d.speed > 0; });
     s.bus.emit('fx', { id: 'event_ring', x: p.x, z: p.z, y: 0, dir: 0, scale: 5, actor: 0 }); s.after(1.1, () => { const g = s.spawnMonster(monsterOf(pool.length ? s.rng.pick(pool) : 'paper_doll'), p.x, p.z, { tier: 'miniboss', affixes: s.rollAffixes(4, 'gold').filter((k) => k !== 'leech').slice(0, s.hero.level >= 10 ? 3 : 2) }); g.name = '守渊者·' + (g.def?.name ?? ''); s.toughen(g, GUARD * Math.pow(g.def?.life ?? 1, -0.8)); r.guardian = g.id; if (g.ai) g.ai.mode = 'chase'; s.bus.emit('boss:start', { actor: g.id, def: g.defId, name: g.name, title: '烬渊' }); });
   }
   private clear(a: Actor): void {
-    const r = this.run!, s = this.w.sim, lv = s.hero.level; r.phase = 'done'; s.bus.emit('boss:end', { def: a.defId, victory: true }); s.count('rifts'); const S = s.hero.stats; S.rift_best = Math.max(S.rift_best ?? 0, r.layer); this.w.q.event('rift'); this.w.rewardChest('boss', a.x, a.z); for (let i = 0; i < 4; i++) dropItem(s, lv, i === 0 && s.rng.chance(0.4 * s.diff.legendary) ? 'legendary' : 'rare', a.x, a.z, i); const g = s.map.grid.nearest(a.x + 3, a.z + 2, 1, 8) ?? a; addObject(s, { kind: 'exit', def: 'portal', x: g.x, z: g.z, radius: 1, label: '回 栖霞镇', data: 'town' }); s.bus.emit('notice', { text: `第 ${r.layer} 层已过，第 ${r.layer + 1} 层开了`, tone: 'epic' });
+    const r = this.run!, s = this.w.sim, lv = s.hero.level; r.phase = 'done'; s.bus.emit('boss:end', { def: a.defId, victory: true }); s.count('rifts'); const S = s.hero.stats, first = r.layer > (S.rift_best ?? 0); S.rift_best = Math.max(S.rift_best ?? 0, r.layer); this.w.q.event('rift'); this.w.rewardChest('boss', a.x, a.z); for (let i = 0; i < 4; i++) dropItem(s, lv, i === 0 && s.rng.chance(0.4 * s.diff.legendary) ? 'legendary' : 'rare', a.x, a.z, i); const g = s.map.grid.nearest(a.x + 3, a.z + 2, 1, 8) ?? a; if (guardOf(r.layer)) { if (first && GIFTS.includes(r.layer)) giftLegendary(s, a.x, a.z); /* 最深的一关可以反复打，直到集齐 */ if (r.layer + 5 > (S.rift_best ?? 0) && offerSeals(s).length) s.after(1.6, () => { s.bus.emit('seal:offer', { layer: r.layer, seals: [...s.hero.seals.offer] }); s.bus.emit('ui:open', { panel: 'seals' }); }); } addObject(s, { kind: 'exit', def: 'portal', x: g.x, z: g.z, radius: 1, label: '回 栖霞镇', data: 'town' }); s.bus.emit('notice', { text: `第 ${r.layer} 层已过，第 ${r.layer + 1} 层开了`, tone: 'epic' });
   }
   /** 刷满之前怪不会断。 */
   tick(dt: number): void { const r = this.run, s = this.w.sim; if (!r || r.phase !== 'fill' || s.map.def.id !== 'rift' || (r.supply -= dt) > 0) return; r.supply = 4; if (s.actors.filter((a) => a.kind === 'monster' && !a.dead).length < 12) spawnWave(s, 'any:10,blue:1', s.player.x, s.player.z, { r0: 13, r1: 18 }); }
