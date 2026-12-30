@@ -8740,6 +8740,795 @@
    "radius": 0.34,
    "shade": "toon",
    "kind": "float"
+  },
+  "boss_nine_infant": {
+   "file": "models/boss_nine_infant.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 4.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "run",
+     "duration": 4.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "cast_up",
+     "duration": 3.95,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.35
+      ]
+     }
+    },
+    {
+     "name": "special",
+     "duration": 2.2,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.6
+      ]
+     }
+    },
+    {
+     "name": "cast_slam",
+     "duration": 2.2,
+     "loop": false,
+     "events": {
+      "hit": [
+       1.2
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.45,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "open",
+     "duration": 2.4,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 2.4,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 3.0,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "spawn",
+     "duration": 1.6,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.05
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 4.3,
+   "radius": 1.9,
+   "shade": "toon",
+   "kind": "boss"
+  },
+  "nine_head_water": {
+   "file": "models/nine_head_water.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 3.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "attack1",
+     "duration": 1.55,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.75
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 1.75,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.78
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 0.8,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "spawn",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.1
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 3.2,
+   "radius": 0.95,
+   "shade": "toon",
+   "kind": "head"
+  },
+  "nine_head_fire_b": {
+   "file": "models/nine_head_fire_b.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 3.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "attack1",
+     "duration": 1.55,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.75
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 1.75,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.78
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 0.8,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "spawn",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.1
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 3.2,
+   "radius": 0.95,
+   "shade": "toon",
+   "kind": "head"
+  },
+  "nine_head_poison_c": {
+   "file": "models/nine_head_poison_c.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 3.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "attack1",
+     "duration": 1.55,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.75
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 1.75,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.78
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 0.8,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "spawn",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.1
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 3.2,
+   "radius": 0.95,
+   "shade": "toon",
+   "kind": "head"
+  },
+  "nine_stump": {
+   "file": "models/nine_stump.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.2,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "hit",
+     "duration": 0.3,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "spawn",
+     "duration": 0.5,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "attack1",
+     "duration": 0.6,
+     "loop": false,
+     "events": {}
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 1.2,
+   "radius": 0.7,
+   "shade": "toon"
+  },
+  "nine_head_fire": {
+   "file": "models/nine_head_fire.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 3.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "attack1",
+     "duration": 1.55,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.75
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 1.75,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.78
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 0.8,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "spawn",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.1
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 3.2,
+   "radius": 0.95,
+   "shade": "toon",
+   "kind": "head"
+  },
+  "nine_head_poison": {
+   "file": "models/nine_head_poison.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 3.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "attack1",
+     "duration": 1.55,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.75
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 1.75,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.78
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 0.8,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "spawn",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.1
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 3.2,
+   "radius": 0.95,
+   "shade": "toon",
+   "kind": "head"
+  },
+  "nine_head_water_b": {
+   "file": "models/nine_head_water_b.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 3.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "attack1",
+     "duration": 1.55,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.75
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 1.75,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.78
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 0.8,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "spawn",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.1
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 3.2,
+   "radius": 0.95,
+   "shade": "toon",
+   "kind": "head"
+  },
+  "nine_head_poison_b": {
+   "file": "models/nine_head_poison_b.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 3.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "attack1",
+     "duration": 1.55,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.75
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 1.75,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.78
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 0.8,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "spawn",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.1
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 3.2,
+   "radius": 0.95,
+   "shade": "toon",
+   "kind": "head"
+  },
+  "nine_head_water_c": {
+   "file": "models/nine_head_water_c.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 3.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "attack1",
+     "duration": 1.55,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.75
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 1.75,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.78
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 0.8,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "spawn",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.1
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 3.2,
+   "radius": 0.95,
+   "shade": "toon",
+   "kind": "head"
+  },
+  "nine_head_fire_c": {
+   "file": "models/nine_head_fire_c.glb",
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 3.0,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "attack1",
+     "duration": 1.55,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.75
+      ]
+     }
+    },
+    {
+     "name": "attack2",
+     "duration": 1.75,
+     "loop": false,
+     "events": {
+      "hit": [
+       0.78
+      ]
+     }
+    },
+    {
+     "name": "hit",
+     "duration": 0.4,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "stun",
+     "duration": 1.6,
+     "loop": true,
+     "events": {}
+    },
+    {
+     "name": "death",
+     "duration": 0.8,
+     "loop": false,
+     "events": {}
+    },
+    {
+     "name": "spawn",
+     "duration": 0.9,
+     "loop": false,
+     "events": {
+      "burst": [
+       0.1
+      ]
+     }
+    }
+   ],
+   "sockets": [
+    "hand_r",
+    "hand_l",
+    "head",
+    "back",
+    "chest",
+    "foot_l",
+    "foot_r"
+   ],
+   "height": 3.2,
+   "radius": 0.95,
+   "shade": "toon",
+   "kind": "head"
   }
  },
  "audio": {
