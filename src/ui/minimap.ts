@@ -9,10 +9,10 @@ export class Minimap {
   pan = { x: 0, y: 0 }; zoom = 1;
   constructor() { this.small.width = this.small.height = 360; this.big.width = 1520; this.big.height = 820; this.over.width = 1200; this.over.height = 760; }
   private openT = 0;
-  /** 打开大图：追踪的目标也框进来，圆环随即跳动一次 */
+  /** 打开大图：自己与追踪目标整圈框进来（只在打开时取一次景，之后听玩家拖），圆环随即跳动一次 */
   resetView(sim?: Sim): void {
-    this.pan.x = this.pan.y = 0; this.zoom = 1.5; this.t = 0; this.openT = performance.now(); const g = sim?.map && guides(sim).find((q) => q.tracked); if (!sim || !g) return; const p = sim.player, dx = (g.x - p.x) * this.K, dz = (g.z - p.z) * this.K;
-    this.zoom = Math.max(0.6, Math.min(2.2, (this.big.width * 0.72) / (Math.abs(dx) + 1) / 3.4, (this.big.height * 0.62) / (Math.abs(dz) + 1) / 3.4)); this.pan.x = -dx / 2; this.pan.y = -dz / 2;
+    this.pan.x = this.pan.y = 0; this.zoom = 1.5; this.t = 0; this.openT = performance.now(); const g = sim?.map && guides(sim).find((q) => q.tracked); if (!sim || !g) return; const p = sim.player, dx = (g.x - p.x) * this.K, dz = (g.z - p.z) * this.K, r = g.r * this.K; const x0 = Math.min(0, dx - r), x1 = Math.max(0, dx + r), z0 = Math.min(0, dz - r), z1 = Math.max(0, dz + r);
+    /* 自己与整圈都进画面，四边留白：左右让出字宽，下边让出名字与米数 */ this.zoom = Math.max(0.35, Math.min(2.2, (this.big.width - 340) / (x1 - x0 + 1) / 3.4, (this.big.height - 220) / (z1 - z0 + 1) / 3.4)); this.pan.x = -(x0 + x1) / 2; this.pan.y = -(z0 + z1) / 2 - 24 / (3.4 * this.zoom);
   }
   private build(sim: Sim): void {
     const m = sim.map, K = this.K, W = Math.ceil(m.width * K), H = Math.ceil(m.depth * K); for (const c of [this.base, this.fog, this.comp]) { c.width = W; c.height = H; } this.seenPx = null; const c = this.base.getContext('2d')!, im = c.createImageData(W, H), g = m.grid;
@@ -47,7 +47,7 @@ export class Minimap {
         c.save(); c.rotate(ang); const k = R * (1 + 0.1 * Math.sin(now * 5)); c.beginPath(); c.moveTo(k * 1.25, 0); c.lineTo(-k * 0.7, -k * 0.95); c.lineTo(-k * 0.25, 0); c.lineTo(-k * 0.7, k * 0.95); c.closePath(); c.lineJoin = 'round'; c.lineWidth = 7; c.strokeStyle = dark; c.stroke(); c.fillStyle = col; c.fill(); c.restore();
         if (main) this.word(c, `${metres(sim, g)}米`, -Math.cos(ang) * R * 2.7, -Math.sin(ang) * R * 2.2, big ? 30 : 29, col);
       } else {
-        const q = (now * 0.75) % 1, jump = big && since < 0.9 ? 1 + 2.2 * Math.pow(1 - since / 0.9, 2) * Math.abs(Math.cos(since * 9)) : 1, rr = Math.max(R, g.r * this.K * s) * jump;
+        const q = (now * 0.75) % 1, jump = big && since < 0.9 ? 1 + (g.r > 0 ? 0.12 : 2.2) * Math.pow(1 - since / 0.9, 2) * Math.abs(Math.cos(since * 9)) : 1, rr = Math.max(R, g.r * this.K * s) * jump;
         if (g.r > 0) { c.beginPath(); c.arc(0, 0, rr, 0, 7); c.fillStyle = col + '22'; c.fill(); } c.beginPath(); c.arc(0, 0, rr, 0, 7); c.lineWidth = main ? 9 : 7; c.strokeStyle = dark; c.stroke(); c.lineWidth = main ? 5 : 3.5; c.strokeStyle = col; c.stroke(); if (main) { c.beginPath(); c.arc(0, 0, rr + R * 0.95 * q, 0, 7); c.lineWidth = 4 * (1 - q) + 0.5; c.globalAlpha = 1 - q; c.stroke(); c.globalAlpha = 1; }
         core(c, g.tone, R * 0.5, col); if (big && main) this.word(c, `${g.label ? g.label + '　' : ''}${metres(sim, g)}米`, 0, rr + 34, 30, col);
       }
