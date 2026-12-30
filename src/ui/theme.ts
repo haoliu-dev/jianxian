@@ -18,5 +18,8 @@ export function initTheme(): void {
   const paper = texture(S, (x, y) => { const n = a(x, y) * 0.6 + b(x, y) * 0.4, l = (y % 6 < 1 ? -4 : 0) + (x % 64 < 1 ? -3 : 0), f = d(x * 0.35, y * 2.2) > 0.86 ? -10 : 0, s = n > 0.62 ? -(n - 0.62) * 90 : 0, v = 214 + (c(x, y) - 0.5) * 16 + (d(x, y) - 0.5) * 12 + l + f + s; return [v, v * 0.925, v * 0.775]; });
   R.setProperty('--tx-ink', `url(${ink})`); R.setProperty('--tx-paper', `url(${paper})`); applyScale(); addEventListener('resize', () => applyScale());
 }
+/** 随包字体里没有的字(符号与几个生僻字)，要由系统字体补。第一次用到时系统得满世界找，会卡住 30-50 毫秒：旧版首次打完任务目标、弹出「✓」就顿一下。在加载画面里先排一遍版。新文案带来新缺字时 tests/fonts.test.ts 会点名。 */
+export const SYSTEM_GLYPHS = '°·×÷–—‘’“”…←↑→↓−□▲△▼▽◆◇○●★☆✓✕✦〇卍啰囍槃橛殛毖氅玕箓耪谰蹚锨';
+function warmGlyphs(): void { const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none'; for (const f of ['var(--song)', 'var(--brush)']) for (const w of [400, 700]) { const p = document.createElement('p'); p.style.cssText = `font:${w} 1rem ${f}`; p.textContent = SYSTEM_GLYPHS + '0123456789 +%/ABCxyz'; box.append(p); } document.body.append(box); void box.offsetHeight; box.remove(); }
 /** 等字体就绪再画带字的图标，最多等 3 秒。 */
-export async function fontsReady(): Promise<void> { await Promise.race([Promise.all(['400 32px "JXL Brush"', '400 16px "JXL Serif"', '700 16px "JXL Serif"'].map((f) => document.fonts.load(f, '烬霄录'))), new Promise((r) => setTimeout(r, 3000))]).catch(() => {}); resetIcons(); }
+export async function fontsReady(): Promise<void> { await Promise.race([Promise.all(['400 32px "JXL Brush"', '400 16px "JXL Serif"', '700 16px "JXL Serif"'].map((f) => document.fonts.load(f, '烬霄录'))), new Promise((r) => setTimeout(r, 3000))]).catch(() => {}); warmGlyphs(); resetIcons(); }
