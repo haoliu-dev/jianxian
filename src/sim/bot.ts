@@ -35,7 +35,7 @@ export class Bot {
     // 蓄势：够得着就用范围招或绝技打散，来不及就护身，再不行闪开那一下
     const br = sim.enemiesIn(p, p.x, p.z, 16).find((a) => a.flags.braced && a.action); if (br) { const a = br.action!, left = ((a.def.timeline[0]?.at ?? 0) - a.t) / a.rate, d = hyp(br.x - p.x, br.z - p.z), s = can(SLOT.core) ? SLOT.core : can(SLOT.ultimate) && h.momentum >= MOMENTUM.max ? SLOT.ultimate : -1; it.aimX = br.x; it.aimZ = br.z; it.hover = br.id;
       if (s >= 0 && d < Math.min(8, skillDef(sim, h.slots[s]!.skill).range)) return go(s); if (left < 0.5 && d < 16) { if (can(SLOT.guard)) return go(SLOT.guard); if (left < 0.22 && can(SLOT.mobility)) { it.dodge = true; it.aimX = p.x + (p.x - br.x) * 5; it.aimZ = p.z + (p.z - br.z) * 5 + 0.5; } } return; }
-    if (can(SLOT.ultimate) && h.momentum >= MOMENTUM.max && far < 8 && (hard || pack >= 4)) return go(SLOT.ultimate);
+    if (can(SLOT.ultimate) && h.momentum >= MOMENTUM.max && far < skillDef(sim, h.slots[SLOT.ultimate]!.skill).range && (hard || pack >= 4)) return go(SLOT.ultimate);
     if (can(SLOT.guard) && (near >= 3 || (near >= 1 && (hard || p.life < p.maxLife * 0.7)))) return go(SLOT.guard);
     if (can(SLOT.core) && far < skillDef(sim, h.slots[SLOT.core]!.skill).range) return go(SLOT.core);
     const mv = h.slots[SLOT.mobility]; if (this.dodge && mv && cdOf(sim, mv.skill).charges >= 2 && (soft ? near >= 2 && far < 3.5 : far > 3.5 && far < 9)) { it.dodge = true; it.hover = 0; it.smart = false; if (soft) { it.aimX = p.x + (p.x - foe.x) * 5; it.aimZ = p.z + (p.z - foe.z) * 5; } }
