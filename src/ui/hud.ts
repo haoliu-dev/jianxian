@@ -15,7 +15,8 @@ import { Ui } from './core';
 import { glyph, initGlyphs } from './glyph';
 import { gemIcon, hex, icon, itemIcon, matIcon, potionIcon, skillIcon, statusIcon } from './icons';
 import { Items } from './items';
-import { guides, metres, toneIcon } from './guides';
+import { guides, toneIcon } from './guides';
+import { restOf } from './way';
 import { PoiseBar } from './poise';
 import { Waymark } from './waymark';
 import { Minimap } from './minimap';
@@ -153,7 +154,7 @@ export class Hud {
   private status(s: Sim): void { const l = s.player.statuses.filter((x) => !x.def.hidden).sort((a, b) => Number(a.def.kind === 'buff') - Number(b.def.kind === 'buff')).slice(0, 12), left = (x: (typeof l)[number]): string => (x.dur > 3 && x.t < 9000 ? (x.t > 60 ? Math.ceil(x.t / 60) + '分' : String(Math.max(0, Math.ceil(x.t)))) : ''); const k = l.map((x) => x.def.id + x.stacks + left(x)).join(); if (this.buffKey === k) return; this.buffKey = k; this.buffs.innerHTML = l.map((x) => `<div class="${x.def.kind}" data-tip="status:${x.def.id}">${statusIcon(x.def.id)}<b>${x.stacks > 1 ? x.stacks : ''}</b><small>${left(x)}</small></div>`).join(''); }
   private way: Waymark | null = null; private tickT = 0; private tickS = '';
   private tracker(s: Sim): void {
-    const G = guides(s), mark = (id: string): string => { const g = G.find((k) => k.quest === id); return g ? toneIcon(g.tone) : ''; }, far = (id: string): string => { const g = G.find((k) => k.quest === id), d = g ? metres(s, g) : 0; return g && g.what !== 'stay' && d > 5 ? ` <i class="far">${d}米</i>` : ''; }, via = (id: string): string => { const g = G.find((k) => k.quest === id); return g?.kind === 'exit' && g.next ? `先往${g.next.name}　` : ''; };
+    const G = guides(s), mark = (id: string): string => { const g = G.find((k) => k.quest === id); return g ? toneIcon(g.tone) : ''; }, far = (id: string): string => { const g = G.find((k) => k.quest === id), d = g?.tracked ? restOf(s) : 0; return d > 5 ? ` <i class="far">${d}米</i>` : ''; }, via = (id: string): string => { const g = G.find((k) => k.quest === id); return g?.kind === 'exit' && g.next ? `先往${g.next.name}　` : ''; };
     const W = s.world, id = W.tracked(), qs = W.quests(), q = qs.find((x) => x.def.id === id), ev = W.event(), rf = W.rift().running; let h = ''; const bar = (k: number): string => `<div class="xb"><i style="width:${Math.round(Math.min(1, k) * 100)}%"></i></div>`;
     if (rf) h += `<div class="tq rift"><b>${rf.name}${rf.layer > 1 ? ` ${rf.layer} 层` : ''}</b>${bar(rf.progress)}${rf.text ? `<span>${rf.text}</span>` : ''}${rf.timeLeft !== undefined ? `<span class="${rf.timeLeft < 60 ? 'hot' : ''}">余 ${mmss(rf.timeLeft)}</span>` : ''}</div>`; if (ev) h += `<div class="tq ev"><b>奇遇·${ev.name}</b><span>${ev.text}${ev.goal > 1 ? ` ${ev.progress}/${ev.goal}` : ''}${ev.timeLeft !== undefined ? ` <em>${mmss(ev.timeLeft)}</em>` : ''}</span>${ev.goal > 1 ? bar(ev.progress / ev.goal) : ''}</div>`;
     if (this.tickT > 0 && this.tickS) h += `<div class="tq okd"><span>✓ ${this.tickS}</span></div>`; if (q && !rf) h += `<div class="tq k-${q.def.kind}"><b>${mark(q.def.id)}${q.def.name}${far(q.def.id)}</b><span>${via(q.def.id)}${q.text}${q.goal > 1 ? ` <em>${q.progress}/${q.goal}</em>` : ''}${q.timeLeft !== undefined ? ` <em>${mmss(q.timeLeft)}</em>` : ''}</span></div>`; for (const b of qs.filter((x) => x.def.kind === 'side' && !x.done && x.def.id !== id && x.def.steps.some((t) => t.area === s.map.def.id)).slice(0, 2)) h += `<div class="tq sm"><b>${mark(b.def.id)}${b.def.name}</b><span>${b.text}${b.goal > 1 ? ` <em>${b.progress}/${b.goal}</em>` : ''}</span></div>`; html(this.track, h);

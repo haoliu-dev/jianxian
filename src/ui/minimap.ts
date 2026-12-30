@@ -1,5 +1,6 @@
 import type { Sim } from '../sim/sim';
-import { guides, metres, TONE, type Guide, type Tone } from './guides';
+import { guides, TONE, type Guide, type Tone } from './guides';
+import { restOf, way } from './way';
 /** 地图标记，小图/大图共用；screen 坐标由 view() 换算。 */
 type Mark = [x: number, z: number, col: string, shape: 'dia' | 'sq' | 'dot' | 'gate' | 'tri' | 'ring' | 'bang', r: number, edge?: boolean];
 /** 小地图：可走区域底图 + 探索迷雾；右上角小图、Tab 覆盖图与全屏图共用。 */
@@ -33,23 +34,27 @@ export class Minimap {
   private view(cv: HTMLCanvasElement, sim: Sim, px: number, pz: number, s: number, mk: number, round: boolean): void {
     const c = cv.getContext('2d')!, W = cv.width, H = cv.height, m = sim.map; c.clearRect(0, 0, W, H); const ox = W / 2 - px * s, oy = H / 2 - pz * s; c.imageSmoothingEnabled = true; c.drawImage(this.comp, ox, oy, this.comp.width * s, this.comp.height * s);
     for (const [wx, wz, col, sh, rr, edge] of this.marks(sim)) { let a = (wx + m.width / 2) * this.K * s + ox, b = (wz + m.depth / 2) * this.K * s + oy; const r = rr * mk; let out = false; if (round) { const dx = a - W / 2, dy = b - H / 2, d = Math.hypot(dx, dy), R = W / 2 - 16; if (d > R) { if (!edge) continue; a = W / 2 + (dx / d) * R; b = H / 2 + (dy / d) * R; out = true; } } else if (a < 8 || b < 8 || a > W - 8 || b > H - 8) { if (!edge) continue; a = Math.max(14, Math.min(W - 14, a)); b = Math.max(14, Math.min(H - 14, b)); } this.mark(c, a, b, col, out ? 'dia' : sh, r); }
-    this.goals(c, cv, sim, s, ox, oy, round);
+    this.road(c, sim, s, ox, oy, round); this.goals(c, cv, sim, s, ox, oy, round);
     const a = (sim.player.x + m.width / 2) * this.K * s + ox, b = (sim.player.z + m.depth / 2) * this.K * s + oy; c.save(); c.translate(a, b); c.rotate(-sim.player.facing + Math.PI); c.scale(mk, mk); c.fillStyle = '#fff4dc'; c.strokeStyle = '#1a1208'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, -13); c.lineTo(9, 10); c.lineTo(0, 4); c.lineTo(-9, 10); c.closePath(); c.stroke(); c.fill(); c.restore();
+  }
+  /** 去追踪目标的路：一串金点，与地上的引路光是同一条 */
+  private road(c: CanvasRenderingContext2D, sim: Sim, s: number, ox: number, oy: number, round: boolean): void {
+    const w = way(sim), R = w?.path; if (!w || !R || R.length < 2 || w.stale || w.g.what === 'stay') return; const m = sim.map, K = this.K * s; c.save(); c.beginPath(); R.forEach((p, i) => { const a = (p.x + m.width / 2) * K + ox, b = (p.z + m.depth / 2) * K + oy; if (i) c.lineTo(a, b); else c.moveTo(a, b); }); c.lineCap = c.lineJoin = 'round'; c.setLineDash([0.1, round ? 13 : 16]); c.lineWidth = round ? 9 : 11; c.strokeStyle = '#0a0b0dc0'; c.stroke(); c.lineWidth = round ? 5.5 : 7; c.strokeStyle = TONE[w.g.tone].css; c.stroke(); c.restore();
   }
   /** 任务去处：脉动彩环，环心按类别分形（主线圆、支线三角、可交还对勾）；看不见时贴边给箭头与距离。追踪中的那条最大最亮。 */
   private goals(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, sim: Sim, s: number, ox: number, oy: number, round: boolean): void {
     const W = cv.width, H = cv.height, m = sim.map, now = performance.now() / 1000, big = !round, since = (performance.now() - this.openT) / 1000, G = guides(sim); const list: Guide[] = [...G.filter((g) => !g.tracked).slice(0, 3), ...G.filter((g) => g.tracked)];
     for (const g of list) {
       const col = TONE[g.tone].css, main = g.tracked, R = (main ? 17 : 11) * (big ? 1.45 : 1); let a = (g.x + m.width / 2) * this.K * s + ox, b = (g.z + m.depth / 2) * this.K * s + oy; const dx = a - W / 2, dy = b - H / 2, d = Math.hypot(dx, dy); let out = false, ang = Math.atan2(dy, dx);
-      if (round) { const L = W / 2 - 30; if (d > L) { out = true; a = W / 2 + (dx / d) * L; b = H / 2 + (dy / d) * L; } } else if (a < 40 || b < 40 || a > W - 40 || b > H - 40) { out = true; const x0 = a, y0 = b; a = Math.max(46, Math.min(W - 46, a)); b = Math.max(46, Math.min(H - 46, b)); ang = Math.atan2(y0 - b, x0 - a); }
+      if (round) { const L = W / 2 - 30; if (d > L) { out = true; const w = main ? way(sim) : null, ux = w ? w.dx : dx / d, uy = w ? w.dz : dy / d; /* 追踪中的那条指可走的路，与屏幕标记同向 */ ang = Math.atan2(uy, ux); a = W / 2 + ux * L; b = H / 2 + uy * L; } } else if (a < 40 || b < 40 || a > W - 40 || b > H - 40) { out = true; const x0 = a, y0 = b; a = Math.max(46, Math.min(W - 46, a)); b = Math.max(46, Math.min(H - 46, b)); ang = Math.atan2(y0 - b, x0 - a); }
       c.save(); c.globalAlpha = main ? 1 : 0.8; c.translate(a, b); const dark = '#0a0b0dd8';
       if (out) {
         c.save(); c.rotate(ang); const k = R * (1 + 0.1 * Math.sin(now * 5)); c.beginPath(); c.moveTo(k * 1.25, 0); c.lineTo(-k * 0.7, -k * 0.95); c.lineTo(-k * 0.25, 0); c.lineTo(-k * 0.7, k * 0.95); c.closePath(); c.lineJoin = 'round'; c.lineWidth = 7; c.strokeStyle = dark; c.stroke(); c.fillStyle = col; c.fill(); c.restore();
-        if (main) this.word(c, `${metres(sim, g)}米`, -Math.cos(ang) * R * 2.7, -Math.sin(ang) * R * 2.2, big ? 30 : 29, col);
+        if (main) this.word(c, `${restOf(sim)}米`, -Math.cos(ang) * R * 2.7, -Math.sin(ang) * R * 2.2, big ? 30 : 29, col);
       } else {
         const q = (now * 0.75) % 1, jump = big && since < 0.9 ? 1 + (g.r > 0 ? 0.12 : 2.2) * Math.pow(1 - since / 0.9, 2) * Math.abs(Math.cos(since * 9)) : 1, rr = Math.max(R, g.r * this.K * s) * jump;
         if (g.r > 0) { c.beginPath(); c.arc(0, 0, rr, 0, 7); c.fillStyle = col + '22'; c.fill(); } c.beginPath(); c.arc(0, 0, rr, 0, 7); c.lineWidth = main ? 9 : 7; c.strokeStyle = dark; c.stroke(); c.lineWidth = main ? 5 : 3.5; c.strokeStyle = col; c.stroke(); if (main) { c.beginPath(); c.arc(0, 0, rr + R * 0.95 * q, 0, 7); c.lineWidth = 4 * (1 - q) + 0.5; c.globalAlpha = 1 - q; c.stroke(); c.globalAlpha = 1; }
-        core(c, g.tone, R * 0.5, col); if (big && main) this.word(c, `${g.label ? g.label + '　' : ''}${metres(sim, g)}米`, 0, rr + 34, 30, col);
+        core(c, g.tone, R * 0.5, col); if (big && main) this.word(c, `${g.label ? g.label + '　' : ''}${restOf(sim)}米`, 0, rr + 34, 30, col);
       }
       c.restore();
     }
