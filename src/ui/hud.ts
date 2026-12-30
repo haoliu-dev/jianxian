@@ -16,6 +16,7 @@ import { glyph, initGlyphs } from './glyph';
 import { gemIcon, hex, icon, itemIcon, matIcon, potionIcon, skillIcon, statusIcon, warmIcons } from './icons';
 import { Items } from './items';
 import { guides, metres, toneIcon } from './guides';
+import { PoiseBar } from './poise';
 import { Waymark } from './waymark';
 import { Minimap } from './minimap';
 import { Orb } from './orb';
@@ -161,10 +162,11 @@ export class Hud {
     return this.zone;
   }
   private zone: { w: number; y: number } | null = null;
-  private bossBar(s: Sim, dt: number): void { if (!this.bId) return; const b = s.byId.get(this.bId); if (!b || b.dead) { if ((this.bT += dt) > 2.5) { this.bId = 0; cls(this.boss, 'on', false); } return; } const k = Math.max(0, b.life / b.maxLife); this.bLag += (k - this.bLag) * Math.min(1, dt * (this.bLag > k ? 3 : 30)); const v = this.boss.querySelector<HTMLElement>('.v'), l = this.boss.querySelector<HTMLElement>('.lag'); if (v && l) { css(v, 'transform', `scaleX(${k.toFixed(4)})`); css(l, 'transform', `scaleX(${this.bLag.toFixed(4)})`); } cls(this.boss, 'inv', b.invuln > 0.3); }
+  private psB = new PoiseBar(); private psT = new PoiseBar();
+  private bossBar(s: Sim, dt: number): void { if (!this.bId) return; const b = s.byId.get(this.bId); if (!b || b.dead) { if ((this.bT += dt) > 2.5) { this.bId = 0; cls(this.boss, 'on', false); } return; } const k = Math.max(0, b.life / b.maxLife); this.bLag += (k - this.bLag) * Math.min(1, dt * (this.bLag > k ? 3 : 30)); const v = this.boss.querySelector<HTMLElement>('.v'), l = this.boss.querySelector<HTMLElement>('.lag'); if (v && l) { css(v, 'transform', `scaleX(${k.toFixed(4)})`); css(l, 'transform', `scaleX(${this.bLag.toFixed(4)})`); } cls(this.boss, 'inv', b.invuln > 0.3); this.psB.update(this.boss, b, dt); }
   private targetBar(s: Sim, dt: number): void {
     const hv = this.input.aim.hover, cur = s.byId.get(this.tid); if (hv && hv !== this.tid && hv !== this.bId && !(cur && !cur.dead && cur.elite && this.tT > 1)) { this.tid = hv; const q = s.byId.get(hv); this.lag = q ? q.life / q.maxLife : 1; } if (hv && hv === this.tid) this.tT = Math.max(this.tT, 0.4); this.tT -= dt; const t = s.byId.get(this.tid), on = !!t && this.tT > 0 && !t.hidden && !t.good && this.tid !== this.bId; cls(this.target, 'on', on); cls(this.target, 'low', !!this.bId); if (!t || !on) return; if (t.dead) this.tT = Math.min(this.tT, 0.7);
-    const k = Math.max(0, t.life / t.maxLife); this.lag += (k - this.lag) * Math.min(1, dt * (this.lag > k ? 5 : 30)); css(this.tBar, 'transform', `scaleX(${k.toFixed(4)})`); css(this.tLag, 'transform', `scaleX(${this.lag.toFixed(4)})`); text(this.tName, t.name); if (this.target.dataset.tier !== t.tier) this.target.dataset.tier = t.tier; html(this.tSub, t.affixes.length ? t.affixes.map((a) => { const d = DB.eliteAffixes.get(a); return d ? `<i style="--c:${hex(d.color)}">${d.name}</i>` : ''; }).join('') : this.weak(t.def?.resist));
+    const k = Math.max(0, t.life / t.maxLife); this.lag += (k - this.lag) * Math.min(1, dt * (this.lag > k ? 5 : 30)); css(this.tBar, 'transform', `scaleX(${k.toFixed(4)})`); css(this.tLag, 'transform', `scaleX(${this.lag.toFixed(4)})`); text(this.tName, t.name); this.psT.update(this.target, t, dt); if (this.target.dataset.tier !== t.tier) this.target.dataset.tier = t.tier; html(this.tSub, t.affixes.length ? t.affixes.map((a) => { const d = DB.eliteAffixes.get(a); return d ? `<i style="--c:${hex(d.color)}">${d.name}</i>` : ''; }).join('') : this.weak(t.def?.resist));
   }
   private weak(r?: Partial<Record<keyof typeof ELEMENT_NAME, number>>): string { return r ? (Object.entries(r) as [keyof typeof ELEMENT_NAME, number][]).filter(([, v]) => v <= -0.2).map(([e]) => '畏' + ELEMENT_NAME[e]).join('　') : ''; }
   /** 字幕只有一条：剧情 3 > Boss 2 > 环境旁白 1。高者打断低者，其余排队；等太久的闲话直接作罢。 */
