@@ -16,6 +16,7 @@ export function echoSkill(sim: Sim, c: Ctx, s: SkillDef, stage: number, mult: nu
 /** 「自身」锚点改为残影所在处。 */
 function origin(e: Effect): Effect { const o = e as { anchor?: string; follow?: string }; if (e.kind === 'zone' && o.follow === 'self') return e; if (['strike', 'zone', 'fx', 'knock'].includes(e.kind) && (o.anchor === undefined || o.anchor === 'self')) return { ...e, anchor: 'origin' } as Effect; return e; }
 const thornsOf = (c: Ctx): number => c.src.stats.get('thorns');
+const pierced = new WeakMap<Sim, { until: number; ids: Set<number> }>();
 
 /** 装备专用行为。参数由仙器 roll 填入。 */
 export const behaviors: Record<string, Behavior> = {
@@ -28,7 +29,9 @@ export const behaviors: Record<string, Behavior> = {
   /** 与上一次施放不同则叠层，相同则清空 */
   it_alternate(sim, c, a) { const s = c.src, id = s.action?.id ?? '', k = 'alt:' + String(a.status); const prev = MEM.get(s)?.[k]; const m = MEM.get(s) ?? {}; m[k] = id; MEM.set(s, m); if (prev === id) sim.removeStatus(s, String(a.status)); else behaviors.it_buff!(sim, c, a); },
   /** 目标身上某状态达到层数则消耗并引爆 */
-  it_detonate(sim, c, a) { const t = c.target, st = t?.status(String(a.status)); if (!t || !st || st.stacks < Number(a.stacks)) return; if (!t.dead) sim.removeStatus(t, String(a.status)); runEffects(sim, [{ kind: 'fx', id: 'ember_burst', anchor: 'origin', scale: Number(a.r) }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: Number(a.r) }, damage: { coef: Number(a.coef), element: 'fire', weight: 'medium', knock: 0.8 } }], { ...c, x: t.x, z: t.z }); },
+  it_detonate(sim, c, a) { const t = c.target, st = t?.status(String(a.status)); if (!t || !st || st.stacks < Number(a.stacks)) return; if (!t.dead) sim.removeStatus(t, String(a.status)); runEffects(sim, [{ kind: 'fx', id: 'ember_burst', anchor: 'origin', scale: Number(a.r) }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: Number(a.r) }, damage: { coef: Number(a.coef), element: 'fire', weight: 'medium', knock: 0.8 } }], { ...c, x: t.x, z: t.z }); if (a.spread) { const o = sim.nearestEnemy(c.src, t.x, t.z, Number(a.r) + 1, new Set([t.id])) ?? t; if (!o.dead) sim.addStatus(c.src, o, String(a.status)); } },
+  /** 一剑贯穿几人：等收招后按人数涨势（绝技出手途中不涨）。 */
+  it_pierce(sim, c, a) { if (!c.target) return; const cur = pierced.get(sim); if (cur && sim.time < cur.until) { cur.ids.add(c.target.id); return; } const l = new Set([c.target.id]); pierced.set(sim, { until: sim.time + 0.9, ids: l }); sim.after(0.9, () => { sim.addMomentum(Math.min(Number(a.max), Number(a.base) + Number(a.per) * (l.size - 1)), true); }); },
   /** 每个召唤物向目标射一发 */
   it_minion_volley(sim, c, a) { const t = c.target; if (!t) return; for (const m of sim.minionsOf(c.src)) sim.spawnProjectile({ kind: 'projectile', visual: 'foxfire', speed: 16, radius: 0.4, range: 16, homing: 200, damage: { coef: Number(a.coef), element: 'fire', weight: 'light' } }, { ...c, x: m.x, z: m.z, dir: dirOf(t.x - m.x, t.z - m.z), aimX: t.x, aimZ: t.z }); },
   /** 每个召唤物替主角施放一次指定技能 */
