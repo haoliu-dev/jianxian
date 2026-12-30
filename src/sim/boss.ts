@@ -32,8 +32,8 @@ export function tickBoss(sim: Sim, a: Actor, dt: number): void {
   // 主角还魂：重置
   if (a.ai!.mode === 'idle') { reset(sim, a); say(sim, a, v?.win ? [sim.rng.pick(v.win)] : undefined); sim.bus.emit('boss:end', { def: a.defId, victory: false }); return; }
   const R = D.arenaR ?? 15; for (const o of [P, a]) { const x = o.x - m.homeX!, z = o.z - m.homeZ!, L = hyp(x, z), lim = R - o.radius; if (L > lim) { if (L > R + 12 && o === P) continue; o.x = m.homeX! + (x / L) * lim; o.z = m.homeZ! + (z / L) * lim; o.kx = o.kz = 0; } }
-  if (a.spawnT > 0) return; if (D.arena && !P.dead) behavior(D.arena)(sim, ctx(), { dt, phase: b.phase });
   if (b.trans > 0) { b.trans -= dt; a.invuln = Math.max(a.invuln, 0.05); return; }
+  if (a.spawnT > 0) return; if (D.arena && !P.dead) behavior(D.arena)(sim, ctx(), { dt, phase: b.phase });
   const next = D.phases[b.phase + 1];
   if (next && a.life <= next.at * a.maxLife + 1) {
     b.phase++; m.heat = 0; m.last = -1; m.chain = 0; sim.cancelAction(a, true); sim.removeStatus(a, 'winded'); for (const g of sim.telegraphs) if (g.src === a) g.dead = true;

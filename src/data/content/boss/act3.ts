@@ -1,0 +1,48 @@
+import { defineContent, type BossDef, type MonsterSkillDef } from '../../types';
+import { arc, blast, call, circle, dmg, donut, fx, line, move, rain, shake, spokes, swing } from '../../monsterkit';
+/**
+ * 终幕首领·无相。三张脸，一张一问，都是前头怪教过的：
+ * 一形「空袍」——敕令：玉玺追着你砸，砸完立在地上。打碎一方，它飞回去砸主人；放着不管，自己会炸。
+ * 二形「无面」——借面：怒面贴身追砍(躲开)，笑面外圈尽是火(往里走)，悲面泪雨追人(别停步)。打空韧性碎一张脸，三张全碎，大破绽。
+ * 三形「你的脸」——照你刚才的三招原样还你。它学你的绝技，却没攒你的势：那一招放完，它自己先空了。余烬漫天时只有灯下能站。
+ */
+const TELL = (time: number) => [fx('heavy_tell', 1, { time }, { attach: true })];
+const face = (id: 'rage' | 'laugh' | 'grief', name: string, to: string): MonsterSkillDef => ({ id: `wx_borrow_${id}`, name, phases: [1], range: [0, 20], cooldown: 8, initialCooldown: 0.5, weight: 3, if: { notSelfStatus: `wx_lost_${id}` }, chain: [{ to }], windup: [call('wx_wear', { face: id })], action: move('special', 1.15, 0.2, [fx('wx_mask_on', 1, { face: id })]) });
+const chained = { range: [0, 99] as [number, number], cooldown: 0, chainOnly: true };
+const S: MonsterSkillDef[] = [
+  // ── 通用近身 ──
+  { id: 'wx_palm', name: '赐座', phases: [0, 1], range: [0, 3.8], cooldown: 3, weight: 2, chain: [{ to: 'wx_palm_back', chance: 0.75 }], telegraph: { shape: arc(4.4, 130) }, action: move('attack1', 0.8, 0.25, swing(4.4, 130, dmg(0.8, 'holy', { knock: 0.9 }), 0xffd890), { lunge: { dist: 1.4, from: 0.45, to: 0.8 } }) },
+  { id: 'wx_palm_back', name: '赐座', ...chained, telegraph: { shape: arc(4.4, 130) }, action: move('attack2', 0.6, 0.9, swing(4.4, 130, dmg(0.8, 'holy', { knock: 1.4 }), 0xffd890, 1), { lunge: { dist: 1.4, from: 0.25, to: 0.6 } }) },
+  // ── 一形 ──
+  { id: 'wx_decree', name: '敕令', phases: [0], range: [0, 20], cooldown: 13, initialCooldown: 1.2, weight: 5, heat: 2, windup: TELL(1), action: move('cast_slam', 0.9, 3.3, [call('wx_decree', { n: 3, gap: 0.95, time: 1.1, r: 3, coef: 2.8 })]) },
+  { id: 'wx_gaze', name: '垂视', phases: [0], range: [0, 16], cooldown: 9, initialCooldown: 4, heat: 2, action: move('cast_up', 0.6, 2.1, [...spokes(4, 15, 2.2, 0.95, dmg(1.5, 'holy', { knock: 0.6 }), { shake: 0.25 }), ...spokes(4, 15, 2.2, 0.95, dmg(1.5, 'holy', { knock: 0.6 }), { offset: 45, delay: 0.85 })]) },
+  { id: 'wx_slips', name: '批红', phases: [0, 1], range: [3, 18], cooldown: 6, weight: 1.3, action: move('cast_point', 0.55, 1.3, [0, 1].map((i) => ({ kind: 'projectile' as const, visual: 'wx_slip', delay: i * 0.5, speed: 8.5, radius: 0.32, range: 18, count: 5 + i, spread: 62 + i * 12, hitsOnce: true, damage: dmg(0.65, 'fire') }))) },
+  // ── 二形：戴哪张脸，打哪一套 ──
+  face('rage', '借·怒', 'wx_rage1'), face('laugh', '借·笑', 'wx_laugh1'), face('grief', '借·悲', 'wx_grief1'),
+  ...[1, 2, 3].map((i): MonsterSkillDef => ({ id: `wx_rage${i}`, name: '怒', ...chained, ...(i < 3 ? { chain: [{ to: `wx_rage${i + 1}` }] } : { heat: 2 }), lockBefore: 0.28, telegraph: { shape: arc(i === 3 ? 6 : 5, i === 3 ? 180 : 120), lethal: i === 3 }, action: move(i & 1 ? 'attack1' : 'attack2', i === 3 ? 1.05 : 0.7, i === 3 ? 1.4 : 0.15, [...swing(i === 3 ? 6 : 5, i === 3 ? 180 : 120, dmg(i === 3 ? 2.6 : 1.1, 'physical', { knock: 1.6 }), 0x7090ff, i & 1), ...(i === 3 ? [shake(0.45)] : [])], { lunge: { dist: 3.6, from: 0.2, to: 0.6 } }) })),
+  { id: 'wx_laugh1', name: '笑', ...chained, heat: 3, action: move('cast_up', 0.55, 3.1, [blast(donut(3.6, 15), 1.25, dmg(2.5, 'fire', { knock: 0 }), { anchor: 'self', lethal: true, shake: 0.45 }), blast(circle(3.6), 0.95, dmg(1.6, 'fire', { knock: 2.4 }), { anchor: 'self', delay: 1.35, shake: 0.35 }), blast(donut(3.6, 15), 1.05, dmg(2.5, 'fire', { knock: 0 }), { anchor: 'self', delay: 2.35, lethal: true, shake: 0.45 })].map((e) => ({ ...e, if: { notSelfStatus: 'exposed' } }))) },
+  { id: 'wx_grief1', name: '悲', ...chained, heat: 3, action: move('channel', 0.5, 3.4, [{ ...rain(1.7, 7, 0.4, 0.42, 0.8, dmg(1.5, 'cold'), { seek: 1, also: [{ kind: 'zone', visual: 'wx_tears', anchor: 'origin', shape: circle(1.6), duration: 4, interval: 0.5, arm: 0.2, damage: dmg(0.22, 'cold', { stagger: 0, knock: 0 }) }] }), if: { notSelfStatus: 'exposed' } }, { ...rain(1.6, 9, 9, 0.3, 0.95, dmg(1.3, 'cold'), { seek: 0 }), if: { notSelfStatus: 'exposed' } }]) },
+  // ── 三形：你的脸 ──
+  ...[1, 2, 3].map((i): MonsterSkillDef => ({ id: `wx_echo${i}`, name: '照你', phases: [2], range: [0, 18], cooldown: i === 1 ? 5 : 0, initialCooldown: 0.4, weight: 4, ...(i > 1 ? { chainOnly: true } : {}), ...(i < 3 ? { chain: [{ to: `wx_echo${i + 1}` }] } : { heat: 2 }), windup: [call('wx_echo', { i, time: 1 })], action: move(i === 2 ? 'attack2' : 'attack1', 1, i === 3 ? 1.1 : 0.3, [fx('mirror_split', 1)]) })),
+  { id: 'wx_step', name: '身后', phases: [2], range: [4, 18], cooldown: 7, initialCooldown: 2, weight: 2, action: move('attack1', 1.2, 0.8, [...swing(4.6, 170, dmg(1.5, 'physical', { knock: 1.6 }), 0xffa060)], { also: [] }), windup: [{ kind: 'blink', range: 14, to: 'behindTarget', delay: 0.25 }], telegraph: { shape: arc(4.6, 170) }, lockBefore: 0.35 },
+  { id: 'wx_ember', name: '余烬', phases: [2], range: [0, 20], cooldown: 21, initialCooldown: 5, weight: 9, heat: 3, windup: TELL(1.2), action: move('cast_up', 0.8, 7.6, [call('to_center', { time: 0.7 }), call('wx_ember', { time: 3.1, r: 2.7, coef: 3.2 })], { poise: true }) },
+];
+const WX: BossDef = {
+  id: 'boss_wuxiang', name: '无相·天帝残躯', title: '羊倌', act: 3, role: 'boss', surface: 'husk', life: 1850, damage: 2.1, xp: 60, armor: 0.25, speed: 3.3, radius: 0.85, height: 3.2, mass: 999, poise: 999, tint: 0xe8c878, glow: 0xffc860, immune: ['cc'], resist: { holy: 0.2 },
+  ai: { brain: 'boss', aggro: 15, leash: 999 }, gap: [0.5, 0.95], rest: { heat: 7, time: 2.8 }, arena: 'wx_arena', arenaR: 15, enrage: 480, music: 'boss3', intro: { time: 4.4 }, lore: '烧他的那把火是他自己要的。', drops: { guaranteed: 3 },
+  phases: [
+    { at: 1, name: '空袍' },
+    { at: 0.67, name: '无面', transition: { time: 3, anim: 'cast_up' }, onEnter: [call('wx_breath')] },
+    { at: 0.34, name: '你的脸', transition: { time: 3, anim: 'cast_up' }, onEnter: [call('wx_breath')], power: { mods: [{ stat: 'attackSpeed', kind: 'inc', value: 0.06 }] } },
+  ],
+  skills: S,
+};
+const worn = (id: string, name: string, desc: string) => ({ id: `wx_face_${id}`, name, desc, kind: 'buff' as const, duration: 9, fx: `wx_face_${id}` });
+const lost = (id: string, name: string) => ({ id: `wx_lost_${id}`, name, desc: '这张脸碎了', kind: 'debuff' as const, duration: 1e6, hidden: true });
+export default defineContent({
+  monsters: [{ // 玉玺：立在地上的实物。谁的招式都能打中它，碎了就飞回去砸主人
+    id: 'wx_seal', name: '玉玺', act: 0, role: 'minion', surface: 'pottery', deathStyle: 'burst', life: 1.5, damage: 1, xp: 0, speed: 0, radius: 0.85, height: 1.6, mass: 999, poise: 999, corpse: false, immune: ['cc', 'poison', 'burn'], dropMult: 0, ai: { brain: 'inert', aggro: 40 }, skills: [], onDeath: [call('wx_seal_return', { pct: 0.012, poise: 0.36 })],
+  }],
+  bosses: [WX],
+  statuses: [worn('rage', '怒面', '贴身追砍。躲开三下再还手'), worn('laugh', '笑面', '外圈尽是火。往它身边走'), worn('grief', '悲面', '泪雨追人。别停步'), lost('rage', '怒面已碎'), lost('laugh', '笑面已碎'), lost('grief', '悲面已碎')],
+});
