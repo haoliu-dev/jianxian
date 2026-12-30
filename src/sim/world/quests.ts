@@ -73,7 +73,7 @@ export class Quests {
         const b = s.map.marker('boss'); if (b) this.ambush(b);
         break; }
       case 'defend': { r.home = spot(1)[0]!; const o = this.object(r, r.home, st.label ?? st.text); o.radius = 1; this.ambush(r.home); break; }
-      case 'escort': this.escortee(r); if (r.unit) this.ambush(r.unit); break;
+      case 'escort': this.escortee(r); if (r.unit && st.waves?.every) this.ambush(r.unit); break;
       default: break;
     }
   }
@@ -204,10 +204,10 @@ export class Quests {
       }
       case 'escort': {
         const a = r.unit; if (!a || a.dead) return; const L = d(a); const o = r.objs[0]; if (o) { o.x = a.x; o.z = a.z; } const threat = s.enemiesIn(P, a.x, a.z, 4.5).length > 0;
-        if (!r.on) { a.wantX = a.wantZ = 0; if (L < 7) { r.on = true; r.waveT = 5; this.emit(q, 'progress'); } return; }
+        if (!r.on) { a.wantX = a.wantZ = 0; if (L < 7) { r.on = true; r.waveT = 5; if (!st.waves?.every) { r.home = { x: a.x, z: a.z }; this.calm(P, r.spots[0]!); } this.emit(q, 'progress'); } return; }
         a.life = a.maxLife; const e = r.spots[0]!;
         // 人跟着你走，你到她就到；灯自己漂，路上有怪会等你
-        if (a.defId !== 'river_lamp') { this.wave(r, a.x, a.z, dt, 18); if (L > 28) { const g = s.map.grid.nearest(P.x - dx(P.facing) * 3, P.z - dz(P.facing) * 3, 0.4, 5); if (g) a.teleport(g.x, g.z); r.nav.path = null; } if (L > 2.6) { if ((r.miss -= dt) <= 0) { r.miss = 0.3; r.nav.path = null; } walkTo(s, a, r.nav, P.x, P.z, L > 6 ? 7.5 : 5.6, dt); } else a.wantX = a.wantZ = 0; if (hyp(P.x - e.x, P.z - e.z) < 5 && L < 9) this.progress(q); break; }
+        if (a.defId !== 'river_lamp') { if (st.waves?.every) this.wave(r, a.x, a.z, dt, 18); else this.halts(r, e); r.supplyT = L > 6 ? r.supplyT - dt : 3; if (L > 16 || r.supplyT < 0) { r.supplyT = 3; const g = s.map.grid.nearest(P.x - dx(P.facing) * 3, P.z - dz(P.facing) * 3, 0.4, 5); if (g) a.teleport(g.x, g.z); r.nav.path = null; } if (L > 2.6) { if ((r.miss -= dt) <= 0) { r.miss = 0.3; r.nav.path = null; } walkTo(s, a, r.nav, P.x, P.z, Math.max(5.6, P.stats.get('moveSpeed')) * (L > 5 ? 1.35 : 1), dt); } else a.wantX = a.wantZ = 0; if (hyp(P.x - e.x, P.z - e.z) < 5 && L < 9) this.progress(q); break; }
         if (L > 12) { a.wantX = a.wantZ = 0; return; } this.wave(r, a.x, a.z, dt, 18); if (walkTo(s, a, r.nav, e.x, e.z, threat ? 1.2 : a.stats.get('moveSpeed'), dt)) this.progress(q); break;
       }
       case 'chase': {
@@ -225,6 +225,15 @@ export class Quests {
       case 'collect': this.supply(r, st.drop?.from ?? 'any', dt); break;
       default: break;
     }
+  }
+  /** 陪走的路上只留两处遭遇：走到三分之一、三分之二时，前头各拦一队。 */
+  private halts(r: Run, e: Pt): void {
+    const s = this.sim, P = s.player, D = hyp(e.x - r.home.x, e.z - r.home.z), left = hyp(e.x - P.x, e.z - P.z); if (r.order > 1 || left > D * (1 - (r.order + 1) / 3)) return; r.order++;
+    const path = s.map.grid.findPath(P.x, P.z, e.x, e.z, 0.5, 80000) ?? [e]; let c = path[0]!, L = 0, px = P.x, pz = P.z; for (const k of path) { L += hyp(k.x - px, k.z - pz); px = k.x; pz = k.z; c = k; if (L > 9) break; } spawnWave(s, r.step.waves!.spawn, c.x, c.z, { r0: 0.5, r1: 3.5 });
+  }
+  /** 清掉这条路上还没醒的怪，把地方留给安排好的遭遇。画面里看得见的不动。 */
+  private calm(a: Pt, b: Pt): void {
+    const s = this.sim, path = s.map.grid.findPath(a.x, a.z, b.x, b.z, 0.5, 80000); if (!path) return; for (const m of [...s.actors]) if (m.kind === 'monster' && !m.dead && !m.good && !m.elite && m.ai?.mode === 'idle' && hyp(m.x - a.x, m.z - a.z) > 24 && path.some((k) => hyp(k.x - m.x, k.z - m.z) < 10)) s.despawn(m);
   }
   /** 本区目标怪已打光而计数未满：在前方补一小队，任务不会卡死。 */
   private supply(r: Run, target: string, dt: number): void { if ((r.supplyT -= dt) > 0) return; r.supplyT = 5; const s = this.sim, id = monsterOf(target); if (r.step.tier === 'gold') { if (!s.actors.some((a) => !a.dead && !a.good && a.tier === 'gold' && this.w.reachable(a.x, a.z))) spawnWave(s, 'gold:1,any:5', s.player.x, s.player.z, { r0: 12, r1: 17 }); return; } const n = s.actors.filter((a) => a.kind === 'monster' && !a.dead && (target === 'any' || a.defId === id) && this.w.reachable(a.x, a.z)).length; if (n < 3) spawnWave(s, target === 'any' ? 'any:8' : `${target}:6`, s.player.x, s.player.z, { r0: 12, r1: 17 }); }

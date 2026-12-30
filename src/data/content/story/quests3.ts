@@ -14,7 +14,7 @@ export default defineContent({
     { id: 'm3_2', name: '交班', kind: 'main', act: 3, requires: ['m3_1'], auto: true, next: 'm3_3', desc: '天宫碎了，班还在值。', rewards: { ...pay(46, 0.5, 45), item: 'rare' }, steps: [
       { kind: 'interact', target: 'palace_lamp', area: 'tiangong_ruin', count: 3, at: 'path', label: '宫灯', prop: 'lantern', text: '沿天宫廊道点亮三盏宫灯', onStart: { dialogue: 'q32_lamp' } },
       { kind: 'survive', target: 'falling_terrace', area: 'tiangong_ruin', time: 70, text: '守在石台上，撑到下一块飘近', waves: { spawn: 'heaven_remnant:4,crane_swordsman:1', every: 10 } },
-      { kind: 'escort', target: 'last_guard', area: 'tiangong_ruin', at: 'branch', text: '陪末班天兵走到南廊', waves: { spawn: 'heaven_remnant:3,fallen_immortal:1', every: 16 }, onStart: { dialogue: 'q32_guard' }, onDone: { dialogue: 'q32_relief' }, fail: { text: '末班拄着枪站起来：「不碍事。再来。」' } },
+      { kind: 'escort', target: 'last_guard', area: 'tiangong_ruin', at: 'branch', text: '陪末班天兵走到南廊', waves: { spawn: 'heaven_remnant:7,fallen_immortal:1', every: 0 }, onStart: { dialogue: 'q32_guard' }, onDone: { dialogue: 'q32_relief' }, fail: { text: '末班拄着枪站起来：「不碍事。再来。」' } },
       { kind: 'kill', target: 'fallen_immortal', area: 'tiangong_ruin', count: 1, tier: 'miniboss', name: '司礼仙官', voice: 'mb_usher', at: 'end', text: '去正殿门口，击败司礼仙官' },
     ] },
     { id: 'm3_3', name: '还亮着么', kind: 'main', act: 3, requires: ['m3_2'], auto: true, next: 'm3_4', desc: '司命殿记着世上每一个人的名字。', rewards: { ...pay(51, 0.8, 80), item: 'legendary' }, steps: [

@@ -81,4 +81,8 @@ describe('评审 A：不空跑', () => {
     const m = sim.spawnMonster('bamboo_fiend', o.x + Math.sin(o.dir) * 2.5, o.z + Math.cos(o.dir) * 2.5, {}), life = m.life; smash(sim, o, o.dir); run(sim, 0.6); expect(m.dead || m.life < life * 0.7).toBe(true); expect(sim.map.grid.dist(o.x, o.z)).toBeGreaterThan(0);
     for (let i = 0; i < 400 && Q.m2_1!.step === 3; i++) { for (const a of sim.actors) if (a.kind === 'monster' && !a.dead) { a.life = 0.01; a.dead = true; a.deadT = 0; } run(sim, 0.25); } expect(Q.m2_1!.step).toBe(4); expect(sim.objects.some((k) => k.data === 'grown')).toBe(false);
   });
+  it('陪末班交班：路上两处遭遇，掉队他自己跟上来', () => {
+    const { sim, Q } = at('tiangong_ruin', 'm3_2', 2), P = sim.player, r = sim.world.q.runs.get('m3_2')!, u = r.unit!, e = r.spots[0]!; P.teleport(u.x + 1.5, u.z); run(sim, 0.2); expect(r.on).toBe(true); expect(r.order).toBe(0);
+    const path = sim.map.grid.findPath(P.x, P.z, e.x, e.z, 0.5, 400000)!; let far = 0; for (const k of path) { P.teleport(k.x, k.z); run(sim, 0.15); far = Math.max(far, Math.hypot(u.x - P.x, u.z - P.z)); if (Q.m3_2!.step !== 2) break; } expect(r.order).toBe(2); expect(far).toBeLessThan(18); run(sim, 4); expect(Q.m3_2!.step).toBe(3);
+  });
 });
