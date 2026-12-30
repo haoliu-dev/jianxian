@@ -9,7 +9,7 @@ import { spawnDrop } from '../loot';
 import { DB } from '../../data/registry';
 import { skillDef } from '../hero';
 import { tame } from '../trial';
-import { bark } from './monsters';
+import { GUARDS, bark } from './monsters';
 import type { Actor, Ctx } from '../actor';
 import type { Sim } from '../sim';
 import type { Behavior } from './index';
@@ -96,7 +96,7 @@ export const behaviors: Record<string, Behavior> = {
   wx_decree(sim, c, a) {
     const s = c.src, r = s.action, n = Number(a.n), T = Number(a.time), R = Number(a.r), hold = Number(a.hold ?? 6.5); if (!r) return;
     for (let i = 0; i < n; i++) sim.after(i * Number(a.gap), () => { if (s.dead || s.action !== r) return; const P = sim.player, x = P.x + P.vx * 0.25, z = P.z + P.vz * 0.25, g = sim.map.grid.nearest(x, z, 0.8, 4) ?? { x, z }; emit(sim, 'wx_seal_fall', g.x, g.z, 0, R, s.id, { time: T });
-      runEffects(sim, [blast(circle(R), T, dmg(Number(a.coef), 'holy', { knock: 1.6 }), { anchor: 'origin', lethal: true, shake: 0.5, also: [{ kind: 'call', fn: 'wx_seal_stand', args: { hold } }] })], { ...c, x: g.x, z: g.z }); });
+      runEffects(sim, [blast(circle(R), T, dmg(Number(a.coef), 'holy', { knock: 1.6 }), { anchor: 'origin', lethal: true, shake: 0.5, also: [...(a.brand ? [{ kind: 'call' as const, fn: 'wx_brand' }] : []), { kind: 'call', fn: 'wx_seal_stand', args: { hold } }] })], { ...c, x: g.x, z: g.z }); });
   },
   wx_seal_stand(sim, c, a) {
     const s = c.src, o = sim.spawnMonster('wx_seal', c.x, c.z, { owner: s.id, level: s.level, pack: s.pack }); o.noLoot = true; o.ai!.mode = 'chase'; o.facing = o.pfacing = 0.35; const hold = Number(a.hold); o.ai!.mem.hold = hold; o.ai!.mem.until = sim.time + hold + 1.1; if (!mem(s).told) { mem(s).told = 1; sim.bus.emit('notice', { text: '玉玺落地：打碎它，砸回去', tone: 'info' }); }
@@ -105,6 +105,11 @@ export const behaviors: Record<string, Behavior> = {
   wx_seal_return(sim, c, a) {
     const o = c.src; if (o.lastSkill === 'suicide' || !c.target?.good) return; const t = sim.byId.get(o.owner); if (!t || t.dead) return; const T = Math.min(0.5, hyp(t.x - o.x, t.z - o.z) / 24 + 0.08), u = dirOf(t.x - o.x, t.z - o.z); emit(sim, 'wx_seal_back', o.x, o.z, u, 1, t.id, { time: T });
     sim.after(T, () => { if (t.dead || (t.boss?.trans ?? 0) > 0) return; const i: DmgInfo = { skill: 'wx_seal_back', crit: true, element: 'holy', weight: 'massive', dir: u, x: t.x, z: t.z, dot: false, blocked: false, combo: 0, byPlayer: true, depth: 2 }; damage(sim, sim.player, t, t.maxLife * Number(a.pct), i, 0); if (!t.dead) react(sim, t, poiseMax(t) * Number(a.poise), 'massive', false); sim.bus.emit('shake', { strength: 0.45, duration: 0.3, x: t.x, z: t.z }); sim.slowmo(0.35, 0.14); });
+  },
+  /** 血红双圈实打实挨了一下（没躲开、也没开护身）：天火入喉，一阵子喝不了药 */
+  wx_brand(sim, c) {
+    const P = sim.player; if (P.dead || P.hurtT > 0 || P.lastSkill !== c.skill || GUARDS.some((g) => P.status(g))) return; const T = DB.statuses.get('wx_brand')!.duration;
+    sim.addStatus(c.src, P, 'wx_brand', T); sim.hero.potionCd = Math.max(sim.hero.potionCd, T); sim.bus.emit('notice', { text: `天火入喉，${T} 秒喝不了药——血红双圈要躲开，或按 {guard} 护身挡下`, tone: 'bad' });
   },
   wx_wear(sim, c, a) { const s = c.src; for (const f of FACES) if (f !== a.face) sim.removeStatus(s, 'wx_face_' + f); sim.addStatus(s, s, 'wx_face_' + String(a.face)); },
   /** 照你：依次还你最近按过的三个键。还的是绝技，它就脱力 */
@@ -120,7 +125,7 @@ export const behaviors: Record<string, Behavior> = {
       if (s.dead || s.action !== r) return; const P = sim.player, lamps: { x: number; z: number }[] = [], u0 = sim.rng.range(0, 6.28);
       for (let i = 0; i < n; i++) { const u = u0 + (i / n) * 6.283, L = n === 1 ? 6.5 : 6 + sim.rng.next() * 2, bx = n === 1 ? P.x + dx(u) * L : X + dx(u) * L, bz = n === 1 ? P.z + dz(u) * L : Z + dz(u) * L, d = hyp(bx - X, bz - Z), q = d > R ? { x: X + ((bx - X) / d) * R, z: Z + ((bz - Z) / d) * R } : { x: bx, z: bz }, g = sim.map.grid.nearest(q.x, q.z, 1, 6) ?? q; lamps.push(g); sim.spawnZone({ kind: 'zone', visual: 'wx_lamp', shape: circle(rr), duration: time + 0.3, interval: 0, tag: 'lamp', anchor: 'origin' }, { ...c, x: g.x, z: g.z }); emit(sim, 'wx_lamp', g.x, g.z, 0, rr, s.id, { time, guide: n === 1 ? P.id : 0 }); }
       const inLamp = (x: number, z: number): boolean => lamps.some((l) => hyp(l.x - x, l.z - z) < rr + 0.25); sim.addTelegraph({ shape: circle(R + 2.5), x: X, z: Z, dir: 0, time, src: s, skill: 'wx_ember', lethal: true, follow: false, holes: lamps.map((l) => ({ ...l, r: rr })) });
-      sim.after(time, () => { if (s.dead || s.action !== r) return; emit(sim, 'wx_ember_burst', X, Z, 0, R + 2.5, s.id); sim.bus.emit('shake', { strength: 0.7, duration: 0.5, x: X, z: Z }); if (!inLamp(P.x, P.z)) runEffects(sim, [{ kind: 'strike', anchor: 'origin', shape: circle(1), maxTargets: 1, damage: dmg(Number(a.coef), 'fire', { knock: 0 }) }], { ...c, x: P.x, z: P.z }); if (last) spent(sim, c, 4); else sim.after(0.35, () => wave(1, 2.3, true)); });
+      sim.after(time, () => { if (s.dead || s.action !== r) return; emit(sim, 'wx_ember_burst', X, Z, 0, R + 2.5, s.id); sim.bus.emit('shake', { strength: 0.7, duration: 0.5, x: X, z: Z }); if (!inLamp(P.x, P.z)) runEffects(sim, [{ kind: 'strike', anchor: 'origin', shape: circle(1), maxTargets: 1, damage: dmg(Number(a.coef), 'fire', { knock: 0 }), ...(a.brand ? { onHit: [{ kind: 'call' as const, fn: 'wx_brand' }] } : {}) }], { ...c, x: P.x, z: P.z }); if (last) spent(sim, c, 4); else sim.after(0.35, () => wave(1, 2.3, true)); });
     };
     if (a.one) wave(1, T, true); else wave(3, T, false);
   },

@@ -107,6 +107,12 @@ describe('幕三敌人', () => {
     const o = wx(); o.cast('wx_decree'); run(o.sim, 4.2); const l = o.sim.actors.filter((q) => q.defId === 'wx_seal' && !q.dead); expect(l.length).toBe(3); const n = o.a.life; for (const q of l) { kill(o.sim, q); run(o.sim, 0.7); } expect(o.a.life).toBeLessThan(n); expect(o.a.status('exposed')).toBeTruthy();
     const w = wx(); w.cast('wx_decree'); run(w.sim, 12); expect(w.sim.actors.some((q) => q.defId === 'wx_seal' && !q.dead)).toBe(false); expect(w.a.status('exposed')).toBeFalsy();
   });
+  it('无相：血红双圈没躲没护住就喝不了药，护住了不罚；纳火普攻敲不动，放着不管他会补血', () => {
+    const o = wx(), p = o.sim.player; o.sim.debug.god = false; o.sim.hero.potions = 4; p.stats.setBase('maxLife', 1e6); p.life = 5e5; const ember = (): void => { o.cast('wx_ember'); for (let i = 0; i < 60 * 6 && !p.status('wx_brand'); i++) { p.x = o.a.x + 2; p.z = o.a.z; run(o.sim, 1 / 60); } };
+    ember(); expect(p.status('wx_brand')).toBeTruthy(); expect(o.sim.usePotion()).toBe(false); p.invuln = 99; run(o.sim, 10.2); expect(o.sim.hero.potionCd).toBeLessThanOrEqual(0); p.life = 5e5; expect(o.sim.usePotion()).toBe(true);
+    const g = wx(), q = g.sim.player; g.sim.debug.god = false; q.stats.setBase('maxLife', 1e6); q.life = 5e5; g.a.life = g.a.maxLife * 0.8; q.x = g.a.x + 2; q.z = g.a.z; g.sim.addStatus(q, q, 'mo_iron', 20); g.cast('wx_draw'); const L = g.a.life; run(g.sim, 3.4); expect(q.status('wx_brand')).toBeFalsy(); expect(g.a.life).toBeLessThanOrEqual(L);
+    const n = wx(), r = n.sim.player; n.sim.debug.god = false; r.stats.setBase('maxLife', 1e6); r.life = 5e5; n.a.life = n.a.maxLife * 0.8; r.x = n.a.x + 2; r.z = n.a.z; n.cast('wx_draw'); const K = n.a.life; run(n.sim, 3.4); expect(r.status('wx_brand')).toBeTruthy(); expect((n.a.life - K) / n.a.maxLife).toBeCloseTo(0.12, 2);
+  });
   it('无相二形：打空韧性碎一张脸，那套就不再用；三张全碎大破绽，随后脸又长回来', () => {
     const o = wx(); phase(o, 1); expect(o.a.boss!.phase).toBe(1); const crack = (): void => { o.a.poiseT = 0; o.a.ai!.mem.wasPoise = 0; o.sim.removeStatus(o.a, 'exposed'); react(o.sim, o.a, 9999, 'massive', false); run(o.sim, 0.05); };
     crack(); expect(o.a.statuses.filter((q) => q.def.id.startsWith('wx_lost_')).length).toBe(1); run(o.sim, 2.5); crack(); run(o.sim, 2.5); crack(); expect(o.a.status('exposed')!.t).toBeGreaterThan(4); expect(o.a.statuses.some((q) => q.def.id.startsWith('wx_lost_'))).toBe(false);
@@ -120,7 +126,7 @@ describe('幕三敌人', () => {
     const watch = (sec: number): void => { for (let i = 0; i < sec * 60; i++) { o.sim.step(emptyIntent()); const s = a.action?.ms?.id; if (s && seen.at(-1) !== s) seen.push(s); } };
     watch(9); expect(seen.filter((q) => q.startsWith('wx_') && !q.startsWith('wx_palm'))[0]).toBe('wx_decree0'); expect(o.sim.actors.filter((q) => q.defId === 'wx_seal').length).toBeLessThanOrEqual(1); expect(m.k_decree).toBe(1);
     o.sim.removeStatus(a, 'wx_known_decree'); run(o.sim, 0.1); expect(a.status('wx_known_decree')).toBeTruthy();
-    a.life = a.maxLife * 0.3; run(o.sim, 4); a.life = a.maxLife * 0.3; run(o.sim, 4); seen.length = 0; watch(16); const l = seen.filter((q) => q.startsWith('wx_')); expect(l[0]).toBe('wx_echo0'); expect(l.indexOf('wx_ember')).toBe(-1); expect(l).toContain('wx_ember0');
+    a.life = a.maxLife * 0.3; run(o.sim, 4); a.life = a.maxLife * 0.3; run(o.sim, 4); seen.length = 0; watch(16); const l = seen.filter((q) => q.startsWith('wx_')); expect(l[0]).toBe('wx_echo0'); expect(l).toContain('wx_ember0'); /* 全套只能排在教学那一回后头 */ const k = l.indexOf('wx_ember'); expect(k < 0 || k > l.indexOf('wx_ember0')).toBe(true);
   });
   it('无相三形：照你三招；学绝技就脱力。余烬：灯下无事，灯外重伤', () => {
     const o = wx(); phase(o, 2); expect(o.a.boss!.phase).toBe(2); o.a.ai!.mem.e1 = o.a.ai!.mem.e2 = o.a.ai!.mem.e3 = 3; o.cast('wx_echo1'); run(o.sim, 1.6); expect(o.a.status('exposed')).toBeTruthy(); run(o.sim, 4);
