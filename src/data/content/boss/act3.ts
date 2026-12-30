@@ -53,6 +53,6 @@ export default defineContent({
     id: 'wx_seal', name: '玉玺', act: 0, role: 'minion', surface: 'pottery', deathStyle: 'burst', life: 1.5, damage: 1, xp: 0, speed: 0, radius: 0.85, height: 1.6, mass: 999, poise: 999, corpse: false, immune: ['cc', 'poison', 'burn'], dropMult: 0, ai: { brain: 'inert', aggro: 40 }, skills: [], onDeath: [call('wx_seal_return', { pct: 0.012, poise: 0.36 })],
   }],
   // 烬渊守关：打到这里的人都见过它，教学招一概跳过
-  bosses: [WX, { ...WX, id: 'rg_wuxiang', base: 'boss_wuxiang', quiet: true, name: '烬中影·无相', title: '还没认出自己', model: 'boss_wuxiang', life: 300, damage: 1.5, xp: 40, intro: { time: 1.6 }, enrage: 240, drops: { guaranteed: 1 } }],
+  bosses: [WX, { ...WX, id: 'rg_wuxiang', base: 'boss_wuxiang', quiet: true, name: '烬中影·无相', title: '还没认出自己', model: 'boss_wuxiang', life: 260, damage: 1.2, xp: 40, intro: { time: 1.6 }, enrage: 240, drops: { guaranteed: 1 } }],
   statuses: [worn('rage', '怒面', '贴身追砍。躲开三下再还手'), worn('laugh', '笑面', '外圈尽是火。往它身边走'), worn('grief', '悲面', '泪雨追人。别停步'), lost('rage', '怒面已碎'), lost('laugh', '笑面已碎'), lost('grief', '悲面已碎'), ...['decree', 'rage', 'laugh', 'grief', 'echo', 'ember'].map((id) => ({ id: `wx_known_${id}`, name: '识破', desc: '这一招你见过了', kind: 'buff' as const, duration: 1e6, hidden: true }))],
 });
