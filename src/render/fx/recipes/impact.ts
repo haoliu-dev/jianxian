@@ -15,7 +15,7 @@ export const fx: FxModule = {
     cast_break(f, e) {
       const p = e.params ?? {}, y = f.groundY(e.x, e.z), k = share(f);
       if (p.quiet) { f.emit({ tex: 'shard', n: Math.round(6 * k), x: e.x, y: y + 1.1, z: e.z, spread: 0.2, speed: [1.5, 4], up: [2, 4], gravity: 15, size: [0.05, 0.1], life: [0.25, 0.45], color: 0xffd9a0, bright: 1.6, spin: 11 }); return; }
-      const c = p.lethal ? 0xff4a38 : 0xffa04a, kind = String(p.kind ?? 'circle'), r = Number(p.r ?? 2), a = Number(p.a ?? 0), n = Math.round(Math.min(22, 10 + r * 3) * k), S = Math.sin(e.dir), C = Math.cos(e.dir);
+      const c = p.lethal ? 0xe8202c : 0xff5a34, kind = String(p.kind ?? 'circle'), r = Number(p.r ?? 2), a = Number(p.a ?? 0), n = Math.round(Math.min(22, 10 + r * 3) * k), S = Math.sin(e.dir), C = Math.cos(e.dir);
       for (let i = 0; i < n; i++) { const [x, z] = rim(kind, r, a, (i + Math.random() * 0.8) / n), wx = e.x + x * C + z * S, wz = e.z - x * S + z * C; f.emit({ tex: 'shard', x: wx, y: f.groundY(wx, wz) + 0.1, z: wz, dir: Math.atan2(wx - e.x, wz - e.z), cone: 1.2, speed: [0.6, 2.6], up: [1.6, 4], gravity: 13, size: [0.1, 0.22], life: [0.3, 0.55], color: c, color2: 0xffe6c0, bright: 1.7, spin: 9 }); }
     },
     /** 韧性打空：一声闷裂，碎甲朝受力方向崩开，脚下一圈裂纹。头目更大 */
