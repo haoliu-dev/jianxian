@@ -20,7 +20,7 @@ b.q-magic,b.q-rare,b.q-legendary,b.q-set,h5.q-legendary{color:var(--qc)}
 /* 按键 */
 kbd{display:inline-flex;align-items:center;justify-content:center;gap:.15rem;vertical-align:middle;min-width:1.5rem;height:1.4rem;padding:0 .35rem;font:700 max(12px,.8rem)/1 var(--song);color:#e6d9b8;background:linear-gradient(#23272c,#101317);border:1px solid #6a5a3a;border-bottom-width:2px;border-radius:.2rem;white-space:nowrap}
 kbd.pad{background:none;border:0;padding:0;min-width:0}kbd.none{display:none}
-.pb{width:1.5rem;height:1.5rem;display:block}.pt{display:inline-block;padding:.12rem .4rem;font:700 max(12px,.74rem)/1.2 Arial,sans-serif;color:#e8dfc8;background:#14161a;border:1.5px solid #b8ad94;border-radius:.35rem .35rem .2rem .2rem}.pt.stk{border-radius:50%;padding:.28rem .3rem}
+.pb{width:1.5rem;height:1.5rem;display:block}.pt{display:inline-block;padding:.12rem .4rem;font:700 max(12px,.74rem)/1.2 Arial,sans-serif;color:#e8dfc8;background:#14161a;border:1.5px solid #b8ad94;border-radius:.35rem .35rem .2rem .2rem}.stkt{margin-left:.25rem;font:inherit;font-weight:700;white-space:nowrap}
 body[data-device=pad] .kbmonly,body:not([data-device=pad]) .padonly{display:none!important}
 /* 滚动条 */
 [data-scroll]{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#5a4a2c #0000}
