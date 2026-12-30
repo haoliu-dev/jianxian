@@ -21,6 +21,7 @@ const cast = (s: Sim, m: Actor, id: string): void => { castMonster(s, m, m.def!.
 describe('受击反应', () => {
   it('小怪起手挨一下就断招，圈跟着没', () => { const { s, m, fx } = ring('bandit_blade'); cast(s, m, 'bandit_chop'); expect(m.action).toBeTruthy(); hit(s, m); expect(m.action).toBeNull(); expect(m.staggerT).toBeGreaterThan(0.3); expect(fx.filter((x) => x === 'cast_break')).toHaveLength(1); expect(s.telegraphs.every((g) => g.src !== m || g.dead)).toBe(true); });
   it('大块头轻打只晃，打空韧性才断', () => { const { s, m, fx } = ring('boar_brute'); cast(s, m, 'boar_gore'); hit(s, m); expect(m.action).toBeTruthy(); for (let i = 0; i < 20 && m.action; i++) hit(s, m); expect(m.action).toBeNull(); expect(fx).toContain('cast_break'); });
+  it('大块头冲锋轻打拦不住，重手才断', () => { const { s, m } = ring('boar_brute'); cast(s, m, 'boar_charge'); for (let i = 0; i < 20; i++) hit(s, m); expect(m.action).toBeTruthy(); for (let i = 0; i < 20 && m.action; i++) hit(s, m, 'heavy'); expect(m.action).toBeNull(); });
   it('头目打空韧性露破绽，之后更难再打空，不会被无限定身', () => {
     const { s, m, fx } = ring('mb_bandit', 'miniboss'); let n = 0; expect(poiseLeft(m)).toBe(1); while (!fx.includes('poise_break') && n < 200) { hit(s, m); n++; } expect(m.status('exposed')).toBeTruthy(); expect(m.staggerT).toBeGreaterThan(1);
     let down = 0; for (let i = 0; i < 60 * 30; i++) { if (i % 20 === 0) hit(s, m); s.step(emptyIntent()); if (m.staggerT > 0) down++; } expect(down / (60 * 30)).toBeLessThan(0.3);

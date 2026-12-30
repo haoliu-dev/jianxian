@@ -40,6 +40,9 @@ function cut(sim: Sim, t: Actor, all: boolean, quiet = false): void {
 }
 const cuttable = (t: Actor): boolean => !!t.action && !t.action.def.poise && t.action.ms?.token !== 'none' && t.dash?.visual !== 'leap';
 
+/** 蓄力冲锋或正在冲的霸体招 */
+const charging = (t: Actor): boolean => !!t.action?.def.poise && t.action.def.timeline.some(k => k.do.some(e => e.kind === 'dash'));
+
 /** 挨了一下之后的反应。amount: 打断值；w: 力道；hard: 门派手重手轻 */
 export function react(sim: Sim, t: Actor, amount: number, w: HitWeight, blocked: boolean, hard = 1): void {
   const heavy = w === 'heavy' || w === 'massive';
@@ -54,7 +57,7 @@ export function react(sim: Sim, t: Actor, amount: number, w: HitWeight, blocked:
   }
   if (t.tier === 'boss' || rooted(t)) return;
   if (brute(t)) {
-    if (t.action?.def.poise && !heavy) return; // 冲锋刹不住，只有重手拦得下
+    if (!heavy && charging(t)) return; // 冲锋刹不住，只有重手拦得下
     t.staggerAcc += amount; const p = (t.def?.poise ?? 40) * TIER[t.tier].poise; if (t.staggerAcc < p) { if (!t.action) t.staggerT = Math.max(t.staggerT, FLINCH[w] * hard * 0.4); return; }
     t.staggerAcc = 0; cut(sim, t, false); t.staggerT = Math.max(t.staggerT, 0.6); sim.bus.emit('stagger', { actor: t.id, def: t.defId, x: t.x, z: t.z, heavy: true }); return;
   }
