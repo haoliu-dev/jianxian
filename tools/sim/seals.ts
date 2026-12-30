@@ -10,6 +10,7 @@ import { resetSeals } from '../../src/sim/behaviors/seals';
 import { BUILDS, dress } from './builds';
 
 /** 渊印值几层：60 级成套机器人从 from 层起逐层往下打，每层三波怪群加一只金精英，110 秒内清完且不死才算过；连败两层为止，报最深一层的平均。
+ *  缺成长，绝对层数偏低：dress() 的角色没有境界、心法、道行、部位强化，只能看带与不带的差。
  *  机器人会照渊印那句话改打法（见 Reader），不带印的一方用同一个机器人。不含守关头目。用法: seals [种子数=4] [职业|all] [from=8] */
 const PICK: Record<ClassId, string> = { sword: '剑气回响', talisman: '五雷天师', monk: '血煞法相' };
 const LIMIT = 110;

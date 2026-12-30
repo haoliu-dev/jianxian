@@ -13,6 +13,7 @@ import { BUILDS, dress } from './builds';
 import { stage } from './stage';
 
 /** 保命渊印在守关头目(第 5 层葛玄同)上值不值：60 级成套流派(招式与符纹见 builds.ts)，先找不带印约五成胜率的难度，再每枚同种子各打一遍，看胜率、承伤、喝药。
+ *  缺成长，绝对层数偏低：dress() 的角色没有境界、心法、道行、部位强化，只能看带与不带的差。
  *  每枚各打两组：照渊印那句话打，和平常怎么打还怎么打（后者只看印本身的效果）。用法: seal_guard [种子数=12] [职业|all] [印,印] [难度层,0=自动找] [起始种子=0，复验时换一批] [守关层=5 葛玄同，10 九婴，15 无相] */
 class Reader extends Duelist {
   constructor(private on: string) { super(0.12); }

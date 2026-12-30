@@ -33,6 +33,7 @@ export class Duelist extends Bot {
 export type Mode = 'five' | 'walk' | 'stand';
 class Fool extends Bot { constructor() { super(); this.dodge = this.useSkills = this.autoEquip = false; } protected override foe(sim: Sim): Actor | undefined { return sim.nearestEnemy(sim.player, sim.player.x, sim.player.z, 20); } }
 export interface Fight { won: boolean; t: number; taken: number; potions: number; low: number; src: Map<string, [number, number]>; big: number }
+/** 按主线练到 lv 级、装备一路捡的角色；境界 0、心法全空、没道行。拿 60 级的测守关，缺成长，绝对层数偏低，不能用来定难度 */
 export function hero(cls: ClassId, lv: number, seed: number): Sim { let out!: Sim; try { level(cls, seed, (s, l) => { if (l === lv) { out = s; throw 0; } }); } catch (e) { if (e !== 0) throw e; } out.hero.level = lv; refreshHero(out); return out; }
 export function fight(sim: Sim, id: string, tier: Tier, o: { mode?: Mode; miss?: number; max?: number; affixes?: string[]; /** 只断言不打印开场名单 */ quiet?: boolean } = {}): Fight {
   sim.debug.noSpawn = true; sim.enterArea('zhenhun_tomb', 3); const mk = sim.map.marker('boss')!, p = sim.player; sim.objects = sim.objects.filter((k) => hyp(k.x - mk.x, k.z - mk.z) > 40); p.teleport(mk.x, mk.z + 7); p.life = p.maxLife; sim.hero.potions = Math.round(p.stats.get('potionCharges')); sim.hero.cds.clear();

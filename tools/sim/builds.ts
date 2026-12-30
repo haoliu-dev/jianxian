@@ -26,6 +26,7 @@ export const BUILDS: Build[] = [
 ];
 const SLOTS: SlotId[] = ['weapon', 'offhand', 'head', 'chest', 'bracer', 'belt', 'boots', 'amulet', 'ring1', 'ring2'];
 const slotOf = (base: string): string => need(DB.itemBases, base).slot;
+/** 只有装备、招式、符纹：境界 0、没心法、没道行、没部位强化。拿它测烬渊，缺成长，绝对层数偏低，只宜同组相比 */
 export function dress(b: Build, seed: number): Sim {
   const s = lab(60, b.cls, seed), h = s.hero; h.level = 60; h.equip = { weapon: rollItem(s, 60, { quality: 'rare', slot: 'weapon' }) }; b.skills.forEach((k) => setVariant(s, k)); b.runes?.forEach((r, i) => setRune(s, b.skills[i]!, r)); refreshHero(s);
   const want: Partial<Record<SlotId, { legendary?: string; setPiece?: string }>> = {}; if (b.set) for (const p of DB.sets.get(b.set)!.pieces) want[slotOf(p.base) as SlotId] = { setPiece: p.id };
