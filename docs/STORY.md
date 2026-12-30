@@ -48,7 +48,7 @@
 |---|---|
 | reach | 进入 target 区域 |
 | kill | 击杀 target（或 any）count 名；给了 tier/name 则在 at 处刷一名指定阶级并改名，代替该区随机小头目 |
-| interact / track | 触碰 count 处；interact 有 time 则限时；track 一处找到才现下一处 |
+| interact / track | 触碰 count 处；interact 有 time 则限时；track 从主角脚下沿路铺到下一步的所在，走近自动拾起，只有当前一处亮着。步骤文案必须说清去哪、做什么；去处由 World.guides() 给出，机器人只读它走完主线 |
 | collect | 从 drop.from 以 chance 掉落，自动拾取；建议 3 次不掉必掉 |
 | talk / choice | dialogue 整条链（含 goto）播完 |
 | escort | target 走/漂到 at。target 是 NPC 或物体（river_lamp），主角离开 12 米则停下 |
