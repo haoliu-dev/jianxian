@@ -58,6 +58,19 @@ describe('往来', () => {
   });
 });
 describe('主线与烬渊', () => {
+  it('正对着任意镇民走，一秒内绕过去：键盘八向、手柄任意角、点地移动', () => {
+    const { s } = start(); ['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3'].forEach((q) => { s.hero.quests[q] = { step: 99, progress: 0, done: true }; }); s.enterArea('qixia_town'); for (let i = 0; i < 300; i++) s.step(emptyIntent()); const p = s.player, g = s.map.grid, folk = s.actors.filter((a) => a.good && a !== p), bad: string[] = [], met = new Set<number>(); let n = 0; expect(folk.length).toBeGreaterThan(5);
+    for (const f of folk) for (let k = 0; k < 16; k++) for (const how of k % 2 ? ['手柄', '点地'] : ['键盘', '手柄', '点地']) {
+      const a = (k / 16) * Math.PI * 2, ux = Math.sin(a), uz = Math.cos(a), x0 = f.x - ux * 1.1, z0 = f.z - uz * 1.1, x1 = f.x + ux * 1.4, z1 = f.z + uz * 1.4, clear = (d: number): boolean => g.clear(x0 + uz * d, z0 - ux * d, x1 + uz * d, z1 - ux * d, 0.43) && !s.objects.some((o) => o.kind !== 'npc' && o.radius && Math.hypot(o.x - f.x, o.z - f.z) < o.radius + 1.3) && !folk.some((q) => q !== f && Math.hypot(q.x - f.x, q.z - f.z) < 3);
+      if (!clear(0) || !(clear(0.9) || clear(-0.9))) continue; n++; met.add(f.id); p.teleport(x0, z0); p.vx = p.vz = 0; s.control.reset(); let ok = false; const fx = f.x, fz = f.z;
+      for (let t = 0; t < 60 && !ok; t++) { const i = emptyIntent(); if (how === '点地') { i.smart = t < 4; i.smartPressed = t === 0; i.aimX = x1; i.aimZ = z1; } else { i.moveX = ux; i.moveZ = uz; } s.step(i); ok = (p.x - fx) * ux + (p.z - fz) * uz > 0.8; } if (!ok) bad.push(`${f.defId}(${f.x.toFixed(1)},${f.z.toFixed(1)}) ${Math.round(a * 57.3)}° ${how} 停在前方 ${((p.x - fx) * ux + (p.z - fz) * uz).toFixed(2)} 侧 ${((p.x - fx) * uz - (p.z - fz) * ux).toFixed(2)}`);
+    }
+    expect(n).toBeGreaterThan(60); expect(met.size).toBeGreaterThan(6); expect(bad).toEqual([]);
+  });
+  it('敌人不让路：正对着重甲走，不会从身边滑过去', () => {
+    const { s, run } = start(); s.debug.freezeAI = true; for (const a of s.actors) if (a.kind === 'monster') s.despawn(a); const p = s.player, g = s.map.grid; let dir = 0; for (let a = 0; a < 6.28; a += 0.2) if (g.clear(p.x, p.z, p.x + Math.sin(a) * 6, p.z + Math.cos(a) * 6, 1.6)) { dir = a; break; } const ux = Math.sin(dir), uz = Math.cos(dir), z0 = p.z, x0 = p.x, m = s.spawnMonster('heaven_colossus', x0 + ux * 2, z0 + uz * 2);
+    run(1, () => { const i = emptyIntent(); i.moveX = ux; i.moveZ = uz; return i; }); expect(Math.abs((p.x - m.x) * uz - (p.z - m.z) * ux)).toBeLessThan(0.2);
+  });
   it('箱子祭坛正挡在路上时，走路的人会自己绕开', () => {
     const { s, run } = start(); s.debug.god = true; for (const a of s.actors) if (a.kind === 'monster') s.despawn(a); s.objects = []; const p = s.player, g = s.map.grid; let dir = 0; for (let a = 0; a < 6.28; a += 0.2) if (g.clear(p.x, p.z, p.x + Math.sin(a) * 6, p.z + Math.cos(a) * 6, 1.6)) { dir = a; break; }
     const ux = Math.sin(dir), uz = Math.cos(dir), x0 = p.x, z0 = p.z; addObject(s, { kind: 'chest', def: 'chest', x: x0 + ux * 2, z: z0 + uz * 2, radius: 0.7, label: '' }); run(1.6, () => { const i = emptyIntent(); i.moveX = ux; i.moveZ = uz; return i; }); expect((p.x - x0) * ux + (p.z - z0) * uz).toBeGreaterThan(4);
