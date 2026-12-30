@@ -69,6 +69,11 @@ describe('幕二敌人', () => {
     }
     const { sim } = make(); while (!sim.hero.slots[3]) grantXp(sim, 200); const a = put(sim, 'mb_double', 6, { tier: 'miniboss' }), said: string[] = []; sim.bus.on('notice', (e) => said.push(e.text)); a.ai!.cds.fill(99); castMonster(sim, a, skill(a, 'double_ult'), sim.player); run(sim, 0.3); expect(said.some((t) => t.includes('你的绝技'))).toBe(true); run(sim, 3.2); expect(a.status('exposed')).toBeTruthy();
   });
+  it('九婴掷蛊：只砸站远的人，站着不动三下全中，横走几步一下不中', () => {
+    // 在它自己的场地里试：山道太窄，横走两秒就顶着墙站住了
+    const go = (dist: number, step: number): number => { const { bus, sim } = make(); sim.enterArea('gumu_nest', 5); const m = sim.map.marker('boss')!, g = sim.map.grid.nearest(m.x, m.z, 0.6, 9)!, a = sim.spawnMonster('boss_nine_infant', g.x, g.z, { tier: 'boss', pack: 77 }); a.ai!.mode = 'chase'; run(sim, 6); a.ai!.cds.fill(999); let n = 0; bus.on('hit', (e) => { if (e.target === sim.player.id && e.skill === 'nine_lull') n++; }); sim.player.teleport(a.x, a.z - dist); castMonster(sim, a, skill(a, 'nine_lull'), sim.player); for (let i = 0; i < 60 * 5; i++) { const it = emptyIntent(); it.moveX = step; sim.step(it); } return n; };
+    expect(go(10, 0)).toBe(3); expect([go(10, 1), go(10, -1)]).toEqual([0, 0]); expect(DB.bosses.get('boss_nine_infant')!.skills.find((k) => k.id === 'nine_lull')!.range![0]).toBeGreaterThan(7.2);
+  });
   it('九婴：断首再生，火灼则永断，三首尽封母身敞开，转阶段醒更多', () => {
     const { sim } = make(); const a = put(sim, 'boss_nine_infant', 9, { tier: 'boss' }); run(sim, 6); const heads = () => sim.actors.filter((o) => o.owner === a.id && !o.dead && o.defId.startsWith('nine_head')), stumps = () => sim.actors.filter((o) => o.owner === a.id && !o.dead && o.defId === 'nine_stump'); a.ai!.cds.fill(999); expect(heads().length).toBe(3); expect(a.status('nine_guard')).toBeTruthy();
     kill(sim, heads()[0]!); run(sim, 0.2); expect([heads().length, stumps().length]).toEqual([2, 1]); run(sim, 8); expect([heads().length, stumps().length]).toEqual([3, 0]);

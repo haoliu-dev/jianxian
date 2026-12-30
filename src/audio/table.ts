@@ -147,7 +147,7 @@ export const MOB_CAST: Rules = [
   [/^ape_leap/, 'ape_leap'], [/^remnant_thrust/, 'remnant_thrust'], [/^mirror_copy/, 'mirror_copy'], [/^fallen_blink/, 'fallen_blink'], [/^colossus_hammer/, 'colossus_hammer'], [/^crane_draw/, 'crane_draw'],
   [/^wx_borrow/, 'wx_borrow'], [/^wx_decree/, 'wx_decree'], [/^wx_/, 'wx_windup'],   // 余烬的蓄势声由 fx wx_lamp 按落下时刻对齐
  
-  [/^nw_spit/, 'nine_water_charge'], [/^nf_breath/, 'nine_fire_charge'], [/^np_lob/, 'nine_poison_charge'], [/^nine_rattle/, 'nine_rattle'], [/^nine_cradle/, 'nine_cradle'],
+  [/^nw_spit/, 'nine_water_charge'], [/^nf_breath/, 'nine_fire_charge'], [/^np_lob/, 'nine_poison_charge'], [/^nine_(rattle|lull)/, 'nine_rattle'], [/^nine_cradle/, 'nine_cradle'],
   [/^boar_charge/, 'boar_snort'], [/^mushroom_spore_lob/, 'spore_lob'], [/^(weasel_beg|weasel_fart|mushroom_umbrella|lantern_fuse|bandit_rally|chief_gang|chief_whirl|maker_|ge_wing_dive|ge_cicada|ge_soul_hook)/, null],
   [/fuse|self_?destruct|swell/, 'mob_fuse'], [/charge|pounce|lunge|leap|rush/, 'mob_charge'], [/burrow|ambush|emerge/, 'mob_burrow'],
 ];

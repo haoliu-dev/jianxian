@@ -19,6 +19,8 @@ const NINE: BossDef = {
   skills: [
     { id: 'nine_devour_all', name: '九首齐噬', range: [0, 20], cooldown: 17, initialCooldown: 9, weight: 6, heat: 3, action: move('cast_up', 0.35, 4.4, [call('nine_devour', { time: 1.7 })]) },
     { id: 'nine_rattle', name: '摇铃', range: [0, 20], cooldown: 12, initialCooldown: 5, heat: 2, action: move('special', 0.6, 1.6, [rain(1.7, 7, 6, 0.22, 1.05, dmg(1.25, 'poison'), { seek: 0.4 })]) },
+    // 站远了蛇头够不着、又容易先被打光：母身自己往你脚下掷，一下跟一下，最后一下血红双圈。贴身的人碰不上这招
+    { id: 'nine_lull', name: '掷蛊', range: [8.5, 20], cooldown: 8, initialCooldown: 3, weight: 2.5, heat: 2, action: move('cast_point', 0.6, 2.8, [0, 1, 2].map((i) => blast(circle(2.4), 1.15, dmg(i === 2 ? 4.8 : 2.8, 'poison'), { anchor: 'target', delay: i * 0.8, lead: 0.25, lethal: i === 2, shake: i === 2 ? 0.4 : 0.15 }))) },
     { id: 'nine_cradle', name: '摇篮', range: [0, 6.6], cooldown: 12, initialCooldown: 8, heat: 2, telegraph: { shape: circle(7.2) }, action: move('cast_slam', 1.2, 1, [hitSelf(circle(7.2), dmg(1.4, 'physical', { knock: 4 })), fx('ground_slam', 7.2), shake(0.5)]) },
   ],
 };
