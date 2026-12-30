@@ -114,3 +114,20 @@ def wings(r, dur, rate=46, amp=None, f=1100):
 def clay(r, f=520, dur=.12, cnt=5):
     """陶：空腔低 Q 共振，闷而脆"""
     return norm(mix((modes([J(r, f, .08) * q for q in (1, 1.72, 2.6, 3.9)], [1, .75, .5, .3], [dur, dur * .7, dur * .45, dur * .3], dur * 1.4, r), 0, 1), (crack(r, 700, 4500, .014), 0, .6), (grains(r, dur, cnt, 900, 4200, .007, tonal=.55), .01, .4)))
+# ---------- 幕二材质 ----------
+def zhu(r, f=360, d=.11):
+    """竹筒：一端开口的空管(奇次谐波)，脆、空、短"""
+    return norm(mix((modes([J(r, f, .06) * q for q in (1, 2.92, 4.8, 6.9)], [1, .75, .4, .2], [d, d * .55, d * .35, d * .2], d * 1.7, r, glide=lambda t: 1 + .05 * np.exp(-t / .006)), 0, 1), (crack(r, 1200, 6500, .008), 0, .45)))
+def split(r, cnt=6, dur=.3, f=420):
+    """劈竹：一节一节爆开，越来越密"""
+    return norm(mix(*[(zhu(r, f * r.uniform(.8, 1.35), .07), dur * (1 - (1 - j / cnt) ** 1.6), .6 + .5 * (j == cnt - 1)) for j in range(cnt)], *[(crack(r, 900, 8000, .03), dur * (1 - (1 - j / cnt) ** 1.6), .55) for j in range(cnt)]))
+def coins(r, dur=.4, cnt=9, f=2900):
+    """铜钱：方孔钱互相磕碰，成串哗啦"""
+    return norm(mix(*[(modes([J(r, f, .16) * q for q in (1, 1.47, 2.13, 2.9)], [1, .75, .45, .3], [.17, .11, .08, .05], .24, r), a, r.uniform(.35, 1)) for a in np.sort(r.random(cnt)) ** 1.3 * dur]))
+def shell(r, f=205, d=.13):
+    """蟹壳：厚而空，闷响里夹一点硬边"""
+    return norm(mix((modes([J(r, f, .06) * q for q in (1, 1.83, 2.7, 4.4)], [1, .7, .4, .16], [d, d * .6, d * .4, d * .15], d * 1.5, r), 0, 1), (thump(r, 92, 1.2, .13), 0, .7), (crack(r, 900, 3600, .012), 0, .4)))
+def hiss(r, dur, f=5200): return norm(band_noise(dur, [(0, f * .8), (dur * .4, f * 1.15), (dur, f * .7)], .9, r, [(0, 0), (dur * .2, 1), (dur * .7, .7), (dur, 0)]))
+def icecrack(r, f=1500, d=.22):
+    """冰裂：薄板弯曲波，高频先到低频后到，听起来是一声下滑的“啾”，再接硬裂"""
+    return norm(mix((modes([J(r, f, .15) * q for q in (1, 1.31, 1.83)], [1, .6, .4], [d, d * .7, d * .5], d * 1.6, r, glide=lambda t: .45 + 2.6 * np.exp(-t / .018)), 0, 1), (crack(r, 1100, 9000, .035), 0, .8)))

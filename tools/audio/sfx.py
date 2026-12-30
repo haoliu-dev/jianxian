@@ -233,6 +233,15 @@ S('quest_touch', 'world', 2, -24, lambda r, i: M((paper(r, .16), 0, .5), (pluck(
 S('trap_fire', 'world', 2, -20, lambda r, i: M((crack(r, 900, 6000, .015), 0, .5), (flame(r, .9, 450, 60, .08), 0, 1), (dong(r, 75, .2, 1.8), 0, .5)))
 S('trap_spikes', 'world', 3, -20, lambda r, i: M((clang(r, 520, .22), .01, .7), *[(zheng(r, 2400 + 300 * j, .15), .012 * j, .35) for j in range(4)], (dong(r, 80, .16, 1.6), 0, .7)))
 
+# 脚下靠不住：先听见再看见。冰=越裂越密的下滑“啾”，坠台=三声催命磬，都在 1 秒 / 0.8 秒内走完
+S('ice_warn', 'world', 2, -13, lambda r, i: M(*[(icecrack(r, 1300 + 130 * j, .16), a, .55 + .07 * j) for j, a in enumerate((0, .3, .52, .68, .79, .87, .93))], (creak(r, .9, 640), 0, .35)))
+S('ice_break', 'world', 2, -14, lambda r, i: M((crack(r, 400, 8000, .07), 0, .9), (icy(r, .5, 22), 0, .7), (dong(r, 62, .3, 2.2), 0, .8), (splash(r, .6, 420), .06, .8), (icecrack(r, 1000, .3), 0, .6)))
+S('ice_plunge', 'world', 3, -14.5, lambda r, i: M((splash(r, .7, 320), 0, 1), (thump(r, 58, 2.6, .35, .6), 0, 1), (lp(bubbles(r, 1., 30, 150, 800), 1400), .15, 1), (icy(r, .3, 7), .02, .3)))
+S('lift_warn', 'world', 1, -12.5, lambda r, i: M(*[(norm(modes([hz(m) * q for q in (1, 1.51, 2.37, 3.03)], [1, .5, .34, .2], [.2, .14, .1, .07], .26, r, detune=.5)), a, .8 + .1 * j) for j, (a, m) in enumerate(((0, 81), (.2, 81), (.4, 84), (.56, 84), (.68, 88)))], (stonegrind(r, .8, 260) * np.linspace(.3, 1, n(.8), dtype=f32), 0, .7)))
+S('lift_drop', 'world', 1, -16, lambda r, i: M((crack(r, 250, 4000, .06), 0, .8), (dong(r, 56, .3, 2), 0, .8), (whoosh(r, 1.1, 1700, 900, 110, 2., .06, 1), .03, .8), (grains(r, .7, 40, 300, 2200, .012), .02, .6)))
+S('void_fall', 'world', 3, -17, lambda r, i: M((whoosh(r, .9, 2400, 1300, 180, 1.3, .08, 1), 0, 1), (norm(modes([J(r, 700, .08)], [1], [2.], .8, r, glide=lambda t: 1 - .75 * (t / .8) ** .7)) * decay(.8, .8), 0, .25)))
+S('chain_cut', 'world', 1, -12, lambda r, i: rev(M((zheng(r, 2500, .5), 0, .9), (clang(r, 330, .9), .01, .9), *[(clang(r, 560 + 20 * (j % 5), .14), .05 + .032 * j, .45) for j in range(9)], (dong(r, 44, .55, 3.2, 1, 1), .28, 1.1), (clang(r, 210, 1.2), .28, .6), (grains(r, .5, 34, 300, 2600, .01), .3, .4)), 'hall', .25, 1.))
+S('lamp_kindle', 'world', 1, -16, lambda r, i: rev(M((flame(r, .5, 700, 30, .04), 0, .7), (thump(r, 90, 1.4, .2, .2), 0, .5), (bowl(69, .9, 2.2), .03, .8), (qing(81, .8, 1.8), .05, .6), (zhong(57, .6, 2), .03, .4)), 'temple', .3, 1.))
 # ============ 怪物通用招式 ============
 S('mob_swing', 'mob', 5, -27, lambda r, i: whoosh(r, .28, 350, 1500, 500, 1.4, .45)); S('mob_swing_heavy', 'mob', 4, -21, lambda r, i: M((whoosh(r, .5, 160, 900, 220, 1.9, .5), 0, 1), (thump(r, 65, 1.5, .25), .22, .5)))
 S('mob_slam', 'mob', 4, -16, lambda r, i: M((thump(r, 45, 3.5, .5, .7, 2.8), 0, 1), (grains(r, .45, 34, 250, 2200, .012), .02, .6), (crack(r, 200, 2500, .05), 0, .7)))
@@ -281,6 +290,34 @@ fam('stone_guardian', 'mob1', 58, 'oar', .6, .8, .5, .8, 3., dur=1.3, loud=4, ex
 fam('ge_husk', 'mob1', 118, 'nu', .95, .4, 1.3, .2, 1.8, cho=2, dur=1.1, gain=.6, loud=2, extra=lambda r, k: M((cicada(r, D_(k) + .1, 3900, 9), 0, .3), (surf['husk'](r), 0, .6), (grains(r, .6, 45, 1500, 6000, .006, tonal=.3), .05, .9 * (k == 'death'))))
 fam('heart_demon', 'mob1', 265, 'uae', 1.12, .1, 1.5, 0, 1.3, cho=2, dur=1.1, extra=lambda r, k: suck(r, D_(k), 500, 3200) * f32(.35))
 fam('boss_corpse_immortal', 'boss', 96, 'oan', .86, .4, .5, .4, 2.2, dur=2., cho=3, loud=9, extra=lambda r, k: M((zhong(43, .9, 2 if k in ('aggro', 'death') else .6), 0, .45), (cicada(r, D_(k) * 1.8, 4200, 7), 0, .16)))
+# ============ 幕二六妖：材质先开口，喉音退到底色 ============
+fam('bamboo_fiend', 'mob2', 150, 'ou', .8, .5, .8, .2, 1.8, gain=.28, extra=lambda r, k: M((zhu(r, 330), 0, 1), (zhu(r, 500), .07, .7 * (k != 'hurt')), (creak(r, D_(k) + .1, 310), 0, .55 * (k in ('aggro', 'attack'))), (split(r, 9, .5, 380), .02, 1.1 * (k == 'death')), (paper(r, .5, 18), .25, .3 * (k == 'death'))))
+fam('snake_archer', 'mob2', 350, 'ie', 1.12, .2, .7, 0, 1.4, dur=.9, gain=.5, extra=lambda r, k: M((hiss(r, D_(k) + .12), 0, .75), (paper(r, .2, 24, 6500), .02, .35 * (k in ('attack', 'death')))))
+fam('gold_toad', 'mob2', 84, 'oa', .7, .7, .3, .7, 2.6, dur=.85, trem=24, loud=1, gain=.55, extra=lambda r, k: M((coins(r, D_(k), {'hurt': 6, 'death': 26, 'aggro': 8, 'attack': 4}[k]), 0, 1.1), (coins(r, .5, 14, 2300), .35, .9 * (k == 'death'))))
+fam('crab_general', 'mob2', 118, 'ro', .8, .7, .9, .4, 2.4, dur=.8, trem=31, loud=1, gain=.4, extra=lambda r, k: M((shell(r), 0, 1), (shell(r, 260), .085, .7 * (k in ('aggro', 'death'))), (bubbles(r, D_(k), 9, 300, 900), .03, .4), (shell(r, 150, .2), .3, .9 * (k == 'death')), (crack(r, 500, 3200, .05), .3, .5 * (k == 'death'))))
+fam('moth_spirit', 'mob2', 560, 'iu', 1.3, .2, 1.4, 0, 1.2, dur=.7, gain=.35, extra=lambda r, k: M((wings(r, D_(k) + .12, 52, None, 1500), 0, 1), (paper(r, .12, 0, 8000), 0, .4 * (k == 'hurt')), (grains(r, .6, 50, 2600, 8000, .004), .1, .5 * (k == 'death'))))
+fam('koi_spirit', 'mob2', 430, 'ou', 1.25, .1, .5, 0, 1.3, dur=.7, gain=.45, extra=lambda r, k: M((splash(r, D_(k) + .1), 0, .75), (thump(r, 160, 1.2, .08, .8), 0, .6), (bubbles(r, .6, 14, 260, 1300), .1, .7 * (k == 'death'))))
+# 起手：听见就知道哪一种、还有多久
+S('bamboo_bend', 'mob2', 3, -21, lambda r, i: M((creak(r, .55, 270) * np.linspace(.35, 1, n(.55), dtype=f32), 0, 1), (creak(r, .4, 420), .15, .5), (zhu(r, 520, .05), .44, .6)))
+S('bow_tension', 'mob2', 2, -19, lambda r, i: M((creak(r, .98, 520) * np.linspace(.25, 1, n(.98), dtype=f32), 0, .8), (norm(modes([J(r, 196, .02), J(r, 294, .02), J(r, 588, .02)], [1, .6, .3], [6] * 3, .98, r, glide=lambda t: 1 + .55 * t / .98)) * np.linspace(.1, 1, n(.98), dtype=f32) ** 1.5, 0, .55), (hiss(r, .5), .45, .3)))
+S('toad_gape', 'mob2', 2, -17, lambda r, i: M((suck(r, .95, 130, 1500), 0, 1), (voice(r, .9, [(0, 60), (1, 175)], 'uoa', .68, .6, .4, .7, 2.4, trem=20, am=[(0, .2), (.9, 1), (1, 0)]), 0, .8), (coins(r, .85, 12, 2500), .05, .4)))
+S('toad_tongue', 'mob2', 3, -18, lambda r, i: M((whoosh(r, .2, 500, 3600, 1500, 1.1, .35), 0, .8), (splash(r, .16, 900), .1, .8), (thump(r, 150, 2, .12), .12, .9)))
+S('toad_gulp', 'mob2', 2, -17, lambda r, i: M((modes([J(r, 210), J(r, 330)], [1, .5], [.12, .08], .2, r, glide=lambda t: .7 + 1.3 * t / .2), 0, .9), (dong(r, 72, .25, 2, 1, .4), .16, 1), (coins(r, .3, 5, 2200), .22, .4)))
+S('toad_burst_out', 'mob2', 2, -14.5, lambda r, i: M((dong(r, 58, .4, 3, 1, .8), 0, 1), (splash(r, .45, 600), .01, .8), (voice(r, .7, [(0, 90), (.2, 240), (1, 70)], 'aor', .7, .8, .4, .6, 2.8, trem=22), .02, .7), (coins(r, .9, 34, 3000), .08, 1.1)))
+S('toad_retch', 'mob2', 2, -19, lambda r, i: M(*[(voice(r, .34, [(0, 70), (.4, 150), (1, 62)], 'uar', .7, .9, .7, .7, 2.6, trem=19), a, 1) for a in (.05, .48)], (bubbles(r, .8, 12, 160, 600), 0, .4), *[(coins(r, .22, 5), a, .55) for a in (.3, .75)]))
+S('coin_drop', 'mob2', 3, -24, lambda r, i: coins(r, .3, 7))
+S('crab_clack', 'mob2', 2, -17, lambda r, i: M(*[(M((shell(r, 230 + 14 * j, .08), 0, 1), (crack(r, 1500, 5200, .01), 0, .8)), a, .55 + .08 * j) for j, a in enumerate((0, .2, .37, .51, .62, .70, .76))]))
+S('crab_flip', 'mob2', 2, -15.5, lambda r, i: M((shell(r, 170, .2), 0, 1), (dong(r, 64, .28, 2.2), 0, .8), *[(shell(r, 250 + 22 * j, .07), .22 + a, .6 * .84 ** j) for j, a in enumerate((0, .17, .31, .42, .51, .58, .64))], (jade(r, 1568, .4), .06, .35), (jade(r, 2093, .5), .15, .35)))
+S('crab_roll', 'mob2', 3, -18, lambda r, i: M(*[(shell(r, 240, .06), .055 * j, .9 * .9 ** j) for j in range(7)], (stonegrind(r, .42, 420), 0, .6), (whoosh(r, .4, 300, 1300, 500, 1.6, .3), 0, .5)))
+S('crab_knock', 'mob2', 3, -15, lambda r, i: M((shell(r, 185, .18), 0, 1), (dong(r, 70, .22, 2.4, 1.2, 1), 0, .9), (crack(r, 700, 4200, .03), 0, .5)))
+S('moth_flutter', 'mob2', 3, -22, lambda r, i: M((wings(r, .45, 70, [(0, .15), (.85, 1), (1, 0)], 1900), 0, 1), (suck(r, .45, 700, 3600), 0, .4)))
+S('koi_gather', 'mob2', 2, -20, lambda r, i: M((bubbles(r, .5, 26, 220, 1500), 0, .9), (suck(r, .55, 180, 1700), 0, .8)))
+S('koi_splash', 'mob2', 3, -20, lambda r, i: M((splash(r, .5, 500), 0, 1), (thump(r, 80, 1.8, .16, .5), 0, .6), (bubbles(r, .4, 8, 350, 1300), .15, .5)))
+S('koi_flop', 'mob2', 2, -18, lambda r, i: M(*[(M((thump(r, 175, 1.1, .07, 1), 0, 1), (splash(r, .12, 1300), 0, .8)), a, g) for a, g in ((0, 1), (.19, .7), (.31, .85), (.52, .6), (.63, .7))], (jade(r, 1568, .4), .04, .3), (jade(r, 2093, .5), .13, .3)))
+S('bamboo_topple', 'mob2', 3, -15.5, lambda r, i: M((split(r, 6, .2, 300), 0, .8), (creak(r, .35, 210), .05, .5), (whoosh(r, .42, 260, 1500, 500, 1.8, .8), .02, .6), (dong(r, 60, .3, 2.4, 1, .9), .4, 1), (split(r, 5, .12, 260), .4, .7), (paper(r, .5, 20, 6000), .4, .5)))
+S('wine_gulp', 'mob2', 1, -20, lambda r, i: M(*[(modes([J(r, 300 + 50 * j), J(r, 470)], [1, .4], [.07, .05], .13, r, glide=lambda t: .8 + .9 * t / .13), .17 * j, .9) for j in range(3)], (clay(r, 820, .1, 2), .55, .7), (jade(r, 1175, .4), .57, .5)))
+S('egg_stir', 'mob2', 3, -25, lambda r, i: M((splash(r, .16, 380), 0, .7), (thump(r, 68, 1.4, .16, .2), .02, .9), (creak(r, .18, 460), .05, .35)))
+S('egg_break', 'mob2', 3, -19, lambda r, i: M((splash(r, .4, 420), 0, 1), (crack(r, 700, 4500, .025), 0, .6), (thump(r, 95, 1.8, .16), 0, .6)))
 # 有个性的招式声：听见就知道该怎么应对
 men = lambda r, d, f, vow, cnt=4, sp=.12: M(*[(voice(r, d * r.uniform(.85, 1.1), [(0, J(r, f0 * f[0], .05)), (.25, f0 * f[1]), (1, f0 * f[2])], vow, r.uniform(.9, 1.03), .5, .35, .15, 2.2), r.uniform(0, sp), .8) for f0 in (128, 150, 172, 196, 140)[:cnt]])
 S('bandit_rally', 'mob1', 2, -18, lambda r, i: rev(M((men(r, .28, (1, 1.25, .95), 'ao'), 0, .9), (men(r, .5, (1.1, 1.45, 1.), 'oa', 5), .34, 1), (clang(r, 620, .3), .36, .3), (drum('tang', .8, i), .34, .5)), 'yard', .2, .4))
@@ -321,6 +358,24 @@ S('ge_screech', 'boss', 2, -14, lambda r, i: rev(M((cicada(r, 1.6, 3900, 11, [(0
 S('ge_cocoon', 'boss', 3, -12.5, lambda r, i: rev(M((dong(r, 41, .75, 3.6, 1., 1., 2.8), 0, 1), (surf['husk'](r), 0, .9), (crack(r, 300, 4500, .06), 0, .6), (grains(r, .7, 60, 900, 5000, .008, tonal=.3), .02, .6)), 'temple', .2, .5))
 S('ge_hook', 'boss', 2, -17, lambda r, i: M((whoosh(r, .5, 400, 2600, 900, 1.4, .3), 0, .8), *[(clang(r, 900 + 60 * j, .12), .05 * j, .4) for j in range(8)]))
 
+# 九婴蛊母：九个捡来的孩子。水是咕噜、火是呛咳、毒是泡沫，都夹着哭腔；母亲的铃铛就是倒计时
+def sob(r, dur, f=470, vow='uae', am=None): return voice(r, dur, [(0, f * .9), (.3, f * 1.22), (.55, f), (1, f * .72)], vow, 1.32, .15, .3, 0, 1.5, trem=6, am=am)
+fam('nine_head', 'boss', 430, 'uae', 1.3, .3, .4, .15, 1.9, dur=.85, loud=1, extra=lambda r, k: (splash(r, D_(k)) * f32(.35)))
+fam('boss_nine_infant', 'boss', 205, 'uoa', 1.02, .25, .8, .2, 1.8, dur=2., cho=3, loud=8, extra=lambda r, k: M(*[(rattle(.8, j), a, .5) for j, a in enumerate((0, .28, .56) if k in ('aggro', 'death') else (0,))], (sob(r, 1.2, 520), .4, .45 * (k in ('aggro', 'death')))))
+S('nine_water_charge', 'boss', 2, -17, lambda r, i: M((bubbles(r, .7, 34, 180, 1400) * np.linspace(.4, 1, n(.9), dtype=f32), 0, 1), (sob(r, .65, 520, 'uo', [(0, .2), (.85, 1), (1, 0)]), 0, .5), (suck(r, .68, 250, 1500), 0, .5)))
+S('nine_fire_charge', 'boss', 2, -16, lambda r, i: M(*[(voice(r, .16, [(0, 300), (1, 210)], 'ea', 1.2, .8, 1.3, .1, 2.2), a, .7) for a in (0, .24)], (flame(r, 1.1, 640, 70, .95), 0, 1), (suck(r, 1.05, 160, 3800), 0, .7), (norm(modes([J(r, 220, .02), J(r, 331, .02)], [1, .6], [9, 9], 1.05, r, glide=lambda t: 1 + .9 * t ** 1.5)) * np.linspace(.05, 1, n(1.05), dtype=f32), 0, .4)))
+S('nine_poison_charge', 'boss', 2, -18, lambda r, i: M((bubbles(r, .55, 16, 90, 380), 0, 1), (voice(r, .55, [(0, 120), (.7, 210), (1, 330)], 'uor', 1.1, .9, .5, .5, 2.4, trem=27), 0, .7), (hiss(r, .5, 3300), .05, .35)))
+S('nine_fire_breath', 'boss', 2, -14, lambda r, i: M((flame(r, 1., 520, 90, .06), 0, 1), (dong(r, 56, .35, 2.6), 0, .8), (whoosh(r, .9, 2600, 1300, 260, 2.2, .06, 1), 0, .6)))
+S('neck_sever', 'boss', 3, -12.5, lambda r, i: rev(M((zheng(r, 2100, .3), 0, .6), (crack(r, 600, 6000, .035), .004, .8), (splash(r, .4, 420), .01, .9), (dong(r, 52, .42, 3.2, 1, 1), .004, 1), (voice(r, .42, [(0, 620), (.25, 760), (1, 190)], 'iau', 1.3, .4, .4, 0, 2.), .02, .6), (zhong([62, 60, 65][i % 3], .8, 1.6), .06, .45)), 'cave', .2, .7))
+S('neck_sear', 'boss', 2, -13, lambda r, i: rev(M((hiss(r, .8, 6200), 0, .7), (flame(r, .6, 700, 80, .02), 0, .7), (dong(r, 58, .35, 2.6), 0, .9), (zhong(62, .9, 2.2), .12, .6), (zhong(69, .9, 2.4), .24, .6)), 'cave', .22, .9))
+S('neck_regrow', 'boss', 2, -14.5, lambda r, i: M((bubbles(r, .5, 26, 120, 620), 0, .7), (stonegrind(r, .5, 330), 0, .5), (suck(r, .5, 120, 1400), 0, .7), (dong(r, 74, .2, 2), .48, .7), (sob(r, .8, 560), .5, 1)))
+# 齐噬三连：歌停 + 拨浪鼓越摇越急(1.7 秒倒计时) → 干、短、硬的咬合 ；破绽则完全相反：长、亮、上行
+S('nine_hush', 'boss', 1, -13.5, lambda r, i: M(*[(rattle(1, j, 430 + 12 * j), a, .75 + .03 * j) for j, a in enumerate((0, .42, .76, 1.03, 1.24, 1.40, 1.52))], (suck(r, 1.66, 60, 900), 0, .8), (norm(choir([58, 59], 1.6, .8, 1.3, .06, 'm', 'a', 3, 5).mean(0)) * np.linspace(.1, 1, n(1.66), dtype=f32), 0, .5)))
+S('nine_devour', 'boss', 3, -9.5, lambda r, i: M(*[(M((wood(300 + 40 * j, 1, j), 0, 1), (crack(r, 700, 8000, .05), 0, 1.4), (shell(r, 300, .07), 0, .8)), a, 1.5 * g) for j, (a, g) in enumerate(((0, 1), (.045, .9)))], (dong(r, 46, .4, 3.8, 1.2, 1, 3), .002, .75), (grains(r, .22, 24, 700, 4200, .006, tonal=.4), .05, .4)))
+S('nine_open', 'boss', 1, -11, lambda r, i: rev(M((dong(r, 44, .55, 2.8), 0, .8), (splash(r, .6, 300), 0, .45), (voice(r, 1.5, [(0, 330), (.2, 392), (1, 165)], 'aou', 1.05, .1, .9, 0, 1.4, chorus=3), .1, .6), *[(zhong(m, .95, 3 - .3 * j, j), .30 + .17 * j, .75) for j, m in enumerate((62, 66, 69, 74))], (qing(86, .8, 2), .98, .5)), 'temple', .3, 1.4))
+S('nine_rattle', 'boss', 2, -15, lambda r, i: M(*[(rattle(1, j, 440), .115 * j, .6 + .4 * (j % 3 == 0)) for j in range(9)], (norm(choir([65], .8, .7, .2, .3, 'u', 'o', 2, 3).mean(0)), .05, .35)))
+S('nine_cradle', 'boss', 2, -15, lambda r, i: M((creak(r, .5, 150), 0, .9), (creak(r, .55, 185), .55, 1), (whoosh(r, 1.15, 90, 700, 200, 2., .85), 0, .7), *[(rattle(.8, j), a, .5) for j, a in enumerate((.0, .55, 1.02))]))
+
 # ============ 环境循环(立体声, 无缝) ============
 def amb(name, dur, fn): AMB[name] = (dur, fn)
 AMB = {}
@@ -353,7 +408,7 @@ amb('dusk', 20, lambda r, d: layers(d, wind(r, d, 300) * .5 + bed(r, d, 170, 1.5
 amb('void', 20, lambda r, d: layers(d, bed(r, d, 90, 1., .5) * .7 + wind(r, d, 500, .5, .9) * .4, lambda L: sprinkle(r, L, 7, lambda r: bowl(int(r.choice([50, 57, 60, 62])), .5, 5), .3), lambda L: sprinkle(r, L, 60, lambda r: grains(r, .15, 4, 2000, 7000, .003), .10)))
 
 # ============ 渲染 ============
-TUNED = re.compile('hit_edge|weasel_thanks|land_|pick_|equip_jade|step_|mob_summon|giant_on')
+TUNED = re.compile('hit_edge|nine_open|nine_hush|lamp_kindle|lift_warn|weasel_thanks|land_|pick_|equip_jade|step_|mob_summon|giant_on')
 def vary(x, r, i):
     """同一音效的变体拉开差异：变速(音高+时长) + 随机倾斜 EQ；有音高的音效除外"""
     q = [1, .925, 1.075, .965, 1.035][i % 5]; x = np.interp(np.arange(int(len(x) / q)) * q, np.arange(len(x)), x).astype(f32); t = [0, .22, -.2, -.3, .28][i % 5] * r.uniform(.8, 1.2)

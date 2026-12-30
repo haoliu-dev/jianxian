@@ -1,7 +1,7 @@
 /** 分层音乐状态机：懒加载、同步叠层、强度驱动的战斗层、曲间交叉淡变、Boss/渡劫切换、短句(胜利/死亡)与环境循环。 */
 import type { EventMap } from '../core/events';
 import type { AudioEngine } from './engine';
-import { SPACE, SUITES, ambienceOf, suiteOf } from './table';
+import { SPACE, STAGED, SUITES, ambienceOf, stageOf, suiteOf } from './table';
 import type { AmbienceId, SuiteId } from './table';
 
 type State = EventMap['music:state'];
@@ -22,7 +22,7 @@ export class MusicDirector {
   private cur: Playing | null = null;
   private want: SuiteId | null = null;
   private pos = new Map<SuiteId, number>();
-  private mode: State['mode'] = 'silence';
+  private mode: State['mode'] = 'silence'; private stage = 0; private last: State | null = null;
   private calmAt = 0; private combatLv = 0;
   private amb: { id: AmbienceId; l: Layer } | null = null; private wantAmb: AmbienceId | null = null;
   constructor(e: AudioEngine) { this.e = e; }
@@ -36,12 +36,18 @@ export class MusicDirector {
     return p;
   }
   /** 提前解码（进 Boss 房前可调用）。 */
-  preload(track: string): void { const s: { explore: string; combat?: string } = SUITES[suiteOf(track)]; void this.buffer(s.explore).catch(() => {}); if (s.combat) void this.buffer(s.combat).catch(() => {}); }
+  preload(track: string): void { const s: { explore: string; combat?: string } = SUITES[stageOf(suiteOf(track), this.stage)]; void this.buffer(s.explore).catch(() => {}); if (s.combat) void this.buffer(s.combat).catch(() => {}); }
+
+  /** 头目进入第 n 阶段(0 起)：有分段曲的立刻换段，并提前解码下一段。 */
+  phase(n: number): void {
+    this.stage = n; const s = this.last; if (!s || s.mode !== 'boss' || !STAGED[suiteOf(s.track)]) return;
+    this.apply(s); const next = SUITES[stageOf(suiteOf(s.track), n + 1)]; void this.buffer(next.explore).catch(() => {});
+  }
 
   apply(s: State): void {
-    const prev = this.mode; this.mode = s.mode;
+    const prev = this.mode; this.mode = s.mode; this.last = s;
     if (s.mode === 'silence') { this.want = null; this.fadeOut(1.5); this.setAmbience(s.ambience); return; }
-    const suite = suiteOf(s.track, s.mode);
+    const suite = s.mode === 'boss' ? stageOf(suiteOf(s.track, s.mode), this.stage) : suiteOf(s.track, s.mode);
     if (suite !== this.want) { this.want = suite; void this.switchTo(suite, s.mode === 'boss' || s.mode === 'trial' ? 0.5 : prev === 'boss' ? 4 : 2.5); }
     this.setAmbience(s.ambience); this.intensity(s.intensity, s.mode);
   }

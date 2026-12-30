@@ -9688,96 +9688,6 @@
    "loop": true,
    "gain": 1
   },
-  "boss_corpse_immortal_aggro": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "boss_corpse_immortal_attack": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "boss_corpse_immortal_hurt": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "boss_corpse_immortal_death": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "boss_bell": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "boss_talisman_storm": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "boss_blade": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "boss_shock": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "ge_shed": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "ge_husk_break": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "ge_wings": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "ge_dive": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "ge_screech": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "ge_cocoon": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "ge_hook": {
-   "file": "audio/sfx/boss.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
   "dodge": {
    "file": "audio/sfx/common.m4a",
    "bus": "sfx",
@@ -11308,6 +11218,540 @@
    "loop": false,
    "gain": 1
   },
+  "bamboo_explore": {
+   "file": "audio/music/bamboo_explore.m4a",
+   "bus": "music",
+   "loop": true,
+   "gain": 1
+  },
+  "bamboo_combat": {
+   "file": "audio/music/bamboo_combat.m4a",
+   "bus": "music",
+   "loop": true,
+   "gain": 1
+  },
+  "nest_explore": {
+   "file": "audio/music/nest_explore.m4a",
+   "bus": "music",
+   "loop": true,
+   "gain": 1
+  },
+  "nest_combat": {
+   "file": "audio/music/nest_combat.m4a",
+   "bus": "music",
+   "loop": true,
+   "gain": 1
+  },
+  "sky_explore": {
+   "file": "audio/music/sky_explore.m4a",
+   "bus": "music",
+   "loop": true,
+   "gain": 1
+  },
+  "sky_combat": {
+   "file": "audio/music/sky_combat.m4a",
+   "bus": "music",
+   "loop": true,
+   "gain": 1
+  },
+  "snow_explore": {
+   "file": "audio/music/snow_explore.m4a",
+   "bus": "music",
+   "loop": true,
+   "gain": 1
+  },
+  "snow_combat": {
+   "file": "audio/music/snow_combat.m4a",
+   "bus": "music",
+   "loop": true,
+   "gain": 1
+  },
+  "boss3a": {
+   "file": "audio/music/boss3a.m4a",
+   "bus": "music",
+   "loop": true,
+   "gain": 1
+  },
+  "boss3b": {
+   "file": "audio/music/boss3b.m4a",
+   "bus": "music",
+   "loop": true,
+   "gain": 1
+  },
+  "boss_corpse_immortal_aggro": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "boss_corpse_immortal_attack": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "boss_corpse_immortal_hurt": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "boss_corpse_immortal_death": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "boss_bell": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "boss_talisman_storm": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "boss_blade": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "boss_shock": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "ge_shed": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "ge_husk_break": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "ge_wings": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "ge_dive": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "ge_screech": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "ge_cocoon": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "ge_hook": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "nine_head_aggro": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "nine_head_attack": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "nine_head_hurt": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "nine_head_death": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "boss_nine_infant_aggro": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "boss_nine_infant_attack": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "boss_nine_infant_hurt": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "boss_nine_infant_death": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "nine_water_charge": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "nine_fire_charge": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "nine_poison_charge": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "nine_fire_breath": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "neck_sever": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "neck_sear": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "neck_regrow": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "nine_hush": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "nine_devour": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "nine_open": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "nine_rattle": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "nine_cradle": {
+   "file": "audio/sfx/boss.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "bamboo_fiend_aggro": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "bamboo_fiend_attack": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "bamboo_fiend_hurt": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "bamboo_fiend_death": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "snake_archer_aggro": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "snake_archer_attack": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "snake_archer_hurt": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "snake_archer_death": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "gold_toad_aggro": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "gold_toad_attack": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "gold_toad_hurt": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "gold_toad_death": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "crab_general_aggro": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "crab_general_attack": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "crab_general_hurt": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "crab_general_death": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "moth_spirit_aggro": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "moth_spirit_attack": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "moth_spirit_hurt": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "moth_spirit_death": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "koi_spirit_aggro": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "koi_spirit_attack": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "koi_spirit_hurt": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "koi_spirit_death": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "bamboo_bend": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "bow_tension": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "toad_gape": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "toad_tongue": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "toad_gulp": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "toad_burst_out": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "toad_retch": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "coin_drop": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "crab_clack": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "crab_flip": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "crab_roll": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "crab_knock": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "moth_flutter": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "koi_gather": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "koi_splash": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "koi_flop": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "bamboo_topple": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "wine_gulp": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "egg_stir": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "egg_break": {
+   "file": "audio/sfx/mob2.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
   "chest_common": {
    "file": "audio/sfx/world.m4a",
    "bus": "sfx",
@@ -11513,6 +11957,54 @@
    "gain": 1
   },
   "trap_spikes": {
+   "file": "audio/sfx/world.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "ice_warn": {
+   "file": "audio/sfx/world.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "ice_break": {
+   "file": "audio/sfx/world.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "ice_plunge": {
+   "file": "audio/sfx/world.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "lift_warn": {
+   "file": "audio/sfx/world.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "lift_drop": {
+   "file": "audio/sfx/world.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "void_fall": {
+   "file": "audio/sfx/world.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "chain_cut": {
+   "file": "audio/sfx/world.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "lamp_kindle": {
    "file": "audio/sfx/world.m4a",
    "bus": "sfx",
    "loop": false,

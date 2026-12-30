@@ -76,7 +76,7 @@ export const PROJECTILE_SPAWN: Rules = [
   [/(flying|rain|planted|giant)_?sword|sword_wave|whirl|firebolt|lihuo|talisman/, null],
   [/foxfire|ghostfire|wisp|soul|skull/, 'mob_ghostfire'],
   [/arrow|bolt_wood|needle|dart|spine|thorn/, 'mob_arrow'],
-  [/venom|poison|spit|acid|toad|gu/, 'mob_spit'],
+  [/venom|poison|spit|acid|toad|gu|_water/, 'mob_spit'],
   [/ice|frost|snow|shard/, 'mob_ice'],
   [/thunder|lightning|shock|spark/, 'mob_lightning'],
   [/wraith|ghost/, 'affix_wraith'],
@@ -84,6 +84,7 @@ export const PROJECTILE_SPAWN: Rules = [
   [/rock|stone|boulder|spear|halberd|blade|axe/, 'mob_spear'],
 ];
 export const PROJECTILE_HIT: Rules = [
+  [/^nine_water/, 'koi_splash'],
   [/^fire_talisman/, 'fire_hit'],
   [/rain_sword|planted_sword/, 'sword_rain_hit'], [/giant_sword/, 'sword_ult_impact'], [/sword|blade/, 'sword_fly_hit'],
   [/meteor|firerain/, 'meteor_hit'], [/seal|mount/, 'seal_impact'],
@@ -93,7 +94,7 @@ export const PROJECTILE_HIT: Rules = [
   [/rock|stone|boulder/, 'break_stone'],
 ];
 export const ZONE_SPAWN: Rules = [
-  [/sword_array/, null], [/sword_wheel/, null], [/giant_sword/, null], [/poison|venom|toxic|miasma/, 'mob_poison_pool'],
+  [/sword_array/, null], [/sword_wheel/, null], [/giant_sword/, null], [/poison|venom|toxic|miasma|toad_pool/, 'mob_poison_pool'],
   [/ember|fire|flame|burn|lava/, 'flame_zone'], [/thunder|lightning|storm/, 'thunder_cast'], [/ice|frost|snow/, 'mob_ice'],
   [/void|vortex|pull|black/, 'affix_vortex'], [/shrine|holy|gold/, 'shrine'],
 ];
@@ -111,9 +112,13 @@ export const FX: Rules = [
   // 幕一：一听就知道该做什么
   [/^weasel_thanks/, 'weasel_thanks'], [/^fart_puff/, 'weasel_fart'], [/^spore_pop/, 'spore_pop'], [/^lantern_swell/, 'lantern_fuse'], [/^lantern_fly/, 'lantern_fly'], [/^mob_burst/, 'lantern_burst'], [/^statue_wake/, 'statue_wake'], [/^emerge/, 'mob_burrow'],
   [/^paper_(fold|toss)/, 'maker_fold'], [/^paper_horse/, 'paper_horse'], [/^chain_throw/, 'ge_hook'], [/^cocoon_drop/, 'ge_cocoon'], [/^wing_gust/, 'ge_dive'], [/^shed_husk/, 'ge_shed'], [/^husk_backlash/, 'ge_husk_break'],
-  // 幕二：暂借现有素材，专属声到位后替换
-  [/^bamboo_/, 'mob_slam'], [/^(bow_loose|arrow_drop)/, 'mob_arrow'], [/^arrow_clang/, 'reflect'], [/^arrow_back/, null], [/^toad_tongue/, 'mob_grab'], [/^toad_spit/, 'mob_explode'], [/^crab_spin/, 'mob_charge'], [/^crab_knock/, 'hit_heavy'], [/^koi_splash/, 'mob_spit'], [/^wine_drink/, 'shrine'],
-  [/^neck_sever/, 'guard_break'], [/^neck_sear|^nine_breath/, 'meteor_hit'], [/^head_rise/, 'mob_burrow'], [/^nine_hush/, 'boss_bell'], [/^nine_bite/, 'mob_slam'], [/^(koi_scales|toad_gulp|moth_|bow_draw|heavy_tell)/, null],
+  // 幕二：起手一声(何时躲) + 破绽一声(何时打)，其余不占耳朵
+  [/^bamboo_topple/, 'bamboo_topple'], [/^bamboo_/, 'mob_slam'], [/^bow_draw/, 'bow_tension'], [/^(bow_loose|arrow_drop)/, 'mob_arrow'], [/^arrow_clang/, 'reflect'], [/^arrow_back/, null],
+  [/^toad_gape/, 'toad_gape'], [/^toad_tongue/, 'toad_tongue'], [/^toad_gulp/, 'toad_gulp'], [/^toad_spit/, 'toad_burst_out'], [/^coin_drop/, 'coin_drop'], [/^crab_spin/, 'crab_roll'], [/^crab_knock/, 'crab_knock'], [/^koi_splash/, 'koi_splash'], [/^wine_drink/, 'wine_gulp'], [/^lantern_blast/, 'lantern_burst'],
+  // 九婴：歌停=齐噬倒计时，干咬=落下，上行钟=该冲上去
+  [/^neck_sever/, 'neck_sever'], [/^neck_sear/, 'neck_sear'], [/^nine_breath/, 'nine_fire_breath'], [/^head_rise/, 'neck_regrow'], [/^nine_hush/, 'nine_hush'], [/^nine_bite/, 'nine_devour'], [/^(nine_safe|koi_scales|moth_|heavy_tell)/, null],
+  // 幕三：脚下与机关
+  [/^ice_warn/, 'ice_warn'], [/^ice_burst/, 'ice_break'], [/^ice_plunge/, 'ice_plunge'], [/^lift_warn/, 'lift_warn'], [/^lift_drop/, 'lift_drop'], [/^void_fall/, 'void_fall'], [/^chain_fall/, 'chain_cut'], [/^lamp_kindle/, 'lamp_kindle'], [/^egg_stir/, 'egg_stir'],
   [/^(shout|dust_puff|boss_|trib_|line_burst|arc_burst|spear_line|claw_arc)/, null],
   [/^(dash|dodge|afterimage)$/, null],
   [/^leap/, 'mob_swing_heavy'], [/charge_full/, 'sword_intent'], [/transform_/, 'giant_on'], [/cheat_death/, 'realm_ready'], [/summon_end/, 'doll_poof'],
@@ -127,10 +132,13 @@ export const FX: Rules = [
 ];
 // ───────── 怪物招式（按技能 id 关键词） ─────────
 export const MOB_CAST: Rules = [
+  [/^(bamboo_whip|king_(sweep$|roots|topple))/, 'bamboo_bend'], [/^crab_scuttle/, 'crab_clack'], [/^moth_dive/, 'moth_flutter'], [/^koi_leap/, 'koi_gather'],
+  [/^nw_spit/, 'nine_water_charge'], [/^nf_breath/, 'nine_fire_charge'], [/^np_lob/, 'nine_poison_charge'], [/^nine_rattle/, 'nine_rattle'], [/^nine_cradle/, 'nine_cradle'],
   [/^boar_charge/, 'boar_snort'], [/^mushroom_spore_lob/, 'spore_lob'], [/^(weasel_beg|weasel_fart|mushroom_umbrella|lantern_fuse|bandit_rally|chief_gang|chief_whirl|maker_|ge_wing_dive|ge_cicada|ge_soul_hook)/, null],
   [/fuse|self_?destruct|swell/, 'mob_fuse'], [/charge|pounce|lunge|leap|rush/, 'mob_charge'], [/burrow|ambush|emerge/, 'mob_burrow'],
 ];
 export const MOB_RELEASE: Rules = [
+  [/^(toad_tongue|snake_draw|liu_(draw|fan|cups)|nw_spit|nf_breath|nine_|koi_leap|king_(roots|shoots))/, null], [/^np_lob/, 'mob_spit'], [/^king_topple/, 'mob_slam'],
   // 幕一有个性的招式。主声由 fx / 状态触发的写 null，避免一招响两遍
   [/^(weasel_beg|weasel_fart|mushroom_|lantern_fuse|maker_fold|maker_horse|general_muster|ge_wing_dive|ge_cocoon|ge_soul_hook)/, null],
   [/^(bandit_rally|chief_gang)/, 'bandit_rally'], [/^chief_whirl/, 'chief_whirl'], [/^boar_charge/, 'boar_charge'], [/^ge_cicada|screech|scream/, 'ge_screech'],
@@ -147,18 +155,24 @@ const CLASS_HIT: Partial<Record<string, string>> = { sword: 'hit_edge', monk: 'h
 /** 状态施加音；VOICES = 有专属喉音的怪物（含 Boss），其他 id 用相近的声音代替。 */
 export const STATUS: Rules = [
   [/^begging/, 'weasel_beg'], [/^spurned/, 'weasel_spurn'], [/^rout/, 'bandit_rout'], [/^dizzy/, 'boar_dizzy'], [/^umbrella/, 'mushroom_umbrella'], [/^guard_broken/, 'guard_break'], [/^cicada_wings/, 'ge_wings'],
+  [/^flipped/, 'crab_flip'], [/^flopping/, 'koi_flop'], [/^retching/, 'toad_retch'], [/^nine_open/, 'nine_open'],
   [/^freeze|frozen/, 'status_freeze'], [/^stun/, 'status_stun'], [/^fear/, 'status_fear'],
 ];
-export const VOICES = ['bandit_blade', 'weasel_spirit', 'mushroom_spirit', 'boar_brute', 'paper_doll', 'lantern_spirit', 'terracotta_guard', 'stone_guardian', 'ge_husk', 'heart_demon', 'boss_corpse_immortal'];
+export const VOICES = ['bandit_blade', 'weasel_spirit', 'mushroom_spirit', 'boar_brute', 'paper_doll', 'lantern_spirit', 'terracotta_guard', 'stone_guardian', 'ge_husk', 'heart_demon', 'boss_corpse_immortal',
+  'bamboo_fiend', 'snake_archer', 'gold_toad', 'crab_general', 'moth_spirit', 'koi_spirit', 'nine_head', 'boss_nine_infant'];
 const VOICE_SET: ReadonlySet<string> = new Set(VOICES);
 const VOICE_RULES: Rules = [
-  [/corpse|ge_xuan|^boss_/, 'boss_corpse_immortal'], [/husk|cicada|moth|insect|spider|scorpion/, 'ge_husk'], [/heart_|faceless|mirror|demon/, 'heart_demon'], [/bandit|papermaker|cultist|soldier/, 'bandit_blade'], [/terracotta|clay|puppet/, 'terracotta_guard'],
-  [/paper|doll|^ta_/, 'paper_doll'], [/lantern|ember|fire|ghost|wraith/, 'lantern_spirit'], [/mushroom|bamboo|tree|flower|vine|lotus|koi|fish|crab|water/, 'mushroom_spirit'], [/stone|golem|colossus|giant|titan/, 'stone_guardian'],
-  [/boar|ape|bear|ox|tiger|toad/, 'boar_brute'], [/weasel|fox|rat|bat|bird|crow|snake|swarm/, 'weasel_spirit'], [/./, 'bandit_blade'],
+  [/^nine_/, 'nine_head'], [/bamboo/, 'bamboo_fiend'], [/snake|_liu/, 'snake_archer'], [/toad|frog/, 'gold_toad'], [/crab/, 'crab_general'], [/moth/, 'moth_spirit'], [/koi|fish/, 'koi_spirit'],
+  [/corpse|ge_xuan|^boss_/, 'boss_corpse_immortal'], [/husk|cicada|insect|spider|scorpion/, 'ge_husk'], [/heart_|faceless|mirror|demon/, 'heart_demon'], [/bandit|papermaker|cultist|soldier/, 'bandit_blade'], [/terracotta|clay|puppet/, 'terracotta_guard'],
+  [/paper|doll|^ta_/, 'paper_doll'], [/lantern|ember|fire|ghost|wraith/, 'lantern_spirit'], [/mushroom|tree|flower|vine|lotus|water/, 'mushroom_spirit'], [/stone|golem|colossus|giant|titan/, 'stone_guardian'],
+  [/boar|ape|bear|ox|tiger/, 'boar_brute'], [/weasel|fox|rat|bat|bird|crow|swarm/, 'weasel_spirit'], [/./, 'bandit_blade'],
 ];
 /** 同族大个子压低嗓音。 */
 const pitchOf = (def: string): number => (def.startsWith('mb_') ? 0.84 : 1);
 export const voiceOf = (def: string): string => (VOICE_SET.has(def) ? def : match(VOICE_RULES, def)!);
+/** 会挨打但没有嗓子的东西：蛇女射出的箭、断颈的肉桩。 */
+const MUTE = /^(snake_arrow|nine_stump)/;
+const cry = (def: string, kind: string, e: { x: number; z: number }, gain = 1, r = 1): Cue | null => (MUTE.test(def) ? null : at(`${voiceOf(def)}_${kind}`, e, gain, r));
 export const isBoss = (def: string): boolean => voiceOf(def).startsWith('boss_');
 
 // ───────── 其他表 ─────────
@@ -180,6 +194,16 @@ export const LAND = { magic: 'land_magic', rare: 'land_rare', legendary: 'land_l
 /** 每个音效的播放策略，按 id 前缀匹配，先中先用。pri 越大越不会被抢占。 */
 export interface Meta { pri: number; /** 同 id 最多并发 */ max: number; /** 同 id 最小间隔秒 */ gap: number; /** 音高随机幅度 */ jit: number; /** 半衰距离(米) */ ref: number; /** 混响送出 */ rev: number; /** 对音乐/环境的压低 dB 与秒数 */ duck?: [number, number]; /** 重击开路：对其余战斗声的瞬时压低 dB */ punch?: number; ui?: boolean }
 export const META: readonly (readonly [RegExp, Meta])[] = [
+  // 要命的提示：不变调、不被抢占、压住音乐；同一拍多个头/多块冰只响一次
+  [/^nine_hush/, { pri: 10, max: 1, gap: 1, jit: 0, ref: 60, rev: 0.1, duck: [-20, 1.7] }],
+  [/^nine_devour/, { pri: 10, max: 2, gap: 0.2, jit: 0.02, ref: 60, rev: 0.12, duck: [-12, 0.5], punch: -14 }],
+  [/^nine_open/, { pri: 10, max: 1, gap: 1, jit: 0, ref: 60, rev: 0.15, duck: [-10, 2.2] }],
+  [/^neck_/, { pri: 9, max: 2, gap: 0.15, jit: 0.02, ref: 40, rev: 0.15, duck: [-5, 0.6], punch: -8 }],
+  [/^(ice|lift)_warn/, { pri: 9, max: 2, gap: 0.25, jit: 0, ref: 30, rev: 0.1, duck: [-8, 0.9] }],
+  [/^(lamp_kindle|chain_cut)/, { pri: 9, max: 2, gap: 0.1, jit: 0, ref: 40, rev: 0.2, duck: [-5, 0.9], punch: -6 }],
+  [/^(nine_(water|fire|poison|rattle|cradle)|bow_tension|toad_(gape|burst|retch)|crab_(clack|flip|knock)|koi_flop)/, { pri: 8, max: 3, gap: 0.12, jit: 0.02, ref: 24, rev: 0.15 }],
+  [/^bamboo_topple/, { pri: 8, max: 3, gap: 0.1, jit: 0.05, ref: 22, rev: 0.15, punch: -5 }],
+  [/^(bamboo_bend|moth_flutter|koi_gather)/, { pri: 6, max: 2, gap: 0.18, jit: 0.06, ref: 16, rev: 0.12 }],
   [/^land_(legendary|set|ancient)/, { pri: 10, max: 2, gap: 0.25, jit: 0, ref: 40, rev: 0.2, duck: [-11, 2.6] }],
   [/^(boss_(start|phase|end)|realm_|giant_on|miniboss)/, { pri: 10, max: 1, gap: 0.5, jit: 0, ref: 60, rev: 0.15, duck: [-8, 2.2] }],
   [/^telegraph_lethal/, { pri: 9, max: 2, gap: 0.3, jit: 0.01, ref: 40, rev: 0.1, duck: [-6, 0.8] }],
@@ -222,6 +246,7 @@ export interface RuleCtx {
   /** 当前职业 id。 */ cls: string;
   /** 0..1 随机。 */ rnd: () => number;
   /** 正在渡劫。 */ trial: boolean;
+  /** 本区已点亮的长明灯数，决定音高。 */ lamps?: number;
 }
 export type Rule<K extends EventName> = (e: EventMap[K], c: RuleCtx) => CueIn | CueIn[];
 
@@ -230,7 +255,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'skill:cast': (e, c) => {
     if (e.kind === 'monster') {
       const m = match(MOB_CAST, e.skill), boss = isBoss(e.actorDef);
-      return [m && at(m, e), (boss || c.rnd() < 0.55) && at(voiceOf(e.actorDef) + '_attack', e, boss ? 1 : 0.9, pitchOf(e.actorDef))];
+      return [m && at(m, e), (boss || c.rnd() < 0.55) && cry(e.actorDef, 'attack', e, boss ? 1 : 0.9, pitchOf(e.actorDef))];
     }
     if (e.kind === 'minion') return at('doll_attack', e, 0.8);
     const s = skillSfx(e.skill);
@@ -258,7 +283,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
       e.combo === 0 && w.layer && at(w.layer, e),
       e.combo < 2 && el && at(el, e, 0.9 * fall),
       e.crit && e.combo < 2 && at('crit', e),
-      !e.killed && e.combo < 2 && c.rnd() < 0.3 && at(voiceOf(e.targetDef) + '_hurt', e, 0.8, pitchOf(e.targetDef)),
+      !e.killed && e.combo < 2 && c.rnd() < 0.3 && cry(e.targetDef, 'hurt', e, 0.8, pitchOf(e.targetDef)),
     ];
   },
   'miss': (e) => at(e.reason === 'immune' ? 'immune' : 'miss', e),
@@ -271,14 +296,14 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
     if (e.kind === 'minion') return at('doll_poof', e);
     const big = e.tier !== 'trash' && e.tier !== 'minion_of_gold';
     return [
-      at(voiceOf(e.def) + '_death', e, big ? 1.4 : 1, big ? 0.92 * pitchOf(e.def) : 1),
+      cry(e.def, 'death', e, big ? 1.4 : 1, big ? 0.92 * pitchOf(e.def) : 1),
       e.style === 'shatter' && at(e.surface === 'ice' || e.element === 'cold' ? 'status_shatter' : e.surface === 'paper' ? 'break_paper' : e.surface === 'pottery' ? 'break_jar' : 'break_stone', e, 0.8),
       e.style === 'burst' && at('mob_explode', e, 0.7), e.style === 'ash' && at('fire_hit', e, 0.6),
       e.style === 'launch' && at('hit_heavy', e, 0.7), big && at('hit_massive', e, e.tier === 'blue' ? 0.7 : e.tier === 'gold' ? 1 : 1.25, e.tier === 'blue' ? 1.1 : e.tier === 'gold' ? 0.95 : 0.8),
     ];
   },
   'actor:spawn': null,                                  // 仅用于预载音效包
-  'actor:aggro': (e) => [at(voiceOf(e.def) + '_aggro', e, 1, pitchOf(e.def)), e.tier === 'blue' ? at('elite_blue', e) : e.tier === 'gold' ? at('elite_gold', e) : e.tier === 'miniboss' ? 'miniboss' : null],
+  'actor:aggro': (e) => [cry(e.def, 'aggro', e, 1, pitchOf(e.def)), e.tier === 'blue' ? at('elite_blue', e) : e.tier === 'gold' ? at('elite_gold', e) : e.tier === 'miniboss' ? 'miniboss' : null],
   'telegraph': (e) => at(e.lethal ? 'telegraph_lethal' : 'telegraph', e),
   'stagger': (e) => at('stagger', e, e.heavy ? 1 : 0.6),
   'step': (e, c) => {
@@ -290,7 +315,13 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'zone:spawn': (e) => rule(ZONE_SPAWN, e.visual, e),
   'zone:tick': (e) => rule(ZONE_TICK, e.visual, e),
   'zone:end': null,
-  'fx': (e) => rule(FX, e.id, e),
+  'fx': (e, c) => {
+    if (e.id === 'husk_backlash' && e.params?.['tx'] === e.x) return null;                                   // 九婴敞开：由 nine_open 状态发声
+    const q = rule(FX, e.id, e);
+    if (q && e.id === 'lamp_kindle') { c.lamps = (c.lamps ?? 0) + 1; q.rate = rise(c.lamps - 1) / rise(0); }          // 一盏比一盏高：听得出还差几盏
+    if (q && e.id === 'egg_stir') q.gain = 0.4 + 0.8 * Math.min(1, e.scale ?? 1);
+    return q;
+  },
   'sfx': (e) => ({ id: e.id, gain: e.gain ?? 1, rate: e.pitch ?? 1, ...(e.x !== undefined && e.z !== undefined ? { x: e.x, z: e.z } : {}) }),
   'shake': null,
   'slowmo': null,                                       // 管理器据此整体降调
@@ -320,10 +351,10 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'item:craft': (e) => (e.kind === 'temper' ? 'craft_forge' : `craft_${e.kind}`),
   'gem:fuse': (e) => ({ id: 'craft_upgrade', gain: 0.7, rate: 1 + e.tier * 0.05 }),
 
-  'area:enter': (e) => (e.first ? { id: 'ui_notice_epic', gain: 0.6, delay: 0.4 } : null),
+  'area:enter': (e, c) => (c.lamps = 0, e.first ? { id: 'ui_notice_epic', gain: 0.6, delay: 0.4 } : null),
   'area:leave': null,
   'object:interact': (e) => at(/door|gate/.test(e.kind + e.def) ? 'door' : 'interact', e),
-  'object:break': (e) => at(e.surface === 'wood' ? 'break_wood' : e.surface === 'paper' ? 'break_paper' : /jar|pot|urn|vase|jug/.test(e.def) ? 'break_jar' : 'break_stone', e),
+  'object:break': (e) => at(e.surface === 'flesh' ? 'egg_break' : e.surface === 'wood' ? 'break_wood' : e.surface === 'paper' ? 'break_paper' : /jar|pot|urn|vase|jug/.test(e.def) ? 'break_jar' : 'break_stone', e),
   'chest:open': (e) => at(`chest_${e.tier}`, e),
   'shrine:use': (e) => at('shrine', e),
   'checkpoint': (e) => at('checkpoint', e),
@@ -375,12 +406,18 @@ export const SUITES = {
   act1: { explore: 'act1_explore', combat: 'act1_combat' }, act2: { explore: 'act2_explore', combat: 'act2_combat' }, act3: { explore: 'act3_explore', combat: 'act3_combat' },
   dungeon: { explore: 'dungeon' }, rift: { explore: 'rift' }, tribulation: { explore: 'tribulation' },
   boss1: { explore: 'boss1' }, boss2: { explore: 'boss2' }, boss3: { explore: 'boss3' },
+  bamboo: { explore: 'bamboo_explore', combat: 'bamboo_combat' }, nest: { explore: 'nest_explore', combat: 'nest_combat' }, snow: { explore: 'snow_explore', combat: 'snow_combat' }, sky: { explore: 'sky_explore', combat: 'sky_combat' },
+  boss3a: { explore: 'boss3a' }, boss3b: { explore: 'boss3b' },
 } as const satisfies Record<string, { explore: string; combat?: string }>;
 export type SuiteId = keyof typeof SUITES;
+/** 分阶段递进的头目曲：第几阶段放第几首。 */
+export const STAGED: Partial<Record<SuiteId, readonly SuiteId[]>> = { boss3: ['boss3a', 'boss3b', 'boss3'] };
+export const stageOf = (s: SuiteId, stage: number): SuiteId => { const l = STAGED[s]; return l ? l[Math.min(l.length - 1, Math.max(0, stage))]! : s; };
 const SUITE_RULES: readonly (readonly [RegExp, SuiteId])[] = [
   [/boss.*(1|corpse)|ge_?xuan/, 'boss1'], [/boss.*(2|nine|infant|gu)|mother/, 'boss2'], [/boss.*(3|wuxiang|emperor)|wuxiang/, 'boss3'],
+  [/act2_field|bamboo/, 'bamboo'], [/act2_nest/, 'nest'], [/act3_snow/, 'snow'], [/act3_sky/, 'sky'], [/act3_hall|siming/, 'act3'],
   [/title|menu/, 'title'], [/town|qixia|hub/, 'town'], [/trib|trial|realm/, 'tribulation'], [/rift|secret|abyss/, 'rift'],
-  [/dungeon|tomb|crypt|cave|nest|hall|undercity|act\d_d/, 'dungeon'], [/act1|qing|ruin|village/, 'act1'], [/act2|bamboo|blood|water|sunken/, 'act2'], [/act3|snow|heaven|palace|sky/, 'act3'], [/boss/, 'boss1'],
+  [/dungeon|tomb|crypt|cave|nest|hall|undercity|act\d_d/, 'dungeon'], [/act1|qing|ruin|village/, 'act1'], [/act2|blood|water|sunken/, 'act2'], [/act3|snow|heaven|palace|sky/, 'act3'], [/boss/, 'boss1'],
 ];
 export function suiteOf(track: string, mode: EventMap['music:state']['mode'] = 'explore'): SuiteId {
   if (mode === 'title') return 'title';

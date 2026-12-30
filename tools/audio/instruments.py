@@ -182,6 +182,12 @@ def rim(vel=.7, seed=0):
 def wood(f=780, vel=.7, seed=0):
     """木鱼/梆子"""
     r = rng(seed + int(f)); return norm(modes([f, f * 2.41, f * 4.1], [1, .35, .12], [.13, .06, .03], .3, r, glide=lambda t: 1 + .06 * np.exp(-t / .01))) * vel
+def rattle(vel=.6, seed=0, f=430):
+    """拨浪鼓：两粒坠珠先后打在小鼓皮上，一轻一重"""
+    r = rng(seed + 211); y = np.zeros(n(.34), f32)
+    for a, q, g in ((0, 1., .75), (.062 + r.uniform(-.006, .006), 1.13, 1.)):
+        z = modes([f * q * h for h in (1, 1.59, 2.14, 2.65)], [1, .6, .35, .2], [.11, .07, .05, .03], .22, r, glide=lambda t: 1 + .22 * np.exp(-t / .012)); z = norm(z); z[:n(.004)] += .5 * r.standard_normal(n(.004)).astype(f32); i = n(a); y[i:i + len(z)] += z * f32(g)
+    return fade(norm(y), .0003, .03) * f32(vel)
 def shaker(vel=.4, dur=.09, seed=0):
     r = rng(seed); return bp(white(dur, r), 4500, 11000) * env([(0, 0), (dur * .3, 1), (dur, 0)], dur) * f32(vel * .5)
 

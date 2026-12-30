@@ -5,7 +5,7 @@ import { DB } from '../src/data/registry';
 import type { AudioManifest } from '../src/audio/engine';
 import { volumeKey } from '../src/audio/index';
 import { layerGains } from '../src/audio/music';
-import { AMBIENCES, EVENTS, FX, GROUND, META, MOB_CAST, MOB_RELEASE, PROJECTILE_HIT, PROJECTILE_SPAWN, SKILLS, SKILL_RULES, STATUS, SUITES, VOICES, ZONE_SPAWN, ZONE_TICK, ambienceOf, cuesFor, metaOf, skillSfx, suiteOf, voiceOf } from '../src/audio/table';
+import { AMBIENCES, EVENTS, FX, GROUND, META, MOB_CAST, MOB_RELEASE, PROJECTILE_HIT, PROJECTILE_SPAWN, SKILLS, SKILL_RULES, STATUS, SUITES, VOICES, ZONE_SPAWN, ZONE_TICK, ambienceOf, cuesFor, metaOf, skillSfx, stageOf, suiteOf, voiceOf } from '../src/audio/table';
 
 const A = 'public/assets/', man = JSON.parse(readFileSync(A + 'audio/audio.json', 'utf8')) as AudioManifest;
 const has = (id: string): boolean => !!man.audio[id]?.clips?.length;
@@ -15,7 +15,7 @@ const pos = { x: 1, z: 2 };
 /** 每个事件的取值组合：覆盖规则表的所有分支。 */
 const S = ['flesh', 'bone', 'paper', 'spirit', 'stone', 'wood', 'armor', 'chitin', 'ice', 'fur', 'pottery', 'spore', 'lantern', 'husk'], EL = ['physical', 'fire', 'lightning', 'cold', 'poison', 'holy'];
 const Q = ['magic', 'rare', 'legendary', 'set'], K = ['item', 'gold', 'orb', 'ember', 'gem'], V = [...VOICES];
-const names = ['foxfire', 'arrow', 'venom', 'ice', 'thunder', 'wraith', 'ember', 'rock', 'rain_sword', 'giant_sword', 'flying_sword', 'meteor', 'seal', 'paper', 'shrine', 'void', 'poison_pool', 'sword_wheel', 'sword_array', 'storm', 'leap', 'charge_full', 'transform_x', 'cheat_death', 'summon_end', 'blink_out', 'sword_burst', 'frost_burst', 'shatter', 'chain', 'corpse_burst', 'fissure', 'revive', 'summon', 'roar', 'teleport', 'reflect', 'ward', 'mirror', 'leech', 'weasel_thanks', 'fart_puff', 'spore_pop', 'lantern_swell', 'lantern_fly', 'mob_burst', 'statue_wake', 'emerge', 'paper_fold', 'paper_horse', 'chain_throw', 'cocoon_drop', 'wing_gust', 'shed_husk', 'husk_backlash'];
+const names = ['foxfire', 'arrow', 'venom', 'ice', 'thunder', 'wraith', 'ember', 'rock', 'rain_sword', 'giant_sword', 'flying_sword', 'meteor', 'seal', 'paper', 'shrine', 'void', 'poison_pool', 'sword_wheel', 'sword_array', 'storm', 'leap', 'charge_full', 'transform_x', 'cheat_death', 'summon_end', 'blink_out', 'sword_burst', 'frost_burst', 'shatter', 'chain', 'corpse_burst', 'fissure', 'revive', 'summon', 'roar', 'teleport', 'reflect', 'ward', 'mirror', 'leech', 'weasel_thanks', 'fart_puff', 'spore_pop', 'lantern_swell', 'lantern_fly', 'mob_burst', 'statue_wake', 'emerge', 'paper_fold', 'paper_horse', 'chain_throw', 'cocoon_drop', 'wing_gust', 'shed_husk', 'husk_backlash', 'bamboo_topple', 'bow_draw', 'toad_gape', 'toad_tongue', 'toad_gulp', 'toad_spit', 'coin_drop', 'crab_spin', 'crab_knock', 'koi_splash', 'wine_drink', 'lantern_blast', 'neck_sever', 'neck_sear', 'nine_breath', 'head_rise', 'nine_hush', 'nine_bite', 'nine_water', 'toad_pool', 'ice_warn', 'ice_burst', 'ice_plunge', 'lift_warn', 'lift_drop', 'void_fall', 'chain_fall', 'lamp_kindle', 'egg_stir'];
 const mob = ['fuse', 'charge', 'burrow', 'bell', 'talisman_storm', 'tentacle', 'screech', 'egg', 'ember_rain', 'void', 'silence', 'volley', 'shockwave', 'judgement', 'revive', 'summon', 'buff', 'explode', 'shield', 'spear', 'beam', 'blink', 'grab', 'slam', 'heavy', 'claw'];
 const skills = [...Object.keys(SKILLS), 'sw_x', ...['pool', 'chain', 'bolt', 'meteor', 'fire', 'ice', 'blink', 'seal', 'doll', 'x'].map((s) => 'ta_' + s), ...['form', 'roar', 'iron', 'grab', 'charge', 'sweep', 'fissure', 'palm', 'fist', 'x'].map((s) => 'mo_' + s)];
 type AnyEv = Record<string, unknown>;
@@ -24,7 +24,7 @@ const CASES: Partial<Record<EventName, AnyEv[]>> = {
   'skill:release': [...skills.flatMap((skill) => [0, 1, 2, 7].map((stage) => ({ kind: 'player', actorDef: 'sword', skill, stage }))), ...mob.map((skill) => ({ kind: 'monster', actorDef: 'bandit_blade', skill, stage: 0 }))],
   'skill:denied': [{ reason: 'cooldown' }], 'skill:ready': [{}],
   'hit': S.flatMap((surface) => EL.flatMap((element) => ['light', 'medium', 'heavy', 'massive'].map((weight) => ({ targetKind: 'monster', targetDef: V[(S.indexOf(surface) * 3 + EL.indexOf(element)) % V.length], surface, element, weight, crit: true, combo: 0, byPlayer: true, blocked: weight === 'light' && element === 'fire', killed: false })))),
-  'miss': [{ reason: 'dodge' }, { reason: 'immune' }], 'heal': [{ source: 'orb' }, { source: 'skill' }], 'shield:break': [{}], 'status:add': ['freeze', 'stun', 'fear', 'burn', 'begging', 'spurned', 'rout', 'dizzy', 'umbrella', 'guard_broken', 'cicada_wings'].map((status) => ({ status })),
+  'miss': [{ reason: 'dodge' }, { reason: 'immune' }], 'heal': [{ source: 'orb' }, { source: 'skill' }], 'shield:break': [{}], 'status:add': ['freeze', 'stun', 'fear', 'burn', 'begging', 'spurned', 'rout', 'dizzy', 'umbrella', 'guard_broken', 'cicada_wings', 'flipped', 'flopping', 'retching', 'nine_open'].map((status) => ({ status })),
   'actor:death': [...V.map((def) => ({ kind: 'monster', def, tier: 'trash', style: 'normal' })), ...['normal', 'launch', 'shatter', 'burst', 'ash'].flatMap((style) => S.map((surface) => ({ kind: 'monster', def: 'mb_bandit', tier: 'gold', style, surface }))), { kind: 'minion' }],
   'actor:aggro': [...V.map((def) => ({ def, tier: 'trash' })), ...['blue', 'gold', 'miniboss'].map((tier) => ({ def: 'x', tier }))], 'telegraph': [{ lethal: true }, { lethal: false }], 'stagger': [{ heavy: true }],
   'step': ['mud', 'cobble', 'grass', 'snow', 'water', 'plank'].map((ground) => ({ kind: 'player', def: 'sword', ground, wet: 1 })).concat([{ kind: 'monster', def: 'stone_guardian', ground: 'mud', wet: 0 }]),
@@ -33,7 +33,7 @@ const CASES: Partial<Record<EventName, AnyEv[]>> = {
   'player:dodge': [{}], 'player:death': [{}], 'player:respawn': [{}], 'player:potion': [{}],
   'drop:spawn': K.map((kind) => ({ kind, fromX: 0, fromZ: 0 })), 'drop:land': [...K.map((kind) => ({ kind, quality: null })), ...Q.map((quality) => ({ kind: 'item', quality, ancient: false })), { kind: 'item', quality: 'legendary', ancient: true }],
   'drop:pickup': [...K.map((kind) => ({ kind, quality: null, chain: 2, ember: 0 })), { kind: 'item', quality: 'legendary', ember: 0 }, { kind: 'item', quality: 'magic', ember: 2, chain: 1 }, { kind: 'item', quality: 'rare', ember: 0, upgrade: true }], 'item:equip': ['weapon', 'offhand', 'head', 'chest', 'bracer', 'belt', 'boots', 'amulet', 'ring1', 'ring2'].map((slot) => ({ slot, quality: 'legendary' })), 'item:salvage': [{}], 'item:craft': ['temper', 'reforge', 'socket', 'extract'].map((kind) => ({ kind })), 'gem:fuse': [{ gem: 'gem_fire', tier: 3 }],
-  'area:enter': [{ first: true }], 'object:interact': [{ kind: 'door', def: '' }, { kind: 'stele', def: '' }], 'object:break': [{ surface: 'wood', def: '' }, { surface: 'paper', def: '' }, { surface: 'stone', def: 'jar' }, { surface: 'stone', def: 'grave' }], 'chest:open': ['common', 'rich', 'cursed', 'boss'].map((tier) => ({ tier })), 'shrine:use': [{}], 'checkpoint': [{}],
+  'area:enter': [{ first: true }], 'object:interact': [{ kind: 'door', def: '' }, { kind: 'stele', def: '' }], 'object:break': [{ surface: 'wood', def: '' }, { surface: 'paper', def: '' }, { surface: 'flesh', def: 'egg' }, { surface: 'stone', def: 'jar' }, { surface: 'stone', def: 'grave' }], 'chest:open': ['common', 'rich', 'cursed', 'boss'].map((tier) => ({ tier })), 'shrine:use': [{}], 'checkpoint': [{}],
   'event:state': ['offered', 'started', 'success', 'failed'].map((state) => ({ state })), 'quest:update': ['started', 'done'].map((state) => ({ state })), 'dialogue:start': [{}], 'dialogue:line': [{ index: 1 }], 'dialogue:end': [{}], 'lore:read': [{}],
   'boss:start': V.filter((d) => d.startsWith('boss_')).map((def) => ({ def })), 'boss:phase': [{ def: 'boss_corpse_immortal' }], 'boss:end': [{ def: 'boss_corpse_immortal', victory: true }], 'portal': ['channel', 'open', 'cancel', 'arrive'].map((phase) => ({ phase })), 'thunder': [{ delay: 1, intensity: 1 }, { delay: 0, intensity: 0.2 }], 'notice': ['info', 'good', 'bad', 'epic'].map((tone) => ({ tone })),
   'ui:sound': ['hover', 'click', 'confirm', 'back', 'open', 'close', 'tab', 'error', 'equip', 'coin', 'stamp'].map((id) => ({ id })), 'ui:panel': [{ open: true }, { open: false }],
@@ -61,6 +61,17 @@ describe('音效映射', () => {
     for (const m of DB.monsters.values()) for (const k of m.skills ?? []) for (const n of ['skill:cast', 'skill:release'] as const) for (const id of fire(n, { kind: 'monster', actorDef: m.id, skill: k.id, stage: 0, rate: 1 })) expect(has(id), `${m.id}/${k.id} → ${id}`).toBe(true);
     for (const a of DB.areas.values()) { expect(SUITES[suiteOf(a.music)]).toBeTruthy(); const amb = ambienceOf(a.ambience); if (amb) expect(AMBIENCES).toContain(amb); }
   });
+  it('要命的提示盖得过群怪，且彼此不同声', () => {
+    const warn = ['nine_hush', 'nine_devour', 'nine_open', 'ice_warn', 'lift_warn', 'neck_sever'];
+    for (const id of warn) { const m = metaOf(id); expect(m.pri, id).toBeGreaterThanOrEqual(9); expect(m.duck, id).toBeTruthy(); }
+    expect(fire('fx', { id: 'nine_hush' })).toEqual(['nine_hush']); expect(fire('fx', { id: 'nine_bite' })).toEqual(['nine_devour']); expect(fire('status:add', { status: 'nine_open' })).toEqual(['nine_open']);
+    expect(fire('fx', { id: 'husk_backlash', params: { tx: pos.x } })).toEqual([]); expect(fire('fx', { id: 'husk_backlash', params: { tx: pos.x + 5 } })).toEqual(['ge_husk_break']);
+  });
+  it('点灯一盏比一盏高', () => {
+    const c = { ...ctx } as Parameters<typeof cuesFor>[2];
+    const r = [0, 1, 2].map(() => cuesFor('fx', { ...pos, id: 'lamp_kindle', scale: 8 } as unknown as EventMap['fx'], c)[0]!.rate!); expect(r[0]).toBeCloseTo(1); expect(r[1]!).toBeGreaterThan(r[0]!); expect(r[2]!).toBeGreaterThan(r[1]!);
+  });
+  it('箭与断颈肉桩没有嗓子', () => { for (const def of ['snake_arrow', 'nine_stump']) expect(fire('actor:death', { kind: 'monster', def, tier: 'trash', style: 'normal' })).toEqual([]); });
   it('dot 不出命中声；一次命中大群只响前几声', () => {
     const h = CASES['hit']![0]!;
     expect(fire('hit', { ...h, dot: true })).toEqual([]); expect(fire('hit', { ...h, combo: 9 })).toEqual([]);
@@ -75,7 +86,7 @@ describe('音效映射', () => {
 describe('音乐', () => {
   it('曲目与环境文件齐全，循环 ≥ 90 秒，同组两层等长', () => {
     for (const s of Object.values(SUITES) as { explore: string; combat?: string }[]) {
-      const a = man.audio[s.explore]!; expect(a.loop).toBe(true); expect(a.region![1]).toBeGreaterThanOrEqual(90);
+      const a = man.audio[s.explore]!; expect(a.loop).toBe(true); expect(a.region![1]).toBeGreaterThanOrEqual(/^boss3[ab]$/.test(s.explore) ? 60 : 90);   // 分段头目曲三段合计 >180 秒
       if (s.combat) expect(man.audio[s.combat]!.region).toEqual(a.region);
     }
     for (const a of AMBIENCES) expect(man.audio['amb_' + a]?.region).toBeTruthy();
@@ -84,16 +95,18 @@ describe('音乐', () => {
   it('曲目解析', () => {
     for (const s of Object.keys(SUITES)) expect(suiteOf(s)).toBe(s);
     expect(suiteOf('act1_field')).toBe('act1'); expect(suiteOf('x', 'trial')).toBe('tribulation'); expect(suiteOf('x', 'title')).toBe('title'); expect(suiteOf('act1_tomb')).toBe('dungeon');
+    expect(['act2_field', 'act2_sunken', 'act2_nest', 'act3_snow', 'act3_sky', 'act3_hall', 'boss_wuxiang'].map((t) => suiteOf(t))).toEqual(['bamboo', 'act2', 'nest', 'snow', 'sky', 'act3', 'boss3']);
+    expect([0, 1, 2, 3].map((n) => stageOf('boss3', n))).toEqual(['boss3a', 'boss3b', 'boss3', 'boss3']); expect(stageOf('boss1', 2)).toBe('boss1');
     expect(ambienceOf('rain_forest')).toBe('rain'); expect(ambienceOf('')).toBeNull(); expect(ambienceOf('bamboo_morning')).toBe('morning'); expect(ambienceOf('village_embers')).toBe('dusk'); expect(ambienceOf('tomb')).toBe('dungeon');
   });
   it('战斗层随强度单调上升', () => {
     let p = -1; for (const i of [0, 0.3, 0.5, 0.8, 1]) { const g = layerGains(i, 'combat'); expect(g.combat).toBeGreaterThanOrEqual(p); p = g.combat; }
     expect(layerGains(1, 'combat').combat).toBe(1); expect(layerGains(0, 'explore')).toEqual({ explore: 1, combat: 0 });
   });
-  it('体积预算 ≤ 18 MB 且文件都在', () => {
+  it('体积预算 ≤ 24 MB 且文件都在', () => {
     const files = new Set(Object.values(man.audio).map((a) => a.file)); let n = 0;
     for (const f of files) { expect(existsSync(A + f), f).toBe(true); n += statSync(A + f).size; }
-    expect(n).toBeLessThanOrEqual(18e6);
+    expect(n).toBeLessThanOrEqual(24e6);
   });
   it('音量键识别', () => { expect(volumeKey('musicVolume')).toBe('music'); expect(volumeKey('volume.master')).toBe('master'); expect(volumeKey('vol_sfx')).toBe('sfx'); expect(volumeKey('fov')).toBeNull(); });
 });
