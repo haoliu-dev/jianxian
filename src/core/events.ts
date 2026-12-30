@@ -30,7 +30,7 @@ export interface EventMap {
   'hit': {
     source: ActorId; target: ActorId; targetKind: ActorKind; targetDef: string; skill: string;
     amount: number; crit: boolean; element: Element; weight: HitWeight; surface: Surface;
-    x: number; z: number; dir: number; dot: boolean; killed: boolean; blocked: boolean; combo: number; byPlayer: boolean;
+    x: number; z: number; dir: number; dot: boolean; killed: boolean; blocked: boolean; combo: number; byPlayer: boolean; /** 连斩热度 0..1，40 连封顶，断连归零：声光随它加码 */ hype: number;
   };
   'miss': { target: ActorId; x: number; z: number; reason: 'dodge' | 'immune' | 'iframe' };
   'heal': { target: ActorId; amount: number; x: number; z: number; source: 'potion' | 'orb' | 'hit' | 'skill' | 'regen' };

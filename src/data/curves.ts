@@ -33,6 +33,14 @@ export const WEIGHT = {
   heavy:   { self: 5, target: 8,  stagger: 26, shake: 0.28 },
   massive: { self: 8, target: 12, stagger: 60, shake: 0.55 },
 } as const;
+/** 小怪挨打后的踉跄秒数(在顿帧之后起算)；cut=起手被打断另加，bowl=被飞来的同伙撞上 */
+export const FLINCH = { light: 0.3, medium: 0.42, heavy: 0.62, massive: 0.8, cut: 0.2, bowl: 0.45 } as const;
+/** 精英与头目的韧性条：上限=base+怪物自身韧性×per；down=打空后瘫几秒；hold=此后几秒内只吃 POISE_GUARD 倍打断值；POISE_CALM=多久不挨打开始回 */
+export const POISE = {
+  blue: { base: 60, per: 1.5, down: 0.9, hold: 4 }, gold: { base: 130, per: 2, down: 1, hold: 5 },
+  miniboss: { base: 380, per: 0, down: 1.8, hold: 8 }, boss: { base: 620, per: 0, down: 2.2, hold: 10 },
+} as const;
+export const POISE_CALM = 1.6, POISE_GUARD = 0.35;
 /** 门派手感：顿帧(自身/目标)、震屏、击退的倍率。符修轻而远，体修重而近。 */
 export const FEEL: Record<'sword' | 'talisman' | 'monk', { self: number; target: number; shake: number; knock: number }> = {
   sword:    { self: 1,   target: 1,    shake: 1,    knock: 1 },

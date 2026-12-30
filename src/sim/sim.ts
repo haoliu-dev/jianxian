@@ -8,6 +8,7 @@ import { AreaMap, FlowField, generateArea, type Marker, type PackSpawn } from '.
 import { Actor, type Ctx } from './actor';
 import type { Trial } from './trial';
 import { KNOCK_K, push, type DmgInfo } from './combat';
+import { barge, bowl, tickPoise } from './impact';
 import { beginDash, finish, tickAction, tickDash, type DashOpt } from './actions';
 import { runEffects } from './effects';
 import { fire, setPower, tickIntervals, updatePowers } from './powers';
@@ -101,7 +102,7 @@ export class Sim {
     for (const o of this.actors) if (o.ai && !o.dead && (o === a || (a.pack && o.pack === a.pack)) && o.ai.mode === 'idle') { this.scaleToHero(o); o.ai.mode = 'alert'; o.ai.t = 0; o.ai.mem.react = o === a ? 0.18 : this.rng.range(0.15, 0.55); } if (first) this.bus.emit('actor:aggro', { actor: a.id, def: a.defId, tier: a.tier, pack: a.pack, x: a.x, z: a.z });
   }
   despawn(a: Actor): void { a.dead = true; a.corpse = false; a.deadT = 1e9; a.expire = 0; this.director.release(a); }
-  revive(b: Actor, pct: number, _by: Actor): void { if (!b.dead) return; b.dead = false; b.corpse = false; b.deadT = 0; b.life = b.maxLife * pct; b.statuses = []; b.stunned = b.frozen = b.rooted = b.feared = false; b.slow = 0; b.staggerT = 0; b.y = 0; b.vy = 0; b.noLoot = true; b.revived = true; b.raisedBy = _by.id; b.hidden = false; b.spawnT = 0.7; if (b.ai) { b.ai.mode = 'chase'; } this.bus.emit('actor:spawn', { actor: b.id, kind: b.kind, def: b.defId, tier: b.tier, x: b.x, z: b.z }); }
+  revive(b: Actor, pct: number, _by: Actor): void { if (!b.dead) return; b.dead = false; b.corpse = false; b.deadT = 0; b.life = b.maxLife * pct; b.statuses = []; b.stunned = b.frozen = b.rooted = b.feared = false; b.slow = 0; b.staggerT = 0; b.shove = 0; b.y = 0; b.vy = 0; b.noLoot = true; b.revived = true; b.raisedBy = _by.id; b.hidden = false; b.spawnT = 0.7; if (b.ai) { b.ai.mode = 'chase'; } this.bus.emit('actor:spawn', { actor: b.id, kind: b.kind, def: b.defId, tier: b.tier, x: b.x, z: b.z }); }
   /** 变身：form 写入 actor，配合状态 form:<id>（数据里定义数值与技能修改）。 */
   /** 召唤物到时或被顶替：触发到时效果后消散。 */
   expire(a: Actor): void { this.bus.emit('fx', { id: 'summon_end', x: a.x, z: a.z, y: 0, dir: 0, scale: a.scale, actor: a.id }); const x = a.onExpire; this.despawn(a); if (x) runEffects(this, x.do, { ...x.ctx, x: a.x, z: a.z, depth: 1, gained: { n: 0 }, gain: 0 }); }
@@ -152,7 +153,7 @@ export class Sim {
   kill(t: Actor, by: Actor, i: DmgInfo, force: number, over: number): void {
     t.life = 0; t.dead = true; t.deadT = 0; t.hidden = false; t.deathDir = i.dir; this.director.release(t); if (t.action) t.action = null; t.dash = null; for (const g of this.telegraphs) if (g.follow && g.src === t) g.dead = true;
     let style: Actor['deathStyle'] = t.frozen ? 'shatter' : t.def?.deathStyle ?? 'normal'; if (style === 'normal') { if (i.element === 'fire' && i.dot) style = 'ash'; else if (!t.elite && t.mass < 2.5 && (force > 1.7 || over > 1.4)) style = 'launch'; } t.deathStyle = style; t.corpse = t.kind === 'monster' && t.def?.corpse !== false && !t.revived && style !== 'shatter' && style !== 'burst' && style !== 'ash';
-    if (t.kind !== 'player' && t.mass < 100) { const k = clamp(force * 1.25 + over * 0.7, 0.3, 5) / Math.max(0.7, t.mass) * (t.elite ? 0.35 : 1); t.kx = dx(i.dir) * k * KNOCK_K * 0.75; t.kz = dz(i.dir) * k * KNOCK_K * 0.75; if (style === 'launch') t.vy = clamp(3.2 + force * 0.9, 3, 7.5); }
+    if (t.kind !== 'player' && t.mass < 100) { const k = clamp(force * 1.25 + over * 0.7, 0.3, 5) / Math.max(0.7, t.mass) * (t.elite ? 0.35 : 1); t.kx = dx(i.dir) * k * KNOCK_K * 0.75; t.kz = dz(i.dir) * k * KNOCK_K * 0.75; if (style === 'launch') { t.vy = clamp(3.2 + force * 0.9, 3, 7.5); t.shove = 2; } }
     this.bus.emit('actor:death', { actor: t.id, kind: t.kind, def: t.defId, tier: t.tier, x: t.x, z: t.z, dir: i.dir, force, style, element: i.element, surface: t.surface, overkill: over });
     const c: Ctx = { src: t, skill: 'death', tags: [], x: t.x, z: t.z, dir: t.facing, aimX: t.x, aimZ: t.z, target: by.dead ? undefined : by, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 }, force: true }; if (t.onDeath && !(t.owner && t.good)) runEffects(this, t.onDeath, c); fire(this, t, 'death', { target: by, x: t.x, z: t.z, depth: 1 });
     this.world.onKill(t); if (t.kind === 'player') { this.world.onHeroDeath(); this.hero.stats.deaths++; this.respawnT = 3.2; this.bus.emit('player:death', { x: t.x, z: t.z, by: by.name }); return; }
@@ -197,7 +198,7 @@ export class Sim {
     for (let i = 0; i < list.length; i++) {
       const a = list[i]!; if (a.dead) { this.tickCorpse(a, dt); continue; } if (this.time > a.expire) { this.expire(a); continue; }
       const held = a.hitstop > 0; if (held) { a.hitstop--; if (a !== P) continue; } else if (a === P) a.stopFuel = Math.min(STOP.cap, a.stopFuel + STOP.rate * dt); if (a.ai && a.kind === 'monster' && a.ai.mode !== 'idle' && a.ai.mode !== 'ambush') fighting = true;
-      a.hurtT += dt; if (a.spawnT > 0) a.spawnT -= dt; if (a.invuln > 0) a.invuln -= dt; if (a.staggerT > 0) a.staggerT -= dt; if (a.staggerAcc > 0) a.staggerAcc = Math.max(0, a.staggerAcc - dt * 14); if (a.comboT > 0 && !a.action) a.comboT -= dt; if (a.shield > 0 && (a.shieldT -= dt) <= 0) a.shield = 0;
+      a.hurtT += dt; if (a.spawnT > 0) a.spawnT -= dt; if (a.invuln > 0) a.invuln -= dt; if (a.staggerT > 0) a.staggerT -= dt; tickPoise(a, dt); if (a.shove) bowl(this, a); if (a === P && a.dash?.iframe && a.dash.visual !== 'leap') barge(this, a); if (a.comboT > 0 && !a.action) a.comboT -= dt; if (a.shield > 0 && (a.shieldT -= dt) <= 0) a.shield = 0;
       if (a.stunned && a.action) finish(this, a, true); if (!held) { tickAction(this, a, dt); tickDash(this, a, dt); } if (a.action?.def.iframe) { const [f, t] = a.action.def.iframe; if (a.action.t >= f && a.action.t <= t) a.invuln = Math.max(a.invuln, 0.03); }
       this.move(a, dt); if (a.statuses.length) tickStatuses(this, a, dt); if (a.triggers.length) tickIntervals(this, a, dt); if ((this.tick + a.id) % 6 === 0 && (a.hasDynamic || a.auras.length)) updatePowers(this, a);
     }
@@ -211,7 +212,7 @@ export class Sim {
     this.combatT = fighting ? 3 : Math.max(0, this.combatT - dt); if ((this.musicT -= dt) <= 0) { this.musicT = 0.5; const near = this.enemiesIn(P, P.x, P.z, 16).filter((e) => e.ai?.mode !== 'idle'); const boss = near.find((e) => e.boss); const want = this.combatT > 0 ? clamp(0.35 + near.reduce((s, e) => s + (e.elite ? 0.25 : 0.05), 0), 0, 1) : 0; this.intensity += (want - this.intensity) * 0.4; this.bus.emit('music:state', { track: boss?.boss ? boss.boss.def.music : this.map.def.music, ambience: this.map.def.ambience, mode: this.trial ? 'trial' : boss ? 'boss' : this.combatT > 0 ? 'combat' : 'explore', intensity: this.intensity }); }
   }
   private reap(): void { this.actors = this.actors.filter((a) => { if (a.dead && a !== this.player && a.deadT > 14) { this.byId.delete(a.id); return false; } return true; }); }
-  private tickCorpse(a: Actor, dt: number): void { if (a.hitstop > 0) { a.hitstop--; return; } a.deadT += dt; if (a.deadT < 1.4 && a.kind !== 'player') { a.x += a.kx * dt; a.z += a.kz * dt; const k = Math.exp(-(a.y > 0.05 ? 2.2 : KNOCK_K) * dt); a.kx *= k; a.kz *= k; this.gravity(a, dt); this.map.grid.resolve(a, a.radius * 0.6); } }
+  private tickCorpse(a: Actor, dt: number): void { if (a.hitstop > 0) { a.hitstop--; return; } a.deadT += dt; if (a.shove) bowl(this, a); if (a.deadT < 1.4 && a.kind !== 'player') { a.x += a.kx * dt; a.z += a.kz * dt; const k = Math.exp(-(a.y > 0.05 ? 2.2 : KNOCK_K) * dt); a.kx *= k; a.kz *= k; this.gravity(a, dt); this.map.grid.resolve(a, a.radius * 0.6); } }
   private gravity(a: Actor, dt: number): void { if (a.dash?.height) return; if (a.def?.fly && !a.dead && a.staggerT <= 0 && !a.stunned) { a.y += ((a.dash || a.flags.grounded ? 0.15 : a.def.fly) - a.y) * Math.min(1, dt * 5); a.vy = 0; return; } if (a.y > 0 || a.vy > 0) { a.y += a.vy * dt; a.vy -= 22 * dt; if (a.y <= 0) { a.y = 0; if (a.dead && a.vy < -3) a.vy = -a.vy * 0.28; else a.vy = 0; } } }
   private move(a: Actor, dt: number): void {
     const can = !a.stunned && a.staggerT <= 0 && !a.dash && a.spawnT <= 0; const wx = can ? a.wantX : 0, wz = can ? a.wantZ : 0; const k = 1 - Math.exp(-(a.kind === 'player' ? 26 : 11) * dt); a.vx += (wx - a.vx) * k; a.vz += (wz - a.vz) * k; if (a.dash) a.vx = a.vz = 0;

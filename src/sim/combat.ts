@@ -4,6 +4,8 @@ import { angDiff, clamp, dirOf, dx, dz, hyp } from '../core/math';
 import type { Actor, Ctx } from './actor';
 import type { Sim } from './sim';
 import { fire } from './powers';
+import { push, react } from './impact';
+export { KNOCK_K, push } from './impact';
 
 const D_STAT = { physical: 'dmg:physical', fire: 'dmg:fire', lightning: 'dmg:lightning', cold: 'dmg:cold', poison: 'dmg:poison', holy: 'dmg:holy' } as const satisfies Record<Element, StatId>;
 const R_STAT = { physical: 'res:physical', fire: 'res:fire', lightning: 'res:lightning', cold: 'res:cold', poison: 'res:poison', holy: 'res:holy' } as const satisfies Record<Element, StatId>;
@@ -49,12 +51,13 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   if (crit && a.kind === 'player' && as.get('resourceOnCrit') > 0) sim.addResource(a, as.get('resourceOnCrit') * (src.combo === 0 ? 1 : 0.2));
   // 打断与击退（先于伤害，死亡击飞用得到）
   const heavyDeath = spec.knock ?? (w === 'light' ? 0.4 : w === 'medium' ? 0.8 : 1.6);
-  const kb = heavyDeath * F.knock * (1 + as.get('knockback')) * TIER[t.tier].kb / Math.max(0.4, t.mass) * (blocked ? 0.3 : 1);
-  if (kb > 0.02 && t.mass < 100 && !(t.kind === 'player' && (t.action?.def.poise || !spec.knock))) push(t, dx(dir), dz(dir), kb);
-  if (spec.up && t.mass < 3 && !t.elite && t.y <= 0) { t.vy = Math.sqrt(2 * 22 * spec.up); t.staggerT = Math.max(t.staggerT, 0.55); }
-  damage(sim, a, t, dmg, src, heavyDeath * (crit ? 1.5 : 1) + (spec.up ?? 0) * 2);
+  const fling = byPlayer && !t.elite && t.mass < 3 ? (w === 'massive' ? 1.7 : w === 'heavy' ? 1.35 : 0.55) : 1; // 小打把怪按在原地，重打才轰出去
+  const kb = heavyDeath * fling * F.knock * (1 + as.get('knockback')) * TIER[t.tier].kb / Math.max(0.4, t.mass) * (blocked ? 0.3 : 1);
+  if (kb > 0.02 && t.mass < 100 && !(t.kind === 'player' && (t.action?.def.poise || !spec.knock))) { push(t, dx(dir), dz(dir), kb); if (byPlayer && kb > 0.9 && !t.elite) t.shove = 2; }
+  const up = spec.up ?? (w === 'massive' && byPlayer ? 0.55 : 0); if (up && t.mass < 3 && !t.elite && t.y <= 0) { t.vy = Math.sqrt(2 * 22 * up); t.staggerT = Math.max(t.staggerT, 0.55); }
+  damage(sim, a, t, dmg, src, heavyDeath * (crit ? 1.5 : 1) + up * 2);
   if (!t.dead) {
-    applyStagger(sim, t, (spec.stagger ?? W.stagger) * (crit ? 1.4 : 1) * (blocked ? 0.35 : 1), w === 'heavy' || w === 'massive');
+    react(sim, t, (spec.stagger ?? W.stagger) * (crit ? 1.4 : 1) * (blocked ? 0.35 : 1), w, blocked, Math.max(1, Math.sqrt(F.target)));
     if (spec.statuses) for (const s of spec.statuses) if (sim.rng.chance((s.chance ?? 1))) sim.addStatus(a, t, s.id, s.duration, s.stacks ?? 1);
   }
   if (as.get('lifeOnHit') > 0 && a.kind === 'player') sim.heal(a, as.get('lifeOnHit') * (src.combo === 0 ? 1 : 0.3), 'hit', true);
@@ -78,27 +81,16 @@ export function damage(sim: Sim, a: Actor, t: Actor, amount: number, i: DmgInfo,
   if (t.dead || amount <= 0) return; if (t.kind === 'player' && sim.debug.god) amount = 0;
   let left = amount;
   if (t.shield > 0) { const s = Math.min(t.shield, left); t.shield -= s; left -= s; if (t.shield <= 0) { sim.bus.emit('shield:break', { target: t.id, x: t.x, z: t.z }); fire(sim, t, 'shieldBreak', { target: a, depth: i.depth }); } }
-  const before = t.life; t.life -= left; if (!i.dot) { t.hurtT = 0; t.flash++; t.flashCrit = i.crit; }
+  const before = t.life; t.life -= left; if (!i.dot) { t.hurtT = 0; t.flash++; t.flashCrit = i.crit; t.hurtDir = i.dir; t.hurtF = { light: 0.5, medium: 0.8, heavy: 1.2, massive: 1.5 }[i.weight]; }
   t.lastSkill = i.skill; if (t.kind === 'player' && t.life <= 0 && sim.cheatDeath(t)) t.life = 1;
   // Boss 锁阶段血线
   if (t.boss) { const ph = t.boss.def.phases[t.boss.phase + 1]; if (ph && t.life < ph.at * t.maxLife) t.life = Math.max(1, ph.at * t.maxLife); }
   const killed = t.life <= 0;
-  sim.bus.emit('hit', { source: a.id, target: t.id, targetKind: t.kind, targetDef: t.defId, skill: i.skill, amount, crit: i.crit, element: i.element, weight: i.weight, surface: t.surface, x: i.x, z: i.z, dir: i.dir, dot: i.dot, killed, blocked: i.blocked, combo: i.combo, byPlayer: i.byPlayer });
+  sim.bus.emit('hit', { source: a.id, target: t.id, targetKind: t.kind, targetDef: t.defId, skill: i.skill, amount, crit: i.crit, element: i.element, weight: i.weight, surface: t.surface, x: i.x, z: i.z, dir: i.dir, dot: i.dot, killed, blocked: i.blocked, combo: i.combo, byPlayer: i.byPlayer, hype: i.byPlayer ? Math.min(1, sim.hero.streak / 40) : 0 });
   if (i.byPlayer) { sim.hero.stats.damage += amount; if (amount > sim.hero.stats.maxHit) sim.hero.stats.maxHit = amount; }
   if (t.kind === 'player') {
     sim.bus.emit('player:hurt', { amount, pct: amount / t.maxLife, element: i.element, x: t.x, z: t.z, dir: i.dir });
     fire(sim, t, 'hurt', { target: a, depth: i.depth, amount: amount / t.maxLife }); if (before / t.maxLife > 0.3 && t.life / t.maxLife <= 0.3) fire(sim, t, 'lowLife', { target: a, depth: i.depth });
   } else if (t.ai) { sim.wake(t); if (t.triggers.length) fire(sim, t, 'hurt', { target: a, depth: i.depth }); }
   if (killed) sim.kill(t, a, i, force, amount / t.maxLife);
-}
-/** 瞬时击退：总位移 dist 米，指数衰减。 */
-export function push(t: Actor, ux: number, uz: number, dist: number): void {
-  const v = dist * KNOCK_K; const cur = hyp(t.kx, t.kz); if (v > cur * 0.6) { t.kx = t.kx * 0.35 + ux * v; t.kz = t.kz * 0.35 + uz * v; }
-}
-export const KNOCK_K = 9;
-export function applyStagger(sim: Sim, t: Actor, amount: number, heavy: boolean): void {
-  if (t.kind === 'player' ? !heavy : t.boss || t.tier === 'miniboss') return; if (t.action?.def.poise && !heavy) return;
-  t.staggerAcc += amount; const poise = (t.def?.poise ?? 40) * TIER[t.tier].poise; if (t.staggerAcc < poise) return;
-  t.staggerAcc = 0; const T = heavy ? 0.5 : 0.28; t.staggerT = Math.max(t.staggerT, t.kind === 'player' ? 0.3 : T); t.staggerHeavy = heavy;
-  sim.cancelAction(t, true); sim.bus.emit('stagger', { actor: t.id, def: t.defId, x: t.x, z: t.z, heavy });
 }
