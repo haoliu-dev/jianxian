@@ -37,6 +37,15 @@ describe('往来', () => {
     expect(to.length).toBeGreaterThan(10); s.refreshSolids();
     for (const t of to) { const path = [P, ...s.map.grid.findPath(P.x, P.z, t.x, t.z, 0.42, 400000)!]; let min = 99, hit = 0; for (let i = 1; i < path.length; i++) { const a = path[i - 1]!, b = path[i]!, n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.2) || 1; for (let k = 0; k <= n; k++) { const x = a.x + ((b.x - a.x) * k) / n, z = a.z + ((b.z - a.z) * k) / n; min = Math.min(min, near(x, z)); if (s.nearestInteract(x, z, 3)?.id === gate.id) hit++; } } expect(min, `${t.id} 离门`).toBeGreaterThan(t.room); expect(hit, `${t.id} 误触`).toBe(0); }
   });
+  it('镇民不挡路：落点去每个人、渡石和各出口，沿途 1.2 米内没有站着的人', () => {
+    const { s, run } = start(); s.hero.seen['area:qixia_town'] = true; s.debug.god = true; for (const a of s.actors) if (a.kind === 'monster') s.despawn(a); run(1); s.world.recall(); run(3); expect(s.map.def.id).toBe('qixia_town'); s.refreshSolids();
+    const g = s.map.grid, wp = s.map.marker('waypoint')!, st = s.map.marker('start')!, from = [{ id: '回城落点', x: s.player.x, z: s.player.z }, { id: '渡石', x: wp.x, z: wp.z }, { id: '南门', x: st.x, z: st.z }];
+    // 闲逛的人走到离歇脚点 1.4 米就站住(walkTo)，歇脚点要把这段也让出来
+    const npcs = s.map.markersOf('npc'), folk = [...npcs.map((k) => ({ id: k.id, x: k.x, z: k.z, room: 1.2 })), ...s.map.markersOf('stroll').map((k) => ({ id: k.id, ...g.nearest(k.x, k.z, 0.4, 5)!, room: 2.6 }))]; expect(folk.length).toBeGreaterThan(15);
+    const to = [...npcs, ...s.objects.filter((o) => ['waypoint', 'exit', 'custom'].includes(o.kind)).map((o) => ({ id: o.label || o.def, x: o.x, z: o.z }))], bad: string[] = [];
+    for (const o of from) for (const t of to) { if (Math.hypot(o.x - t.x, o.z - t.z) < 0.5) continue; const path = [o, ...g.findPath(o.x, o.z, t.x, t.z, 0.42, 400000)!]; for (const f of folk) { if (f.id === t.id) continue; let min = 99; for (let i = 1; i < path.length; i++) { const a = path[i - 1]!, b = path[i]!, dx = b.x - a.x, dz = b.z - a.z, k = Math.max(0, Math.min(1, ((f.x - a.x) * dx + (f.z - a.z) * dz) / (dx * dx + dz * dz || 1))); min = Math.min(min, Math.hypot(a.x + dx * k - f.x, a.z + dz * k - f.z)); } if (min < f.room) bad.push(`${o.id}→${t.id} 被 ${f.id} 挡住 ${min.toFixed(2)}`); } }
+    expect(bad).toEqual([]);
+  });
   it('挨打会打断回城', () => { const { s, run } = start(); s.hero.seen['area:qixia_town'] = true; run(0.5); s.world.recall(); run(0.3); expect(s.world.channeling).not.toBeNull(); s.player.vx = 0; run(0.1, () => { const i = emptyIntent(); i.moveX = 1; return i; }); expect(s.world.channeling).toBeNull(); });
   describe('按下回城就不会丢', () => {
     const ready = () => { const w = start(), { s, bus, run } = w; s.hero.seen['area:qixia_town'] = true; s.debug.god = true; run(0.5); for (const a of s.actors) if (a.kind === 'monster') s.despawn(a); const log: string[] = []; bus.on('portal', (e) => log.push(e.phase + (e.reason ? ':' + e.reason : ''))); const hold = (o: object) => () => Object.assign(emptyIntent(), { aimX: s.player.x, aimZ: s.player.z + 3 }, o); return { ...w, log, hold }; };
