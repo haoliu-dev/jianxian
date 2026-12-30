@@ -23,7 +23,7 @@ export function way(sim: Sim): Way | null {
   const g = sim.trial || !sim.map ? null : mainGuide(sim); if (!g) { S = null; return null; } const P = sim.player, grid = sim.map.grid, key = `${sim.map.def.id}${sim.map.seed}${g.quest}${g.what}`;
   if (!S || S.sim !== sim || S.grid !== grid) { S = { sim, grid, at: -1, key: '', tx: 1e9, tz: 1e9, age: 0, pathT: 0, flipT: 0, angle: 0, aim: 0, w: null }; route.ready = false; }
   const s = S, moved = Math.hypot(g.x - s.tx, g.z - s.tz), dt = s.at < 0 ? 0 : Math.max(0, Math.min(0.1, sim.time - s.at)); if (sim.time === s.at && key === s.key && moved < 0.01 && !route.busy) return s.w; s.at = sim.time; s.age += dt; s.pathT -= dt;
-  const swap = key !== s.key || moved > 6; if (swap || moved > 3 || (!route.busy && s.age > 8)) { route.start(grid, g.x, g.z, true); s.key = key; s.tx = g.x; s.tz = g.z; s.age = 0; if (swap) { if (s.w) s.w.stale = true; else route.ready = false; } }
+  const swap = key !== s.key || moved > 6; if (swap || moved > 3 || (!route.busy && s.age > 8)) { /* 碑、箱子、祭坛先登记上：用手柄的人从不点地，不登记箭头就穿碑而过 */ sim.refreshSolids(); route.start(grid, g.x, g.z, true); s.key = key; s.tx = g.x; s.tz = g.z; s.age = 0; if (swap) { if (s.w) s.w.stale = true; else route.ready = false; } }
   const busy = route.busy; route.step(1.2); if (!route.busy) { if (busy) s.pathT = 0; if (s.w) s.w.stale = false; }
   const line = Math.hypot(g.x - P.x, g.z - P.z), can = straight(grid, P, g); let w = s.w; if (!w) { if (!route.ready && !can) return null; w = s.w = { g, direct: can, rest: line, dx: 0, dz: 0, on: false, stale: false, path: [] }; s.pathT = 0; s.angle = NaN; }
   w.g = g; if (can === w.direct) s.flipT = 0; else if ((s.flipT += dt) > HYST) { w.direct = can; s.flipT = 0; s.pathT = 0; }
