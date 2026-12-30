@@ -6,7 +6,7 @@ MAN = json.load(open(f'{ROOT}/public/assets/manifest.json'))['models']; OUT = f'
 S = {k: ('npc_' + k, 'idle', .6, 24, .62, 0) for k in ('wumu', 'ouyecan', 'baizhi', 'qianbanxian', 'weidu', 'hanshiqi', 'xiaoman', 'aheng')}
 S['xiaoman'] = ('npc_xiaoman', 'idle', .6, 20, .82, .13)
 S.update(asheng=('npc_villager', 'talk', .7, 30, .60, 0), villager=('npc_villager', 'talk', 1.5, -20, .60, 0), yapo=('npc_villager_old', 'idle', .6, 24, .60, 0), hero_sword=('hero_sword', 'idle', .8, 20, .66, .02), hero_talisman=('hero_talisman', 'idle', .8, 20, .66, .02), hero_monk=('hero_monk', 'idle', .8, 20, .74, 0),
-    boss_corpse_immortal=('boss_corpse_immortal', 'idle', .6, 20, .74, .03), mb_bandit=('mb_bandit', 'special', .75, -26, .86, .02), mb_papermaker=('mb_papermaker', 'idle', .6, 26, .92, .12), mb_terracotta=('mb_terracotta', 'idle', .6, 24, .90, .10), boss_nine_infant=('boss_nine_infant', 'idle', .6, 14, 1., 0), snake_archer=('snake_archer', 'idle', .6, 22, .66, 0))
+    boss_corpse_immortal=('boss_corpse_immortal', 'idle', .6, 20, .74, .03), mb_bandit=('mb_bandit', 'special', .75, -26, .86, .02), mb_papermaker=('mb_papermaker', 'idle', .6, 26, .92, .12), mb_terracotta=('mb_terracotta', 'idle', .6, 24, .90, .10), boss_nine_infant=('boss_nine_infant', 'idle', .6, 14, 1., 0), snake_archer=('snake_archer', 'idle', .6, 22, .66, 0), boss_wuxiang=('boss_wuxiang', 'idle', .6, 20, .86, .04), boss_wuxiang_b=('boss_wuxiang_b', 'idle', .6, 20, .86, .04), boss_wuxiang_c=('boss_wuxiang_c', 'idle', .6, 20, .90, .08))
 A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; T = []
 for id in (A or S):
     mdl, clip, t, yaw, span, up = S[id]

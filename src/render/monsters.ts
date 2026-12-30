@@ -17,7 +17,7 @@ import { EL, Necks, lungeOf } from './necks';
 interface Anim { key: string; clip: BakedClip | null; t: number; old: number; blend: number; fade: number; frame: number; flash: number; seen: number; alt: number; spawn: number; seed: number; push: number; fly: number }
 /** 小头目的专属模型还没到位时，借原怪的身子（个头由 tier 放大），不露占位体 */
 const modelId = (d: MonsterDef): string => { const id = d.model ?? d.id; return d.base && !assets.has(id) && assets.has(d.base) ? d.base : id; };
-const FORMS: Record<string, string[]> = { boss_corpse_immortal: ['_b', '_c'], bandit_blade: ['_f'], nine_head_water: ['_b', '_c'], nine_head_fire: ['_b', '_c'], nine_head_poison: ['_b', '_c'] };
+const FORMS: Record<string, string[]> = { boss_corpse_immortal: ['_b', '_c'], boss_wuxiang: ['_b', '_c'], bandit_blade: ['_f'], nine_head_water: ['_b', '_c'], nine_head_fire: ['_b', '_c'], nine_head_poison: ['_b', '_c'] };
 /** 模型没有该剪辑时的近义动作，再没有才退到 attack1 */
 const ALT: Record<string, string> = { thrust: 'attack2', cast_slam: 'attack1', cast_up: 'special', channel: 'special', cast_point: 'attack2', leap: 'special', charge: 'special', spin: 'attack2' };
 const HEART = new THREE.Color(0x5a2a90), RANGE = 25, BLUE = new THREE.Color(0x4f8cff), GOLD = new THREE.Color(0xffa63a), GOOD = new THREE.Color(0x6fd8c0), STONE = new THREE.Color(0x77756c), tmp = new THREE.Color(), VARY = [0x2a2018, 0x8a6a48, 0x3c4a58, 0x6a7058].map((c) => new THREE.Color(c));
@@ -27,7 +27,7 @@ export class Monsters {
   /** 进区前预载；缺模型用占位体，保证不出现空气怪。 */
   async preload(ids: Iterable<string>): Promise<void> { await Promise.all([...new Set(ids)].map(async (i) => { const d = DB.monsters.get(i), id = d && modelId(d); await this.load(i); if (id) await Promise.all((FORMS[id] ?? []).filter((x) => assets.has(id + x)).map((x) => this.load(i, d, id + x))); })); }
   /** 同一定义的多副面孔：Boss 逐阶段蜕壳换形，山贼有男有女 */
-  private modelOf(a: Actor, d: MonsterDef): string { const id = modelId(d), F = FORMS[id]; if (!F) return id; if (id.startsWith('nine_head_')) { const x = this.nineForm(a, F); return x && assets.has(id + x) ? id + x : id; } const x = F.length > 1 ? (a.status('cicada_wings') ? F[1]! : a.boss?.phase ? F[0]! : '') : a.id & 1 ? F[0]! : ''; return x && assets.has(id + x) ? id + x : id; }
+  private modelOf(a: Actor, d: MonsterDef): string { const id = modelId(d), F = FORMS[id]; if (!F) return id; if (id.startsWith('nine_head_')) { const x = this.nineForm(a, F); return x && assets.has(id + x) ? id + x : id; } const x = id === 'boss_wuxiang' ? (a.boss?.phase ? F[Math.min(a.boss.phase, 2) - 1]! : '') : F.length > 1 ? (a.status('cicada_wings') ? F[1]! : a.boss?.phase ? F[0]! : '') : a.id & 1 ? F[0]! : ''; return x && assets.has(id + x) ? id + x : id; }
   /** 九婴同属性的三颗头各戴一顶帽子：按长在哪个方位认（40° 一格） */
   private necks = new Necks(); private heads = new Map<number, { c: Crowd; m: THREE.Matrix4; frame: number; el: number; owner: number; seen: number }>(); private falls: { c: Crowd; m: THREE.Matrix4; frame: number; el: number; t: number; vx: number; vz: number; g: number }[] = []; private tickN = 0;
   private byId: ReadonlyMap<number, Actor> | null = null;
