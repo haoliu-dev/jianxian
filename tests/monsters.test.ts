@@ -92,6 +92,10 @@ it('灯婆守在蛊母巢：每张图恰好一处，带着自家的蛾', () => {
     const { sim } = make(); const out = sim.spawnPack({ ...p[0]!, x: sim.player.x + 8, z: sim.player.z }); expect(out[0]!.def!.id).toBe('mb_moth'); expect(out[0]!.tier).toBe('miniboss');
   }
 });
+it('区域写的小头目都真有其人，陶俑将军守在古墓', () => {
+  for (const a of DB.areas.values()) if (a.miniboss) expect(DB.monsters.has(a.miniboss), a.id + ' ' + a.miniboss).toBe(true);
+  for (let seed = 1; seed <= 4; seed++) expect(generateArea(DB.areas.get('zhenhun_tomb')!, seed).packs.filter((k) => k.rank === 'miniboss').map((k) => k.monster)).toEqual(['mb_terracotta']);
+});
 describe('预警分级', () => {
   const rings = (id: string, sk: string, tier: Tier) => { const { sim, bus } = make(); const l: { lethal: boolean }[] = [], g: string[] = []; bus.on('telegraph', (e) => l.push(e)); bus.on('fx', (e) => { if (e.id === 'mob_glint') g.push(e.id); }); const a = put(sim, id, 3, { tier }); a.affixes = []; a.ai!.cds.fill(99); l.length = 0; castMonster(sim, a, skill(a, sk), sim.player); run(sim, 0.5); return { n: l.length, lethal: l.some((e) => e.lethal), glint: g.length }; };
   it('小怪轻击不画圈，只亮兵器；同一招精英来使才有圈', () => { expect(rings('terracotta_guard', 'terracotta_spear', 'trash')).toEqual({ n: 0, lethal: false, glint: 1 }); expect(rings('terracotta_guard', 'terracotta_spear', 'blue')).toEqual({ n: 1, lethal: false, glint: 0 }); });

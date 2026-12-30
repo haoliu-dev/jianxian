@@ -16,7 +16,7 @@ export default defineContent({
       { prop: 'burnt_tree_a', density: 0.5, where: 'outside', scale: [0.8, 1.2], minGap: 1 }, { prop: 'burnt_tree_b', density: 0.7, where: 'outside', scale: [0.8, 1.3], minGap: 1 }, { prop: 'wall_broken', density: 0.6, where: 'outside', minGap: 0.6 }, { prop: 'burnt_debris', density: 0.4, where: 'outside', minGap: 0.4 }, { prop: 'fence', density: 0.5, where: 'edge' },
       { prop: 'rock_small', density: 1.6, where: 'any', cluster: 4, scale: [0.5, 1.1] }, { prop: 'burnt_corpse_mat', density: 0.16, where: 'field', cluster: 3 }, { prop: 'jar', density: 0.3, where: 'field', cluster: 4 }, { prop: 'crate', density: 0.18, where: 'field', cluster: 3 }, { prop: 'paper_money', density: 1.3, where: 'any', cluster: 6 }, { prop: 'paper_money', density: 0.9, where: 'path', cluster: 5, scale: [0.9, 1.3] }, { prop: 'rice_stalks', density: 0.5, where: 'edge', cluster: 5 }, { prop: 'burnt_paper_frame', density: 0.1, where: 'field' },
     ],
-    packs: packsOf('huangci_village'), density: 7.4, elites: { blue: 4, gold: 2 }, miniboss: 'mb_chen', events: ['ev_vigil', 'ev_sealed', 'ev_altar', 'ev_thief'], eventCount: 2, chests: 4, shrines: 3, lore: ['hc_1', 'hc_2', 'hc_3', 'hc_4'], music: 'act1_field', ambience: 'village_embers', waypoint: true,
+    packs: packsOf('huangci_village'), density: 7.4, elites: { blue: 4, gold: 2 }, events: ['ev_vigil', 'ev_sealed', 'ev_altar', 'ev_thief'], eventCount: 2, chests: 4, shrines: 3, lore: ['hc_1', 'hc_2', 'hc_3', 'hc_4'], music: 'act1_field', ambience: 'village_embers', waypoint: true,
     exits: [{ to: 'qixia_town', at: 'start', label: '回 栖霞镇', arrive: 'gate_w' }, { to: 'zhenhun_tomb', at: 'exit', label: '下 镇魂古墓', needQuest: 'm1_2', arrive: 'start' }],
   }],
 });

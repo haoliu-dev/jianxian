@@ -12,7 +12,7 @@ export default defineContent({
     },
     layout: { generator: 'dungeon', size: [124, 208], params: { gx: 3, gz: 4, rooms: 7, sides: 3, loops: 2, set: 'dun', bossSeal: 'dun_boss_seal' } },
     props: [{ prop: 'dun_bones', density: 0.5, where: 'any', cluster: 2 }, { prop: 'dun_urns', density: 0.22, where: 'field', cluster: 2 }, { prop: 'dun_candles', density: 0.16, where: 'field' }, { prop: 'paper_money', density: 0.5, where: 'any', cluster: 4 }, { prop: 'rock_small', density: 0.6, where: 'any', cluster: 3, scale: [0.4, 0.9] }],
-    packs: packsOf('zhenhun_tomb'), density: 7.4, elites: { blue: 4, gold: 2 }, miniboss: 'mb_tomb', boss: 'boss_corpse_immortal', bossGate: { quest: 'm1_3', step: 5 }, events: ['ev_vigil', 'ev_sealed', 'ev_altar', 'ev_thief'], eventCount: 2, chests: 4, shrines: 3, lore: ['zh_1', 'zh_2', 'zh_3', 'zh_4'], music: 'act1_dungeon', ambience: 'tomb', waypoint: true,
+    packs: packsOf('zhenhun_tomb'), density: 7.4, elites: { blue: 4, gold: 2 }, miniboss: 'mb_terracotta', boss: 'boss_corpse_immortal', bossGate: { quest: 'm1_3', step: 5 }, events: ['ev_vigil', 'ev_sealed', 'ev_altar', 'ev_thief'], eventCount: 2, chests: 4, shrines: 3, lore: ['zh_1', 'zh_2', 'zh_3', 'zh_4'], music: 'act1_dungeon', ambience: 'tomb', waypoint: true,
     gates: [{ at: 'gate1', quest: 'm1_3', step: 3, prop: 'dun_tomb_door', hint: '陶俑还站着，门不开' }, { at: 'gate2', quest: 'm1_3', step: 5, prop: 'dun_tomb_door', hint: '钉子还没有归位，门不开' }],
     exits: [{ to: 'huangci_village', at: 'start', label: '回 荒祠村', arrive: 'exit' }],
   }],
