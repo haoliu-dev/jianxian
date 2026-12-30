@@ -18,7 +18,7 @@ export function patchProp(src: THREE.Material, sway: number, tall: boolean, styl
 }
 const BOX = new THREE.Box3(), smoothstep = (v: number, a: number, b: number) => THREE.MathUtils.smoothstep(v, a, b);
 /** 主角与身周两米多都要看得见(贴身的妖怪也算)；半透替身的上限与余影浓度。 */
-const AROUND = [[0, 0], [2.3, 0], [-2.3, 0], [0, -2.6]] as const, GHOSTS = 24, FADED = 0.28;
+const AROUND = [[0, 0], [2.3, 0], [-2.3, 0], [0, -2.6]] as const, GHOSTS = 24, FADED = 0.1;
 interface Batch { def: PropDef; list: PropInstance[]; meshes: THREE.InstancedMesh[]; ghosts: THREE.InstancedMesh[]; box: THREE.Box3; cast: boolean }
 
 /** 全图场景件：每种一个(或每材质一个)实例化网格，镜头移动时在 CPU 侧重新压实可见实例。 */
@@ -57,7 +57,7 @@ export class Props {
   }
   update(x: number, z: number): void {
     if (!this.dirty && Math.abs(x - this.lastX) + Math.abs(z - this.lastZ) < 1.5) return; this.lastX = x; this.lastZ = z; this.dirty = false; const R = this.radius; const cz = z - 3;
-    this.near.length = 0; for (const b of this.batches) { if (!b.meshes.length) continue; let n = 0; const cap = b.meshes[0]!.instanceMatrix.count, a = b.meshes[0]!.instanceMatrix.array, r = R + (b.def.tall ? 5 : 0); for (const p of b.list) { const dx = p.x - x, dz = p.z - cz; if (dx * dx + dz * dz > r * r || this.hidden.has(p.id) || n >= cap) continue; if (b.def.tall) { if (dz > -4 && dx * dx < 320) this.near.push({ p, b }); if (this.fade.has(p.id)) continue; } this.place(p, b); this.m.toArray(a, n * 16); n++; } b.meshes.forEach((m, i) => { if (i) (m.instanceMatrix.array as Float32Array).set((a as Float32Array).subarray(0, n * 16)); m.count = n; m.visible = n > 0; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n * 16); m.instanceMatrix.needsUpdate = true; }); }
+    this.near.length = 0; for (const b of this.batches) { if (!b.meshes.length) continue; let n = 0; const cap = b.meshes[0]!.instanceMatrix.count, a = b.meshes[0]!.instanceMatrix.array, r = R + (b.def.tall ? 5 : 0), wood = /^bam_/.test(b.def.id); /* 密竹按镜头视野的矩形剔除，圆形半径会白画一倍 */ for (const p of b.list) { const dx = p.x - x, dz = p.z - cz; if (dx * dx + dz * dz > r * r || (wood && (Math.abs(dx) > 20 || dz < -19 || dz > 15)) || this.hidden.has(p.id) || n >= cap) continue; if (b.def.tall) { if (dz > -4 && dx * dx < 320) this.near.push({ p, b }); if (this.fade.has(p.id)) continue; } this.place(p, b); this.m.toArray(a, n * 16); n++; } b.meshes.forEach((m, i) => { if (i) (m.instanceMatrix.array as Float32Array).set((a as Float32Array).subarray(0, n * 16)); m.count = n; m.visible = n > 0; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n * 16); m.instanceMatrix.needsUpdate = true; }); }
     this.grass?.update(x, cz, R);
   }
   dispose(): void { this.alive = false; this.group.removeFromParent(); for (const b of this.batches) for (const m of [...b.meshes, ...b.ghosts]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.dispose(); } this.grass?.dispose(); }
