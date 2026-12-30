@@ -1,5 +1,4 @@
 import { defineContent, type AffixDef, type ClassId, type Element, type ItemSlot, type StatId } from '../../types';
-import { SKILL_REFS } from '../../skill_ids';
 const ARMOR: ItemSlot[] = ['head', 'chest', 'bracer', 'belt', 'boots'], JEWEL: ItemSlot[] = ['amulet', 'ring'], HAND: ItemSlot[] = ['weapon', 'offhand']; const ALL: ItemSlot[] = [...ARMOR, ...JEWEL, ...HAND];
 
 /**
@@ -15,9 +14,6 @@ function A(id: string, text: string, stat: StatId, slots: ItemSlot[], lo: [numbe
 }
 const F: O = { pct: false };
 const EL: [string, Element, string][] = [['phys', 'physical', '物理'], ['fire', 'fire', '火焰'], ['lightning', 'lightning', '雷霆'], ['cold', 'cold', '冰霜'], ['holy', 'holy', '金光']];
-/** 技能专属词缀落在哪些部位：按技能次序轮换，保证每个部位都有盼头。 */
-const SKILL_SLOTS: ItemSlot[][] = [['weapon', 'bracer', 'ring'], ['weapon', 'bracer', 'ring'], ['weapon', 'head', 'offhand'], ['weapon', 'head', 'offhand'], ['boots', 'belt'], ['chest', 'offhand'], ['chest', 'head'], ['bracer', 'belt', 'amulet'], ['head', 'amulet', 'offhand']];
-const count: Record<string, number> = {};
 
 export default defineContent({
   affixes: [
@@ -48,24 +44,21 @@ export default defineContent({
     A('area', '技能范围 +{v}', 'areaSize', ['head', 'offhand'], [4, 6], [8, 13], { w: 0.6 }),
     ...EL.map(([k, el, n]) => A('d_' + k, `${n}伤害 +{v}`, `dmg:${el}`, [...HAND, 'bracer', 'amulet'], [4, 7], [10, 16], { w: el === 'physical' ? 0.7 : 0.45, group: 'dmg_el' })),
     // ── 功法 ──
-    A('t_primary', '主攻技能伤害 +{v}', 'tag:primary', ['weapon', 'bracer', 'ring'], [6, 9], [13, 20], { w: 0.7 }),
-    A('t_core', '核心技能伤害 +{v}', 'tag:core', ['weapon', 'head', 'offhand'], [6, 9], [13, 20], { w: 0.8 }),
-    A('t_ult', '大招伤害 +{v}', 'tag:ultimate', ['head', 'amulet'], [8, 12], [20, 32], { w: 0.5, from: 16 }),
-    A('t_mob', '位移技能伤害 +{v}', 'tag:mobility', ['boots', 'belt'], [8, 12], [18, 28], { w: 0.5 }),
-    A('t_sword', '飞剑技能伤害 +{v}', 'tag:flyingSword', ['offhand', 'chest', 'amulet'], [6, 9], [13, 20], { w: 0.7, cls: 'sword' }),
-    A('t_melee', '近身技能伤害 +{v}', 'tag:melee', ['offhand', 'chest', 'amulet'], [6, 9], [13, 20], { w: 0.7, cls: 'monk' }),
-    A('t_zone', '区域技能伤害 +{v}', 'tag:zone', ['offhand', 'chest'], [6, 9], [13, 20], { w: 0.6, cls: 'talisman' }),
+    /** 按键给伤害：同键换变式不用换装备。 */
+    A('t_primary', '普攻伤害 +{v}', 'tag:primary', ['weapon', 'bracer', 'ring', 'offhand'], [6, 9], [13, 20], { w: 0.8 }),
+    A('t_core', '范围攻击伤害 +{v}', 'tag:core', ['weapon', 'head', 'offhand'], [6, 9], [13, 20], { w: 0.9 }),
+    A('t_ult', '绝技伤害 +{v}', 'tag:ultimate', ['weapon', 'head', 'amulet', 'offhand'], [8, 12], [20, 32], { w: 0.6, from: 6 }),
+    A('t_mob', '身法伤害 +{v}', 'tag:mobility', ['boots', 'belt', 'amulet'], [8, 12], [18, 28], { w: 0.5 }),
     A('m_dmg', '召唤物伤害 +{v}', 'minionDamage', ['weapon', 'offhand', 'chest', 'ring'], [7, 11], [18, 28], { w: 0.6, cls: 'talisman' }),
     A('m_speed', '召唤物攻击与移动速度 +{v}', 'minionSpeed', ['boots', 'bracer'], [5, 8], [12, 18], { w: 0.4, cls: 'talisman' }),
-    ...SKILL_REFS.map((s) => { const i = (count[s.cls] = (count[s.cls] ?? -1) + 1); return A('s_' + s.id, `【${s.name}】伤害 +{v}`, `skill:${s.id}`, SKILL_SLOTS[i]!, [8, 12], [18, 28], { w: 0.32, cls: s.cls, group: 'skill', from: s.unlock }); }),
     // ── 周天 ──
-    A('cdr', '冷却缩减 {v}', 'cooldown', ['head', 'offhand', 'belt', ...JEWEL], [3, 4], [5, 8], { w: 0.9 }),
+    A('cdr', '护身与身法冷却缩减 {v}', 'cooldown', ['head', 'offhand', 'belt', 'boots', ...JEWEL], [3, 4], [5, 8], { w: 0.8 }),
+    A('surge', '涨势加快 {v}', 'momentumGain', ['head', 'belt', ...JEWEL], [5, 8], [10, 16], { w: 0.7, from: 6 }),
     A('cost', '技能消耗降低 {v}', 'resourceCost', ['chest', 'offhand', 'amulet'], [3, 5], [6, 9], { w: 0.8 }),
     A('gain', '命中获取的职业资源 +{v}', 'resourceGain', ['weapon', 'belt', 'ring'], [6, 10], [16, 26], { w: 0.8 }),
     A('res_regen', '每秒回复 {v} 职业资源', 'resourceRegen', ['chest', 'amulet', 'head'], [0.4, 0.7], [1.6, 2.6], { ...F, w: 0.5, from: 10, dec: 1, cls: 'talisman' }),
     A('res_crit', '暴击回复 {v} 职业资源', 'resourceOnCrit', ['weapon', 'bracer', 'ring'], [0.5, 1], [2, 3.5], { ...F, w: 0.5, from: 12, dec: 1 }),
     // ── 行旅 ──
     A('move', '移动速度 +{v}', 'moveSpeed', ['boots', 'amulet'], [5, 7], [8, 12], { kind: 'inc', w: 1.4 }),
-    A('dodge_cd', '御风闪避恢复时间 {v}', 'dodgeRecharge', ['boots', 'belt'], [-7, -11], [-14, -22], { kind: 'inc', w: 0.7 }),
   ],
 });

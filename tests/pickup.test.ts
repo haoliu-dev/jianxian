@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { EventMap } from '../src/core/events';
+import { EventBus, type EventMap } from '../src/core/events';
+import { DB, need } from '../src/data/registry';
+import type { ClassId, ItemInstance, RolledAffix, SlotId } from '../src/data/types';
+import { Sim } from '../src/sim/sim';
 import { PICKUP } from '../src/data/loot_tables';
 import { rollItem } from '../src/sim/itemgen';
 import { equipBest, isUpgrade, upgradeScore } from '../src/sim/itemeval';
@@ -38,7 +41,7 @@ describe('自动分解与换装', () => {
 describe('旧存档', () => {
   it('带着已删除的材料、词缀、底材、道行也能读，不崩', () => {
     const { a, s } = setup(); s.hero.equip.head = rollItem(s, 30, { quality: 'rare', slot: 'head' }); s.hero.bag[0] = rollItem(s, 30, { quality: 'rare' }); const d = JSON.parse(JSON.stringify(serialize(s))) as ReturnType<typeof serialize>, h = d.hero as Record<string, any>; delete h.ember; delete h.temper; delete h.keep; h.materials = { dust: 9, essence: 9, ember: 9 }; h.equip.head.affixes.push({ id: 'pickup', value: 1, min: 1, max: 1 }); h.bag[1] = { ...h.bag[0], base: 'gone' }; h.bag[2] = { ...h.bag[0], reforge: { index: 0, options: [{ id: 'gold', value: 1, min: 1, max: 1 }] } }; h.paragon = { dx_luck: 3 }; h.paragonLevel = 5;
-    deserialize(s, d); s.enterArea('qingming_road', 3); expect(s.hero.ember).toBe(0); expect(s.hero.equip.head!.affixes.some((x) => x.id === 'pickup')).toBe(false); expect(s.hero.bag[1]).toBeNull(); expect(s.hero.bag[2]!.reforge).toBeUndefined(); expect(s.hero.paragon).toEqual({}); a.run(0.5);
+    deserialize(s, d); s.enterArea('qingming_road', 3); expect(s.hero.ember).toBe(0); expect(s.hero.equip.head!.affixes.some((x) => x.id === 'pickup')).toBe(false); expect(s.hero.bag[1]).toBeNull(); expect(s.hero.bag[2]!.reforge!.options.every((o) => DB.affixes.has(o.id))).toBe(true); expect(s.hero.paragon).toEqual({}); a.run(0.5);
   });
 });
 
@@ -54,5 +57,27 @@ describe('旧存档带功业字段', () => {
   it('照常读入，字段不再留存', () => {
     const { s } = setup(20); s.hero.gold = 321; const d = JSON.parse(JSON.stringify(serialize(s))) as ReturnType<typeof serialize>; d.hero.achievements = { ach_kill1: true, ach_gone: true };
     deserialize(s, d); s.enterArea('qingming_road', 3); expect(s.hero.level).toBe(20); expect(s.hero.gold).toBe(321); expect('achievements' in s.hero).toBe(false); expect('achievements' in serialize(s).hero).toBe(false);
+  });
+});
+
+describe('旧存档：已删词缀折算', () => {
+  const old = (id: string, value: number, min: number, max: number): RolledAffix => ({ id, value, min, max });
+  const load = (cls: ClassId, slot: SlotId, affixes: RolledAffix[], o: Partial<ItemInstance> = {}): ItemInstance => {
+    const s = new Sim(new EventBus(), 5); s.debug.noSpawn = true; s.newHero(cls); const b = [...DB.itemBases.values()].find((x) => x.slot === slot && (!x.cls || x.cls === cls))!;
+    s.hero.equip[slot] = { uid: 900, base: b.id, quality: 'rare', ilvl: 60, name: '旧物', affixes, ...o }; const d = JSON.parse(JSON.stringify(serialize(s))) as ReturnType<typeof serialize>; deserialize(s, d); s.enterArea('qingming_road', 3); return s.hero.equip[slot]!;
+  };
+  const place = (a: RolledAffix): number => (a.value - a.min) / (a.max - a.min);
+  it('每条单招伤害都换成它所在键的词缀，档位不变', () => {
+    const to = { primary: 't_primary', core: 't_core', guard: 'cdr', ultimate: 't_ult', mobility: 't_mob' };
+    for (const k of DB.skills.values()) for (const q of [0, 0.5, 1]) { const it = load(k.cls, 'head', [old('main', 50, 42, 68), old('s_' + k.id, 0.18 + 0.1 * q, 0.18, 0.28), old('vit', 30, 22, 34)]); expect(it.affixes.map((a) => a.id), k.id).toEqual(['main', to[k.category], 'vit']); expect(Math.abs(place(it.affixes[1]!) - q), k.id).toBeLessThan(0.03); }
+  });
+  it('重叠伤害与闪避恢复也有去处；上古按上古区间折', () => {
+    for (const [id, cls] of [['t_sword', 'sword'], ['t_melee', 'monk'], ['t_zone', 'talisman']] as const) expect(load(cls, 'offhand', [old(id, 0.2, 0.13, 0.2)]).affixes[0]!.id).toBe('t_core');
+    const b = load('sword', 'boots', [old('dodge_cd', -0.22, -0.14, -0.22)]).affixes[0]!; expect(b.id).toBe('cdr'); expect(b.value).toBeCloseTo(0.08, 5); expect(load('sword', 'boots', [old('dodge_cd', -0.286, -0.182, -0.286)], { ancient: true }).affixes[0]!.value).toBeCloseTo(0.104, 5);
+  });
+  it('撞上已有词缀：取较高档，空位补一条该部位的，条数不少、互斥不破；洗炼候选一并折算', () => {
+    const it = load('sword', 'offhand', [old('t_core', 0.13, 0.13, 0.2), old('s_sw_wave', 0.28, 0.18, 0.28), old('t_sword', 0.15, 0.13, 0.2), old('gone', 9, 9, 9)], { reforge: { index: 1, options: [old('s_sw_rain', 0.2, 0.18, 0.28), old('crit', 0.04, 0.035, 0.055)] } });
+    expect(it.affixes).toHaveLength(4); expect(it.affixes[0]!.value).toBeCloseTo(0.2, 5); const g = it.affixes.map((a) => need(DB.affixes, a.id).group); expect(new Set(g).size).toBe(4); for (const a of it.affixes) expect(need(DB.affixes, a.id).slots).toContain('offhand');
+    expect(it.reforge!.options).toHaveLength(2); for (const o of it.reforge!.options) { expect(DB.affixes.has(o.id)).toBe(true); expect(o.id).not.toBe('t_core'); }
   });
 });

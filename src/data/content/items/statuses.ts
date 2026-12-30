@@ -11,6 +11,6 @@ export default defineContent({
     { id: 'set_lingxiao', name: '凌霄剑域', desc: '飞剑技能伤害提高 60%', kind: 'buff', duration: 1.2, power: { mods: [{ stat: 'tag:flyingSword', value: 0.6 }] }, icon: 'flying' },
     { id: 'set_duanyue', name: '断岳', desc: '近身技能伤害提高 100%', kind: 'buff', duration: 8, power: { mods: [{ stat: 'tag:melee', value: 1 }] }, icon: 'focus', fx: 'buff_gold' },
     { id: 'set_leiwei', name: '雷威', desc: '每层雷霆伤害提高 6%', kind: 'buff', duration: 6, maxStacks: 15, stacking: 'stack', power: { mods: [{ stat: 'dmg:lightning', value: 0.06 }] }, icon: 'wave' },
-    { id: 'set_xiangmo', name: '降魔', desc: '每层核心技能伤害提高 22%', kind: 'buff', duration: 8, maxStacks: 6, stacking: 'stack', power: { mods: [{ stat: 'tag:core', value: 0.22 }] }, icon: 'guard', fx: 'buff_gold' },
+    { id: 'set_xiangmo', name: '降魔', desc: '每层范围攻击伤害提高 22%', kind: 'buff', duration: 8, maxStacks: 6, stacking: 'stack', power: { mods: [{ stat: 'tag:core', value: 0.22 }] }, icon: 'guard', fx: 'buff_gold' },
   ],
 });

@@ -15,6 +15,8 @@ export interface RollOpts { quality?: ItemQuality; slot?: ItemSlot; legendary?: 
 /** 词缀在某物等的 roll 区间（档间插值）。 */
 export function affixRange(d: AffixDef, ilvl: number): [number, number] { const r = d.rolls; let i = 0; while (i < r.length - 1 && r[i + 1]!.ilvl <= ilvl) i++; const a = r[i]!, b = r[i + 1]; if (!b) return [a.min, a.max]; const k = Math.max(0, (ilvl - a.ilvl) / (b.ilvl - a.ilvl)); return [a.min + (b.min - a.min) * k, a.max + (b.max - a.max) * k]; }
 export function rollAffix(rng: Rng, d: AffixDef, ilvl: number, k = 1): RolledAffix { const [lo, hi] = affixRange(d, ilvl); const p = 10 ** (d.decimals ?? (d.pct ? 3 : 0)); const f = (v: number): number => Math.round(v * k * p) / p; const min = f(lo), max = f(hi); return { id: d.id, value: d.decimals === undefined && !d.pct ? rng.int(min, max) : f(rng.range(lo, hi)), min, max }; }
+/** 按档位 q(0..1) 定出的词缀，不掷点：旧存档折算用。 */
+export function affixAt(d: AffixDef, ilvl: number, q: number, k = 1): RolledAffix { const [lo, hi] = affixRange(d, ilvl), p = 10 ** (d.decimals ?? (d.pct ? 3 : 0)), f = (v: number): number => Math.round(v * k * p) / p; return { id: d.id, value: f(lo + (hi - lo) * q), min: f(lo), max: f(hi) }; }
 /** 该部位此物等可出的词缀（首档 ilvl 即最低物等）。 */
 export function affixPool(slot: ItemSlot, cls: string, used: ReadonlySet<string>, ilvl = 60): AffixDef[] { return [...DB.affixes.values()].filter((a) => a.slots.includes(slot) && (!a.cls || a.cls === cls) && !used.has(a.group) && a.rolls[0]!.ilvl <= ilvl); }
 export const affixCount = (q: ItemQuality, ilvl: number, rng: Rng): number => q === 'magic' ? rng.int(1, 2) : q === 'rare' ? (ilvl < 15 ? 3 : rng.int(4, 5)) : ilvl < 20 ? 4 : ilvl < 45 ? 5 : 6;
@@ -35,7 +37,7 @@ export function rollItem(sim: Sim, ilvl: number, o: RollOpts = {}): ItemInstance
   if (base.implicit) it.implicits = base.implicit.map((m) => ({ stat: m.stat, value: m.max >= 2 ? rng.int(m.min, m.max) : Math.round(rng.range(m.min, m.max) * 1000) / 1000, ...(m.kind ? { kind: m.kind } : {}) }));
   rollAffixes(sim, it, leg?.affixes ?? (setId ? DB.sets.get(setId)!.pieces.find((p) => p.id === piece)?.affixes : undefined) ?? []);
   if (leg) { it.legendary = leg.id; it.name = leg.name; if (leg.roll) it.roll = rollLegendary(rng, leg, ancient); } else if (setId) { it.set = setId; it.setPiece = piece!; it.name = DB.sets.get(setId)!.pieces.find((p) => p.id === piece)!.name; }
-  else if (q === 'rare') it.name = rareName(slot, it.affixes[0]!.id, (l) => rng.pick(l)); else if (q === 'magic') { const a = it.affixes[0]!.id; it.name = (MAGIC_WORD[a] ?? (a.startsWith('s_') ? '秘传' : '灵纹')) + '之' + base.name; }
+  else if (q === 'rare') it.name = rareName(slot, it.affixes[0]!.id, (l) => rng.pick(l)); else if (q === 'magic') { const a = it.affixes[0]!.id; it.name = (MAGIC_WORD[a] ?? '灵纹') + '之' + base.name; }
   const cap = SOCKET_CAP[slot] ?? 0; if (cap && ilvl >= LOOT.gem.from && rng.chance(q === 'rare' ? 0.3 : q === 'legendary' || q === 'set' ? 0.55 : 0)) it.sockets = new Array<null>(rng.int(1, cap)).fill(null);
   return it;
 }

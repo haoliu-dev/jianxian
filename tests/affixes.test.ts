@@ -7,7 +7,7 @@ import { SKILL_REFS } from '../src/data/skill_ids';
 import { startAction } from '../src/sim/actions';
 import { runEffects } from '../src/sim/effects';
 import { makeCtx } from '../src/sim/actions';
-import { cdOf, cooldownOf, costOf } from '../src/sim/hero';
+import { cdOf, cooldownOf, costOf, SLOT } from '../src/sim/hero';
 import { affixPool, affixRange } from '../src/sim/itemgen';
 import { describeAffix } from '../src/sim/items';
 import { emptyIntent } from '../src/sim/player';
@@ -39,6 +39,7 @@ const PROBES: Partial<Record<StatId, Probe>> = {
   dotDamage: { f: (a) => { const m = a.dummy(0, 2); a.sim.addStatus(a.p, m, 'burn'); a.run(2.2); return a.sum('burn'); }, want: mul },
   areaSize: { f: (a) => { let far = 0; for (let z = 3.6; z < 5.4; z += 0.05) { const m = a.dummy(0, z); a.hits = []; runEffects(a.sim, [{ kind: 'strike', shape: { kind: 'circle', r: 4 }, damage: { coef: 1, element: 'physical', knock: 0 } }], makeCtx(a.p, 'x', [], 0, 0, 0)); if (a.hits.length) far = z; a.sim.despawn(m); a.idle(1); } return far - 0.45; }, want: mul, tol: 0.02 },
   minionDamage: { f: doll((m) => m.stats.get('weaponDamage')), want: mul }, minionSpeed: { f: doll((m) => m.stats.get('moveSpeed')), want: mul },
+  momentumGain: { f: (a) => { a.sim.hero.slots[SLOT.ultimate] = { skill: 'sw_focus', rune: null }; a.run(3); a.sim.hero.momentum = 0; a.sim.addMomentum(10); return a.sim.hero.momentum; }, want: mul },
   cooldown: { f: (a) => cooldownOf(a.sim, 'sw_dash'), want: cut }, resourceCost: { f: (a) => costOf(a.sim, 'sw_wave'), want: cut }, resourceGain: { f: resAfter((a) => void a.hit(a.dummy(0, 2), { gain: 20 })), want: mul },
   resourceRegen: { f: resAfter((a) => a.run(2)), want: (b, v) => b + v * 2, tol: 0.03 }, resourceOnCrit: { next: 0.001, f: resAfter((a) => void a.hit(a.dummy(0, 2))), want: add },
   moveSpeed: { f: (a) => { const z = a.p.z; for (let i = 0; i < 30; i++) { const t = emptyIntent(); t.moveZ = 1; a.sim.step(t); } return a.p.z - z; }, want: mul, tol: 0.02 }, dodgeRecharge: { f: (a) => { const t = emptyIntent(); t.dodge = true; t.aimZ = a.oz + 5; t.aimX = a.ox; a.sim.step(t); let n = 0; const c = cdOf(a.sim, 'sw_dash'); while (c.charges < c.max && n < 900) { a.idle(1); n++; } return n / 60; }, want: mul, tol: 0.02 },
@@ -53,8 +54,8 @@ function probeOf(d: AffixDef): Probe {
 describe('词缀', () => {
   const all = [...DB.affixes.values()];
   it('数量与结构：通用词缀不超过 45 条；权重、互斥组合法；文本带数值', () => {
-    expect(all.filter((a) => a.group !== 'skill').length).toBeLessThanOrEqual(45); for (const a of all) { expect(a.weight, a.id).toBeGreaterThan(0); expect(a.text).toContain('{v}'); expect(a.rolls.length, a.id).toBeGreaterThanOrEqual(3); for (let i = 1; i < a.rolls.length; i++) { expect(a.rolls[i]!.ilvl).toBeGreaterThan(a.rolls[i - 1]!.ilvl); expect(Math.abs(a.rolls[i]!.max)).toBeGreaterThanOrEqual(Math.abs(a.rolls[i - 1]!.max)); } }
-    const by = new Map<string, number>(); for (const a of all) by.set(a.group, (by.get(a.group) ?? 0) + 1); expect([...by.values()].filter((n) => n > 1).length).toBeGreaterThanOrEqual(2);
+    expect(all.length).toBeLessThanOrEqual(45); for (const a of all) { expect(a.weight, a.id).toBeGreaterThan(0); expect(a.text).toContain('{v}'); expect(a.rolls.length, a.id).toBeGreaterThanOrEqual(3); for (let i = 1; i < a.rolls.length; i++) { expect(a.rolls[i]!.ilvl).toBeGreaterThan(a.rolls[i - 1]!.ilvl); expect(Math.abs(a.rolls[i]!.max)).toBeGreaterThanOrEqual(Math.abs(a.rolls[i - 1]!.max)); } }
+    const by = new Map<string, number>(); for (const a of all) by.set(a.group, (by.get(a.group) ?? 0) + 1); expect([...by.values()].filter((n) => n > 1).length).toBeGreaterThanOrEqual(1);
   });
   for (const d of all) it(`${d.id} ${d.text}`, () => {
     const cls = d.cls ?? 'sword', pr = probeOf(d), v = affixRange(d, 60)[1]; const slot = d.slots[0]!; const s: SlotId = slot === 'ring' ? 'ring1' : slot;

@@ -3,7 +3,7 @@ import type { ItemSlot } from './types';
 export const MAGIC_WORD: Record<string, string> = {
   main: '悟道', vit: '续命', life_pct: '长寿', armor: '顽铁', res_all: '辟邪', life_hit: '饮血', life_kill: '啖魂', thorns: '带刺', block: '拒敌', dodge: '泥鳅', red_elite: '镇将', shield: '金钟', 
   crit: '见血', critdmg: '断喉', aspd: '急雨', damage: '凶煞', elite: '斩将', cc_dmg: '落井', low_dmg: '送终', dot: '附骨', area: '无涯', d_phys: '崩铁', d_fire: '余烬', d_lightning: '惊雷', d_cold: '寒江', d_holy: '佛火',
-  t_primary: '勤修', t_core: '开宗', t_ult: '绝学', t_mob: '惊鸿', t_sword: '御剑', t_melee: '搏命', t_zone: '画地', m_dmg: '役鬼', m_speed: '催鬼', cdr: '周天', cost: '归元', gain: '聚气', res_regen: '涌泉', res_crit: '夺气', move: '踏风', dodge_cd: '无影', 
+  t_primary: '勤修', t_core: '开宗', t_ult: '绝学', t_mob: '惊鸿', m_dmg: '役鬼', m_speed: '催鬼', cdr: '周天', surge: '蓄势', cost: '归元', gain: '聚气', res_regen: '涌泉', res_crit: '夺气', move: '踏风', 
 };
 /** 宝品：前词按首条主词缀的门类取，后词按部位取，如「断喉·夜哭」。 */
 const THEME: Record<string, string[]> = {
@@ -11,7 +11,7 @@ const THEME: Record<string, string[]> = {
   fire: ['赤渊', '焚心', '烬余', '烛龙', '荧惑', '炊骨', '火宅', '丹砂'], cold: ['玄霜', '寒蝉', '冰魄', '雪葬', '断冰', '冷宫'], lightning: ['惊蛰', '霆火', '雷泽', '殛妖', '电母', '九霄'], holy: ['渡厄', '金刚', '般若', '佛火', '无垢'],
   guard: ['不动', '磐石', '听雨', '守夜', '镇魂', '长明', '负山', '枯荣', '不朽', '抱残'], life: ['饮血', '续命', '回春', '啖魂', '还阳', '朽木', '老药'], qi: ['周天', '归元', '沉渊', '涌泉', '无涯', '抱一', '虚舟'], step: ['折柳', '踏雪', '惊鸿', '夜行', '不留', '逐日'], soul: ['役鬼', '纸衣', '招魂', '人偶', '阴兵'],
 };
-const BY: [RegExp, string][] = [[/^d_fire|^dot/, 'fire'], [/^d_cold/, 'cold'], [/^d_lightning/, 'lightning'], [/^d_holy/, 'holy'], [/^m_/, 'soul'], [/^(armor|res_all|block|red_|shield|thorns)/, 'guard'], [/^(vit|life)/, 'life'], [/^(cdr|cost|gain|res_|area)/, 'qi'], [/^(move|dodge|t_mob)/, 'step']];
+const BY: [RegExp, string][] = [[/^d_fire|^dot/, 'fire'], [/^d_cold/, 'cold'], [/^d_lightning/, 'lightning'], [/^d_holy/, 'holy'], [/^m_/, 'soul'], [/^(armor|res_all|block|red_|shield|thorns)/, 'guard'], [/^(vit|life)/, 'life'], [/^(cdr|surge|cost|gain|res_|area)/, 'qi'], [/^(move|dodge|t_mob)/, 'step']];
 const TAIL: Record<ItemSlot, string[]> = {
   weapon: ['夜哭', '不语', '问天', '葬花', '封喉', '无名', '斩夜', '遗恨', '碎玉', '长歌'], offhand: ['藏魂', '回声', '纳川', '锁灵', '旧约', '无底', '半卷', '寄命'], head: ['低眉', '怒目', '蒙尘', '望乡', '遮天', '不仰'], chest: ['裹尸', '百衲', '寒衣', '负碑', '披麻', '无寿'], bracer: ['缚龙', '断脉', '扼腕', '摘星', '囚凤', '推山'],
   belt: ['悬命', '束魂', '系舟', '绞月', '盘蛇', '九结'], boots: ['踏骨', '无踪', '涉川', '归乡', '不回头', '踩莲'], amulet: ['含珠', '噤声', '垂泪', '佩环', '吞月', '旧心'], ring: ['盟誓', '指月', '负约', '捻花', '断弦', '同心'],
