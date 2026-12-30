@@ -23,6 +23,8 @@ import { Props } from './props';
 import { Terrain, loadGround } from './terrain';
 import { Weather } from './weather';
 
+/** 吃紧时的退让次序 [抗锯齿, 分辨率]：先让抗锯齿，画面还是锐的；再降分辨率。换一档要重建缓冲、会顿一帧，所以档数从简 */
+const LADDER: readonly (readonly [number, number])[] = [[4, 1], [2, 1], [2, 0.85], [0, 0.8], [0, 0.65]];
 /** 渲染总装：订阅事件 + 每帧读 sim 插值绘制，绝不回写 sim。 */
 export class Renderer {
   readonly gl: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly rig = new CameraRig(); readonly lights: Lights; readonly fx: Fx; readonly post: Post; readonly hero = new HeroView(); readonly monsters = new Monsters(); readonly objects = new Objects(); readonly customs = new Customs(); readonly guide = new GuideView(); private water: (Water | CloudSea)[] = []; readonly numbers = new Numbers(); readonly weather = new Weather();
@@ -43,7 +45,7 @@ export class Renderer {
   }
   /** 环境预设热切换：灯光、天光、雾、云影、光束、天气、调色一次换齐（剧情变天也走这里）。 */
   setTheme(t: AreaTheme): void { this.lights.setTheme(t); this.environment(t); this.post.setTheme(t); (this.post.mix.uniforms.sunD!.value as THREE.Vector3).copy(this.lights.dir); this.weather.set(t); U.uWet.value = t.wetness; this.rainy = t.weather === 'rain' || t.weather === 'storm'; U.uRain.value = this.rainy ? t.weatherIntensity : 0; U.uWind.value = t.wind; U.uPropK.value = t.propGain ?? 1; const l = t.leaf, c = new THREE.Color(l?.color ?? 0xffffff); U.uLeaf.value.set(c.r, c.g, c.b, l?.mix ?? 0); }
-  setQuality(q: Quality): void { this.quality = q; const Q = QUALITY[q]; this.lights.setCount(Q.lights); this.lights.setShadow(Q.shadow); this.fx.density = Q.particles; this.post.setMsaa(Q.msaa); this.post.useAO = Q.ao; this.resK = 1; this.w = 0; if (this.props) { this.props.dispose(); this.props = new Props(this.sim.map, Q.grass); this.scene.add(this.props.group); for (const o of this.sim.objects) if (o.used && o.prop) this.props.hide(o.prop); } }
+  setQuality(q: Quality): void { this.quality = q; const Q = QUALITY[q]; this.lights.setCount(Q.lights); this.lights.setShadow(Q.shadow); this.fx.density = Q.particles; this.post.setMsaa(Q.msaa); this.post.useAO = Q.ao; this.resK = 1; this.rung = 0; this.hold = 12; this.rose = false; this.w = 0; if (this.props) { this.props.dispose(); this.props = new Props(this.sim.map, Q.grass); this.scene.add(this.props.group); for (const o of this.sim.objects) if (o.used && o.prop) this.props.hide(o.prop); } }
   private resize(): void { const c = this.gl.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; const Q = QUALITY[this.quality]; const pr = Math.min(devicePixelRatio, 2, Q.pixelRatio, Math.sqrt(Q.maxPixels / (w * h))) * this.resK; const pw = Math.round(w * pr), ph = Math.round(h * pr); if (pw === this.w && ph === this.h) return; this.w = pw; this.h = ph; this.gl.setPixelRatio(1); this.gl.setSize(pw, ph, false); this.post.setSize(pw, ph); this.rig.resize(w / h); }
   private warming = false;
   /** 预热帧：把眼下藏着的、裁掉的、数目为零的统统画一遍，让显卡把管线与贴图都备好。返回复原函数。 */
@@ -53,7 +55,10 @@ export class Renderer {
     return () => back.forEach((f) => f());
   }
   /** 帧时间持续超标就降分辨率，宽裕再升回。 */
-  private adapt(real: number): void { if (!this.dynamicRes || real > 0.2) return; this.ema += (real - this.ema) * 0.05; if (this.ema > 1 / 54) { this.slow += real; this.fast = 0; } else { this.fast += real; this.slow = 0; } if (this.slow > 0.7 && this.resK > 0.6) { this.resK = Math.max(0.6, this.resK - 0.1); this.slow = 0; } else if (this.fast > 12 && this.resK < 1) { this.resK = Math.min(1, this.resK + 0.1); this.fast = 0; } }
+  private adapt(real: number): void { if (!this.dynamicRes || real > 0.2) return; this.ema += (real - this.ema) * 0.05; if (this.ema > 1 / 57) { this.slow += real; this.fast = 0; } else { this.fast += real; this.slow = 0; } if (this.slow > 0.7 && this.rung < LADDER.length - 1) { if (this.rose) { this.hold = Math.min(120, this.hold * 3); this.rose = false; } this.step(this.rung + 1); this.slow = 0; } else if (this.fast > this.hold && this.rung) { this.rose = true; this.step(this.rung - 1); this.fast = 0; } }
+  /** 升回去又撑不住，下次就多等三倍再试，免得在两档之间来回顿 */
+  private rung = 0; private hold = 12; private rose = false;
+  private step(i: number): void { this.rung = i; const [aa, k] = LADDER[i]!; this.resK = k; this.post.setMsaa(Math.min(QUALITY[this.quality].msaa, aa)); }
   /** al: 插值系数；dt: 受慢动作影响的表现时间；real: 真实帧时间 */
   frame(sim: Sim, al: number, dt: number, aimX: number, aimZ: number, real = dt): void {
     this.adapt(real); this.resize(); U.uTime.value += dt; const fx = this.fx, p = sim.player; fx.begin(); this.hero.update(sim, al, dt, fx); const h = this.hero.pos; U.uHero.value.set(h.x, h.y + 1, h.z); this.monsters.update(sim, al, dt, fx); this.monsters.attach(fx, p, h.x, h.y, h.z, dt); this.lights.dim = sim.map.def.theme.lampK ?? 1; this.objects.update(sim, dt, fx); this.customs.update(sim, dt, fx); this.lights.dim = 1; this.guide.update(sim, dt, fx); fx.frame(sim, al, dt);
