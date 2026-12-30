@@ -20,7 +20,7 @@ export class RouteField {
         const ni = i + NX[d]!, nj = j + NZ[d]!; if (!g.inside(ni, nj)) continue; const q = nj * cols + ni, s = g.sdf[q]!; if (s < R) continue; if (d > 3 && (g.sdf[j * cols + ni]! < R || g.sdf[nj * cols + i]! < R)) continue;
         const w = c + Math.min(B - 1, Math.floor((d < 4 ? 10 : 14) * (g.risk?.[q] ? 9 : g.solid && g.solid[q]! < 0 ? 12 : s < SNUG ? 6 : s < 1.2 ? 1.5 : 1))); if (w < C[q]!) { C[q] = w; this.buckets[w & (B - 1)]!.push(q); this.left++; }
       }
-      if ((++n & 255) === 0 && performance.now() - t0 > budget) return;
+      if ((++n & 255) === 0 && this.left && performance.now() - t0 > budget) return; // 最后一格铺完时额度恰好用尽，也得往下走把新场换上，否则一直用着旧目标的路
     }
     const o = this.cost!; this.cost = C; this.next = o; this.ready = true;
   }

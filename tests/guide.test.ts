@@ -1,7 +1,8 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { DB } from '../src/data/registry';
 import { RouteField } from '../src/render/route';
 import { generateArea } from '../src/world';
+import type { NavGrid } from '../src/world/grid';
 
 it('引路：每个区从起点到每个要紧地标都走得到，全程不穿墙、不回头', () => {
   expect(DB.areas.size).toBeGreaterThan(8); for (const def of DB.areas.values()) {
@@ -27,4 +28,14 @@ it('人在窄缝里：去路从脚下起，不隔着墙指', () => {
   for (const [seed, x, z, tx, tz] of [[736368959, 33.3795, -27.4307, 6.08, -37.1], [405922744, -28.2803, -42.2371, 23.5, -40.6]] as const) {
     const g = generateArea(DB.areas.get('huangci_village')!, seed).grid, f = new RouteField(); f.start(g, tx, tz, false); f.step(1e9); const a = f.path(x, z, 15)[1]!; expect(g.clear(x, z, a.x, a.z, 0.4), `${seed} 起步指向 ${a.x.toFixed(1)},${a.z.toFixed(1)}`).toBe(true);
   }
+});
+
+it('分帧铺路换得上新目标：能走的格数恰为 256 的倍数、最后一格正赶上额度用尽时也一样', () => {
+  let t = 0; const c = vi.spyOn(performance, 'now').mockImplementation(() => (t += 2));
+  try {
+    for (let cols = 505; cols < 520; cols++) { // 一条长廊，每格半米，格数就是长度
+      const g = { cols, rows: 1, sdf: new Float32Array(cols).fill(2), inside: (i: number, j: number) => i >= 0 && i < cols && j === 0, cx: (x: number) => Math.floor(x * 2), cz: () => 0, wx: (i: number) => i / 2 + 0.25, wz: () => 0, nearest: (x: number, z: number) => ({ x, z }) } as unknown as NavGrid;
+      const f = new RouteField(), lay = (x: number): void => { f.start(g, x, 0, true); for (let i = 0; i < 99 && f.busy; i++) f.step(1.2); }; lay(0.25); lay(100.25); expect(f.distance(200.25, 0), `${cols} 格`).toBeCloseTo(100, 0);
+    }
+  } finally { c.mockRestore(); }
 });
