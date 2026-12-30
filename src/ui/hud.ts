@@ -24,6 +24,7 @@ import { bagView } from './panels/bag';
 import { questsView, rewardText } from './panels/journal';
 import { mapView } from './panels/map';
 import { riftView, smithView } from './panels/npc';
+import { sealsView } from './panels/seals';
 import { paragonView, skillsView, SLOT_ACT } from './panels/skills';
 import { face } from './portrait';
 import { cinematicView, dialogueView, loreView, serviceOf } from './panels/story';
@@ -55,7 +56,7 @@ export class Hud {
     this.map.over.className = 'over'; this.root.appendChild(this.map.over); this.prompt = add(this.root, 'div', 'prompt'); this.notices = add(this.root, 'div', 'notices'); this.betterEl = add(this.root, 'div', 'better'); this.betterEl.addEventListener('click', () => this.wear()); this.feed = add(this.root, 'div', 'feed'); this.title = add(this.root, 'div', 'title'); this.stage = add(this.root, 'div', 'stage'); this.streak = add(this.root, 'div', 'streak'); this.voice = add(this.root, 'div', 'voice'); this.saveEl = add(this.root, 'div', 'saving', `${icon('scroll', '#e8cf94', false)}<span>已录</span>`); this.fps = add(this.root, 'div', 'fps'); this.deadEl = add(this.root, 'div', 'dead');
     this.root.addEventListener('pointerover', (e) => { if (input.device === 'kbm') ui.tip.over((e.target as HTMLElement).closest<HTMLElement>('[data-tip]')); }); this.root.addEventListener('pointerleave', () => ui.tip.over(null));
     const c = { ui, sim, msg }; this.dialogue = dialogueView(ui, sim, (npc) => { if (npc) this.service(npc); }); this.cinematic = cinematicView(ui, sim); this.lore = loreView(ui);
-    for (const v of [bagView(ui, sim, () => this.wear(), doll), skillsView(ui, sim, msg), paragonView(ui, sim), questsView(ui, sim), mapView(ui, sim, this.map, msg), smithView(c), riftView(c), menuView(ui, hooks), settingsView(ui, hooks, input)]) ui.register(v);
+    for (const v of [bagView(ui, sim, () => this.wear(), doll), skillsView(ui, sim, msg), paragonView(ui, sim), questsView(ui, sim), mapView(ui, sim, this.map, msg), smithView(c), riftView(c), sealsView(ui, sim, msg), menuView(ui, hooks), settingsView(ui, hooks, input)]) ui.register(v);
     ui.onChange = () => { input.blocked = ui.any || ui.onScreen; bus.emit('game:pause', { paused: ui.any }); }; this.tutorial = new Tutorial(this.tutorEl = add(this.root, 'div', 'hints'), bus, input, sim); this.wire();
   }
   /** 兼容旧脚本：G.game.hud.panels */

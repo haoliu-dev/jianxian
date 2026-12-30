@@ -11,6 +11,7 @@ import { glyph } from '../glyph';
 import { hex, icon, passiveIcon, runeIcon, skillIcon } from '../icons';
 import { fmtStat, tagName } from '../statname';
 import { hitHtml } from '../tooltip';
+import { sealActs, sealsHtml, sealsShown } from './seals';
 
 export const SLOT_ACT = ['primary', 'core', 'guard', 'ultimate', 'dodge'] as const;
 const CAT: Record<SkillDef['category'], string> = { primary: '普攻', core: '范围', guard: '护身', ultimate: '绝技', mobility: '身法' };
@@ -36,9 +37,10 @@ export function skillsView(ui: Ui, sim: () => Sim, msg: Msg): View {
     const h = s.hero, t = s.world.trial(); const l = REALM_NAMES.map((n, i) => { const r = DB.realms.get(String(i)); return { n, i, lv: r?.level ?? (i ? i * 10 : 1), d: r?.desc ?? (i ? '' : '入门。气在身，不在天。') }; });
     return `<div class="rlm"><div class="path" data-scroll="rl">${l.map((r) => `<div class="rn${r.i === h.realm ? ' cur' : r.i < h.realm ? ' past' : ''}"><i>${r.n[0]}</i><div><b>${r.n}</b><small>${r.lv} 级</small><p>${r.d}</p></div>${r.i < 4 ? `<em>第${cn(r.i + 1)}心法位</em>` : ''}</div>`).join('')}</div><div class="tri">${icon('ta_storm', '#a8c8ff')}${t ? `<h3>${t.realm.name}之劫</h3><p>劫云落雷九十秒，心魔化你的模样来问你。撑过去，境界便是你的；撑不过，改日再来，不伤分毫。</p><p class="ds">${t.realm.desc}</p>${btn('trial', '引动天劫', { c: 'red', hold: 800, dis: t.locked })}` : '<h3>已至大乘</h3><p>天上已经没有天了。剩下的路叫道行，每一步都算数。</p>'}</div></div>`;
   }
-  const v: View = { id: 'skills', title: '功法', kind: 'full', ribbon: true, tab: 'skills', first: '.sc.on,.pc,.ps', tabs: () => [{ id: 'skills', name: '招式' }, { id: 'passives', name: '心法' }, { id: 'realm', name: '境界', badge: !!sim().world.trial() && !sim().world.trial()!.locked }],
-    render: () => { const s = sim(); return v.tab === 'passives' ? passives(s) : v.tab === 'realm' ? realms(s) : skills(s); },
-    act: {
+  const v: View = { id: 'skills', title: '功法', kind: 'full', ribbon: true, tab: 'skills', first: '.sc.on,.pc,.ps,.s3b,.slb', tabs: () => [{ id: 'skills', name: '招式' }, { id: 'passives', name: '心法' }, { id: 'realm', name: '境界', badge: !!sim().world.trial() && !sim().world.trial()!.locked }, ...(sim().world.rift().unlocked ? [{ id: 'seals', name: '渊印', badge: sim().world.seals().offer.length > 0 }] : [])],
+    render: () => { const s = sim(); return v.tab === 'passives' ? passives(s) : v.tab === 'realm' ? realms(s) : v.tab === 'seals' ? sealsHtml(s) : skills(s); },
+    open() { sealsShown(); if (v.tab === 'seals' && !sim().world.rift().unlocked) v.tab = 'skills'; },
+    act: { ...sealActs(ui, sim, msg),
       sel: (id) => { sel = id; const s = sim(), d = need(DB.skills, id); if (!isUnlocked(s, id)) { ui.snd('error'); msg(`${d.unlock} 级习得`, 'info'); } else if (!s.hero.slots.some((x) => x?.skill === id)) { setVariant(s, id); ui.snd('confirm'); } },
       rune: (r) => { const s = sim(), d = DB.skills.get(sel)?.runes.find((x) => x.id === r); if (!d || !isUnlocked(s, sel)) return; if (s.hero.level < d.unlock) { ui.snd('error'); msg(`${d.unlock} 级参悟`, 'bad'); return; } setRune(s, sel, s.hero.runes[sel] === r ? null : r); ui.snd('confirm'); },
       pslot: (i) => { if (Number(i) < passiveSlots(sim().hero.realm)) psel = Number(i); else { ui.snd('error'); msg(`突破至${REALM_NAMES[Number(i)]}后开启`, 'bad'); } }, pclear: (i) => { setPassive(sim(), Number(i), null); }, pas: (id) => { const s = sim(), h = s.hero, p = DB.passives.get(id)!; if (h.level < p.unlock) { ui.snd('error'); return; } const at = h.passives.indexOf(id); if (at >= 0) { setPassive(s, at, null); return; } const n = passiveSlots(h.realm), free = h.passives.findIndex((x, i) => !x && i < n); setPassive(s, h.passives[psel] && free >= 0 ? free : Math.min(psel, n - 1), id); ui.snd('confirm'); },
