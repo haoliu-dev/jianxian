@@ -30,7 +30,7 @@ export default defineContent({
     ] },
     // ── 支线 ──
     { id: 's_sixteen', name: '出差', kind: 'side', act: 3, requires: ['m2_3'], desc: '陆十六往北追一个人，没有回来。韩十七想把账销了。', rewards: { ...pay(42, 0.25, 20), item: 'rare' }, steps: [
-      { kind: 'track', target: 'ice_footprint', area: 'duantian_ridge', count: 6, at: 'branch', label: '冻住的脚印', text: '在雪岭跟着脚印往前找', onDone: { dialogue: 'ss_found' } },
+      { kind: 'track', target: 'ice_footprint', area: 'duantian_ridge', count: 6, at: 'branch', label: '冻住的脚印', prop: 'boot_prints', text: '在雪岭跟着脚印往前找', onDone: { dialogue: 'ss_found' } },
       { kind: 'kill', target: 'heaven_remnant', area: 'duantian_ridge', count: 1, tier: 'miniboss', name: '捕头·陆十六', voice: 'mb_lu', at: 'branch', text: '击败陆十六，收回腰牌' },
       { kind: 'talk', target: 'hanshiqi', area: 'qixia_town', dialogue: 'ss_end', text: '回栖霞镇，把腰牌给韩十七' },
     ] },

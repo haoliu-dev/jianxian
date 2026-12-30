@@ -61,7 +61,7 @@ export class Quests {
     const s = this.sim, st = r.step, q = r.quest, S = this.state(q.id)!, n = st.count ?? 1; const spot = (k: number): Pt[] => this.spotsFor(st.at, k, q.id + r.si, st.kind === 'track');
     switch (st.kind) {
       case 'interact': { const l = spot(n); l.forEach((p, i) => { if (i >= S.progress || st.time) this.object(r, p, st.label ?? st.text, String(i)); }); if (st.time) S.progress = 0; break; }
-      case 'track': { r.spots = this.trail(r, n - S.progress); r.spots.forEach((p, i) => { this.object(r, p, st.label ?? st.text, String(i)).life = i ? 0 : 1; }); break; }
+      case 'track': { r.spots = this.trail(r, n - S.progress); r.spots.forEach((p, i) => { this.object(r, p, st.label ?? st.text, String(i)).life = i ? 0 : 1; }); r.objs.forEach((o, i) => { const k = r.spots[i + 1] ?? r.spots[i - 1], s = r.spots[i + 1] ? 1 : -1; if (k && hyp(k.x - o.x, k.z - o.z) > 0.1) o.dir = dirOf((k.x - o.x) * s, (k.z - o.z) * s); }); break; }
       case 'puzzle': { S.progress = 0; const names = st.order!, l = spot(names.length); const rng = new Rng(s.map.seed + q.id); let mix = names; for (let i = 0; i < 9 && mix.every((x, k) => x === names[k]); i++) mix = rng.shuffle([...names]); l.forEach((p, i) => this.object(r, p, `${st.label ?? ''}·${mix[i]}`, mix[i])); break; }
       case 'talk': case 'choice': { if (!s.actors.some((a) => a.kind === 'npc' && a.defId === st.target && !a.dead)) { const p = spot(1)[0]!; this.w.addNpc(st.target, p.x, p.z, 0); } break; }
       case 'kill': if (st.tier && st.target !== 'any') this.named(r, spot(1)[0]!, st.tier); break;

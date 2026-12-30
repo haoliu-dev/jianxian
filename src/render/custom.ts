@@ -7,15 +7,19 @@ import { fire } from './objects';
 import { patchProp } from './props';
 import type { Fx } from './fx/system';
 
-interface Look { model?: string; /** 模型没到货时的替身 */ stand?: { model: string; scale: number }; scale?: number; /** 未触碰时的符光颜色 */ mark?: number; fire?: [y: number, color: number, size: number]; rot?: number }
+interface Look { model?: string; /** 还没轮到时的模型 */ off?: string; /** 灯光: 高度、颜色 */ light?: [y: number, color: number]; /** 现画的痕迹，朝 dir 指向下一处 */ trace?: 'prints' | 'thread'; scale?: number; /** 未触碰时的符光颜色 */ mark?: number; fire?: [y: number, color: number, size: number]; rot?: number }
 /** 任务/事件物件外观。未列者按 PropDef 同名件画；两处都没有则只画地上的符印。 */
 const LOOK: Record<string, Look> = {
-  quest_mark: { mark: 0xffc46a }, rabbit_lantern: { model: 'rabbit_lantern', stand: { model: 'act1_lantern', scale: 0.45 }, mark: 0xffc46a }, lantern: { model: 'act1_lantern', mark: 0xffc46a, fire: [2.1, 0xff8a3c, 0.8] }, village_bell: { model: 'burnt_bell', mark: 0xffc46a }, gate: { model: 'dun_lever', mark: 0x5fe0b0 },
+  quest_mark: { mark: 0xffc46a }, rabbit_lantern: { model: 'rabbit_lantern', off: 'rabbit_lantern_off', scale: 1.25, mark: 0xffc46a, light: [1.1, 0xffc070] }, red_thread: { model: 'bam_pair', scale: 0.5, mark: 0xff5a48, trace: 'thread' }, boot_prints: { mark: 0x9fe8ff, trace: 'prints' }, lantern: { model: 'act1_lantern', mark: 0xffc46a, fire: [2.1, 0xff8a3c, 0.8] }, village_bell: { model: 'burnt_bell', mark: 0xffc46a }, gate: { model: 'dun_lever', mark: 0x5fe0b0 },
   ev_incense: { model: 'act1_altar', mark: 0xffc46a, fire: [1.3, 0xffa040, 0.7] }, chest_cursed: { model: 'act1_chest', scale: 1.5, mark: 0xff4030 }, altar_blood: { model: 'act1_altar', scale: 1.1, mark: 0xd02018, fire: [1.35, 0xff2a18, 1.2] }, event_mark: { mark: 0xffc46a }, rift_altar: {}, fate_lamp: { fire: [2.3, 0xffa850, 0.8] },
 };
-const swapped = new Map<string, Look>();
-/** 有替身的物件：模型不在清单里就画替身。 */
-function lookOf(def: string): Look { const L = LOOK[def] ?? {}; if (!L.stand || !L.model || assets.has('env/' + L.model) || assets.has(L.model)) return L; let s = swapped.get(def); if (!s) swapped.set(def, (s = { ...L, ...L.stand })); return s; }
+function trace(fx: Fx, kind: 'prints' | 'thread', o: WorldObject, y: number, dim: boolean): void {
+  const sx = Math.sin(o.dir), cz = Math.cos(o.dir), a = dim ? 0.45 : 0.85;
+  if (kind === 'prints') { for (let i = 0; i < 9; i++) { const f = i * 0.66 - 1.6, s = i % 2 ? 0.24 : -0.24, x = o.x + sx * f + cz * s, z = o.z + cz * f - sx * s; fx.ground('shadow', x + sx * 0.13, z + cz * 0.13, 0.36, o.dir, 0x07142c, a + 0.15, 0); fx.ground('shadow', x - sx * 0.16, z - cz * 0.16, 0.26, o.dir, 0x07142c, a + 0.15, 0); } return; }
+  // 竹上缠三圈，线头往下一处飘
+  for (let i = 0; i < 18; i++) { const u = i * 1.05; fx.sprite('glow', o.x + Math.sin(u) * 0.24, y + 0.95 + i * 0.012, o.z + Math.cos(u) * 0.24, 0.13, 0xe01818, a, 1, 0); }
+  for (let i = 0; i < 26; i++) { const k = i / 25, d = 0.25 + k * 3.4, w = Math.sin(fx.time * 2 + k * 6) * 0.09 * k; fx.sprite('glow', o.x + sx * d + cz * w, y + 1.05 - Math.sin(k * Math.PI) * 0.3 - k * 0.45, o.z + cz * d - sx * w, 0.12, 0xe01818, a * (1 - k * 0.5), 1, 0); }
+}
 class Pool {
   readonly group = new THREE.Group(); private meshes: THREE.InstancedMesh[] = []; private n = 0; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private U = new THREE.Vector3(0, 1, 0); private c = new THREE.Color();
   constructor(id: string, private cap: number) { void this.load(id); }
@@ -38,9 +42,10 @@ export class Customs {
       if (o.kind === 'npc') { if (sim.world.hasNews(o.def)) { const h = o.def === 'xiaoman' ? 1.75 : 2.35; fx.sprite('glow', o.x, y + h, o.z, 0.5, 0xffb84a, 0.4, 1.2); fx.sprite('rune', o.x, y + h + Math.sin(t * 2.6) * 0.06, o.z, 0.34, 0xffd890, 0.95, 2.4); } continue; }
       if (o.kind === 'waypoint') { this.pool('act1_waypoint', 4).put(o.x, y, o.z, o.dir, 1, 0xffffff); const on = !!sim.hero.seen['wp:' + sim.map.def.id]; fx.lights.add(o.x, y + 1.2, o.z, 0x5fd8b8, on ? 22 : 8, 8); if (on) { fx.sprite('glow', o.x, y + 1.35, o.z, 0.8 + Math.sin(t * 2) * 0.08, 0x5fd8b8, 0.4, 1.2); if (Math.random() < dt * 6) fx.emit({ tex: 'ember', x: o.x, y: y + 0.2, z: o.z, spread: 1.1, up: [0.6, 1.8], size: [0.025, 0.05], life: [0.8, 1.6], color: 0x8fffe0, bright: 3 }); } continue; }
       if (o.kind === 'exit' && o.def === 'portal') { this.portal(o, y, dt, fx); continue; } if (o.kind !== 'custom') continue;
-      const dim = o.life <= 0 && o.data.startsWith('q:'), L = lookOf(o.def), pd = DB.props.get(o.def), model = L.model ?? pd?.model; if (model) this.pool(model).put(o.x, y - 0.03, o.z, o.dir, (L.scale ?? 1) * o.scale, dim ? 0x6f7078 : o.used && L.mark ? 0x8a8680 : 0xffffff); if (dim) { if (!model) fx.sprite('glow', o.x, y + 0.4, o.z, 0.5, L.mark ?? 0xffc46a, 0.16, 0.8); continue; } if (o.def === 'dun_tomb_door') { if (Math.random() < dt * 2) fx.emit({ tex: 'glow', x: o.x, y: y + 1.6, z: o.z, spread: 1.2, up: [0.1, 0.5], size: [0.08, 0.16], life: [0.6, 1.2], color: 0x5fd8a0, bright: 1.4 }); fx.lights.add(o.x, y + 2, o.z + 1.4, 0x4fd89a, 14, 6); }
+      const dim = o.life <= 0 && o.data.startsWith('q:'), L = LOOK[o.def] ?? {}, pd = DB.props.get(o.def), model = (dim ? L.off : undefined) ?? L.model ?? pd?.model; if (L.trace) trace(fx, L.trace, o, y, dim); if (model) this.pool(model).put(o.x, y - 0.03, o.z, o.dir, (L.scale ?? 1) * o.scale, dim && !L.off ? 0x6f7078 : o.used && L.mark ? 0x8a8680 : 0xffffff); if (dim) { if (!model && !L.trace) fx.sprite('glow', o.x, y + 0.4, o.z, 0.5, L.mark ?? 0xffc46a, 0.16, 0.8); continue; } if (o.def === 'dun_tomb_door') { if (Math.random() < dt * 2) fx.emit({ tex: 'glow', x: o.x, y: y + 1.6, z: o.z, spread: 1.2, up: [0.1, 0.5], size: [0.08, 0.16], life: [0.6, 1.2], color: 0x5fd8a0, bright: 1.4 }); fx.lights.add(o.x, y + 2, o.z + 1.4, 0x4fd89a, 14, 6); }
+      if (L.light) { fx.lights.add(o.x, y + L.light[0], o.z, L.light[1], 5, 5); }
       if (L.fire && !(o.used && o.def === 'altar_blood')) { fire(fx, o.x, y + L.fire[0], o.z, L.fire[1], dt, L.fire[2]); fx.lights.add(o.x, y + L.fire[0] + 0.4, o.z, L.fire[1], 24, 8); }
-      if (L.mark !== undefined || !model) { if (o.used) continue; const col = L.mark ?? 0xffc46a; fx.footRing(o.x, o.z, 1.05 + Math.sin(t * 2.4) * 0.05, col, 0.5); fx.sprite('rune', o.x, y + 0.9 + (model ? 1 : 0) + Math.sin(t * 2 + o.id) * 0.07, o.z, 0.42, col, 0.85, 2.2); fx.sprite('glow', o.x, y + 0.5, o.z, 0.9, col, 0.25, 1); if (Math.random() < dt * 8) fx.emit({ tex: 'ember', x: o.x, y: y + 0.1, z: o.z, spread: 0.7, up: [0.6, 1.8], size: [0.02, 0.05], life: [0.6, 1.3], color: col, bright: 4 }); if (!model) fx.lights.add(o.x, y + 1.2, o.z, col, 14, 6); }
+      if (L.mark !== undefined || !model) { if (o.used) continue; const col = L.mark ?? 0xffc46a; fx.footRing(o.x, o.z, 1.05 + Math.sin(t * 2.4) * 0.05, col, 0.5); fx.sprite('rune', o.x, y + 0.9 + (model ? 1 : 0) + Math.sin(t * 2 + o.id) * 0.07, o.z, 0.42, col, 0.85, 2.2); if (!L.light && L.trace !== 'prints') fx.sprite('glow', o.x, y + 0.5, o.z, 0.9, col, 0.25, 1); if (Math.random() < dt * 8) fx.emit({ tex: 'ember', x: o.x, y: y + 0.1, z: o.z, spread: 0.7, up: [0.6, 1.8], size: [0.02, 0.05], life: [0.6, 1.3], color: col, bright: 4 }); if (!model && !L.trace) fx.lights.add(o.x, y + 1.2, o.z, col, 14, 6); }
     }
     // 冰面与坠台：三态同位替换；坠台先抖后落，复原时从云里浮上来
     for (const h of sim.map.hazards) {

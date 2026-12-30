@@ -5,7 +5,7 @@ export default defineContent({
   quests: [
     { id: 'm2_1', name: '红线', kind: 'main', act: 2, requires: ['m1_3'], auto: true, next: 'm2_2', desc: '古墓底下有水声。水从竹海来，竹子一半是绿的。', rewards: { ...pay(23, 0.5, 30), item: 'rare' }, steps: [
       { kind: 'talk', target: 'weidu', area: 'qixia_town', dialogue: 'q21_wei', text: '在栖霞镇找魏渡问河的事' },
-      { kind: 'track', target: 'red_thread', area: 'xuezhu_sea', count: 6, at: 'path', label: '系在竹上的红线', text: '沿竹林路拾起六根红线', onDone: { dialogue: 'q21_thread' } },
+      { kind: 'track', target: 'red_thread', area: 'xuezhu_sea', count: 10, at: 'path', label: '系在竹上的红线', prop: 'red_thread', text: '沿竹林路拾起系在竹上的红线', onDone: { dialogue: 'q21_thread' } },
       { kind: 'choice', target: 'asheng', area: 'xuezhu_sea', at: 'landmark', dialogue: 'q21_sheng', text: '和红线尽头的阿生说话' },
       { kind: 'survive', target: 'bamboo_bloom', area: 'xuezhu_sea', time: 60, text: '守在原地，撑到竹花落尽', waves: { spawn: 'bamboo_fiend:4,moth_spirit:6', every: 10 }, onStart: { dialogue: 'q21_bloom' } },
       { kind: 'kill', target: 'bamboo_fiend', area: 'xuezhu_sea', count: 1, tier: 'miniboss', name: '竹王·千节', voice: 'mb_bamboo', at: 'end', text: '去竹海尽头，砍倒竹王' },
