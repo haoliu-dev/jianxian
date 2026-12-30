@@ -113,8 +113,8 @@ export class Hud {
   /** 引动天劫：快捷键或经验条旁的按钮，都要按住，免得误触 */
   private trial(): void { const r = this.sim().world.startTrial(); this.ui.snd(r.ok ? 'stamp' : 'error'); if (!r.ok) this.notice(r.reason, 'bad'); }
   private trialBar(s: Sim, dt: number): void {
-    if (this.frame % 10 === 1) { const t = s.world.trial(), on = !!t && !t.locked && !s.trial && !s.player.dead && !this.bId && (s.combatT <= 0 || this.trialK > 0); cls(this.trialEl, 'on', on); if (on) { const town = s.map.def.kind === 'town'; html(this.trialEl, `${icon('ta_storm', '#c8dcff')}<b>${t.realm.name}之劫</b>${town ? '<span>出镇方可引动</span>' : `<span>按住</span>${glyph('trial')}`}`); cls(this.trialEl, 'town', town); } }
-    const can = this.trialEl.classList.contains('on') && !this.trialEl.classList.contains('town') && !this.ui.any; if (!can) this.trialP = false; if (can && (this.trialP || this.input.held('trial'))) { if (this.trialK < 1 && (this.trialK += dt / 0.7) >= 1) this.trial(); } else this.trialK = 0; css(this.trialEl, '--h', Math.min(1, this.trialK).toFixed(3));
+    if (this.frame % 10 === 1) { const t = s.world.trial(), on = !!t && !t.locked && !s.trial && !s.player.dead && !this.bId; cls(this.trialEl, 'on', on); if (on) { html(this.trialEl, `${icon('ta_storm', '#c8dcff')}<b>${t.realm.name}之劫</b>${t.bar ? `<span>${t.bar}</span>` : `<span>按住</span>${glyph('trial')}`}`); cls(this.trialEl, 'nogo', !!t.bar); } }
+    const can = this.trialEl.classList.contains('on') && !this.trialEl.classList.contains('nogo') && !this.ui.any; if (!can) this.trialP = false; if (can && (this.trialP || this.input.held('trial'))) { if (this.trialK < 1 && (this.trialK += dt / 0.7) >= 1) this.trial(); } else this.trialK = 0; css(this.trialEl, '--h', Math.min(1, this.trialK).toFixed(3));
   }
   private holdEl: HTMLElement | null = null;
   /** 守阵时走出圈外：中上方大字倒数，回圈立刻收 */

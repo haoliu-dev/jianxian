@@ -2,7 +2,7 @@ import type { DialogueDef, NpcDef, QuestDef, RealmDef } from '../data/types';
 import { DB } from '../data/registry';
 import type { Result } from './crafting';
 import type { Sim } from './sim';
-import { startTrial } from './trial';
+import { startTrial, trialBar } from './trial';
 import { SEAL, SEALS, type SealDef } from '../data/seals';
 import { guardOf } from './world/guardian';
 import { GIFTS, pickSeal, wearSeal } from './world/seals';
@@ -46,7 +46,7 @@ export interface WorldApi {
   /** 渊印：随时可换，渊内外都行。pickSeal 从 offer 里选一枚并立刻换上。 */
   seals(): SealView; pickSeal(id: string): Result; wearSeal(id: string): Result;
   /** 可挑战的下一境界；locked 为不可开始的原因。 */
-  trial(): { realm: RealmDef; locked: string | null } | null; startTrial(): Result;
+  /** locked：等级不够；bar：此时此地不宜 */ trial(): { realm: RealmDef; locked: string | null; bar: string | null } | null; startTrial(): Result;
 }
 const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 
@@ -73,7 +73,7 @@ export class BasicWorld implements WorldApi {
   seals(): SealView { const S = this.sim.hero.seals, best = this.sim.hero.stats.rift_best ?? 0, next = best + 1, layer = Math.ceil(next / 5) * 5; return { list: SEALS.map((def) => ({ def, owned: S.own.includes(def.id), on: S.on[def.slot] === def.id })), offer: S.offer.map((id) => SEAL.get(id)!), gate: { layer, name: guardOf(layer)?.name ?? '', left: layer - next, gift: GIFTS.includes(layer) } }; }
   pickSeal(id: string): Result { return pickSeal(this.sim, id); }
   wearSeal(id: string): Result { return wearSeal(this.sim, id); }
-  trial(): { realm: RealmDef; locked: string | null } | null { const r = [...DB.realms.values()].sort((a, b) => a.id - b.id).find((x) => x.id > this.sim.hero.realm); return r ? { realm: r, locked: this.sim.hero.level < r.level ? `需要 ${r.level} 级` : null } : null; }
+  trial(): { realm: RealmDef; locked: string | null; bar: string | null } | null { const r = [...DB.realms.values()].sort((a, b) => a.id - b.id).find((x) => x.id > this.sim.hero.realm); return r ? { realm: r, locked: this.sim.hero.level < r.level ? `需要 ${r.level} 级` : null, bar: this.sim.map ? trialBar(this.sim) : null } : null; }
   startTrial(): Result { return startTrial(this.sim); }
 }
 const actOf = (id: string): number => (/town/.test(id) ? 0 : /qingming|huangci|zhenhun/.test(id) ? 1 : /xuezhu|chenshui|gumu/.test(id) ? 2 : 3);

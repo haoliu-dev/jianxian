@@ -85,7 +85,8 @@ export class Trial {
   /** 主角受到致命伤：败而不死。 */
   lethal(): boolean { this.sim.after(0, () => this.finish(false)); return true; }
   finish(win: boolean): void {
-    const s = this.sim, h = s.hero, P = s.player; if (s.trial !== this) return; s.trial = null; for (const g of s.telegraphs) if (g.src === this.sky) g.dead = true; for (const z of s.zones) if (z.def.visual === 'trib_field') z.life = 0; if (this.demon && !this.demon.dead) s.despawn(this.demon);
+    const s = this.sim, h = s.hero, P = s.player; if (s.trial !== this) return; s.trial = null; s.combatT = 0; // 劫散了就不算在战斗，倒下可立刻重来
+    for (const g of s.telegraphs) if (g.src === this.sky) g.dead = true; for (const z of s.zones) if (z.def.visual === 'trib_field') z.life = 0; if (this.demon && !this.demon.dead) s.despawn(this.demon);
     P.invuln = Math.max(P.invuln, 3); if (!win) { s.count('trial_fail'); P.life = Math.max(1, P.maxLife * 0.5); this.say(this.demon && !this.demon.dead ? 'heart_' + h.cls : 'trial_' + this.realm.level, 'win'); s.bus.emit('player:realm', { realm: this.realm.id, phase: 'fail' }); s.bus.emit('fx', { id: 'trib_fail', x: P.x, z: P.z, y: 0, dir: 0, scale: 3, actor: 0 }); return; }
     h.realm = this.realm.id; refreshHero(s); P.life = P.maxLife; h.potions = Math.round(P.stats.get('potionCharges')); s.addResource(P, 9999);
     this.say('trial_' + this.realm.level, 'end'); s.bus.emit('player:realm', { realm: h.realm, phase: 'success' }); s.bus.emit('player:loadout', { reason: 'level' }); s.bus.emit('fx', { id: 'trib_ascend', x: P.x, z: P.z, y: 0, dir: 0, scale: 6, actor: P.id });
@@ -111,7 +112,13 @@ export function mirror(s: Sim): MonsterSkillDef[] {
       out.push({ id: `heart_${d.id}${i || ''}`, action: act, range: [d.tags.includes('mobility') ? 3 : 0, Math.min(10, prime ? R : R + 0.5)], cooldown: prime ? 0.5 : d.category === 'core' ? 5 : 8, initialCooldown: prime ? 0 : 1.5 + out.length * 0.7, weight: prime ? 1 : 3, token: 'none', lockBefore: 0.25, ...(shape && !prime ? { telegraph: { shape, ...(aim ? { anchor: 'aim' as const } : {}) } } : {}), ...(i ? { chainOnly: true } : {}), ...(i < d.stages.length - 1 && d.id !== 'ta_fire' ? { chain: [{ to: `heart_${d.id}${i + 1}` }] } : {}) }); });
   } return out;
 }
+/** 头目多近算近旁：劫圈加上它会扑过来的距离 */
+const NEAR_BOSS = 30;
+/** 此刻此地能不能引劫；能则 null，不能则说明原因。按钮上写的与真正拦下的是同一句。 */
+export function trialBar(sim: Sim): string | null {
+  if (sim.map.def.kind === 'town') return '出镇方可引劫'; const P = sim.player; if (sim.actors.some((a) => !a.dead && !a.good && (a.boss || a.tier === 'boss' || a.tier === 'miniboss') && (a.boss?.started || hyp(a.x - P.x, a.z - P.z) < NEAR_BOSS))) return '头目近旁，不宜引劫'; return sim.combatT > 0 ? '战斗之中，不宜引劫' : null;
+}
 export function startTrial(sim: Sim): { ok: true } | { ok: false; reason: string } {
-  const no = (reason: string) => ({ ok: false as const, reason }); const t = sim.world.trial(); if (sim.trial) return no('劫云已在头顶'); if (!t) return no('大道已至尽头'); if (t.locked) return no(t.locked); if (sim.player.dead) return no('先站起来'); if (sim.map.def.kind === 'town') return no('镇上有人住，换个地方引雷'); if (sim.actors.some((a) => a.boss && !a.dead && a.boss.started)) return no('强敌当前，不能渡劫');
+  const no = (reason: string) => ({ ok: false as const, reason }); const t = sim.world.trial(); if (sim.trial) return no('劫云已在头顶'); if (!t) return no('大道已至尽头'); if (t.locked) return no(t.locked); if (sim.player.dead) return no('先站起来'); const bar = trialBar(sim); if (bar) return no(bar);
   sim.trial = new Trial(sim, t.realm); return { ok: true };
 }
