@@ -113,7 +113,7 @@ export const FX: Rules = [
   // 三派技能：主声已由 cast/release 发出，这里只给二次爆发补声，避免被下面的怪物规则误配
   [/^(frost_(seal|ring)|seal_mark|thunder_cast|bolt_strike(_pull)?$|fist_slam|quake_(line|gather|blood)|lion_roar)/, null],
   // 渊印：一枚一声，听声就知道哪枚响了
-  [/^seal_gather/, 'affix_vortex'], [/^seal_(crack|echo|stride)$/, 'sword_intent'], [/^seal_pop/, 'poise_break'], [/^seal_refund/, 'pick_upgrade'], [/^seal_repay/, 'hit_massive'], [/^seal_reap/, 'power_full'], [/^seal_still/, 'shrine'], [/^seal_trace/, 'sword_array_tick'], [/^seal_graze/, 'reflect'],
+  [/^seal_gather/, 'affix_vortex'], [/^seal_(crack|echo|stride)$/, 'sword_intent'], [/^seal_pop/, 'poise_break'], [/^seal_refund/, 'pick_upgrade'], [/^seal_repay/, 'hit_massive'], [/^seal_trace/, 'sword_array_tick'], [/^seal_graze/, 'reflect'],
   [/^quake_after/, 'fissure'], [/^bell_toll|^gold_nova/, 'hit_massive'], [/^bolt_strike|^thunder_net/, 'bolt'], [/^thunder_strike|^heaven_bolt/, 'storm_strike'],
   [/^paper_burst/, 'doll_poof'], [/^inferno/, 'meteor_hit'], [/^burn_spread/, 'elem_fire'],
   // 幕一：一听就知道该做什么

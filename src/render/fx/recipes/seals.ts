@@ -1,8 +1,8 @@
 import type { Fx, FxModule } from '../system';
 import { KEY_COLOR } from '../../../data/seals';
 
-/** 渊印：颜色跟着键走（普攻白、范围蓝、护身翠、绝技金、身法紫）。留在地上的一律细线，绝不像敌方预警。 */
-const [WHITE, BLUE, JADE, GOLD, VIOLET] = KEY_COLOR;
+/** 渊印：颜色跟着键走（普攻白、范围蓝、护身翠、身法紫）。留在地上的一律细线，绝不像敌方预警。 */
+const [WHITE, BLUE, JADE, , VIOLET] = KEY_COLOR;
 const ring = (f: Fx, x: number, z: number, r: number, color: number, life = 0.4, thin = 0.12): void => { f.shader('ring', { x, z, scale: r * 1.12, life, color, color2: 0xffffff, bright: 1.9, params: [thin, 1, 0, 0] }); };
 const spray = (f: Fx, x: number, z: number, color: number, n: number, s: number): void => { const y = f.groundY(x, z); f.emit({ tex: 'spark', n, x, y: y + 0.9, z, speed: [s * 0.5, s], up: [1, 4], gravity: 9, size: [0.03, 0.06], life: [0.2, 0.5], color, bright: 4.5, stretch: 0.05 }); };
 const flare = (f: Fx, x: number, z: number, color: number, size: number, h = 1.1): void => { f.emit({ tex: 'flare', n: 1, x, y: f.groundY(x, z) + h, z, size: [size, size], life: [0.16, 0.2], color, bright: 4.5 }); f.light(x, f.groundY(x, z) + 1.2, z, color, 34, 8, 0.22); };
@@ -18,8 +18,6 @@ export const fx: FxModule = {
     /** 还报：挨得越多，环越厚、碎光越多 */
     seal_repay(f, e) { const k = Number(e.params?.k ?? 0.3); ring(f, e.x, e.z, e.scale, JADE, 0.5, 0.18 + k * 0.4); ring(f, e.x, e.z, e.scale * 0.6, 0xc8ffe4, 0.32, 0.12); flare(f, e.x, e.z, JADE, 2.2 + k * 2); spray(f, e.x, e.z, JADE, 24 + Math.round(k * 40), 14); },
     seal_stride(f, e) { ring(f, e.x, e.z, e.scale, JADE, 0.4, 0.3); flare(f, e.x, e.z, JADE, 1.3); spray(f, e.x, e.z, JADE, 24, 9); },
-    seal_reap(f, e) { flare(f, e.x, e.z, GOLD, 1.3); const y = f.groundY(e.x, e.z); f.emit({ tex: 'ember', n: 26, x: e.x, y: y + 0.6, z: e.z, spread: 0.6, up: [2, 6], size: [0.07, 0.16], life: [0.5, 1], color: GOLD, bright: 4.5 }); },
-    seal_still(f, e) { ring(f, e.x, e.z, e.scale, GOLD, 0.6, 0.2); ring(f, e.x, e.z, e.scale * 0.55, GOLD, 0.4, 0.14); flare(f, e.x, e.z, GOLD, 1.2); },
     seal_trace(f, e) { flare(f, e.x, e.z, VIOLET, 1.5, 0.5); ring(f, e.x, e.z, e.scale, VIOLET, 0.3, 0.1); },
     seal_graze(f, e) { flare(f, e.x, e.z, 0xffffff, 3.6); flare(f, e.x, e.z, VIOLET, 2.4); ring(f, e.x, e.z, e.scale, VIOLET, 0.35, 0.16); spray(f, e.x, e.z, VIOLET, 26, 12); },
   },

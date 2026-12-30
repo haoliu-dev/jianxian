@@ -38,6 +38,6 @@ function deepest(cls: ClassId, seed: number, on: string[], from: number): number
 export default function main(a: string[]): void {
   const n = Number(a[0] ?? 4), from = Number(a[2] ?? 8); for (const cls of a[1] && a[1] !== 'all' ? [a[1] as ClassId] : CLASS_IDS) {
     const avg = (on: string[], f = from): number => Array.from({ length: n }, (_, i) => deepest(cls, i * 7 + 3, on, f)).reduce((x, y) => x + y, 0) / n; const base = avg([]), f = Math.max(from, Math.floor(base) - 4); console.log(`\n## ${cls} ${PICK[cls]}：不带 ${base.toFixed(1)} 层`); const got = SEALS.map((d) => ({ d, v: avg([d.id], f) - base }));
-    for (const { d, v } of got) console.log(`${d.name} ${v >= 0 ? '+' : ''}${v.toFixed(1)}`); const top = [0, 1, 2, 3, 4].map((k) => got.filter((g) => g.d.slot === k).sort((x, y) => y.v - x.v)[0]!.d); console.log(`五键配齐（${top.map((d) => d.name).join('、')}）+${(avg(top.map((d) => d.id), f) - base).toFixed(1)}`);
+    for (const { d, v } of got) console.log(`${d.name} ${v >= 0 ? '+' : ''}${v.toFixed(1)}`); const top = [0, 1, 2, 4].map((k) => got.filter((g) => g.d.slot === k).sort((x, y) => y.v - x.v)[0]!.d); console.log(`每键配齐（${top.map((d) => d.name).join('、')}）+${(avg(top.map((d) => d.id), f) - base).toFixed(1)}`);
   }
 }
