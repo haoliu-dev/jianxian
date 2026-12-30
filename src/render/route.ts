@@ -1,6 +1,6 @@
 import type { NavGrid } from '../world/grid';
 
-const NX = [1, -1, 0, 0, 1, 1, -1, -1], NZ = [0, 0, 1, -1, 1, -1, 1, -1], B = 256, R = 0.5, INF = 4e9;
+const NX = [1, -1, 0, 0, 1, 1, -1, -1], NZ = [0, 0, 1, -1, 1, -1, 1, -1], B = 256, /** 主角的身宽：她站得住的地方都得查得到路，否则贴着墙时箭头会指进岩壁 */ R = 0.42, /** 比这窄的能过但尽量不走 */ SNUG = 0.5, INF = 4e9;
 /**
  * 从目标往外铺的整区路程场：铺一次，主角走到哪都能立刻读出剩余路程与走法。
  * 分摊到多帧（每帧最多 budget 毫秒），铺新场期间沿用旧场，不会卡也不会断。
@@ -18,13 +18,18 @@ export class RouteField {
       const b = this.buckets[this.cur & (B - 1)]!; if (!b.length) { this.cur++; continue; } const k = b.pop()!; this.left--; const c = C[k]!; if (c !== this.cur) continue; const i = k % cols, j = (k - i) / cols;
       for (let d = 0; d < 8; d++) {
         const ni = i + NX[d]!, nj = j + NZ[d]!; if (!g.inside(ni, nj)) continue; const q = nj * cols + ni, s = g.sdf[q]!; if (s < R) continue; if (d > 3 && (g.sdf[j * cols + ni]! < R || g.sdf[nj * cols + i]! < R)) continue;
-        const w = c + Math.min(B - 1, Math.floor((d < 4 ? 10 : 14) * (g.risk?.[q] ? 9 : g.solid && g.solid[q]! < 0 ? 12 : s < R + 0.7 ? 1.5 : 1))); if (w < C[q]!) { C[q] = w; this.buckets[w & (B - 1)]!.push(q); this.left++; }
+        const w = c + Math.min(B - 1, Math.floor((d < 4 ? 10 : 14) * (g.risk?.[q] ? 9 : g.solid && g.solid[q]! < 0 ? 12 : s < SNUG ? 6 : s < 1.2 ? 1.5 : 1))); if (w < C[q]!) { C[q] = w; this.buckets[w & (B - 1)]!.push(q); this.left++; }
       }
       if ((++n & 255) === 0 && performance.now() - t0 > budget) return;
     }
     const o = this.cost!; this.cost = C; this.next = o; this.ready = true;
   }
-  private cell(x: number, z: number): number { const g = this.grid!, i = g.cx(x), j = g.cz(z); let b = -1, bc = INF; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { if (!g.inside(i + u, j + v)) continue; const k = (j + v) * g.cols + i + u, c = this.cost![k]!, w = c + (Math.abs(u) + Math.abs(v)) * 40; if (c < INF && w < bc) { bc = w; b = k; } } return b; }
+  /** 脚下从哪一格上路：先用自己这格，不行就用直着走得到的邻格；隔着墙、隔着窄缝的只在别无选择时用，否则箭头会指向钻不过去的缝。 */
+  private cell(x: number, z: number): number {
+    const g = this.grid!, C = this.cost!, i = g.cx(x), j = g.cz(z); if (g.inside(i, j) && C[j * g.cols + i]! < INF) return j * g.cols + i; let b = -1, bc = INF, far = -1, fc = INF;
+    for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { if (!g.inside(i + u, j + v)) continue; const k = (j + v) * g.cols + i + u, c = C[k]!; if (c === INF) continue; const w = c + (Math.abs(u) + Math.abs(v)) * 40; if (w < fc) { fc = w; far = k; } if (w < bc && g.clear(x, z, g.wx(i + u), g.wz(j + v), 0.4)) { bc = w; b = k; } }
+    return b < 0 ? far : b;
+  }
   /** 剩余路程(米)，走不到为 Infinity */
   distance(x: number, z: number): number { if (!this.ready) return Infinity; const k = this.cell(x, z); return k < 0 ? Infinity : this.cost![k]! * 0.05; }
   /** 自此处起沿路走 len 米的折线，已抹圆拐角且不进墙 */
