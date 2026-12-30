@@ -3,8 +3,8 @@ import { append, effs, note, pct as p } from '../../patch';
 /** 体修仙器。技能结构约定见 docs/SKILL_IDS.md。 */
 export default defineContent({
   legendaries: [
-    { id: 'leg_beng', name: '崩山', base: 'fist_wrap', cls: 'monk', affixes: ['t_primary', 'aspd'], roll: { min: 0.8, max: 1.2, pct: true }, lore: '他一拳打在山上，山没有动。第二天，山搬走了。', desc: (r) => `崩拳第三段的震波再向外荡开两圈（5 米与 7 米），每圈造成 ${p(r)} 伤害。`,
-      power: (r) => ({ skills: [{ skill: 'mo_fist', apply: (s) => { const l = s.stages[s.stages.length - 1]!.timeline[0]!.do; [5, 7].forEach((R, i) => l.push({ kind: 'fx', id: 'ring_wave', scale: R, delay: 0.14 * (i + 1) }, { kind: 'strike', delay: 0.14 * (i + 1), shape: { kind: 'ring', r: R, width: 2 }, damage: { coef: r, element: 'physical', weight: 'medium', knock: 1 } })); } }] }) },
+    { id: 'leg_beng', name: '崩山', base: 'fist_wrap', cls: 'monk', affixes: ['t_primary', 'aspd'], roll: { min: 0.6, max: 0.9, pct: true }, lore: '他一拳打在山上，山没有动。第二天，山搬走了。', desc: (r) => `崩拳每一拳都荡开震波，对 5 米内敌人造成 ${p(r)} 伤害。`,
+      power: (r) => ({ skills: [{ skill: 'mo_fist', apply: (s) => { for (const g of s.stages) g.timeline[0]!.do.push({ kind: 'fx', id: 'ring_wave', scale: 5, delay: 0.08 }, { kind: 'strike', delay: 0.08, shape: { kind: 'circle', r: 5 }, damage: { coef: r, element: 'physical', weight: 'medium', knock: 0.3 } }); } }] }) },
     { id: 'leg_liedi', name: '地脉指环', base: 'ring_jade', cls: 'monk', affixes: ['t_primary', 'gain'], minLevel: 10, roll: { min: 0.45, max: 0.7, pct: true }, lore: '指环内侧刻着一条河，每逢地动，水位便涨一分。', desc: (r) => `裂地掌留下一道灼热地缝，3 秒内每 0.5 秒造成 ${p(r)} 火焰伤害。`,
       power: (r) => ({ skills: [{ skill: 'mo_palm', apply: (s) => append(s, { kind: 'zone', visual: 'fissure', anchor: 'self', shape: { kind: 'line', len: 5.5, width: 2 }, duration: 3, interval: 0.5, maxActive: 6, damage: { coef: r, element: 'fire', weight: 'light' } }) }] }) },
     { id: 'leg_fumo', name: '伏魔杵', base: 'off_fish', cls: 'monk', affixes: ['t_core', 'main'], minLevel: 15, roll: { min: 0.55, max: 0.85, pct: true }, lore: '杵上三道凹痕，是三个不肯伏法的魔留下的牙印。', desc: (r) => `伏魔震裂出三道地裂，两侧地裂造成主裂 ${p(r)} 的伤害。`,

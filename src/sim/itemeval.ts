@@ -4,6 +4,7 @@ import { armorDR } from '../data/curves';
 import { Actor } from './actor';
 import { offense } from './combat';
 import { Hero, SLOT, cooldownOf, costOf, refreshHero, skillDef } from './hero';
+import { dissolve, keepQuality } from './loot';
 import { updatePowers } from './powers';
 import type { Sim } from './sim';
 
@@ -49,7 +50,7 @@ function judge(sim: Sim, it: ItemInstance): { v: number; slot: SlotId } {
 /** 换上它的综合提升（0.1 = 强一成）；非本门之物为 -1。 */
 export const upgradeScore = (sim: Sim, it: ItemInstance): number => judge(sim, it).v;
 /** 界面箭头、自动保留、一键换装共用的唯一判据：综合强出 WORTH 才算，蝇头小利不打扰玩家。 */
-const WORTH = 0.04;
+const WORTH = 0.05;
 export const isUpgrade = (sim: Sim, it: ItemInstance): boolean => upgradeScore(sim, it) > WORTH;
-/** 一键换装：反复穿上当前提升最大的一件，直到没有更强的。返回换上的件数。 */
-export function equipBest(sim: Sim): number { let n = 0; for (; n < 30; n++) { let best = -1, bv = WORTH; sim.hero.bag.forEach((it, i) => { if (!it) return; const v = upgradeScore(sim, it); if (v > bv) { bv = v; best = i; } }); if (best < 0) break; sim.equipFromBag(best); } return n; }
+/** 一键换装：反复穿上当前提升最大的一件，直到没有更强的；换下的寻常旧物当场化为余烬，行囊不积灰。返回换上的件数。 */
+export function equipBest(sim: Sim): number { let n = 0; for (; n < 30; n++) { let best = -1, bv = WORTH; sim.hero.bag.forEach((it, i) => { if (!it) return; const v = upgradeScore(sim, it); if (v > bv) { bv = v; best = i; } }); if (best < 0) break; sim.equipFromBag(best); const old = sim.hero.bag[best]; if (old && !old.locked && !old.legendary && !old.set && keepQuality(sim) !== old.quality) { dissolve(sim, old); sim.hero.bag[best] = null; } } return n; }

@@ -29,8 +29,10 @@ export class Hero {
   ember = 0;
   /** 部位强化等级：跟部位不跟装备，换装不丢。 */
   temper: Partial<Record<SlotId, number>> = {};
-  /** 入包保留的最低品质；更低且不是提升的自动化为余烬。auto 随修为提高。 */
-  keep: 'auto' | 'rare' | 'legendary' = 'auto';
+  /** 入包保留的最低品质；更低且不是提升的自动化为余烬。 */
+  keep: 'rare' | 'legendary' = 'legendary';
+  /** 上次变强之后斩了多少，久旱则定向掉一件。 */
+  dry = 0;
   gems: Record<string, number> = {};
   killsToPotion = 0;
   /** 万宝录：已提取的仙器能力与启用的 3 个 */
@@ -45,7 +47,7 @@ export class Hero {
   gearVer = 0;
   cds = new Map<string, SkillCd>(); potions = 4; potionCd = 0; streak = 0; streakT = 0; bestStreak = 0;
 }
-export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'gold', 'slots', 'momentum', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'gems', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats'] as const;
+export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'gold', 'slots', 'momentum', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'dry', 'gems', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats'] as const;
 
 const RESOURCE: Record<ClassId, { name: string; max: number; regen: number; start: number; color: number }> = {
   sword: { name: '剑意', max: 100, regen: 0, start: 40, color: 0x6fb4ff }, talisman: { name: '灵力', max: 200, regen: 14, start: 200, color: 0x5fb8a0 }, monk: { name: '血怒', max: 100, regen: -2.5, start: 0, color: 0xc8321e },

@@ -18,6 +18,8 @@ export const LOOT = {
   floor: { gold: 'rare', miniboss: 'rare', boss: 'rare' } as Partial<Record<Tier, ItemQuality>>,
   /** 怜悯：连续 start 件无橙青后，每件使橙青权重 +step；到 cap 件必出。 */
   pity: { start: 12, step: 0.12, cap: 40 },
+  /** 久旱必雨：斩 kills(级) 只还没变强，就掷 tries 件宝品，落下提升最大的一件（不够强则下一只再掷）。 */
+  dry: { kills: (lv: number): number => (lv < 6 ? 18 : lv < 12 ? 45 : 80 + Math.max(0, lv - 20) * 8), tries: 4 },
   /** 上古：60 级以下 / 60 级 / 每层秘境追加。 */
   ancient: { low: 0.03, base: 0.08, perLayer: 0.006, max: 0.25 },
   /** 宝石：每次击杀几率，随怪阶；秘境层数抬高阶数。 */
@@ -35,8 +37,6 @@ export const SOCKET_CAP: Partial<Record<ItemSlot, number>> = { weapon: 1, offhan
 export const PICKUP = { hold: { misc: 0.25, magic: 0.25, rare: 0.45, high: 0.9 }, fly: { base: 0.24, perM: 0.022, max: 0.55 }, /** 多久内算连续拾取 */ chain: 0.8, /** 气血已满时精血在地上等多久 */ orbLife: 20 };
 /** 余烬价值：分解一件所得 = v × (1+物等/12)。 */
 export const EMBER: Record<ItemQuality, number> = { magic: 1, rare: 3, legendary: 25, set: 25 };
-/** 自动保留的最低品质随修为提高。 */
-export const autoKeep = (lv: number): 'rare' | 'legendary' => (lv < 20 ? 'rare' : 'legendary');
 
 // ───── 部位强化 ─────
 export const TEMPER = { weapon: 0.03, damage: 0.01, life: 0.006, armor: 0.006 };

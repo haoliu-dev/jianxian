@@ -16,7 +16,7 @@ export default defineContent({
       pieces: P([['dy_head', '断岳·铁笠', 'head_ghost', ['crit', 'main'], '笠檐缺了一角，那一角在他仇人的喉咙里。'], ['dy_chest', '断岳·残甲', 'chest_soldier', ['vit', 'life_pct']], ['dy_bracer', '断岳·缚腕', 'bracer_ghost', ['t_primary', 'crit']], ['dy_belt', '断岳·绞索', 'belt_bone', ['main', 'surge']], ['dy_boots', '断岳·草履', 'boots_grave', ['move', 't_mob']], ['dy_amulet', '断岳·山骨', 'amulet_eye', ['critdmg', 'elite'], '一小块山。大的那块还在他背上。']]),
       bonuses: [
         { count: 2, desc: '流云三式每次命中，涨势 1 点（每 0.1 秒至多一次）。', power: { triggers: [{ on: 'hit', if: { skill: 'sw_flow' }, icd: 0.1, do: [{ kind: 'momentum', amount: 1 }] }] } },
-        { count: 4, desc: '绝技命中后，8 秒内近身技能伤害提高 100%。', power: { triggers: [{ on: 'hit', if: { skill: ['sw_focus', 'sw_heaven'] }, do: [{ kind: 'status', to: 'self', id: 'set_duanyue' }] }] } },
+        { count: 4, desc: '绝技命中后，12 秒内近身技能伤害提高 100%。', power: { triggers: [{ on: 'hit', if: { skill: ['sw_focus', 'sw_heaven'] }, do: [{ kind: 'status', to: 'self', id: 'set_duanyue' }] }] } },
         { count: 6, desc: '施放绝技时，剑影在 0.4 秒后重现此招，造成未蓄力伤害的 220%。', power: { triggers: [{ on: 'cast', if: { skill: ['sw_focus', 'sw_heaven'] }, do: [{ kind: 'call', fn: 'it_echo', args: { mult: 2.2, wait: 0.4 } }] }] } },
       ] },
     { id: 'set_leibu', name: '五雷天师', cls: 'talisman', minLevel: 20,
@@ -30,8 +30,8 @@ export default defineContent({
       pieces: P([['zy_head', '纸衣·面具', 'head_ghost', ['main', 'crit'], '面具后面还是一张纸。'], ['zy_chest', '纸衣·寿袍', 'chest_heaven', ['m_dmg', 'vit']], ['zy_bracer', '纸衣·剪刀腕', 'bracer_ghost', ['d_fire', 'main']], ['zy_belt', '纸衣·白绦', 'belt_bone', ['main', 'cdr']], ['zy_boots', '纸衣·纸靴', 'boots_grave', ['move', 'main']], ['zy_amulet', '纸衣·买路钱', 'amulet_moon', ['critdmg', 'd_fire'], '神君从不走夜路。夜路会自己过来，收了钱再走。']]),
       bonuses: [
         { count: 2, desc: '纸人傀儡不再随时间消散，每次多召 1 具，上限 +1。', power: { skills: [{ skill: 'ta_doll', apply: (s) => { for (const u of effs(s, 'summon')) { delete u.duration; u.count += 1; if (u.max) u.max += 1; } note(s, '纸人不会随时间消散。'); } }] } },
-        { count: 4, desc: '每具存活的纸人使你的伤害提高 10%、受到的伤害降低 4%，至多计 8 具。', power: { dynamic: [{ per: 'minions', max: 8, mod: { stat: 'damage', value: 0.1 } }, { per: 'minions', max: 8, mod: { stat: 'damageReduction', value: 0.04 } }] } },
-        { count: 6, desc: '施放普攻或范围攻击时，每具纸人替你施放一道离火符，造成 70% 的伤害（每 0.3 秒至多一次）。', power: { triggers: (['primary', 'core'] as const).map((tag) => ({ on: 'cast' as const, if: { tag }, icd: 0.3, do: [{ kind: 'call' as const, fn: 'it_minion_cast', args: { skill: 'ta_fire', mult: 0.7 } }] })) } },
+        { count: 4, desc: '每具存活的纸人使你的普攻与范围攻击伤害提高 10%、受到的伤害降低 4%，至多计 8 具。', power: { dynamic: [{ per: 'minions', max: 8, mod: { stat: 'tag:primary', value: 0.1 } }, { per: 'minions', max: 8, mod: { stat: 'tag:core', value: 0.1 } }, { per: 'minions', max: 8, mod: { stat: 'damageReduction', value: 0.04 } }] } },
+        { count: 6, desc: '施放普攻或范围攻击时，每具纸人替你施放一道离火符，造成 60% 的伤害（每 0.3 秒至多一次）。', power: { triggers: (['primary', 'core'] as const).map((tag) => ({ on: 'cast' as const, if: { tag }, icd: 0.3, do: [{ kind: 'call' as const, fn: 'it_minion_cast', args: { skill: 'ta_fire', mult: 0.6 } }] })) } },
       ] },
     { id: 'set_budong', name: '不动明王', cls: 'monk', minLevel: 20,
       pieces: P([['bd_head', '不动·怒目盔', 'head_ghost', ['vit', 'main'], '怒目是因为盔太紧。'], ['bd_chest', '不动·磐石衣', 'chest_soldier', ['thorns', 'vit']], ['bd_bracer', '不动·锁骨环', 'bracer_ghost', ['thorns', 'block']], ['bd_belt', '不动·千钧带', 'belt_bone', ['thorns', 'life_pct']], ['bd_boots', '不动·生根履', 'boots_grave', ['vit', 'main']], ['bd_off', '不动·火焰光背', 'off_bowl', ['block', 'cdr'], '背后有火的人，从来不怕冷，也从来不能回头。']]),
@@ -44,7 +44,7 @@ export default defineContent({
       pieces: P([['xm_head', '降魔·戒箍', 'head_cloud', ['t_core', 'crit'], '念咒的人已经死了，箍还在收紧。'], ['xm_chest', '降魔·虎皮裙', 'chest_cloud', ['life_pct', 'vit']], ['xm_bracer', '降魔·缚龙臂', 'bracer_cloud', ['crit', 'main']], ['xm_belt', '降魔·骷髅带', 'belt_cloud', ['main', 'gain']], ['xm_boots', '降魔·踏莲靴', 'boots_thunder', ['move', 't_mob']], ['xm_amulet', '降魔·金刚橛', 'amulet_eye', ['critdmg', 'main'], '钉过七十二个妖，第七十三个是自己。']]),
       bonuses: [
         { count: 2, desc: '身法多 1 次充能，冷却缩短 30%。', power: { mods: [{ stat: 'dodgeCharges', value: 1 }, { stat: 'dodgeRecharge', kind: 'inc', value: -0.3 }] } },
-        { count: 4, desc: '金刚冲每撞中一名敌人，8 秒内范围攻击伤害提高 22%，至多 6 层。', power: { triggers: [{ on: 'hit', if: { skill: 'mo_charge' }, do: [{ kind: 'status', to: 'self', id: 'set_xiangmo' }] }] } },
+        { count: 4, desc: '金刚冲每撞中一名敌人，8 秒内范围攻击伤害提高 18%，至多 6 层。', power: { triggers: [{ on: 'hit', if: { skill: 'mo_charge' }, do: [{ kind: 'status', to: 'self', id: 'set_xiangmo' }] }] } },
         { count: 6, desc: '施放伏魔震后，地裂再次迸发两次余震，每次造成 60% 的伤害；余震不会再引出余震。', power: { triggers: [{ on: 'cast', if: { skill: 'mo_quake' }, do: [{ kind: 'call', fn: 'it_echo', args: { mult: 0.6, wait: 0.35, n: 2, gap: 0.35, lean: true } }] }] } },
       ] },
   ],

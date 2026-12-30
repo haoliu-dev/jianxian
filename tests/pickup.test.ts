@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { EventBus, type EventMap } from '../src/core/events';
 import { DB, need } from '../src/data/registry';
+import { SLOTS } from '../src/data/types';
 import type { ClassId, ItemInstance, RolledAffix, SlotId } from '../src/data/types';
 import { Sim } from '../src/sim/sim';
-import { PICKUP } from '../src/data/loot_tables';
+import { LOOT, PICKUP } from '../src/data/loot_tables';
 import { rollItem } from '../src/sim/itemgen';
 import { equipBest, isUpgrade, upgradeScore } from '../src/sim/itemeval';
 import { emberOf, homeEase, keepQuality, spawnDrop, stow } from '../src/sim/loot';
@@ -33,9 +34,9 @@ describe('自动分解与换装', () => {
     const { a, s, got } = setup(20); delete s.hero.equip.head; const one = rollItem(s, 20, { quality: 'magic', slot: 'head' }); spawnDrop(s, { kind: 'item', item: one, quality: 'magic', name: one.name }, a.p.x, a.p.z); a.run(2); expect(s.hero.equip.head).toBe(one); expect(s.hero.bag).not.toContain(one); expect(got[0]).toMatchObject({ worn: true, ember: 0 });
     const two = rollItem(s, 20, { quality: 'legendary', slot: 'head' }); spawnDrop(s, { kind: 'item', item: two, quality: 'legendary', name: two.name }, a.p.x, a.p.z); a.run(2); expect(s.hero.equip.head).toBe(one); expect(got[1]).toMatchObject({ worn: false });
   });
-  it('阈值随修为提高，也可手动设定', () => { const lo = setup(5).s, hi = setup(40).s; expect([keepQuality(lo), keepQuality(hi)]).toEqual(['rare', 'legendary']); hi.hero.keep = 'rare'; expect(keepQuality(hi)).toBe('rare'); });
+  it('默认只留仙器，不强的宝品当场化烬；可改为保留宝品', () => { const { s } = setup(5); expect(keepQuality(s)).toBe('legendary'); s.hero.keep = 'rare'; expect(keepQuality(s)).toBe('rare'); });
   it('背包永不满：先化最弱的未锁物；全部上锁则化新到的', () => { const { s } = setup(); const junk = rollItem(s, 1, { quality: 'magic', slot: 'weapon' }); s.hero.equip.weapon = rollItem(s, 30, { quality: 'legendary', slot: 'weapon' }); s.hero.bag = s.hero.bag.map(() => legend(s)); s.hero.bag[17] = junk; const n = legend(s); expect(stow(s, n)).toBe(true); expect(s.hero.bag[17]).toBe(n); for (const b of s.hero.bag) b!.locked = true; const e = s.hero.ember; expect(s.addToBag(legend(s))).toBe(false); expect(s.hero.ember).toBe(e); });
-  it('一键换装后包里不再有更强的，评估带缓存且换装后失效', () => { const { s } = setup(); for (let i = 0; i < 40; i++) s.hero.bag[i] = rollItem(s, 30, { quality: 'rare' }); expect(equipBest(s)).toBeGreaterThan(5); for (const b of s.hero.bag) if (b) expect(upgradeScore(s, b)).toBeLessThanOrEqual(0.04); expect(equipBest(s)).toBe(0); });
+  it('一键换装后包里不再有更强的，评估带缓存且换装后失效', () => { const { s } = setup(); for (let i = 0; i < 40; i++) s.hero.bag[i] = rollItem(s, 30, { quality: 'rare' }); expect(equipBest(s)).toBeGreaterThan(5); for (const b of s.hero.bag) if (b) expect(upgradeScore(s, b)).toBeLessThanOrEqual(0.05); expect(equipBest(s)).toBe(0); });
 });
 
 describe('旧存档', () => {
@@ -79,5 +80,15 @@ describe('旧存档：已删词缀折算', () => {
     const it = load('sword', 'offhand', [old('t_core', 0.13, 0.13, 0.2), old('s_sw_wave', 0.28, 0.18, 0.28), old('t_sword', 0.15, 0.13, 0.2), old('gone', 9, 9, 9)], { reforge: { index: 1, options: [old('s_sw_rain', 0.2, 0.18, 0.28), old('crit', 0.04, 0.035, 0.055)] } });
     expect(it.affixes).toHaveLength(4); expect(it.affixes[0]!.value).toBeCloseTo(0.2, 5); const g = it.affixes.map((a) => need(DB.affixes, a.id).group); expect(new Set(g).size).toBe(4); for (const a of it.affixes) expect(need(DB.affixes, a.id).slots).toContain('offhand');
     expect(it.reforge!.options).toHaveLength(2); for (const o of it.reforge!.options) { expect(DB.affixes.has(o.id)).toBe(true); expect(o.id).not.toBe('t_core'); }
+  });
+});
+
+describe('成长不断档', () => {
+  it('斩够数还没变强：定向掉一件最旧部位的宝品，且确实更强；捡到后重新计数', () => {
+    const { a, s, got } = setup(12); s.hero.seen.firstElite = true; for (const k of SLOTS) s.hero.equip[k] = rollItem(s, k === 'weapon' ? 3 : 12, { quality: 'rare', slot: k.replace(/\d$/, '') as 'ring' }); a.refresh();
+    s.rng.chance = () => false; s.hero.dry = LOOT.dry.kills(12) - 1; a.hit(a.dummy(0, 2, { life: 1 })); a.run(2); const it = got.find((e) => e.kind === 'item')!; expect(it).toBeDefined(); expect(it.quality).toBe('rare'); expect(it.upgrade).toBe(true); expect(s.hero.dry).toBe(0); expect(equipBest(s)).toBe(1); expect(s.hero.equip.weapon!.ilvl).toBeGreaterThan(3);
+  });
+  it('一键换装：换下的寻常旧物化为余烬，上锁的与仙器留着', () => {
+    for (const [q, lock, kept] of [['rare', false, false], ['rare', true, true], ['legendary', false, true]] as const) { const { s } = setup(30); const old = rollItem(s, 2, { quality: q, slot: 'weapon' }); old.locked = lock; s.hero.equip.weapon = old; s.hero.bag[0] = rollItem(s, 30, { quality: 'legendary', slot: 'weapon' }); const e = s.hero.ember; expect(equipBest(s)).toBe(1); expect(s.hero.bag.includes(old)).toBe(kept); expect(s.hero.ember > e).toBe(!kept); }
   });
 });
