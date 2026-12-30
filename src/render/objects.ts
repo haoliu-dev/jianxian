@@ -6,6 +6,7 @@ import { assets } from './assets';
 import { DB } from '../data/registry';
 import { fallbackGeometry } from './fallback';
 import { GLSL_NOISE, U } from './globals';
+import { tidyUv } from './props';
 import { InstancePool, type Fx } from './fx/system';
 
 export const QUALITY_COLOR: Record<ItemQuality, number> = { magic: 0x6fa8ff, rare: 0xffd257, legendary: 0xff8a2a, set: 0x4fd08a };
@@ -25,7 +26,7 @@ export class Objects {
   /** 有 GLB 就换掉程序体（单网格单材质）。 */
   async load(): Promise<void> {
     if (this.loaded) return; this.loaded = true; const M: Record<string, string> = { chest: 'act1_chest', shrine: 'act1_altar', stele: 'act1_stele', checkpoint: 'act1_stone_lantern_lit', checkpoint0: 'act1_stone_lantern_unlit', gate: 'act1_waypoint' };
-    await Promise.all(Object.entries(M).map(async ([k, id]) => { const m = await assets.model(id); if (!m) return; m.scene.updateMatrixWorld(true); m.scene.traverse((o) => { const s = o as THREE.Mesh; if (s.isMesh) { const p = this.pools[k]!; p.mesh.geometry = s.geometry.clone().applyMatrix4(s.matrixWorld); p.mesh.material = (Array.isArray(s.material) ? s.material[0]! : s.material); } }); this.glb.add(k); }));
+    await Promise.all(Object.entries(M).map(async ([k, id]) => { const m = await assets.model(id); if (!m) return; m.scene.updateMatrixWorld(true); m.scene.traverse((o) => { const s = o as THREE.Mesh; if (s.isMesh) { const p = this.pools[k]!; p.mesh.geometry = s.geometry.clone().applyMatrix4(s.matrixWorld); p.mesh.material = (Array.isArray(s.material) ? s.material[0]! : s.material); p.mesh.material.onBeforeCompile = tidyUv; p.mesh.material.alphaTest = Math.min(p.mesh.material.alphaTest, 0.1); /* 石身接缝处透明度偏低，阈值高了会漏白点 */ } }); this.glb.add(k); }));
   }
   private glb = new Set<string>();
   reset(): void { this.opened.clear(); }
