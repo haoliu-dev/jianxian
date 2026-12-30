@@ -43,7 +43,7 @@ export const behaviors: Record<string, Behavior> = {
       sim.spawnZone({ kind: 'zone', visual: 'seal_trace', anchor: 'origin', shape: { kind: 'circle', r: 3 }, duration: 3, interval: 0.4, maxActive: 3, damage: { coef: 0.7, element: 'physical', weight: 'light' } }, own(c, s.x, s.z)); }; sim.after(0.06, land);
   },
   seal_graze(sim, c) {
-    const s = c.src; if (sim.time < M.grazeAt) return; const near = sim.telegraphs.some((g) => !g.dead && !g.src.good && g.time - g.t < 0.35 && inShape(g.shape, g.x, g.z, g.dir, c.x, c.z, s.radius)) || sim.projectiles.some((p) => !p.ctx.src.good && hyp(p.x - c.x, p.z - c.z) < 2.6 && Math.abs(Math.atan2(Math.sin(dirOf(c.x - p.x, c.z - p.z) - p.dir), Math.cos(dirOf(c.x - p.x, c.z - p.z) - p.dir))) < 0.5); if (!near) return;
+    const s = c.src; if (sim.time < M.grazeAt) return; const near = sim.telegraphs.some((g) => !g.dead && !g.src.good && g.time - g.t < 0.35 && inShape(g.shape, g.x, g.z, g.dir, c.x, c.z, s.radius)) || sim.actors.some((m) => { const r = m.action, k = r?.ms, left = k ? ((k.action.timeline[0]?.at ?? 0) - r!.t) / r!.rate : -1; return !m.good && !m.dead && !!k && !k.telegraph && left > 0 && left < 0.35 && hyp(m.x - c.x, m.z - c.z) < k.range[1] + 0.8; }) || sim.projectiles.some((p) => !p.ctx.src.good && hyp(p.x - c.x, p.z - c.z) < 2.6 && Math.abs(Math.atan2(Math.sin(dirOf(c.x - p.x, c.z - p.z) - p.dir), Math.cos(dirOf(c.x - p.x, c.z - p.z) - p.dir))) < 0.5); if (!near) return;
     M.grazeAt = sim.time + 8; const l = sim.hero.slots[SLOT.guard]; if (l) sim.reduceCooldown(l.skill, 0, 0, true); sim.slowmo(0.3, 0.28); fx(sim, 'seal_graze', c.x, c.z, 2, s.id);
   },
 };

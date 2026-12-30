@@ -14,12 +14,12 @@ export const fx: FxModule = {
     seal_crack(f, e) { spray(f, e.x, e.z, WHITE, 4 + Number(e.params?.n ?? 1) * 4, 5); },
     seal_pop(f, e) { flare(f, e.x, e.z, WHITE, 3); ring(f, e.x, e.z, e.scale, BLUE, 0.4, 0.3); spray(f, e.x, e.z, WHITE, 30, 11); spray(f, e.x, e.z, BLUE, 18, 8); },
     seal_refund(f, e) { ring(f, e.x, e.z, e.scale, BLUE, 0.35, 0.25); const y = f.groundY(e.x, e.z); f.emit({ tex: 'ember', n: 16, x: e.x, y: y + 0.3, z: e.z, spread: 0.7, up: [2, 4.5], size: [0.06, 0.13], life: [0.3, 0.6], color: BLUE, bright: 4 }); },
-    seal_echo(f, e) { ring(f, e.x, e.z, e.scale, BLUE, 0.5, 0.1); const y = f.groundY(e.x, e.z); f.emit({ tex: 'glow', n: 6, x: e.x, y: y + 0.9, z: e.z, spread: 0.3, up: [0.2, 0.8], size: [0.4, 0.8], life: [0.4, 0.8], color: BLUE, bright: 1.3 }); },
+    seal_echo(f, e) { ring(f, e.x, e.z, e.scale, BLUE, 0.5, 0.2); const y = f.groundY(e.x, e.z); f.emit({ tex: 'glow', n: 6, x: e.x, y: y + 0.9, z: e.z, spread: 0.3, up: [0.2, 0.8], size: [0.4, 0.8], life: [0.4, 0.8], color: BLUE, bright: 1.3 }); },
     /** 还报：挨得越多，环越厚、碎光越多 */
     seal_repay(f, e) { const k = Number(e.params?.k ?? 0.3); ring(f, e.x, e.z, e.scale, JADE, 0.5, 0.18 + k * 0.4); ring(f, e.x, e.z, e.scale * 0.6, 0xc8ffe4, 0.32, 0.12); flare(f, e.x, e.z, JADE, 2.2 + k * 2); spray(f, e.x, e.z, JADE, 24 + Math.round(k * 40), 14); },
-    seal_stride(f, e) { ring(f, e.x, e.z, e.scale, JADE, 0.3, 0.2); spray(f, e.x, e.z, JADE, 10, 6); },
-    seal_reap(f, e) { flare(f, e.x, e.z, GOLD, 2); const y = f.groundY(e.x, e.z); f.emit({ tex: 'ember', n: 26, x: e.x, y: y + 0.6, z: e.z, spread: 0.6, up: [2, 6], size: [0.07, 0.16], life: [0.5, 1], color: GOLD, bright: 4.5 }); },
-    seal_still(f, e) { ring(f, e.x, e.z, e.scale, GOLD, 0.55, 0.14); ring(f, e.x, e.z, e.scale * 0.55, GOLD, 0.4, 0.1); flare(f, e.x, e.z, GOLD, 2.6); },
+    seal_stride(f, e) { ring(f, e.x, e.z, e.scale, JADE, 0.4, 0.3); flare(f, e.x, e.z, JADE, 1.3); spray(f, e.x, e.z, JADE, 24, 9); },
+    seal_reap(f, e) { flare(f, e.x, e.z, GOLD, 1.3); const y = f.groundY(e.x, e.z); f.emit({ tex: 'ember', n: 26, x: e.x, y: y + 0.6, z: e.z, spread: 0.6, up: [2, 6], size: [0.07, 0.16], life: [0.5, 1], color: GOLD, bright: 4.5 }); },
+    seal_still(f, e) { ring(f, e.x, e.z, e.scale, GOLD, 0.6, 0.2); ring(f, e.x, e.z, e.scale * 0.55, GOLD, 0.4, 0.14); flare(f, e.x, e.z, GOLD, 1.2); },
     seal_trace(f, e) { flare(f, e.x, e.z, VIOLET, 1.5, 0.5); ring(f, e.x, e.z, e.scale, VIOLET, 0.3, 0.1); },
     seal_graze(f, e) { flare(f, e.x, e.z, 0xffffff, 3.6); flare(f, e.x, e.z, VIOLET, 2.4); ring(f, e.x, e.z, e.scale, VIOLET, 0.35, 0.16); spray(f, e.x, e.z, VIOLET, 26, 12); },
   },
@@ -29,6 +29,6 @@ export const fx: FxModule = {
   },
   attach: {
     /** 破绽印：头顶一到三枚菱光，满三枚转蓝，提示该放范围了 */
-    seal_crack(f, a, x, y, z, h) { const n = a.status('seal_crack')?.stacks ?? 0, full = n >= 3; for (let i = 0; i < n; i++) f.sprite('shard', x + (i - (n - 1) / 2) * 0.42, y + h + 0.55, z, full ? 0.34 + Math.sin(f.time * 14) * 0.05 : 0.26, full ? BLUE : WHITE, 1, full ? 4 : 2.6); },
+    seal_crack(f, a, x, y, z, h) { const n = a.status('seal_crack')?.stacks ?? 0, full = n >= 3; for (let i = 0; i < n; i++) f.sprite('shard', x + (i - (n - 1) / 2) * 0.52, y + h + 0.85, z, full ? 0.36 + Math.sin(f.time * 14) * 0.05 : 0.28, full ? BLUE : WHITE, 1, full ? 1.9 : 1.15); },
   },
 };
