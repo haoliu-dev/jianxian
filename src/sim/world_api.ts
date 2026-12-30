@@ -26,7 +26,7 @@ export interface Guide { quest: string; tone: 'main' | 'side' | 'turnin'; tracke
 export interface Waypoint { area: string; name: string; subtitle: string; act: number; unlocked: boolean; current: boolean }
 export interface RiftView { unlocked: boolean; best: number; maxLayer: number; running: { layer: number; progress: number; timeLeft?: number; name: string; /** 此刻该做什么 */ text?: string } | null }
 /** 渊印：def 见 src/data/seals.ts；offer 非空表示有三选一没选；gate 是往下最近的一道关（left=0 即下一层就是）。 */
-export interface SealView { list: { def: SealDef; owned: boolean; on: boolean }[]; offer: SealDef[]; gate: { layer: number; name: string; left: number; gift: boolean } }
+export interface SealView { list: { def: SealDef; owned: boolean; on: boolean }[]; offer: SealDef[]; owed: number; gone: boolean; gate: { layer: number; name: string; left: number; gift: boolean } }
 export interface WorldApi {
   act(): number;
   quests(): QuestView[];
@@ -70,7 +70,7 @@ export class BasicWorld implements WorldApi {
   recall(): Result { const t = [...DB.areas.values()].find((a) => a.kind === 'town'); if (!t) return no('回镇的路还没有通'); return this.travel(t.id); }
   rift(): RiftView { const best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: this.act() >= 4, best, maxLayer: Math.max(1, best + 1), running: null }; }
   startRift(_layer: number): Result { return no('烬渊还没有打开'); }
-  seals(): SealView { const S = this.sim.hero.seals, best = this.sim.hero.stats.rift_best ?? 0, next = best + 1, layer = Math.ceil(next / 5) * 5; return { list: SEALS.map((def) => ({ def, owned: S.own.includes(def.id), on: S.on[def.slot] === def.id })), offer: S.offer.map((id) => SEAL.get(id)!), gate: { layer, name: guardOf(layer)?.name ?? '', left: layer - next, gift: GIFTS.includes(layer) } }; }
+  seals(): SealView { const S = this.sim.hero.seals, best = this.sim.hero.stats.rift_best ?? 0, next = best + 1, layer = Math.ceil(next / 5) * 5; return { list: SEALS.map((def) => ({ def, owned: S.own.includes(def.id), on: S.on[def.slot] === def.id })), offer: S.offer.map((id) => SEAL.get(id)!), owed: S.owed ?? 0, gone: !!S.gone, gate: { layer, name: guardOf(layer)?.name ?? '', left: layer - next, gift: GIFTS.includes(layer) } }; }
   pickSeal(id: string): Result { return pickSeal(this.sim, id); }
   wearSeal(id: string): Result { return wearSeal(this.sim, id); }
   trial(): { realm: RealmDef; locked: string | null; bar: string | null } | null { const r = [...DB.realms.values()].sort((a, b) => a.id - b.id).find((x) => x.id > this.sim.hero.realm); return r ? { realm: r, locked: this.sim.hero.level < r.level ? `需要 ${r.level} 级` : null, bar: this.sim.map ? trialBar(this.sim) : null } : null; }

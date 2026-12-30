@@ -8,14 +8,14 @@ import { removePowers, setPower } from '../powers';
 import type { Sim } from '../sim';
 import type { Result } from '../crafting';
 
-/** 渊印存档：own 已得；on 按键位生效；offer 待选（没选就一直留着）；owed 还欠几次三选一，待选空了就补上。 */
-export interface SealSave { own: string[]; on: (string | null)[]; offer: string[]; owed?: number }
+/** 渊印存档：own 已得；on 按键位生效；offer 待选（没选就一直留着）；owed 还欠几次三选一，待选空了就补上；gone 旧印被撤、还没补完（1 还没告诉玩家，2 已告诉）。 */
+export interface SealSave { own: string[]; on: (string | null)[]; offer: string[]; owed?: number; gone?: 1 | 2 }
 export const newSeals = (): SealSave => ({ own: [], on: [null, null, null, null, null], offer: [] });
 /** 首通必得仙器的层 */
 export const GIFTS = [5, 10, 15, 20];
 
 /** 把生效的渊印挂到主角身上；不在渊里就全部卸下。换区、换印后调用。 */
-export function applySeals(sim: Sim): void { const p = sim.player; removePowers(p, 'seal:'); if (sim.hero.seals.owed) sim.after(1.5, () => settle(sim)); if (sim.map?.def.kind !== 'rift') return; resetSeals(); for (const id of sim.hero.seals.on) { const d = id && SEAL.get(id); if (d) setPower(p, 'seal:' + d.id, d.power); } }
+export function applySeals(sim: Sim): void { const p = sim.player; removePowers(p, 'seal:'); if (sim.hero.seals.gone === 1 && sim.map?.def.kind === 'town') sim.after(1.5, () => redress(sim)); if (sim.map?.def.kind !== 'rift') return; resetSeals(); for (const id of sim.hero.seals.on) { const d = id && SEAL.get(id); if (d) setPower(p, 'seal:' + d.id, d.power); } }
 /** 过关给三枚：没有的里面挑，键位尽量不同，空着的键优先。上一次还没选就先记着，选完接着给。 */
 export function offerSeals(sim: Sim): string[] {
   const S = sim.hero.seals; if (S.offer.length) { const n = S.owed ?? 0; if (S.own.length + n + 1 < SEALS.length) S.owed = n + 1; return S.offer; }
@@ -23,8 +23,10 @@ export function offerSeals(sim: Sim): string[] {
   for (const s of left) if (out.length < 3 && !out.some((o) => o.slot === s.slot)) out.push(s); for (const s of left) if (out.length < 3 && !out.includes(s)) out.push(s); return (S.offer = out.map((s) => s.id));
 }
 export function pickSeal(sim: Sim, id: string): Result { const S = sim.hero.seals; if (!S.offer.includes(id)) return { ok: false, reason: '不在这三枚里' }; S.offer = []; S.own.push(id); const r = wearSeal(sim, id); settle(sim); return r; }
+/** 旧档进镇：补上被撤的渊印，当面打开三选一，只打开一次 */
+function redress(sim: Sim): void { const S = sim.hero.seals; if (S.gone !== 1) return; S.gone = 2; settle(sim); if (S.offer.length) sim.bus.emit('ui:open', { panel: 'seals' }); }
 /** 补发欠下的三选一；八枚已齐就改给一件没有的仙器。 */
-function settle(sim: Sim): void { const S = sim.hero.seals, p = sim.player; while (S.owed && !S.offer.length) { S.owed--; if (offerSeals(sim).length) sim.bus.emit('notice', { text: '补你一次渊印三选一，在功法的渊印页里选', tone: 'epic' }); else { giftLegendary(sim, p.x, p.z); sim.bus.emit('notice', { text: '渊印已齐，补你一件仙器', tone: 'epic' }); } } if (!S.owed) delete S.owed; }
+function settle(sim: Sim): void { const S = sim.hero.seals, p = sim.player; while (S.owed && !S.offer.length) { S.owed--; if (!offerSeals(sim).length) { giftLegendary(sim, p.x, p.z); sim.bus.emit('notice', { text: '收势、定渊两枚渊印已撤去。其余已齐，补你一件仙器', tone: 'epic' }); } } if (!S.owed) { delete S.owed; if (!S.offer.length) delete S.gone; } }
 export function wearSeal(sim: Sim, id: string): Result { const S = sim.hero.seals, d = SEAL.get(id); if (!d || !S.own.includes(id)) return { ok: false, reason: '还没得到这枚渊印' }; S.on[d.slot] = id; applySeals(sim); sim.bus.emit('seal:wear', { seal: id, slot: d.slot }); return { ok: true }; }
 
 /** 当前流派用得上的：改的正是装着的技能，或与技能无关的通用件。 */
