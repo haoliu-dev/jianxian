@@ -15,8 +15,9 @@ def upscale(sk, hu, clips, s):
     for c in sk.chains: c['pts'] = c['pts'] * s; c['rad'] = c['rad'] * s
     for c in clips:
         f0, v0 = c.pose, c.vel; c.pose = (lambda f0: lambda t: {k: (v * s if k in PCH else v) for k, v in f0(t).items()})(f0); c.vel = (lambda v0: lambda t: v0(t) * s)(v0); c.speed = c.speed * s if c.speed else None
+WARM = ('bamboo_fiend', 'snow_ape', 'boar_brute')   # 换成高饱和毛色后贴图变大，压缩率压回原来的体积
 def out(id, sk, hu, parts, clips, size=512, height=1.8, radius=.4, ao=.35, meta=None, scale=1., post=None):
-    print('  parts', sorted([len(p.F) for p in parts], reverse=True)[:14]); m = finalize(join(parts)); a = Atlas(id, size, q=88, ao=ao); a.parts = [m]; a.bake(aodist=.25)
+    print('  parts', sorted([len(p.F) for p in parts], reverse=True)[:14]); m = finalize(join(parts)); a = Atlas(id, size, q=84 if id in WARM else 88, ao=ao); a.parts = [m]; a.bake(aodist=.25)
     if post: post(m)      # 改比例必须在烘焙之后：手绘材质按顶点坐标上色
     if scale != 1: m.P = m.P * scale; upscale(sk, hu, clips, scale)
     export(id, [(a, {id: m})], sk, hu, clips, height, radius, sockets=SOCK, meta=dict(shade='toon', **(meta or {})))

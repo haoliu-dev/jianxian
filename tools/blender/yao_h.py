@@ -80,9 +80,10 @@ def runclip(C, B, T, S, base, **kw):
     arm = kw.pop('arm', None); g = gait(T, S, **kw); g.arm = arm or (lambda t, o, c, up: o.__setitem__('L', o['L'] + V(0, .03 * up, .14 * c))); C.append(Clip('run', T, [(0, {})], True, base=dict(B, **base), proc=g, speed=S, vel=lambda t: V(0, 0, S), ev=dict(step=[.03, T * .53])))
 # ============ 雪猿：守山门的老白猿。一身白毛、青脸长眉，扛着山门的朱漆门闩，腰里还挂着一颗风干的桃 ============
 def snow_ape():
+    SN, SNS, FL_ = (.94, .62, .26), (.60, .30, .20), (1., .84, .50)   # 金丝猴的金毛：白毛在雪地里看不见
     sk, hu = humanoid(arm=(.40, .39), leg=(.60, .33, .08), neck=1.40, shw=.29, hipw=.16, fingers=False, handscale=1.6); J = sk.p; hc = V(0, 1.47, .20)
     Hr = sk.R[sk.i('hand_r')]; p0 = J('hand_r') + Hr @ V(0, .66, .10); sk.chain('pc', 'hand_r', [p0, p0 + Hr @ V(0, -.13, .02), p0 + Hr @ V(0, -.28, .03)], stiff=(.08, .05), drag=.04, grav=1., rad=.03, coll=False); sk.chain('bd', 'head', [hc + V(0, -.14, .12), hc + V(0, -.28, .16), hc + V(0, -.42, .15)], stiff=(.35, .2), drag=.06, grav=.5, rad=.01, coll=False)
-    SK, SKS, SKL = (.34, .47, .68), (.17, .22, .42), (.52, .68, .84); FL_ = (1., 1., 1.); pm('sa_peach', (1., .60, .52), (.82, .28, .34), (1., .84, .70))
+    SK, SKS, SKL = (.34, .47, .68), (.17, .22, .42), (.52, .68, .84); pm('sa_peach', (1., .60, .52), (.82, .28, .34), (1., .84, .70))
     def bp(c, b, o): p_ = c.P; n = fbm(p_, 14, 2, 5) * .05; d = np.minimum(ell(p_, (0, 1.16, .21), (.25, .18, .15)), ell(p_, (0, .90, .22), (.20, .20, .13))); b = mix(b, SK, ss(.02, -.02, d + n)); Q = mirX(p_); H_ = J('hand_l'); W_ = J('wrist_l'); q = (Q - W_) @ unit(H_ - W_); b = mix(b, SK, ss(-.17, -.11, q + n * .5) * (Q[:, 0] > .4)); return mix(b, SK, ss(.24, .20, p_[:, 1] + n * .4))
     pm('sa_fur', SN, SNS, FL_, bp, fold=.6, stroke=((26, 7, 26), .10)); pm('sa_tuft', SN, SNS, FL_, fold=.7); pm('sa_skin', SK, SKS, SKL)
     arm, leg = limbs(sk, (.125, .100, .130, .085), (.140, .108, .096, .076), (.080, .070, .048), .100, toe=.05)
