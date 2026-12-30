@@ -219,6 +219,9 @@ class GLB:
         if s.ext: s.j['extensionsUsed'] = sorted(s.ext); s.j['extensionsRequired'] = sorted(s.ext)
         j = json.dumps(s.j, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'wb') as f: f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(s.b)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(s.b), 0x004E4942) + s.b)
+        if f'{os.sep}env{os.sep}' not in path:   # 角色：法线/UV 量化并合并碎块，约省 13%，画面不变(场景件由 run_env 自行决定)
+            from fx.slim import slim
+            d = slim(open(path, 'rb').read()); open(path, 'wb').write(d)
         print(f'[glb] {os.path.relpath(path, ROOT)} {os.path.getsize(path) / 1024:.0f}KB', flush=True)
 
 def export(id, atlases, sk=None, human=None, clips=(), height=1.8, radius=.4, sub='', meta=None, sockets=None, static_axis=None):
