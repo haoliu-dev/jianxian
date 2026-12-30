@@ -58,6 +58,7 @@ describe('幕二敌人', () => {
   });
   it('来回弹的雷至多劈头目本体两次，其余落在它身边的', () => {
     const { sim } = make(), a = still(put(sim, 'mb_liu', 6, { tier: 'miniboss' })), l = [1, -1].map((i) => { const o = still(put(sim, 'bamboo_fiend', 6)); o.x = a.x + i; o.z = a.z; o.stats.setBase('maxLife', 1e6); o.life = 1e6; return o; }), n: Record<number, number> = {}; sim.bus.on('hit', (e) => { n[e.target] = (n[e.target] ?? 0) + 1; });
+    run(sim, 0.05); /* 先走一帧，邻近表里才有刚摆下的怪 */
     runEffects(sim, [{ kind: 'chain', visual: 'thunder_chain', jumps: 10, radius: 8, rehit: true, damage: { coef: 0.1, element: 'lightning', weight: 'light' } }], makeCtx(sim.player, 'x', [], 0, a.x, a.z, a)); run(sim, 1.5); expect(n[a.id]).toBe(2); expect(n[l[0]!.id]! + n[l[1]!.id]!).toBe(9);
   });
   it('小头目的两段招牌招都逼得出来；「你」会用主角自己的绝技，用完空门大开', () => {
