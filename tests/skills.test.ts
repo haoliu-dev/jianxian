@@ -120,6 +120,11 @@ describe('27 技能 × 5 形态', () => {
 });
 
 describe('手感', () => {
+  // 贴身 2 米放一个精英，朝 +z 冲；deg 是精英偏离冲向的角度。返回冲出多远、有没有震开
+  const bell = (deg: number, d = 2): { far: number; rang: boolean; a: Arena } => { const a = arena('mo_charge_a'), r = (deg * Math.PI) / 180; a.dummy(Math.sin(r) * d, Math.cos(r) * d, { tier: 'miniboss' }); a.cast('mo_charge', 0, 8, { wait: 0.6 }); return { far: a.p.z - a.oz, rang: coefs(a, 'mo_charge').some((c) => Math.abs(c - 3) < 0.05), a }; };
+  it('撞钟：背身、侧身能从贴身精英旁脱开，冲满全程', () => { for (const deg of [180, 135, 90, -90]) { const b = bell(deg); expect(b.far, `${deg}度`).toBeGreaterThan(7.5); expect(b.rang, `${deg}度`).toBe(false); } });
+  it('撞钟：正面、斜前方的精英照样撞停并震开', () => { for (const deg of [0, 30, 45, -45]) { const b = bell(deg); expect(b.far, `${deg}度`).toBeLessThan(3); expect(b.rang, `${deg}度`).toBe(true); } });
+  it('撞钟：起步时与精英重叠，也能冲出去、不卡住', () => { const b = bell(0, 0); expect(b.far).toBeGreaterThan(7.5); expect(b.a.p.dash).toBeNull(); expect(b.a.p.action).toBeNull(); const x = b.a.p.x; b.a.cast('mo_charge', 8, b.a.p.z - b.a.oz, { wait: 0.6 }); expect(b.a.p.x - x).toBeGreaterThan(7); });
   it('顿帧中按下的技能不会被吞', () => { const a = new Arena('monk'); a.p.hitstop = 8; const it = emptyIntent(); it.aimX = a.ox; it.aimZ = a.oz + 3; it.pressed[0] = true; a.sim.step(it); a.idle(10); expect(a.p.action?.id).toBe('mo_fist'); });
 });
 
