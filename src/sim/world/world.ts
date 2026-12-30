@@ -8,7 +8,7 @@ import type { Drop } from '../loot';
 import type { Result } from '../crafting';
 import { makeCtx } from '../actions';
 import { strike } from '../combat';
-import { BasicWorld, type EventView, type QuestView, type RiftView, type Waypoint } from '../world_api';
+import { BasicWorld, type EventView, type Guide, type QuestView, type RiftView, type Waypoint } from '../world_api';
 import type { Sim, WorldObject } from '../sim';
 import { Events, type Ev } from './events';
 import { Fog } from './fog';
@@ -33,12 +33,18 @@ export class World extends BasicWorld {
   private reach: { map: AreaMap; n: number; seen: Uint8Array } | null = null;
   /** 旁白叠在能走能打的画面上，不黑屏。 */
   narrate(c: CinematicDef): void { for (const l of c.lines) if (!l.cls || l.cls === this.sim.hero.cls) this.lines.push({ id: 'narrator', name: '', text: l.text, time: l.hold }); }
-  /** 封着的门后头走不到：任务指引与补怪只认走得到的地方。 */
-  reachable(x: number, z: number): boolean {
-    if (!this.gates.length) return true; const s = this.sim, g = s.map.grid, R = 0.3; let c = this.reach;
-    if (!c || c.map !== s.map || c.n !== this.gates.length) { c = this.reach = { map: s.map, n: this.gates.length, seen: new Uint8Array(g.cols * g.rows) }; const q = g.nearest(s.player.x, s.player.z, R); if (!q) return true; const st = [g.cz(q.z) * g.cols + g.cx(q.x)]; c.seen[st[0]!] = 1; while (st.length) { const k = st.pop()!; for (const d of [1, -1, g.cols, -g.cols]) { const n = k + d; if (n < 0 || n >= c.seen.length || c.seen[n] || g.sdf[n]! < R) continue; c.seen[n] = 1; st.push(n); } } }
-    const q = g.nearest(x, z, R); return !q || !!c.seen[g.cz(q.z) * g.cols + g.cx(q.x)];
+  /** 与主角脚下连通的可走格。封门、围死的夹角都算走不到；图或封门变了才重算。 */
+  private reached(): Uint8Array | null {
+    const s = this.sim, g = s.map.grid, R = 0.42, c = this.reach; if (c && c.map === s.map && c.n === this.gates.length) return c.seen; const q = g.nearest(s.player.x, s.player.z, R); if (!q) return null;
+    const seen = new Uint8Array(g.cols * g.rows), st = [g.cz(q.z) * g.cols + g.cx(q.x)]; seen[st[0]!] = 1; while (st.length) { const k = st.pop()!; for (const d of [1, -1, g.cols, -g.cols]) { const n = k + d; if (n < 0 || n >= seen.length || seen[n] || g.sdf[n]! < R) continue; seen[n] = 1; st.push(n); } } this.reach = { map: s.map, n: this.gates.length, seen }; return seen;
   }
+  /** 离 (x,z) 最近、主角走得到的一点；max 米内没有则 null。 */
+  foothold(x: number, z: number, max = 16): { x: number; z: number } | null {
+    const l = this.reached(), g = this.sim.map.grid; if (!l) return { x, z }; const cx = g.cx(x), cz = g.cz(z), at = (i: number, j: number): boolean => i >= 0 && j >= 0 && i < g.cols && j < g.rows && !!l[j * g.cols + i]; if (at(cx, cz)) return { x, z };
+    let b: { x: number; z: number } | null = null, bd = 1e9; const N = Math.ceil(max / g.cell); for (let r = 1; r <= N && (r - 1) * g.cell < bd; r++) for (let i = -r; i <= r; i++) for (const [u, v] of [[i, -r], [i, r], [-r, i], [r, i]] as const) { if (!at(cx + u, cz + v)) continue; const px = g.wx(cx + u), pz = g.wz(cz + v), d = hyp(px - x, pz - z); if (d < bd) { bd = d; b = { x: px, z: pz }; } } return b;
+  }
+  /** 任务指引与补怪只认走得到的地方。 */
+  reachable(x: number, z: number): boolean { return !!this.foothold(x, z, 1.2); }
   private insts: Instance[] = []; private gates: Gate[] = []; private lines: { id: string; name: string; text: string; time?: number }[] = []; private lineT = 0; /** wait>0：回城已记住，等收招站稳 */ private chan: { t: number; x: number; z: number; wait: number } | null = null; private root = ''; private next = ''; private barkT = 4; private trapSrc: Actor | null = null;
   /** 当前正在播的字幕对白之外，正等 UI 处理的对白 id（无头 bot 读它）。 */
   asking: string | null = null;
@@ -111,6 +117,7 @@ export class World extends BasicWorld {
 
   // ═════ 契约：只读视图 ═════
   override quests(): QuestView[] { return super.quests().map((v) => { const t = v.done ? null : this.q.target(v.def.id), left = this.q.timeLeft(v.def.id), st = v.def.steps[Math.min(v.step, v.def.steps.length - 1)]; const goal = st?.order?.length ?? st?.count ?? 1; return { ...v, goal, target: t ? { x: t.x, z: t.z } : null, ...(left !== undefined ? { timeLeft: left } : {}) }; }); }
+  override guides(): Guide[] { return this.q.guides(); }
   override event(): EventView | null { const T0 = this.sim.trial; if (T0) return { id: 'trial', name: `天劫·${T0.realm.name}`, text: T0.demon && !T0.demon.dead ? '把落雷引到心魔头上' : T0.left < 14 ? '撑过最后一阵' : '躲开落雷', progress: Math.floor(T0.t), goal: T0.T, timeLeft: T0.left }; const e = this.ev.current(); if (!e) return null; const T = e.def.time; return { id: e.def.id, name: e.def.name, text: e.def.desc, progress: e.prog, goal: e.goal, ...(T && T < 1e4 ? { timeLeft: Math.max(0, T - e.t) } : {}) }; }
   override waypoints(): Waypoint[] { const seen = this.sim.hero.seen; return super.waypoints().map((w) => ({ ...w, unlocked: DB.areas.get(w.area)?.kind === 'town' ? !!seen['area:' + w.area] : !!seen['wp:' + w.area] })); }
 
@@ -132,6 +139,11 @@ export class World extends BasicWorld {
   }
   /** 回城符引导进度 0..1，未引导为 null。 */
   get channeling(): number | null { return this.chan && this.chan.wait <= 0 ? Math.min(1, this.chan.t / CHANNEL) : null; }
+  /** 去别的区该碰什么：隔着几区而渡石认得那边，就近走渡石；否则走下一扇门。 */
+  wayTo(area: string): WorldObject | null {
+    const s = this.sim, P = s.player, e = this.exitTowards(area), w = s.objects.find((o) => o.kind === 'waypoint'), L = (o: WorldObject): number => hyp(o.x - P.x, o.z - P.z); if (e && (e.data === area || e.data === 'town' || e.data === 'return')) { if (!w || L(e) < L(w) + 40) return e; }
+    return w && this.waypoints().some((k) => k.area === area && k.unlocked) ? w : e ?? s.objects.filter((o) => o.kind === 'exit').sort((a, b) => L(a) - L(b))[0] ?? w ?? null;
+  }
   /** 沿出口图走向目标区的第一扇门。 */
   exitTowards(area: string): WorldObject | null {
     const s = this.sim, here = s.map.def.id, P0 = this.save.portal, short = DB.areas.get(area)?.kind === 'town' ? 'town' : s.map.def.kind === 'town' && P0 && (P0.area === area || DB.areas.get(P0.area)?.exits.some((e) => e.to === area)) ? 'return' : '', gate = short && s.objects.find((o) => o.data === short && !o.used); if (gate) return gate; const open = (e: AreaDef['exits'][number]): boolean => !e.needQuest || this.q.done(e.needQuest); const prev = new Map<string, string>([[here, '']]), Q = [here]; while (Q.length) { const c = Q.shift()!; if (c === area) break; for (const e of DB.areas.get(c)?.exits ?? []) if (open(e) && !prev.has(e.to)) { prev.set(e.to, c); Q.push(e.to); } }

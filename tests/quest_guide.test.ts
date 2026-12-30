@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { EventBus } from '../src/core/events';
+import { DB } from '../src/data/registry';
+import { StoryBot } from '../src/sim/bot';
+import { emptyIntent } from '../src/sim/player';
+import { Sim } from '../src/sim/sim';
+
+const SEEDS = 10;
+const start = (seed: string, area: string, quest: string, step: number): Sim => {
+  const s = new Sim(new EventBus(), seed); s.newHero('sword'); s.debug.god = true; const Q = s.hero.quests;
+  // 其余任务一律算作已了结，只留被测这一条
+  for (const q of DB.quests.values()) Q[q.id] = { step: q.steps.length, progress: 0, done: true }; Q[quest] = { step, progress: 0, done: false };
+  s.hero.seen['flag:asheng_saved'] = true; s.enterArea(area); return s;
+};
+/** 主角能否走到：独立于实现再算一遍连通。 */
+const flood = (s: Sim): ((x: number, z: number) => boolean) => { const g = s.map.grid, R = 0.4, q = g.nearest(s.player.x, s.player.z, R)!, seen = new Uint8Array(g.cols * g.rows), st = [g.cz(q.z) * g.cols + g.cx(q.x)]; seen[st[0]!] = 1; while (st.length) { const k = st.pop()!; for (const d of [1, -1, g.cols, -g.cols]) { const n = k + d; if (n >= 0 && n < seen.length && !seen[n] && g.sdf[n]! >= R) { seen[n] = 1; st.push(n); } } } return (x, z) => !!seen[g.cz(z) * g.cols + g.cx(x)]; };
+
+describe('任务指路', () => {
+  it('任务表已载入', () => expect(DB.quests.size).toBeGreaterThan(15));
+  for (const q of DB.quests.values()) it(`${q.id} 每一步都有走得到的去处`, () => {
+    const bad: string[] = [];
+    q.steps.forEach((st, i) => {
+      const area = st.kind === 'event' ? 'qixia_town' : st.kind === 'reach' ? 'huangci_village' : st.area!;
+      for (let k = 0; k < SEEDS; k++) for (const from of k < 3 && area !== 'qixia_town' ? [area, 'qixia_town'] : k < 3 ? [area, 'gumu_nest', 'duantian_ridge'] : [area]) {
+        const s = start(`g${k}`, from, q.id, i), w = `${q.id}#${i} ${st.kind}@${from} 种子${k}`; for (let n = 0; n < 3; n++) s.step(emptyIntent()); if (s.hero.quests[q.id]!.step !== i) { bad.push(w + ' 自己跳了步'); continue; }
+        const l = s.world.guides(); if (l.length !== 1) { bad.push(`${w} 有 ${l.length} 条`); continue; } const g = l[0]!; if (from !== area && !g.next?.name) bad.push(w + ' 没有下一跳'); if ((st.kind === 'talk' || st.kind === 'choice') && g.kind !== (from === area ? 'npc' : 'exit')) bad.push(w + ' 没指到人'); if (g.kind === 'search' && !g.r) bad.push(w + ' 搜寻没有圈'); if (g.near && !flood(s)(g.near.x, g.near.z)) bad.push(w + ' 准确位置走不到'); if (!g.label) bad.push(w + ' 没名字');
+        if (from !== area && g.what !== 'exit') bad.push(`${w} 没指出口`); if (g.what === 'exit' && !s.objects.some((o) => (o.kind === 'exit' || o.kind === 'waypoint') && Math.hypot(o.x - g.x, o.z - g.z) < 6)) bad.push(w + ' 出口落空');
+        if (!flood(s)(g.x, g.z)) bad.push(`${w} 走不到 ${g.label}(${g.x.toFixed(0)},${g.z.toFixed(0)})`);
+      }
+    });
+    expect(bad).toEqual([]);
+  }, 120_000);
+
+  it('灯笼从脚下排到小满跟前：下一盏总在前头不远，走近自动拾起', () => {
+    for (let k = 0; k < SEEDS; k++) {
+      const s = start(`l${k}`, 'qingming_road', 'm1_1', 1), n = DB.quests.get('m1_1')!.steps[1]!.count!; let px = s.player.x, pz = s.player.z;
+      for (let i = 0; i < n; i++) { const g = s.world.guides()[0]!; expect(g.what).toBe('use'); expect(Math.hypot(g.x - px, g.z - pz)).toBeLessThan(26); const on = s.objects.filter((o) => o.data.startsWith('q:m1_1')); expect(on.length).toBe(n - i); expect(on.filter((o) => o.life > 0).length).toBe(1); s.player.teleport(px = g.x, pz = g.z); s.world.q.tick(1 / 60); }
+      expect(s.hero.quests.m1_1!.step).toBe(2); const m = s.world.guides()[0]!; expect(m.what).toBe('talk'); expect(Math.hypot(m.x - px, m.z - pz)).toBeLessThan(12);
+    }
+  }, 60_000);
+});
+
+/** 机器人只读 guides() 走完三幕：标记断一帧、指错一处都过不去。 */
+it('三幕主线从头到尾，任一时刻都有目标，只跟标记能通关', () => {
+  const s = new Sim(new EventBus(), 'guide_run'), bot = new StoryBot(), lost = new Set<string>(); let exit: [string, string | undefined] | null = null, held = 0; s.newHero('sword'); s.debug.god = true; s.onExit = (a, p) => { exit = [a, p]; }; s.enterArea('qingming_road');
+  for (let i = 0; i < 60 * 60 * 90 && !s.hero.quests.m3_3?.done; i++) {
+    s.step(bot.next(s)); if (exit) { const [a, p]: [string, string | undefined] = exit; exit = null; s.enterArea(a, undefined, p); }
+    const id = s.world.tracked(), k = `${id}#${s.hero.quests[id ?? '']?.step}@${s.map.def.id}`, g = s.world.guides().find((x) => x.tracked); if (!g || !Number.isFinite(g.x + g.z + g.near.x) || !g.label) lost.add(k);
+    // 打斗不是这里要测的：近身的怪一碰就倒
+    if (i % 20 === 0) for (const a of s.enemiesIn(s.player, s.player.x, s.player.z, 10)) a.life = Math.min(a.life, 1); held = i;
+  }
+  expect([...lost]).toEqual([]); expect(s.hero.quests.m3_3?.done, `停在 ${JSON.stringify(s.hero.quests)} @${s.map.def.id} ${(held / 3600).toFixed(0)} 分`).toBe(true);
+}, 300_000);

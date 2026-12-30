@@ -112,7 +112,7 @@ export type SpawnSpec = string;
 
 export interface QuestStep {
   kind: 'reach' | 'kill' | 'interact' | 'talk' | 'collect' | 'survive' | 'escort' | 'event' | 'boss'
-    /** defend 守住物体 time 秒；track 依次寻得 count 处踪迹(前一处找到才现下一处)；chase 在 time 秒内击倒逃跑的怪；puzzle 按 order 触碰机关；choice 播 dialogue 并作出选择。 */
+    /** defend 守住物体 time 秒；track 沿路铺 count 处踪迹直到下一步的所在，走近即拾，下一处随之亮起；chase 在 time 秒内击倒逃跑的怪；puzzle 按 order 触碰机关；choice 播 dialogue 并作出选择。 */
     | 'defend' | 'track' | 'chase' | 'puzzle' | 'choice';
   /** 目标：区域/标记/怪物/NPC/物体 id。kill 可填 'any'；reach 填区域 id 即进入该区。 */
   target: string;

@@ -13,11 +13,19 @@ import { startTrial } from './trial';
  */
 export interface QuestView { def: QuestDef; step: number; text: string; progress: number; goal: number; done: boolean; timeLeft?: number; target?: { x: number; z: number } | null }
 export interface EventView { id: string; name: string; text: string; progress: number; goal: number; timeLeft?: number }
+/**
+ * 指路（GDD §14.2）。每个未了结的任务恰好一条，任何步骤都不缺。x,z 必在主角当前所在的区、且走得到；
+ * 目标在别区时指向该走的出口或渡石，what='exit'，area 是最终要去的区。r=0 为精确点，否则是「在这一带」的半径（米）。
+ * kind 决定画法：point 定点 / npc 人 / search 范围搜寻(先画圈，久寻不着再指 near) / kill 清怪(圈) / boss 点名的敌人 / escort 护送(人未跟上指人，跟上指终点) / hold 守住此处 / exit 出口。
+ * near 是最近一个未完成项的准确位置（清怪=最近那只，搜寻=最近那处）；id 是它的物体或角色 id，没有则 0。next 是跨区时下一跳的区。
+ */
+export interface Guide { quest: string; tone: 'main' | 'side' | 'turnin'; tracked: boolean; kind: 'point' | 'npc' | 'search' | 'kill' | 'boss' | 'escort' | 'hold' | 'exit'; x: number; z: number; r: number; near: { x: number; z: number }; id: number; what: 'use' | 'kill' | 'talk' | 'go' | 'stay' | 'exit'; area: string; next?: { area: string; name: string }; label: string }
 export interface Waypoint { area: string; name: string; subtitle: string; act: number; unlocked: boolean; current: boolean }
 export interface RiftView { unlocked: boolean; best: number; maxLayer: number; running: { layer: number; progress: number; timeLeft?: number; name: string } | null }
 export interface WorldApi {
   act(): number;
   quests(): QuestView[];
+  guides(): Guide[];
   tracked(): string | null; track(id: string): void;
   event(): EventView | null;
   /** 该 NPC 眼下要说的话；bark 只是闲聊。null = 无话可说。 */
@@ -40,6 +48,7 @@ export class BasicWorld implements WorldApi {
   constructor(protected sim: Sim) {}
   act(): number { const q = this.sim.hero.quests; return q.m3_3?.done ? 4 : q.m2_3?.done ? 3 : q.m1_3?.done ? 2 : 1; }
   quests(): QuestView[] { const out: QuestView[] = []; for (const [id, s] of Object.entries(this.sim.hero.quests)) { const def = DB.quests.get(id); if (!def) continue; const st = def.steps[Math.min(s.step, def.steps.length - 1)]; out.push({ def, step: s.step, text: st?.text ?? '', progress: s.progress, goal: st?.count ?? 1, done: s.done }); } return out; }
+  guides(): Guide[] { return []; }
   tracked(): string | null { const l = this.quests().filter((q) => !q.done); return l.some((q) => q.def.id === this.trackId) ? this.trackId : (l.find((q) => q.def.kind === 'main') ?? l[0])?.def.id ?? null; }
   track(id: string): void { this.trackId = id; }
   event(): EventView | null { return null; }
