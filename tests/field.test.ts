@@ -81,7 +81,7 @@ describe('评审 A：不空跑', () => {
     const a = go(0.4); expect(a.v.text).toBe('追打小鬼，打漏它的口袋　已漏 60%'); expect(a.v.goal).toBe(1); run(a.sim, 34); expect(a.seen).toContain('ended'); expect(a.seen).not.toContain('failed');
     const b = go(0.003); run(b.sim, 34); expect(b.seen).toContain('success'); expect(b.seen).not.toContain('failed');
   });
-  const at = (area: string, quest: string, step: number) => { const sim = new Sim(new EventBus(), 5); sim.newHero('sword'); const Q = sim.hero.quests as Record<string, { step: number; progress: number; done: boolean }>; for (const q of DB.quests.values()) Q[q.id] = { step: q.steps.length, progress: 0, done: true }; Q[quest] = { step, progress: 0, done: false }; sim.enterArea(area); sim.guard = 0 as never; sim.debug.god = true; return { sim, Q }; };
+  const at = (area: string, quest: string, step: number, seed = 5) => { const sim = new Sim(new EventBus(), seed); sim.newHero('sword'); const Q = sim.hero.quests as Record<string, { step: number; progress: number; done: boolean }>; for (const q of DB.quests.values()) Q[q.id] = { step: q.steps.length, progress: 0, done: true }; Q[quest] = { step, progress: 0, done: false }; sim.enterArea(area); sim.guard = 0 as never; sim.debug.god = true; return { sim, Q }; };
   it('竹花落尽：竹子冒出来拦在你和竹妖之间，朝外砍倒就砸到它们；守完全枯掉、不挡路', () => {
     const { sim, Q } = at('xuezhu_sea', 'm2_1', 3), P = sim.player, grown = () => sim.objects.filter((o) => o.data === 'grown' && !o.used); for (let i = 0; i < 80 && !grown().length; i++) run(sim, 0.25); const o = grown()[0]!; expect(o).toBeTruthy(); expect(Math.hypot(o.x - P.x, o.z - P.z)).toBeLessThan(6); expect(sim.map.grid.dist(o.x, o.z)).toBeLessThanOrEqual(0);
     const m = sim.spawnMonster('bamboo_fiend', o.x + Math.sin(o.dir) * 2.5, o.z + Math.cos(o.dir) * 2.5, {}), life = m.life; smash(sim, o, o.dir); run(sim, 0.6); expect(m.dead || m.life < life * 0.7).toBe(true); expect(sim.map.grid.dist(o.x, o.z)).toBeGreaterThan(0);
@@ -93,7 +93,7 @@ describe('评审 A：不空跑', () => {
   });
   it('陪末班交班：路上两处遭遇，掉队他自己跟上来', () => {
     const { sim, Q } = at('tiangong_ruin', 'm3_2', 2), P = sim.player, r = sim.world.q.runs.get('m3_2')!, u = r.unit!, e = r.spots[0]!; P.teleport(u.x + 1.5, u.z); run(sim, 0.2); expect(r.on).toBe(true); expect(r.order).toBe(0);
-    const path = sim.map.grid.findPath(P.x, P.z, e.x, e.z, 0.5, 400000)!; let far = 0; for (const k of path) { P.teleport(k.x, k.z); run(sim, 0.15); far = Math.max(far, Math.hypot(u.x - P.x, u.z - P.z)); if (Q.m3_2!.step !== 2) break; } expect(r.order).toBe(2); expect(far).toBeLessThan(18); run(sim, 10); expect(Q.m3_2!.step, '他坐下、说完才往下走').toBe(2); sim.world.finishDialogue(DB.dialogues.get('q32_relief')!, 0); run(sim, 0.1); expect(Q.m3_2!.step).toBe(3);
+    const path = sim.map.grid.findPath(P.x, P.z, e.x, e.z, 0.5, 400000)!; let far = 0; for (const k of path) { P.teleport(k.x, k.z); run(sim, 0.15); far = Math.max(far, Math.hypot(u.x - P.x, u.z - P.z)); if (Q.m3_2!.step !== 2) break; } expect(r.order).toBe(2); expect(far).toBeLessThan(18); run(sim, 10); expect(Q.m3_2!.step, '他坐下、说完才往下走').toBe(2); sim.world.finishDialogue(DB.dialogues.get('q32_relief')!, 0); run(sim, 3); expect(Q.m3_2!.step).toBe(3);
   });
   it('要护送的人等你时不会被围死：打不着、没人盯；走到跟前才算数', () => {
     for (const [area, quest] of [['tiangong_ruin', 'm3_2'], ['qingming_road', 'm1_1'], ['chenshui_city', 'm2_2']] as const) {
@@ -103,9 +103,13 @@ describe('评审 A：不空跑', () => {
       expect(isWard(u)).toBe(true); P.teleport(u.x + 1.2, u.z); run(sim, 0.1); expect(sim.world.q.runs.get(quest)!.on).toBe(true); expect(sim.goods).toContain(u);
     }
   });
-  it('交完班的末班停在窄桥正中也不堵路：朝他身上走能挤过去', () => {
-    const { sim, Q } = at('tiangong_ruin', 'm3_2', 2), P = sim.player, r = sim.world.q.runs.get('m3_2')!, e = r.spots[0]!; P.teleport(r.unit!.x + 1, r.unit!.z); run(sim, 0.1); r.order = 2; P.teleport(e.x, e.z); r.unit!.teleport(-27.3, 23.2); for (let i = 0; i < 20 && !sim.world.q.due; i++) { P.teleport(e.x, e.z); r.unit!.teleport(-27.3, 23.2); run(sim, 0.1); } run(sim, 10); sim.world.finishDialogue(DB.dialogues.get('q32_relief')!, 0); run(sim, 0.1); expect(Q.m3_2!.step).toBe(3);
-    const g = sim.actors.find((a) => a.defId === 'last_guard' && !a.dead)!, x = g.x, z = g.z; expect(g.kind).toBe('npc'); for (const a of sim.actors) if (a.kind === 'monster') sim.despawn(a); P.teleport(x + 0.6, z + 2.5); let d = 9; for (let i = 0; i < 180; i++) { const l = Math.hypot(x - P.x, z - P.z) || 1; sim.step({ ...emptyIntent(), moveX: (x - P.x) / l, moveZ: (z - P.z) / l }); d = Math.min(d, Math.hypot(x - P.x, z - P.z)); } expect(d).toBeLessThan(0.45);
+  it('交班：空甲从一开始就靠在南廊；说完黑一下，末班成了坐着的静物，往后再来两件都在', () => {
+    for (let k = 0; k < 8; k++) {
+      const { sim, Q } = at('tiangong_ruin', 'm3_2', 2, k + 1), P = sim.player, r = sim.world.q.runs.get('m3_2')!, e = r.spots[0]!, of = (d: string) => sim.objects.filter((o) => o.def === d), beats: string[] = []; sim.bus.on('story:beat', (b) => beats.push(b.id)); expect(of('guard_empty')).toHaveLength(1); expect(of('guard_rest')).toHaveLength(0); const g = of('guard_empty')[0]!; expect(sim.world.reachable(g.x, g.z)).toBe(true); expect(Math.hypot(g.x - e.x, g.z - e.z)).toBeLessThan(6);
+      expect(sim.objects.filter((o) => o !== g && o.def !== 'follow' && Math.hypot(o.x - g.x, o.z - g.z) < 2.3).map((o) => o.def), `种子${k}`).toEqual([]); expect(sim.map.grid.dist(g.x, g.z), '枪尾不进柱子').toBeGreaterThan(1.6); P.teleport(r.unit!.x + 1, r.unit!.z); run(sim, 0.1); r.order = 2; for (let i = 0; i < 20 && !sim.world.q.due; i++) { P.teleport(e.x, e.z); r.unit!.teleport(e.x + 2, e.z); run(sim, 0.1); } run(sim, 10); expect(Q.m3_2!.step).toBe(2); for (const a of sim.actors) if (a.kind === 'monster') sim.despawn(a);
+      sim.world.finishDialogue(DB.dialogues.get('q32_relief')!, 0); expect(beats).toEqual(['blink']); run(sim, 1); expect(Q.m3_2!.step, '坐下之前没有下一个目标').toBe(2); expect(sim.actors.some((a) => a.defId === 'last_guard' && !a.dead)).toBe(false); expect(of('guard_rest')).toHaveLength(1); expect([of('guard_rest')[0]!.x, of('guard_rest')[0]!.dir]).toEqual([g.x, g.dir]); run(sim, 2); expect(Q.m3_2!.step).toBe(3);
+      sim.world.forget(); sim.enterArea('tiangong_ruin'); expect([of('guard_empty').length, of('guard_rest').length]).toEqual([1, 1]); expect(sim.actors.some((a) => a.defId === 'last_guard' && !a.dead)).toBe(false);
+    }
   });
   it('路上不空：身边没怪时，远处一队没醒的挪到前头路上，怪的总数不变', () => {
     const { sim } = at('duantian_ridge', 'm3_1', 5), P = sim.player; const live = () => sim.actors.filter((a) => a.kind === 'monster' && !a.dead); run(sim, 0.1); const g = sim.world.guides().find((k) => k.tracked)!, path = sim.map.grid.findPath(P.x, P.z, g.near.x, g.near.z, 0.5, 400000)!;

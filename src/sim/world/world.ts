@@ -59,7 +59,7 @@ export class World extends BasicWorld {
   seedOf(area: string): number { if (area === 'rift') return this.rf.run?.seed ?? 1; return (this.save.seeds[area] ??= this.sim.rng.int(1, 1e9)); }
   /** Sim.enterArea 开头：收起旧区，尝试取回新区。 */
   swap(id: string, seed: number): Instance | null {
-    const s = this.sim; this.persist(); this.pend = null; this.gateQ = null; this.q.due = null; this.chan = null; this.trapSrc = null; this.lines = [];
+    const s = this.sim; this.persist(); this.pend = null; this.gateQ = null; this.sitT = 0; this.q.due = null; this.chan = null; this.trapSrc = null; this.lines = [];
     if (s.map) { this.insts = this.insts.filter((i) => i.id !== s.map.def.id); this.insts.push({ id: s.map.def.id, seed: s.areaSeed, map: s.map, flow: s.flow, actors: s.actors.filter((a) => a !== s.player && !(a.good && a.owner)), objects: s.objects, drops: s.drops, runs: this.q.runs, events: this.ev.list, gates: this.gates, traps: this.traps, boss: this.bossId, at: s.time }); }
     this.insts = this.insts.filter((i) => s.time - i.at < KEEP_SEC && (i.id !== id || DB.areas.get(id)?.kind !== 'town' || i.map.def === this.areaOf(id))).slice(-KEEP); const k = this.insts.findIndex((i) => i.id === id && i.seed === seed); if (k < 0) return null; const i = this.insts.splice(k, 1)[0]!;
     for (const a of i.actors) if (a.ai && a.kind === 'monster' && !a.dead && a.ai.mode !== 'ambush') { a.ai.mode = 'idle'; a.ai.homeX = a.x; a.ai.homeZ = a.z; } return i;
@@ -91,8 +91,19 @@ export class World extends BasicWorld {
     // 渡石都立在进门几步：旧存档走过的地方一并点亮
     for (const a of DB.areas.values()) if (a.waypoint && a.id !== def.id && s.hero.seen['area:' + a.id]) s.hero.seen['wp:' + a.id] = true;
     if (def.kind === 'town') s.hero.seen['flag:drizzle'] = !!s.hero.seen['flag:paper_told'] && s.rng.chance(0.25);
-    if (s.debug.noSpawn) return; this.settle(); this.home.enter(); this.cs.enter(); if (this.save.portal && def.kind === 'town') this.portalObject(); this.refreshGates(); const runs = this.q.runs; this.q.auto(); for (const [id, S] of Object.entries(s.hero.quests)) if (!S.done && !runs.has(id)) this.q.wake(id); this.maybeBoss();
+    if (s.debug.noSpawn) return; this.settle(); this.home.enter(); this.cs.enter(); if (this.save.portal && def.kind === 'town') this.portalObject(); this.relief(); this.refreshGates(); const runs = this.q.runs; this.q.auto(); for (const [id, S] of Object.entries(s.hero.quests)) if (!S.done && !runs.has(id)) this.q.wake(id); this.maybeBoss();
     if (first) { const t = DB.areaTexts.get(def.id); if (t?.first) this.voice('narrator', '', t.first); }
+  }
+  /** 南廊尽头那副空甲：轮到陪末班去交班时就靠在那里；交完班，末班挨着它坐下，往后每次来都在。 */
+  static readonly BLINK = 0.52; private sitT = 0;
+  relief(): void {
+    const s = this.sim, S = this.q.state('m3_2'); if (s.map?.def.id !== 'tiangong_ruin' || !S || !S.done && S.step < 2 || s.debug.noSpawn) return; const have = (d: string): boolean => s.objects.some((o) => o.def === d), e = this.q.spotsFor('branch', 1, 'm3_2dst')[0]!, /* 让开箱子、线索和柱子，横枪的枪尾伸出去 1.6 米；只看图上的标记，箱子开没开都落在同一处 */ busy = [...s.map.markers.filter((k) => k.kind !== 'branch'), ...[...DB.cases.values()].flatMap((k) => k.clues).filter((c) => c.area === s.map.def.id && typeof c.at === 'string').map((c) => this.q.spotsFor(c.at as 'branch', 1, 'clue:' + c.id)[0]!)], l = [0, 2.6, 3.6].flatMap((r) => (r ? [0, 1, 2, 3, 4, 5, 6, 7] : [0]).map((i) => s.map.grid.nearest(e.x + Math.sin(i * 0.785) * r, e.z + Math.cos(i * 0.785) * r, 1.8, 1.5))).filter((k) => !!k), p = l.find((k) => busy.every((b) => hyp(b.x - k.x, b.z - k.z) > 2.6)) ?? l[0] ?? e, put = (def: string): void => { if (!have(def)) addObject(s, { kind: 'custom', def, x: p.x, z: p.z, dir: -0.7, radius: 0, used: true, label: '' }); };
+    put('guard_empty'); if (S.done || S.step > 2) put('guard_rest');
+  }
+  /** 他坐下：黑的那一刻人换成静物，亮起来停一停，再给下一个目标。 */
+  private sitDown(): void {
+    const s = this.sim, o = s.objects.find((k) => k.def === 'guard_empty'), c = o ?? s.player; this.sitT = s.time + 2.2; this.hush(); this.speak(DB.dialogues.get('q32_sit')!); s.cine = { x: c.x, z: c.z, until: s.time + 2.2, dist: 9 }; s.bus.emit('story:beat', { id: 'blink', x: c.x, z: c.z });
+    s.after(World.BLINK, () => { for (const a of s.actors.filter((k) => k.defId === 'last_guard' && !k.dead)) this.removeNpc(a); if (o && !s.objects.some((k) => k.def === 'guard_rest')) addObject(s, { kind: 'custom', def: 'guard_rest', x: o.x, z: o.z, dir: o.dir, radius: 0, used: true, label: '' }); });
   }
   private exitObjects(): void { const m = this.sim.map; for (const e of m.def.exits) { const k = m.markers.find((q) => q.kind === e.at || q.id === e.at); if (k && DB.areas.has(e.to)) addObject(this.sim, { kind: 'exit', def: 'exit', x: k.x, z: k.z, dir: k.dir, radius: 1.2, label: e.label, data: e.to }); } if (m.def.id === 'qixia_town') { const k = m.markers.find((q) => q.id === 'rift')!; addObject(this.sim, { kind: 'custom', def: 'rift_altar', x: k.x, z: k.z, radius: 1.4, label: '烬渊', data: 'rift' }); } for (const k of m.markersOf('waypoint')) addObject(this.sim, { kind: 'waypoint', def: 'waypoint', x: k.x, z: k.z, dir: k.dir, radius: 1, label: '渡石', data: m.def.id }); }
   private portalObject(): void { const m = this.sim.map, k = m.markers.find((q) => q.id === 'portal') ?? m.marker('start')!; if (!this.sim.objects.some((o) => o.data === 'return')) addObject(this.sim, { kind: 'exit', def: 'portal', x: k.x, z: k.z, radius: 1, label: '回 ' + (DB.areas.get(this.save.portal!.area)?.name ?? ''), data: 'return' }); }
@@ -139,7 +150,7 @@ export class World extends BasicWorld {
   tell(id: string): void { this.pend = { id, t: 2.4 }; }
   /** 正有话要说、正在说、或绘卷还没放完。这段时间不推进、不出光门、不许走。 */
   get speaking(): boolean { return this.lines.length > 0 || this.lineT > 0; }
-  get telling(): boolean { return !!this.pend || !!this.asking || !!this.cue || this.film > 0; }
+  get telling(): boolean { return this.sim.time < this.sitT || !!this.pend || !!this.asking || !!this.cue || this.film > 0; }
   /** 绘卷正放着：放映时世界停着，界面放完发 end；没有界面时四秒自己落幕。 */
   private film = 0; private gateQ: { x: number; z: number } | null = null;
   /** 关键对话等这一阵打完再开口：头目刚倒下，先让他倒完。 */
@@ -159,7 +170,7 @@ export class World extends BasicWorld {
   override hasNews(npc: string): boolean { return !!this.q.scripted(npc) || this.home.lampTalk(npc)?.id === 'k9' || !!this.cs.scripted(npc) || (!this.away(npc) && super.hasNews(npc)); }
   override finishDialogue(d: DialogueDef, choice: number): string | null {
     if (this.next !== d.id) this.root = d.id; this.asking = null; const had = new Set(Object.keys(this.sim.hero.quests)); let n = super.finishDialogue(d, choice); /* 同一段话三派各有说法的，挑自己那份 */ const own = `${n}_${this.sim.hero.cls}`; if (n && DB.dialogues.has(own)) n = own; const g = n ? DB.dialogues.get(n) : undefined; if (g?.air) { this.speak(g); n = null; } this.next = n ?? '';
-    const act = d.choices?.[choice]?.action; if (act?.startsWith('accuse:')) { const [, k = '', o = ''] = act.split(':'), v = this.cs.accuse(k, o); if (v.text) this.voice(v.who, DB.npcs.get(v.who)?.name ?? '', v.text); } if (act?.startsWith('swap:')) this.home.settle(act); if (d.id === 'k9') this.home.kindle(); if (d.key) this.cs.told(d.id); if (d.onEnd?.scroll) this.show(d.onEnd.scroll); if (act?.startsWith('spawn:')) spawnWave(this.sim, act.slice(6), this.sim.player.x, this.sim.player.z, { r0: 5, r1: 9 }); if (d.onEnd?.startQuest && !had.has(d.onEnd.startQuest)) this.q.wake(d.onEnd.startQuest); if (!n) this.q.dialogueDone(this.root, choice); return n;
+    const act = d.choices?.[choice]?.action; if (act?.startsWith('accuse:')) { const [, k = '', o = ''] = act.split(':'), v = this.cs.accuse(k, o); if (v.text) this.voice(v.who, DB.npcs.get(v.who)?.name ?? '', v.text); } if (act?.startsWith('swap:')) this.home.settle(act); if (d.id === 'k9') this.home.kindle(); if (d.id === 'q32_relief') this.sitDown(); if (d.key) this.cs.told(d.id); if (d.onEnd?.scroll) this.show(d.onEnd.scroll); if (act?.startsWith('spawn:')) spawnWave(this.sim, act.slice(6), this.sim.player.x, this.sim.player.z, { r0: 5, r1: 9 }); if (d.onEnd?.startQuest && !had.has(d.onEnd.startQuest)) this.q.wake(d.onEnd.startQuest); if (!n) this.q.dialogueDone(this.root, choice); return n;
   }
 
   // ═════ 契约：只读视图 ═════

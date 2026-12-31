@@ -139,7 +139,8 @@ export interface EventMap {
   'clue:near': { x: number; z: number };
   'case:named': { case: string }; 'case:done': { case: string };
   /** 剧情里要画面配合的一刻。xiaoman_rain：镇上下一场晴天小雨。 */
-  'story:beat': { id: 'xiaoman_rain'; x: number; z: number };
+  /** blink：画面黑一下再亮，黑的时候换场上的东西（BLINK 秒后最黑）。 */
+  'story:beat': { id: 'xiaoman_rain' | 'blink'; x: number; z: number };
   'game:save': { slot: number; ok: boolean };
   'notice': { text: string; tone: 'info' | 'good' | 'bad' | 'epic' };
 
