@@ -4,7 +4,7 @@ import { DB } from '../data/registry';
 import { ELEMENT_NAME, type ItemInstance } from '../data/types';
 import { gateOf } from '../sim/combat';
 import { temperAll } from '../sim/crafting';
-import { compareItem, equipBest, upgradeScore } from '../sim/itemeval';
+import { compareItem, equipBest, equipBestView, upgradeScore } from '../sim/itemeval';
 import { MAX_LEVEL, xpNeed, MOMENTUM } from '../data/curves';
 import type { CameraRig } from '../render/camera';
 import { setGuardAuto, potionOf, cdOf, cooldownOf, costOf, resourceInfo, skillDef, variantsOf } from '../sim/hero';
@@ -32,6 +32,7 @@ import { questsView, rewardText } from './panels/journal';
 import { mapView } from './panels/map';
 import { riftView } from './panels/npc';
 import { sealsView } from './panels/seals';
+import { suitName } from './statname';
 import { paragonView, skillsView, SLOT_ACT } from './panels/skills';
 import { face } from './portrait';
 import { cinematicView, dialogueView, loreView } from './panels/story';
@@ -101,7 +102,7 @@ export class Hud {
     b.on('event:state', (e) => { if (e.state === 'success') this.cere('qst done', `<small>奇遇</small><h2>${e.name}</h2><p>了结</p>`, 2.6); else if (e.state === 'failed') this.notice(`${e.name}　未成`, 'bad'); });
     b.on('drop:pickup', (e) => {
       if (e.kind === 'ember') this.pickSum('ember', '余烬', e.amount);
-      else if (e.kind === 'item') { if (e.ember > 0) this.pickSum('ember', '余烬', e.ember); else if (e.worn) { const it = Object.values(this.sim().hero.equip).find((i) => i.uid === e.uid); this.pick(it ? itemIcon(it) : '', `已穿上　${e.name}`, 'q-' + e.quality); if (e.quality === 'legendary' || e.quality === 'set') this.legendary(it, e.name); } else { const it = this.sim().hero.bag.find((i) => i?.uid === e.uid) ?? undefined, big = e.upgrade && !!it && upgradeScore(this.sim(), it) >= this.upAt; if (e.quality === 'legendary' || e.quality === 'set') this.legendary(it, e.name); else if (!big) this.pick(it ? itemIcon(it) : '', e.name, 'q-' + e.quality); if (big && it) this.stronger(it); } }
+      else if (e.kind === 'item') { if (e.ember > 0) this.pickSum('ember', '余烬', e.ember); else if (e.worn) { const it = Object.values(this.sim().hero.equip).find((i) => i.uid === e.uid); this.pick(it ? itemIcon(it) : '', `已穿上　${e.name}`, 'q-' + e.quality); if (e.quality === 'legendary' || e.quality === 'set') this.legendary(it, e.name); } else { const it = this.sim().hero.bag.find((i) => i?.uid === e.uid) ?? undefined, big = e.upgrade && !!it && this.lift(it) >= this.upAt; if (e.quality === 'legendary' || e.quality === 'set') this.legendary(it, e.name); else if (!big) this.pick(it ? itemIcon(it) : '', e.name, 'q-' + e.quality); if (big && it) this.stronger(it); } }
       if (this.ui.any) this.ui.invalidate();
     });
     b.on('player:momentum', (e) => { if (e.filled) { pulse(this.mom, 'fill'); pulse(this.slots[3]!.root, 'rdy'); } }); b.on('player:loadout', () => { for (const s of this.slots) s.id = ''; }); b.on('voice', (e) => this.subtitle(e));
@@ -126,9 +127,11 @@ export class Hud {
   private pickSum(id: 'gold' | 'ember', name: string, n: number): void { if (this.calmT > 0) { this.heldSum += n; this.later(() => { const k = this.heldSum; this.heldSum = 0; this.pickSum(id, name, k); }, 0.35, id); return; } let q = this.sums.get(id); if (!q?.e.isConnected) { q = { e: add(this.feed, 'div', id), n: 0, tm: 0 }; this.sums.set(id, q); } q.n += n; const e = q.e; e.innerHTML = `${matIcon(id)}<span>${name} +${num(q.n)}</span>`; clearTimeout(q.tm); q.tm = window.setTimeout(() => e.remove(), 2600); }
   /** 仙器、套装件的卡片没按就换了区：进新区再提一次，只一次 */
   private missed = new Map<number, ItemInstance>(); private again = new Set<number>(); private remindT = 0;
-  private remind(): void { const s = this.sim(), l = [...this.missed.values()].filter((it) => s.hero.bag.some((x) => x?.uid === it.uid) && upgradeScore(s, it) >= this.upAt).sort((a, b) => upgradeScore(s, b) - upgradeScore(s, a)); for (const it of this.missed.values()) this.again.add(it.uid); this.missed.clear(); if (l[0]) this.stronger(l[0]); }
+  /** 这件值多少：能凑成一套就按整套算，单看一件会亏待它 */
+  private lift(it: ItemInstance): number { const s = this.sim(), one = upgradeScore(s, it), b = it.set ? equipBestView(s) : null; return b?.set ? Math.max(one, b.damage + 0.6 * b.toughness) : one; }
+  private remind(): void { const s = this.sim(), l = [...this.missed.values()].filter((it) => s.hero.bag.some((x) => x?.uid === it.uid) && this.lift(it) >= this.upAt).sort((a, b) => this.lift(b) - this.lift(a)); for (const it of this.missed.values()) this.again.add(it.uid); this.missed.clear(); if (l[0]) this.stronger(l[0]); }
   /** 更强的装备到手：屏侧卡片，12 秒内按一键换上，不打断战斗 */
-  private stronger(it: ItemInstance): void { if (this.later(() => this.stronger(it), 0.6, 'better')) return; const s = this.sim(); const c = compareItem(s, it); if (!c) return; const pc = (x: number, n: string): string => (Math.abs(x) < 0.005 ? '' : `<em class="${x > 0 ? 'up' : 'dn'}">${n} ${x > 0 ? '+' : '−'}${Math.abs(Math.round(x * 100))}%</em>`); this.better = { uid: it.uid, t: 12 }; if ((it.legendary || it.set) && !this.again.has(it.uid)) this.missed.set(it.uid, it); this.betterEl.innerHTML = `<div class="cell has q-${it.quality}">${itemIcon(it)}</div><div><small>更强</small><b class="q-${it.quality}">${esc(it.name)}</b><p>${pc(c.damage, '伤害')}${pc(c.toughness, '坚韧')}</p></div><span class="k">${glyph('wear')}换上</span>`; this.betterEl.classList.add('on'); pulse(this.betterEl, 'pop'); }
+  private stronger(it: ItemInstance): void { if (this.later(() => this.stronger(it), 0.6, 'better')) return; const s = this.sim(), b = equipBestView(s), c = b.set ? b : compareItem(s, it); if (!c) return; const pc = (x: number, n: string): string => (Math.abs(x) < 0.005 ? '' : `<em class="${x > 0 ? 'up' : 'dn'}">${n} ${x > 0 ? '+' : '−'}${Math.abs(Math.round(x * 100))}%</em>`); this.better = { uid: it.uid, t: 12 }; if ((it.legendary || it.set) && !this.again.has(it.uid)) this.missed.set(it.uid, it); this.betterEl.innerHTML = `<div class="cell has q-${it.quality}">${itemIcon(it)}</div><div><small>更强</small><b class="q-${b.set ? 'set' : it.quality}">${b.set ? esc(suitName(b.set)) : esc(it.name)}</b><p>${pc(c.damage, '伤害')}${pc(c.toughness, '坚韧')}</p></div><span class="k">${glyph('wear')}换上</span>`; this.betterEl.classList.add('on'); pulse(this.betterEl, 'pop'); }
   /** 换装键：眼前有提示卡就办那一件；没有就把行囊里所有更强的都换上，余烬够就顺手强化 */
   wear(): void {
     const s = this.sim(); if (s.player.dead || this.nudge.go()) return; const n = equipBest(s), r = temperAll(s), k = r.ok ? r.count : 0; this.notice(n || k ? [n ? `换上 ${n} 件更强的` : '', k ? `强化 ${k} 次` : ''].filter(Boolean).join('，') : '身上已是最好的', n || k ? 'good' : 'info'); this.ui.snd(n ? 'equip' : k ? 'stamp' : 'error'); this.better = null; this.missed.clear(); cls(this.betterEl, 'on', false);

@@ -12,4 +12,6 @@ export function statInfo(stat: string, kind?: string): [string, boolean] {
   const b = T[stat]; if (b) return kind === 'inc' || kind === 'more' ? [b[0], true] : b; const [h, k = ''] = stat.split(':'); if (h === 'res') return [ELEMENT_NAME[k as Element] + '抗性', true]; if (h === 'dmg') return [ELEMENT_NAME[k as Element] + '伤害', true]; if (h === 'tag') return [tagName(k) + '技能伤害', true]; const s = DB.skills.get(k)?.name ?? k; if (h === 'skill') return [s + '伤害', true]; if (h === 'cd') return [s + '冷却缩减', true]; if (h === 'cost') return [s + '消耗降低', true]; return [stat, true];
 }
 export const fmtStat = (stat: string, v: number, kind?: string): string => { const p = statInfo(stat, kind)[1]; return p ? (v * 100).toFixed(1).replace(/\.0$/, '') + '%' : Math.abs(v) < 10 && v % 1 ? v.toFixed(1) : Math.round(v).toLocaleString('zh-CN'); };
+/** 凑成一套的叫法：凌霄 4 件 */
+export const suitName = (x: { name: string; count: number }): string => `${x.name.slice(0, 2)} ${x.count} 件`;
 export type { StatId };

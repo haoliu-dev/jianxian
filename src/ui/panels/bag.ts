@@ -10,6 +10,7 @@ import type { Sim } from '../../sim/sim';
 import type { Ui, View } from '../core';
 import { big, num, pct } from '../dom';
 import { glyph, type GlyphId } from '../glyph';
+import { suitName } from '../statname';
 import { legendaryIcon, matIcon } from '../icons';
 import { cell } from '../items';
 import { itemCard, pctDiff, temperCard } from '../card';
@@ -53,10 +54,10 @@ export function bagView(ui: Ui, sim: () => Sim, doll: () => string, msg: Msg): V
     return itemCard(s, it, { more, btns: `<div class="ic-bt kbmonly"><button class="btn sm pri" data-act="wear">装备</button><button class="btn sm${it.locked ? ' dis' : ''}" data-act="scrap">拆解</button><button class="btn sm" data-act="lock">${it.locked ? '解锁' : '上锁'}</button></div>` });
   }
   /** 强化不动的缘由：有的部位已到顶，差的余烬说的是其余部位 */
-  const forgeWhy = (s: Sim): string => { const cap = temperCap(s), on = (Object.keys(s.hero.equip) as SlotId[]).filter((k) => s.hero.equip[k]), top = on.filter((k) => (s.hero.temper[k] ?? 0) >= cap).length; return !on.length || !top ? temperWhy(s) : top === on.length ? '都已到顶，升级后上限会涨' : `其余部位${temperWhy(s)}`; };
+  const forgeWhy = (s: Sim): string => { const cap = temperCap(s), on = (Object.keys(s.hero.equip) as SlotId[]).filter((k) => s.hero.equip[k]), top = on.filter((k) => (s.hero.temper[k] ?? 0) >= cap).length; return !on.length || !top ? temperWhy(s) : top === on.length ? temperWhy(s).replace('各处都', '') : `其余部位${temperWhy(s)}`; };
   function bar(): string {
     const s = sim(), b = equipBestView(s), t = temperAllView(s), B = (act: string, g: GlyphId, name: string, sub: string, off: boolean): string => `<button class="bgo nonav${off ? ' off' : ''}" data-act="${act}"${act === 'scrapall' ? ' style="--h:0"' : ''}>${glyph(g, 'padonly')}<span><b>${name}</b><small>${sub}</small></span></button>`;
-    return `<div class="bagbar"><div class="embr">${matIcon('ember')}<span><b data-n="e">${num(shown.e)}</b><small>余烬</small></span></div>${b.count ? B('best', 'cmp', `换上更强的 ${b.count} 件`, `${pctDiff('伤害', b.damage)}　${pctDiff('坚韧', b.toughness)}`, false) : B('best', 'cmp', '换上更强的', '身上已是最好的', true)}${plan.count ? B('scrapall', 'alt', `拆掉可拆的 ${plan.count} 件`, `得余烬 ${plan.ember}，可撤回`, false) : un ? B('undo', 'alt', `撤回拆掉的 ${un.count} 件`, un.blocked ?? `退回余烬 ${un.ember}`, !!un.blocked) : B('scrapall', 'alt', '拆掉可拆的', '没有可拆的', true)}${t.count ? B('forge', 'subR', `一键强化 ${t.count} 级`, `花余烬 ${t.ember}　${pctDiff('伤害', t.damage)}`, false) : B('forge', 'subR', '一键强化', forgeWhy(s), true)}</div>`;
+    return `<div class="bagbar"><div class="embr">${matIcon('ember')}<span><b data-n="e">${num(shown.e)}</b><small>余烬</small></span></div>${b.count ? B('best', 'cmp', b.set ? `换上${suitName(b.set)}` : `换上更强的 ${b.count} 件`, `${pctDiff('伤害', b.damage)}　${pctDiff('坚韧', b.toughness)}`, false) : B('best', 'cmp', '换上更强的', '身上已是最好的', true)}${plan.count ? B('scrapall', 'alt', `拆掉可拆的 ${plan.count} 件`, `得余烬 ${plan.ember}，可撤回`, false) : un ? B('undo', 'alt', `撤回拆掉的 ${un.count} 件`, un.blocked ?? `退回余烬 ${un.ember}`, !!un.blocked) : B('scrapall', 'alt', '拆掉可拆的', '没有可拆的', true)}${t.count ? B('forge', 'subR', `一键强化 ${t.count} 级`, `花余烬 ${t.ember}　${pctDiff('伤害', t.damage)}`, false) : B('forge', 'subR', '一键强化', forgeWhy(s), true)}</div>`;
   }
   const redock = (root: ParentNode = ui.root): void => { const e = root.querySelector('.v-bag .dock, .dock'); if (e) { e.innerHTML = dock(); fit(e); } };
   /** 字多的卡先收紧一档，仍放不下再截短能力说明（按住详情看全） */
