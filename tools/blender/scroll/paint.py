@@ -74,14 +74,16 @@ def clue_paper_a(P):
     s.write('clue_paper_a', cut=CUT)
 @paint
 def clue_paper_b(P):
-    s = Scroll(22); L = Layer('clue_paper_b', 'page', 2.4, 42, 4); s.add(ink(L, (.0, .85), .6, line=1.4, lw=2.0), L.a, 1.); R = np.random.RandomState(6)
-    for k, cols in (('R', 6), ('L', 6)):
-        u, v = plane(P[k]); on = (u > 0) & (u < 1) & (v > 0) & (v < 1); s.d += on * .16 * ss(.010, .004, np.abs((u * cols) % 1 - .02) / cols)
-        for c, line in enumerate(('纸马二 钱三两', '四月二日', '纸人二 钱一两', '三月六日', '纸马一 钱二两', '三月二日') if k == 'R' else ('纸马一 钱二两', '四月十日', '', '', '纸人一 钱一两', '四月六日')):   # 竖行自右往左读
-            for i, ch in enumerate(line):
-                if ch != ' ': s.d = np.maximum(s.d, zi(ch, (u - (c + .5) / cols + .05) / .10, (v - .05 - .112 * i) / .095, .9) * on * R.uniform(.6, .95))
+    s = Scroll(22); L = Layer('clue_paper_b', 'page', 2.4, 42, 4); s.add(ink(L, (.0, .85), .6, line=1.4, lw=2.0), L.a, 1.); R = np.random.RandomState(6); pool_ = '马两五六四三日月纸钱文木李王家'
+    for k in 'RL':   # 别的行都洇成了看不清的墨，只剩一笔读得出
+        u, v = plane(P[k]); on = (u > 0) & (u < 1) & (v > 0) & (v < 1); cols = 6; s.d += on * .16 * ss(.010, .004, np.abs((u * cols) % 1 - .02) / cols); m = np.zeros_like(s.d)
+        for c in range(cols):
+            if k == 'L' and c in (1, 2, 3, 4): continue
+            for i in range(R.randint(5, 8)): m = np.maximum(m, zi(pool_[R.randint(len(pool_))], (u - (c + .5) / cols + .05) / .10, (v - .05 - .112 * i) / .095, 1.15) * on * R.uniform(.6, 1.))
+        b = blur(m, 6.5) * 1.25; s.d = np.maximum(s.d, np.clip(b * (.6 + .8 * fbm(26, 60, 47)), 0, .62) * ss(0, .05, b)); s.d += .10 * ss(.55, .72, fbm(150, seed=48)) * on
         if k == 'L':
-            for i, ch in enumerate('童女'): s.red = np.maximum(s.red, zi(ch, (u - .345) / .31, (v - .10 - .41 * i) / .38, 1.05) * on * 1.3)
+            for c, t in ((3, '眼睛一双'), (1, '不收钱')):
+                for i, ch in enumerate(t): z = zi(ch, (u - (c + 1.) / cols + .150) / .30, (v - .045 - .230 * i) / .215, .98) * on; s.d *= 1 - .5 * blur(z, 3); s.red = np.maximum(s.red, z * 1.3)
     s.write('clue_paper_b', cut=CUT)
 @paint
 def clue_paper_c(P):
@@ -93,9 +95,11 @@ def corpse_1(P):
     s = Scroll(31); s.wash((.62 + .35 * fbm(300, seed=311)) * ss(.10, .75, np.hypot((X - .5 * w) / 1.5, Y - .42 * h) / h) * ss(1.02, .62, T))
     L = Layer('corpse_1', 'hoop', 2.4, 51, 3); s.add(ink(L, (.12, .95), .4, line=1.2, lw=1.6), L.a, 1.)
     L = Layer('corpse_1', 'floor', 1.4, 52, 4); u, v = plane(P['floor']); n = 52; i, j = np.floor(u * n), np.floor(v * n / 2); fu, fv = u * n - i, v * n / 2 - j; over = (i + j) % 2 < 1
-    ch = np.zeros_like(u); cu, cv = (i + .5) / n, (j + .5) / (n / 2)
-    for k, c in enumerate('沉水'): ch = np.maximum(ch, zi(c, (cu - .5 * k) / .5 * 1.04 - .02, cv, 1.18))
-    dark = ch > .42; e = np.where(over, np.maximum(np.abs(fv - .5), .82 * np.abs(fu - .5)), np.maximum(np.abs(fu - .5), .82 * np.abs(fv - .5))) * 2; d = .10 + .16 * (~over) + .55 * ss(.70, .98, e) + .10 * fbm(60, seed=313); d = np.where(dark, 1.30 + .35 * ss(.7, 1, e), d) + .55 * ss(.75, .25, L.light); s.add(blur(d.astype(np.float32), 1.1) * L.a, L.a, 1.)
+    ch = np.zeros_like(u); jx, jy = (fbm(26, seed=314) - .5) * .012, (fbm(26, seed=315) - .5) * .012
+    for k, c in enumerate('沉水'): ch = np.maximum(ch, zi(c, (u + jx - .5 * k) / .5 * 1.04 - .02, v + jy, 1.0))
+    e = np.where(over, np.maximum(np.abs(fv - .5), .82 * np.abs(fu - .5)), np.maximum(np.abs(fu - .5), .82 * np.abs(fv - .5))) * 2; d = .10 + .16 * (~over) + .55 * ss(.70, .98, e) + .10 * fbm(60, seed=313)
+    ch = blur(ch.astype(np.float32), 1.2); on = ss(.35, .62, ch); rim = on * ss(.98, .70, ch); tuck = ((i + 3 * j) % 7 == 0) * ss(.98, .80, e) * ss(.7, .95, ch); st = (u * n * 3 + v * n * 1.4) % 1   # 深篾：边上一道浓墨，身上顺着走的细丝；隔几格从浅篾底下穿过去
+    dk = 1.02 + .55 * rim + .28 * ss(.30, .08, np.abs(st - .5)) + .18 * fbm(14, seed=316); d = d * (1 - on) + on * (dk * (1 - .72 * tuck) + .10 * tuck); d = d + .55 * ss(.75, .25, L.light); s.add(blur(d.astype(np.float32), 1.0) * L.a, L.a, 1.)
     L = Layer('corpse_1', 'wall', 1.6, 53, 2); s.add(ink(L, (.10, 1.25), .3, line=.9, lw=1.1), L.a, 1.)
     L = Layer('corpse_1', 'rim', 1.6, 54, 2); s.add(ink(L, (.05, .95), .5, line=1.3, lw=1.5), L.a, 1.); s.write('corpse_1')
 @paint
@@ -143,7 +147,8 @@ def paper_2(P):
     s = Scroll(42); cloud = fbm(700, 150, 421, 5); s.wash((.55 + .45 * ss(.55, 0, T)) * (1 - .4 * ss(.45, .7, cloud)) * (.85 + .3 * fbm(260, seed=422)) * ss(1.02, .8, T)); veil = 1 - .6 * ss(.52, .72, fbm(420, 90, 423, 4))
     L = Layer('paper_2', 'road', 3, 101, 5); s.add(ink(L, (.12, .95), .3, line=.8, lw=1.4, cun=.45), L.a, .95, mist(.66, .92, 424) * veil)
     L = Layer('paper_2', 'crowd', 1, 102, 2); s.add(ink(L, (.75, 1.5), .3, line=1., lw=.9, fine=False), L.a, 1.)
-    for i, f in enumerate(P['fire']): s.lamp(f[0], f[1], 6.5 if i else 8, .95)
+    L = Layer('paper_2', 'wing', 1.4, 106, 3); s.add(.42 * L.a, L.a, .62); L = Layer('paper_2', 'vein', 1.2, 107, 2); s.d = np.maximum(s.d, 1.2 * blur(L.a, .8))
+    L = Layer('paper_2', 'shade', 1.6, 108, 3); s.add(1.6 * L.a, L.a, 1.); f = P['fire'][0]; s.lamp(f[0], f[1], 13, 1.)
     rain(s, 425)
     L = Layer('paper_2', 'eave', 2, 103, 3); s.add(ink(L, (.55, 1.6), .3, line=1.2, lw=1.6), L.a, 1., mist(.78, 1.0, 426))
     L = Layer('paper_2', 'girl', 1.4, 104, 3); s.add(ink(L, (.0, .85), .6, line=1.3, lw=1.6), L.a, 1.)

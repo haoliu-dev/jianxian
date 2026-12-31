@@ -10632,6 +10632,112 @@
    "use": "出口小牌坊(各区出口通用，引擎摆放，不带碰撞)，门前条石朝 +Z",
    "walk": 0.0,
    "tall": true
+  },
+  "village_door": {
+   "file": "models/env/village_door.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.553,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -1.16,
+     -0.02,
+     -1.09
+    ],
+    [
+     1.16,
+     2.55,
+     0.51
+    ]
+   ],
+   "use": "荒祠村民居双扇门(关)，正面 +Z，贴屋正面立；无碰撞"
+  },
+  "village_door_open": {
+   "file": "models/env/village_door_open.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.553,
+   "radius": 0.5,
+   "bbox": [
+    [
+     -1.16,
+     -0.02,
+     -1.09
+    ],
+    [
+     1.16,
+     2.55,
+     0.51
+    ]
+   ],
+   "use": "荒祠村民居双扇门(朝里开)，里头暗；无碰撞"
+  },
+  "paper_sedan": {
+   "file": "models/env/paper_sedan.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 2.46,
+   "radius": 1.0,
+   "bbox": [
+    [
+     -1.04,
+     -0.02,
+     -2.05
+    ],
+    [
+     1.04,
+     2.46,
+     2.05
+    ]
+   ],
+   "use": "出殡的红纸轿，轿帘朝 +Z，帘上墨写八字；抬杠前后各伸到 z=±2.05",
+   "light": [
+    [
+     0,
+     1.35,
+     1.15,
+     "#ff4a2c",
+     7,
+     4.5
+    ]
+   ],
+   "box": [
+    0.95,
+    0.95
+   ],
+   "tall": true,
+   "sway": 0.02
+  },
+  "paper_sedan_broken": {
+   "file": "models/env/paper_sedan_broken.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 0.986,
+   "radius": 1.2,
+   "bbox": [
+    [
+     -1.76,
+     0.01,
+     -1.62
+    ],
+    [
+     1.86,
+     0.99,
+     1.77
+    ]
+   ],
+   "use": "散了架的红纸轿：红纸、竹篾、断杠；无碰撞",
+   "light": [
+    [
+     0,
+     0.7,
+     0.3,
+     "#ff4a2c",
+     4,
+     3.5
+    ]
+   ]
   }
  },
  "audio": {

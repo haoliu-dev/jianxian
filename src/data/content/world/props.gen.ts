@@ -89,6 +89,8 @@ export default defineContent({
     { id: 'hive_veins', model: 'hive_veins', fallback: 'crate', radius: 0, walk: 0.02 }, // 祭池菌脉 R5.5–14.6(九婴场贴地纹，厚 2cm，套在 hive_altar 外、同一原点)：暗纹打底、亮丝描线，不挡视线
     { id: 'hive_wall', model: 'hive_wall', fallback: 'lantern', radius: 0, colliders: [[0, 0, 2, 0.5]], tall: true }, // 巢壁 4m 模块，双面可看，正面 +Z；与 dun 套件同网格
     { id: 'hive_wall_low', model: 'hive_wall_low', fallback: 'crate', radius: 0, colliders: [[0, 0, 2, 0.42]] }, // 巢壁·近侧矮段(屏幕下方)
+    { id: 'paper_sedan', model: 'paper_sedan', fallback: 'lantern', radius: 0, colliders: [[0, 0, 0.95, 0.95]], tall: true, sway: 0.02, lights: [{ x: 0, y: 1.35, z: 1.15, color: 0xff4a2c, intensity: 7, radius: 4.5, flicker: 0.22 }] }, // 出殡的红纸轿，轿帘朝 +Z，帘上墨写八字；抬杠前后各伸到 z=±2.05
+    { id: 'paper_sedan_broken', model: 'paper_sedan_broken', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.7, z: 0.3, color: 0xff4a2c, intensity: 4, radius: 3.5, flicker: 0.22 }] }, // 散了架的红纸轿：红纸、竹篾、断杠；无碰撞
     { id: 'rabbit_lantern', model: 'rabbit_lantern', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.45, z: 0.25, color: 0xffe2b0, intensity: 12, radius: 5, flicker: 0.22 }] }, // 任务件·小满的兔子灯(亮)，正面 +Z
     { id: 'rabbit_lantern_off', model: 'rabbit_lantern_off', fallback: 'crate', radius: 0 }, // 任务件·小满的兔子灯(灭)，正面 +Z
     { id: 'sky_cloud', model: 'sky_cloud', fallback: 'crate', radius: 0, sway: 0.02 }, // 祥云团(平台边缘/遮接缝，宜缓慢浮动)
@@ -163,5 +165,7 @@ export default defineContent({
     { id: 'vale_tea_row', model: 'vale_tea_row', fallback: 'crate', radius: 0, colliders: [[0, 0, 1.5, 0.4]] }, // 茶垄 3m 模块，沿 X(可作矮挡)
     { id: 'vale_terraces', model: 'vale_terraces', fallback: 'crate', radius: 0, colliders: [[0, 0, 5.5, 2.6]], tall: true }, // 三叠茶梯田，背景件，正面 +Z，顶高 2.7
     { id: 'vale_waterfall', model: 'vale_waterfall', fallback: 'lantern', radius: 0, colliders: [[0, 0, 3.2, 1.6]], tall: true }, // 溪瀑(高 4.5)，潭口朝 +Z
+    { id: 'village_door', model: 'village_door', fallback: 'crate', radius: 0, tall: true }, // 荒祠村民居双扇门(关)，正面 +Z，贴屋正面立；无碰撞
+    { id: 'village_door_open', model: 'village_door_open', fallback: 'crate', radius: 0, tall: true }, // 荒祠村民居双扇门(朝里开)，里头暗；无碰撞
   ],
 });
