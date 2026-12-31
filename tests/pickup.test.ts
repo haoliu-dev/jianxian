@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EventBus, type EventMap } from '../src/core/events';
+import { DB, need } from '../src/data/registry';
 import { SLOTS } from '../src/data/types';
 import { Sim } from '../src/sim/sim';
 import { LOOT, PICKUP } from '../src/data/loot_tables';
@@ -63,6 +64,10 @@ describe('成长不断档', () => {
   it('斩够数还没变强：定向掉一件最旧部位的宝品，且确实更强；捡到后重新计数', () => {
     const { a, s, got } = setup(12); s.hero.seen.firstElite = true; for (const k of SLOTS) s.hero.equip[k] = rollItem(s, k === 'weapon' ? 3 : 12, { quality: 'rare', slot: k.replace(/\d$/, '') as 'ring' }); a.refresh();
     s.rng.chance = () => false; s.hero.dry = LOOT.dry.kills(12) - 1; a.hit(a.dummy(0, 2, { life: 1 })); a.run(2); const it = got.find((e) => e.kind === 'item')!; expect(it).toBeDefined(); expect(it.quality).toBe('rare'); expect(it.upgrade).toBe(true); expect(s.hero.dry).toBe(0); expect(equipBest(s)).toBe(1); expect(s.hero.equip.weapon!.ilvl).toBeGreaterThan(3);
+  });
+  it('久旱必雨先补最弱的非兵器部位；兵器再旧，两次定向也隔至少三级', () => {
+    const { a, s, got } = setup(12); s.hero.seen.firstElite = true; s.rng.chance = () => false; const drop = (lv: number): string => { s.hero.level = lv; a.refresh(); got.length = 0; s.hero.dry = LOOT.dry.kills(lv); const m = a.dummy(0, 2, { life: 1 }); m.level = lv; a.hit(m); a.run(2); const e = got.find((x) => x.kind === 'item'); const it = s.hero.bag.find((b) => b?.uid === e?.uid); return it ? need(DB.itemBases, it.base).slot : ''; };
+    for (const k of SLOTS) s.hero.equip[k] = rollItem(s, k === 'ring1' ? 1 : k === 'weapon' ? 5 : 12, { quality: k === 'ring1' ? 'magic' : 'rare', slot: k.replace(/\d$/, '') as 'ring' }); expect(drop(12)).toBe('ring'); equipBest(s); s.hero.stats.weapon_dry = 0; expect(drop(12)).toBe('weapon'); expect(drop(12)).not.toBe('weapon'); expect(drop(14)).not.toBe('weapon'); expect(drop(15)).toBe('weapon');
   });
   it('一键换装：换下的留在行囊，等玩家自己拆', () => { const { s } = setup(30); const old = rollItem(s, 2, { quality: 'rare', slot: 'weapon' }); s.hero.equip.weapon = old; s.hero.bag[0] = rollItem(s, 30, { quality: 'legendary', slot: 'weapon' }); const e = s.hero.ember; expect(equipBest(s)).toBe(1); expect(s.hero.bag).toContain(old); expect(s.hero.ember).toBe(e); });
 });

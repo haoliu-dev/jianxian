@@ -40,7 +40,8 @@ export interface LegendaryDef {
 export interface SetDef {
   id: string; name: string; cls: ClassId;
   pieces: { id: string; name: string; base: string; affixes?: AttrId[]; lore?: string }[];
-  bonuses: { count: number; desc: string; power: PowerDef }[];
+  bonuses: { count: number; desc: string; power: PowerDef;
+    /** 面板算不到的那部分折合多少伤害、坚韧（builds sets 实测） */ worth: [damage: number, toughness: number]; /** 装着其中一招才有用 */ needs?: string[] }[];
   minLevel?: number;
 }
 

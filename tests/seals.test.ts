@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { need, DB } from '../src/data/registry';
 import { SEAL, SEALS } from '../src/data/seals';
 import { SLOT, cdOf } from '../src/sim/hero';
 import { poiseMax } from '../src/sim/impact';
 import { setPower } from '../src/sim/powers';
+import { rollItem } from '../src/sim/itemgen';
 import { deserialize, serialize } from '../src/sim/save';
 import { StoryBot } from '../src/sim/bot';
 import { emptyIntent } from '../src/sim/player';
 import { DT, Sim } from '../src/sim/sim';
 import { EventBus } from '../src/core/events';
 import { resetSeals } from '../src/sim/behaviors/seals';
-import { GIFTS, offerSeals, pickSeal, wearSeal } from '../src/sim/world/seals';
+import { giftText, giveGift, nextGift, offerSeals, pickSeal, wearSeal } from '../src/sim/world/seals';
 import { Arena } from './helpers/arena';
 
 const wear = (id: string, cls: 'sword' | 'talisman' | 'monk' = 'sword'): { a: Arena; b: Arena } => { resetSeals(); const a = new Arena(cls), b = new Arena(cls); setPower(a.p, 'seal:' + id, SEAL.get(id)!.power); return { a, b }; };
@@ -64,9 +66,16 @@ describe('三选一与守关', () => {
   it('上次三选一没选又过一关：两次都留着', () => { const { sim: s } = new Arena(), first = [...offerSeals(s)]; expect(offerSeals(s)).toEqual(first); pickSeal(s, first[0]!); expect(s.hero.seals.offer).toHaveLength(3); pickSeal(s, s.hero.seals.offer[0]!); expect(s.hero.seals.offer).toHaveLength(0); });
   it('第五层：名号在祭坛可见，打倒守关者给渊印与一件没有的仙器；渊印只在渊内生效', () => {
     const s = new Sim(new EventBus(), 'gate'); s.newHero('sword'); for (const id of ['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3']) s.hero.quests[id] = { step: 99, progress: 0, done: true }; s.hero.level = 45; s.hero.stats.rift_best = 4; s.hero.equip.weapon!.damage = [9e6, 9e6]; let exit: [string, string | undefined] | null = null; s.onExit = (a, p) => { exit = [a, p]; }; s.debug.god = true; s.enterArea('qixia_town');
-    const g = s.world.seals().gate; expect(g).toMatchObject({ layer: 5, left: 0, gift: true }); expect(g.name.length).toBeGreaterThan(1); s.hero.seals.own = ['liuhen']; wearSeal(s, 'liuhen'); expect(s.player.powers.has('seal:liuhen')).toBe(false); expect(s.world.startRift(5).ok).toBe(true);
+    const g = s.world.seals().gate; expect(g).toMatchObject({ layer: 5, left: 0, gift: '仙器' }); expect(g.name.length).toBeGreaterThan(1); s.hero.seals.own = ['liuhen']; wearSeal(s, 'liuhen'); expect(s.player.powers.has('seal:liuhen')).toBe(false); expect(s.world.startRift(5).ok).toBe(true);
     const seen: string[] = [], legs: string[] = []; s.bus.on('seal:offer', (e) => seen.push(...e.seals)); s.bus.on('drop:spawn', (e) => { if (e.quality === 'legendary') legs.push('x'); }); const bot = new StoryBot(); bot.wantRift = true;
     const run = (sec: number, f = () => emptyIntent()): void => { for (let i = 0; i < sec / DT; i++) { s.step(f()); if (exit) { const [a, p] = exit; exit = null; s.enterArea(a, undefined, p); } } }; run(1); expect(s.map.def.id).toBe('rift'); expect(s.player.powers.has('seal:liuhen')).toBe(true); s.world.rf.run!.kills = 149;
-    for (let k = 0; k < 60 && s.hero.seals.offer.length === 0; k++) run(5, () => bot.next(s)); run(3); expect(seen).toHaveLength(3); expect(seen).not.toContain('liuhen'); expect(legs.length).toBeGreaterThan(0); expect(s.hero.stats.rift_best).toBe(9); /* 秒倒，直下到第十层门口 */ expect(GIFTS).toContain(5);
+    for (let k = 0; k < 60 && s.hero.seals.offer.length === 0; k++) run(5, () => bot.next(s)); run(3); expect(seen).toHaveLength(3); expect(seen).not.toContain('liuhen'); expect(legs.length).toBeGreaterThan(0); expect(s.hero.stats.rift_best).toBe(9); /* 秒倒，直下到第十层门口 */
   }, 600_000);
+  it('二十层往下：每道守关首通给件数最多那套里缺的一件，说得出名字；一套齐了给它的上古，再换下一套', () => {
+    const { sim: s } = new Arena(), h = s.hero, D = need(DB.sets, 'set_duanyue'); h.level = 60; h.stats.rift_best = 22; for (const k of [0, 2]) h.bag[k] = rollItem(s, 60, { setPiece: D.pieces[k]!.id, ancientChance: 0 }); h.bag[5] = rollItem(s, 60, { setPiece: 'lx_head' });
+    expect(nextGift(s)).toMatchObject({ layer: 25, piece: D.pieces[1]!.id, ancient: false }); expect(giftText(s)).toBe('断岳孤锋 2/6，下一件在第 25 层'); const got: string[] = [], names = new Set<string>();
+    for (let L = 25; L <= 100; L += 5) { h.stats.rift_best = L - 1; const g = nextGift(s); expect(g.layer).toBe(L); expect(giftText(s)).toContain(`第 ${L} 层`); names.add(g.name); giveGift(s, g, 0, 0); const it = s.drops.pop()!.item!; expect(it.setPiece).toBe(g.piece); expect(!!it.ancient || !g.ancient).toBe(true); got.push(`${it.set}${g.ancient ? '古' : ''}`); h.bag[h.bag.indexOf(null)] = it; }
+    expect(names.size).toBe(16); expect([...new Set(got)].slice(0, 3)).toEqual(['set_duanyue', 'set_duanyue古', 'set_lingxiao']);
+  });
+  it('任务栏与任务志：没有写死的酬赏就写下一件在哪一层', () => { const { sim: s } = new Arena(); s.hero.quests.m3_5 = { step: 0, progress: 0, done: false }; s.hero.stats.rift_best = 7; expect(s.world.quests().find((q) => q.def.id === 'm3_5')!.why).toBe('第 10 层首通，必得一件仙器'); });
 });

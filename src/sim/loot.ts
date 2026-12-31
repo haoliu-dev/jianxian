@@ -6,9 +6,9 @@ import { TIER } from '../data/curves';
 import { clamp, dx, dz, hyp } from '../core/math';
 import type { Actor } from './actor';
 import type { Sim } from './sim';
-import { rollItem } from './itemgen';
+import { mainK, rollItem } from './itemgen';
 import { refreshHero } from './hero';
-import { isUpgrade, upgradeScore } from './itemeval';
+import { compareItem, equipBestView, isUpgrade, upgradeScore } from './itemeval';
 import { fire } from './powers';
 import { EMBER, LOOT, PICKUP } from '../data/loot_tables';
 
@@ -33,8 +33,14 @@ export function dropItem(sim: Sim, lv: number, q: ItemQuality, x: number, z: num
 const lvK = (lv: number): number => 1 + lv / 12;
 /** 喷出 n 团余烬，总量 k×(1+等级/12)。 */
 export function dropEmber(sim: Sim, lv: number, k: number, n: number, x: number, z: number, i: number): void { const each = Math.max(1, Math.round((k * lvK(lv) * sim.diff.gold) / n)); for (let j = 0; j < n; j++) spawnDrop(sim, { kind: 'ember', amount: each, name: '余烬' }, x, z, i + j); }
-/** 久旱必雨：兵刃与随机部位轮着掷，落下提升最大的一件；一件像样的都没有就等下一只怪，绝不拿废件充数。首只精英之前只给灵品，把宝品的惊喜留给它。 */
-function dropRelief(sim: Sim, lv: number, x: number, z: number, i: number): void { const quality = sim.hero.seen.firstElite ? 'rare' : 'magic'; let best: ItemInstance | null = null, bv = 0; for (let k = 0; k < LOOT.dry.tries; k++) { const it = rollItem(sim, lv, { quality, slot: k % 2 ? 'weapon' : sim.rng.pick(SLOTS).replace(/\d$/, '') as ItemSlot }), v = upgradeScore(sim, it); if (v > bv) { bv = v; best = it; } } if (!best || !isUpgrade(sim, best)) return; sim.hero.dry = 0; spawnDrop(sim, { kind: 'item', item: best, quality: best.quality, name: best.name }, x, z, i); }
+/** 久旱必雨：从身上最弱的部位补起，掷几件取提升最大的；一件像样的都没有才轮到下一处，全都不行就多斩几只再掷，绝不拿废件充数。兵刃隔几级才轮一次，免得满包都是剑。首只精英之前只给灵品，把宝品的惊喜留给它。 */
+function dropRelief(sim: Sim, lv: number, x: number, z: number, i: number): void {
+  const h = sim.hero, D = LOOT.dry, quality = h.seen.firstElite ? 'rare' : 'magic', S = h.stats, rank = (s: SlotId): number => { const e = h.equip[s]; return e ? e.ilvl * mainK(e) + (s === 'weapon' ? 0.5 : 0) : 0; };
+  for (const s of SLOTS.filter((k) => k !== 'weapon' || lv >= (S.weapon_dry ?? 0) + D.weaponGap).sort((a, b) => rank(a) - rank(b))) {
+    let best: ItemInstance | null = null, bv = 0; for (let k = 0; k < D.tries; k++) { const it = rollItem(sim, lv, { quality, slot: s.replace(/\d$/, '') as ItemSlot }), v = upgradeScore(sim, it); if (v > bv) { bv = v; best = it; } }
+    if (!best || !isUpgrade(sim, best)) continue; if (s === 'weapon') S.weapon_dry = lv; h.dry = 0; spawnDrop(sim, { kind: 'item', item: best, quality: best.quality, name: best.name }, x, z, i); return;
+  } h.dry -= 5;
+}
 /** 怪物死亡掉落。首只精英必给一件宝品兵刃：第一次变强要来得早、看得见。 */
 export function dropFor(sim: Sim, m: Actor): void {
   const rng = sim.rng, T = TIER[m.tier], h = sim.hero, k = T.drops * (m.def?.dropMult ?? 1), L = LOOT.tier[m.tier], E = LOOT.ember[m.tier]; let i = 0; const lv = Math.max(1, m.level);
@@ -69,7 +75,7 @@ function receive(sim: Sim, d: Drop): void {
   const h = sim.hero, P = sim.player; let upgrade = false, ember = 0, worn = false; const c = chains.get(sim), n = c && c.kind === d.kind && sim.time - c.at < PICKUP.chain ? c.n + 1 : 0; chains.set(sim, { kind: d.kind, n, at: sim.time });
   const bare = d.item ? emptyFor(sim, d.item) : null;
   if (d.item && bare) { if (stow(sim, d.item)) worn = sim.equipFromBag(h.bag.indexOf(d.item), bare); else ember = dissolve(sim, d.item); }
-  else if (d.item) { upgrade = isUpgrade(sim, d.item); const keep = upgrade || ORDER.indexOf(d.item.quality) >= ORDER.indexOf(keepQuality(sim)); if (!keep || !stow(sim, d.item)) ember = dissolve(sim, d.item); }
+  else if (d.item) { upgrade = isUpgrade(sim, d.item); const keep = upgrade || ORDER.indexOf(d.item.quality) >= ORDER.indexOf(keepQuality(sim)); if (!keep || !stow(sim, d.item)) ember = dissolve(sim, d.item); else if (d.item.set) upgrade ||= !!equipBestView(sim).set; }
   else if (d.kind === 'ember') h.ember += d.amount; else if (d.kind === 'orb') { sim.heal(P, P.maxLife * 0.12, 'orb'); fire(sim, P, 'pickupOrb'); }
   if (worn || upgrade) h.dry = 0;
   sim.bus.emit('drop:pickup', { id: d.id, kind: d.kind, quality: d.quality, amount: d.amount, name: d.name, x: P.x, z: P.z, chain: n, uid: d.item?.uid ?? 0, upgrade, ember, worn });
@@ -81,7 +87,7 @@ export const keepQuality = (sim: Sim): 'rare' | 'legendary' => (sim.hero.keep ==
 export const emberOf = (it: ItemInstance): number => Math.max(1, Math.round(EMBER[it.quality] * lvK(it.ilvl) * (it.ancient ? 2 : 1)));
 /** 化为余烬；仙器能力录入万宝录，录过的留较高的数值。返回所得。 */
 export function dissolve(sim: Sim, it: ItemInstance): number { const h = sim.hero, id = it.legendary; if (id) { const v = it.roll ?? 0; if (!(h.codex[id]! >= v)) { h.codex[id] = v; if (h.codexActive.includes(id)) refreshHero(sim); } } const n = emberOf(it); sim.hero.ember += n; sim.count('salvage'); return n; }
-/** 收入行囊；满了先化掉最弱的一件（未上锁、非提升优先）。全部上锁则返回 false。 */
+/** 收入行囊；满了先化掉最弱的一件（未上锁、非提升优先，可拆的先走，能成套的留到最后）。全部上锁则返回 false。 */
 export function stow(sim: Sim, it: ItemInstance): boolean {
-  const b = sim.hero.bag; let i = b.indexOf(null); if (i < 0) { let w = 1e9; b.forEach((x, j) => { if (!x || x.locked) return; const u = upgradeScore(sim, x), s = (isUpgrade(sim, x) ? 100 : 0) + ORDER.indexOf(x.quality) * 10 + Math.max(-5, u); if (s < w) { w = s; i = j; } }); if (i < 0) return false; dissolve(sim, b[i]!); sim.bus.emit('item:salvage', { count: 1 }); } b[i] = it; return true;
+  const b = sim.hero.bag; let i = b.indexOf(null); if (i < 0) { let w = 1e9; b.forEach((x, j) => { if (!x || x.locked) return; const u = upgradeScore(sim, x), s = (isUpgrade(sim, x) ? 100 : compareItem(sim, x)?.salvageable === false ? 50 : 0) + ORDER.indexOf(x.quality) * 10 + Math.max(-5, u); if (s < w) { w = s; i = j; } }); if (i < 0) return false; dissolve(sim, b[i]!); sim.bus.emit('item:salvage', { count: 1 }); } b[i] = it; return true;
 }

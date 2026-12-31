@@ -39,7 +39,7 @@ export default defineContent({
       { kind: 'event', target: 'rift', count: 1, text: '从栖霞镇祭坛进烬渊，闯下一层', why: '碎片都落在那儿，一层压着一层' },
     ] },
     { id: 'm3_5', name: '没人到过底', kind: 'main', act: 3, ask: '烬渊有没有底？', requires: ['m3_4'], auto: true, desc: '没人说得清它有多深。', rewards: {}, steps: [
-      { kind: 'event', target: 'rift', count: 1, endless: true, text: '从栖霞镇祭坛再进烬渊，闯下一层', why: '越往下越凶，掉的东西也越好' },
+      { kind: 'event', target: 'rift', count: 1, endless: true, text: '从栖霞镇祭坛再进烬渊，闯下一层', why: '每过一道守关，必得一件好东西' },
     ] },
     // ── 支线：谜案「陆十六追的是谁」的那一战 ──
     { id: 's_sixteen', name: '出差', kind: 'side', act: 3, ask: '陆十六追的是谁？', requires: ['m2_3'], auto: true, desc: '陆十六往北追一个人，三个月没有回来。', found: '陆十六倒在雪岭上。追捕簿到了你手里。', rewards: { ...pay(42, 0.25, 20), item: 'rare' }, steps: [

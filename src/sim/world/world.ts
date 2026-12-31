@@ -16,6 +16,7 @@ import { Fog } from './fog';
 import { Home, nightOf } from './home';
 import { Quests, type Run } from './quests';
 import { Rift, fastOf } from './rift';
+import { giftText } from './seals';
 import { Field, spill } from './field';
 import { addObject, monsterOf, removeObjects, spawnUnit, spawnWave, walkTo } from './spawn';
 
@@ -174,7 +175,7 @@ export class World extends BasicWorld {
   }
 
   // ═════ 契约：只读视图 ═════
-  override quests(): QuestView[] { return super.quests().filter((v) => !this.home.resting || v.def.id !== 'm3_home').map((v) => { const t = v.done ? null : this.q.target(v.def.id), left = this.q.timeLeft(v.def.id), st = v.def.steps[Math.min(v.step, v.def.steps.length - 1)]; const goal = st?.at === 'seat' ? 1 : st?.order?.length ?? st?.count ?? 1; return { ...v, text: st?.kind === 'event' ? this.q.riftText(st.text) : (!v.done && this.q.holdText(v.def.id)) || v.text, goal, target: t ? { x: t.x, z: t.z } : null, ...(left !== undefined ? { timeLeft: left } : {}) }; }); }
+  override quests(): QuestView[] { return super.quests().filter((v) => !this.home.resting || v.def.id !== 'm3_home').map((v) => { const t = v.done ? null : this.q.target(v.def.id), left = this.q.timeLeft(v.def.id), st = v.def.steps[Math.min(v.step, v.def.steps.length - 1)]; const goal = st?.at === 'seat' ? 1 : st?.order?.length ?? st?.count ?? 1; return { ...v, ...(st?.endless && !v.done ? { why: giftText(this.sim) } : {}), text: st?.kind === 'event' ? this.q.riftText(st.text) : (!v.done && this.q.holdText(v.def.id)) || v.text, goal, target: t ? { x: t.x, z: t.z } : null, ...(left !== undefined ? { timeLeft: left } : {}) }; }); }
   override guides(): Guide[] { return this.home.resting ? [] : this.q.guides(); }
   /** 正守着的圈（画面画边界、界面报倒数）。 */
   hold(): ReturnType<Quests['hold']> { return this.q.hold(); }

@@ -4,13 +4,13 @@ import type { ClassId, SlotId } from '../../src/data/types';
 import { makeCtx } from '../../src/sim/actions';
 import { strike } from '../../src/sim/combat';
 import { cdOf, costOf, refreshHero, setRune, setVariant, SLOT } from '../../src/sim/hero';
-import { compareItem } from '../../src/sim/itemeval';
+import { compareItem, evaluate, withEquip } from '../../src/sim/itemeval';
 import { attrAt, rollItem } from '../../src/sim/itemgen';
 import { emptyIntent } from '../../src/sim/player';
 import type { Sim } from '../../src/sim/sim';
 import { lab } from './loot_report';
 
-/** 流派木桩：60 级、无上古、不强化。6 个聚拢的不死靶子 + 1 单体两组，每组 40 秒，五键循环：势满放绝技→护身→范围→普攻，身法充能满时斩一次；每 0.5 秒吃一次小伤害以触发受击类。击杀类能力不体现。用法: builds [种子数=3] [routes=比较词缀路线] */
+/** 流派木桩：60 级、无上古、不强化。6 个聚拢的不死靶子 + 1 单体两组，每组 40 秒，五键循环：势满放绝技→护身→范围→普攻，身法充能满时斩一次；每 0.5 秒吃一次小伤害以触发受击类。击杀类能力不体现。用法: builds [种子数=3] [routes=比较词缀路线 | sets=套装每档值多少] */
 export interface Build { name: string; cls: ClassId; range: number; skills: string[]; runes?: string[]; legs: string[]; set?: string; codex: [string | null, string | null, string | null] }
 export const BUILDS: Build[] = [
   { name: '万剑凌霄', cls: 'sword', range: 5, skills: ['sw_flying', 'sw_rain', 'sw_wheel', 'sw_heaven', 'sw_dash'], runes: ['sw_flying_a', 'sw_rain_a', 'sw_wheel_b', 'sw_heaven_b', 'sw_dash_b'], set: 'set_lingxiao', legs: ['leg_tianshu', 'leg_qiankun', 'leg_dingfeng'], codex: ['leg_tingyu', 'leg_panlong', 'leg_buwen'] },
@@ -48,7 +48,11 @@ function routes(n: number): void {
   console.log(`| 流派 | ${ROUTES.map(([n]) => n).join(' | ')} |\n|---|${'---|'.repeat(ROUTES.length)}`);
   for (const b of BUILDS) { const run = (id: AttrId | null): number => { let v = 0; for (let i = 0; i < n; i++) v += bench(b, 6, i * 11 + 3, (s) => { if (id) for (const k of ['head', 'belt', 'amulet', 'ring1', 'ring2'] as SlotId[]) s.hero.equip[k]!.affixes.push(attrAt(id, false, 60, 1)); refreshHero(s); }).dps; return v; }; const base = run(null); console.log(`| ${b.name} | ${ROUTES.map(([, id]) => `+${((run(id) / base - 1) * 100).toFixed(0)}%`).join(' | ')} |`); }
 }
+/** 套装档位：实打的伤害倍数对照面板给的倍数，sets.ts 的 worth 据此定 */
+function sets(n: number): void {
+  for (const b of BUILDS.filter((x) => x.set)) { const S = need(DB.sets, b.set!), all = S.bonuses, at = [0, 2, 4, 6].map((c) => { S.bonuses = all.filter((x) => x.count <= c); const v = (k: number): number => Array.from({ length: n }, (_, i) => bench(b, k, i * 11 + 3).dps).reduce((x, y) => x + y, 0), s = dress(b, 3); return [v(1), v(6), evaluate(withEquip(s, {})).damage]; }); S.bonuses = all; console.log(`${S.name}　` + ['单体', '六靶', '面板'].map((t, j) => `${t} ${at.map((x) => (x[j]! / at[0]![j]!).toFixed(2)).join('/')}`).join('　')); }
+}
 export default function main(args: string[]): void {
-  const n = Number(args[0] ?? 3); if (args[1] === 'routes') return routes(n); const rows = BUILDS.map((b) => { const run = (k: number) => { const l = Array.from({ length: n }, (_, i) => bench(b, k, i * 11 + 3)); return { dps: l.reduce((x, y) => x + y.dps, 0) / n, every: l.reduce((x, y) => x + y.every, 0) / n, top: l[0]!.top }; }; return { b, one: run(1), six: run(6) }; });
+  const n = Number(args[0] ?? 3); if (args[1] === 'routes') return routes(n); if (args[1] === 'sets') return sets(n); const rows = BUILDS.map((b) => { const run = (k: number) => { const l = Array.from({ length: n }, (_, i) => bench(b, k, i * 11 + 3)); return { dps: l.reduce((x, y) => x + y.dps, 0) / n, every: l.reduce((x, y) => x + y.every, 0) / n, top: l[0]!.top }; }; return { b, one: run(1), six: run(6) }; });
   const base = rows.reduce((x, r) => x + r.six.dps, 0) / rows.length; console.log('| 流派 | 群体(6靶) | 相对均值 | 单体 | 绝技间隔 | 群体伤害构成 |\n|---|---|---|---|---|---|'); for (const { b, one, six } of rows) console.log(`| ${b.name} | ${(six.dps / 1e6).toFixed(2)}M/秒 | ${(six.dps / base).toFixed(2)} | ${(one.dps / 1e6).toFixed(2)}M/秒 | ${six.every.toFixed(1)} 秒 | ${six.top.map(([k, v]) => `${k} ${(v * 100).toFixed(0)}%`).join('、')} |`);
 }

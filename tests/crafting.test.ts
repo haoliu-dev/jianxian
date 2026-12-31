@@ -6,9 +6,9 @@ import { LOOT, TEMPER } from '../src/data/loot_tables';
 import * as C from '../src/sim/crafting';
 import { ANCIENT, SUB_COUNT, attrAt, rollItem } from '../src/sim/itemgen';
 import { compareItem, dormant, equipBest, equipBestView, evaluate, withEquip } from '../src/sim/itemeval';
-import { emberOf, rollQuality } from '../src/sim/loot';
+import { emberOf, rollQuality, stow } from '../src/sim/loot';
 import { serialize } from '../src/sim/save';
-import { refreshHero } from '../src/sim/hero';
+import { SLOT, refreshHero } from '../src/sim/hero';
 import { Arena } from './helpers/arena';
 import type { Sim } from '../src/sim/sim';
 
@@ -80,6 +80,16 @@ describe('换不换：一句结论', () => {
   });
   it('仙器认的招式没装上：说出是哪一招', () => { const s = rich(); const l = [...DB.legendaries.values()].find((x) => x.cls === 'sword' && x.needs && !s.hero.slots.some((q) => q?.skill === x.needs))!; const it = rollItem(s, 60, { legendary: l.id }); expect(dormant(s, it)).toContain(need(DB.skills, l.needs!).name); });
   it('一键换上：预览与结果一致，换下的留在行囊', () => { const s = rich(); for (let i = 0; i < 30; i++) s.hero.bag[i] = rollItem(s, 60, { quality: 'rare' }); const n = s.hero.bag.filter(Boolean).length + Object.keys(s.hero.equip).length, a = evaluate(s), v = equipBestView(s); expect(equipBest(s)).toBe(v.count); expect(evaluate(s).damage / a.damage - 1).toBeCloseTo(v.damage, 6); expect(s.hero.bag.filter(Boolean).length + Object.keys(s.hero.equip).length).toBe(n); });
+  it('单件换不上、凑齐更强：一键把整套穿上，说得出名字和涨幅；再按没有可换的', () => {
+    const s = rich(), S = need(DB.sets, 'set_duanyue'); s.hero.slots[SLOT.primary] = { skill: 'sw_flow', rune: null }; s.hero.slots[SLOT.ultimate] = { skill: 'sw_focus', rune: null }; for (const k of SLOTS) s.hero.equip[k] = rollItem(s, 60, { quality: 'rare', slot: part(k), ancientChance: 0 }); for (const k of SLOTS) { const it = s.hero.equip[k]!; if (it.main) it.main.value = it.main.max * 1.25; } refreshHero(s);
+    S.pieces.forEach((p, i) => { s.hero.bag[i] = rollItem(s, 60, { setPiece: p.id, ancientChance: 0 }); }); const v = equipBestView(s), a = evaluate(s).damage; expect(v.set).toMatchObject({ name: S.name, count: 6 }); expect(v.damage).toBeGreaterThan(0.5); equipBest(s); expect(Object.values(s.hero.equip).filter((x) => x.set === S.id)).toHaveLength(6); expect(evaluate(s).damage / a - 1).toBeCloseTo(v.damage, 6); expect(equipBestView(s).count).toBe(0);
+  });
+  it('能成套的件不标可拆，行囊满了也不会被化掉；多出来的同一件只留最好的', () => {
+    const s = rich(), P = need(DB.sets, 'set_duanyue').pieces; for (const k of SLOTS) s.hero.equip[k] = rollItem(s, 60, { quality: 'legendary', slot: part(k), ancientChance: 1 }); refreshHero(s); const lo = rollItem(s, 40, { setPiece: P[0]!.id }), hi = rollItem(s, 45, { setPiece: P[0]!.id }), two = rollItem(s, 40, { setPiece: P[1]!.id }); s.hero.bag[0] = lo; s.hero.bag[1] = hi; s.hero.bag[2] = two;
+    expect([lo, hi, two].map((x) => compareItem(s, x)!.salvageable)).toEqual([true, false, false]); const n = s.hero.bag.length; for (let i = 0; i < n + 20; i++) stow(s, rollItem(s, 60, { quality: 'legendary' })); expect(s.hero.bag).toContain(hi); expect(s.hero.bag).toContain(two);
+  });
+  it('差一成以上不说“数值接近”', () => { let far = 0; const s = rich(); for (let i = 0; i < 400; i++) { if (i % 20 === 0) { for (const k of SLOTS) s.hero.equip[k] = rollItem(s, 60, { quality: i % 40 ? 'legendary' : 'set', slot: part(k) }); refreshHero(s); } const c = compareItem(s, rollItem(s, 56, { quality: 'legendary' }))!; if (c.verdict !== 'depends') continue; if (Math.max(Math.abs(c.damage), Math.abs(c.toughness)) > 0.1) { far++; expect(c.reason).not.toContain('数值接近'); } } expect(far).toBeGreaterThan(0); });
+  it('强化上限：烬渊每过一道守关 +1；满级到顶时说清楚怎么再涨', () => { const s = rich(), n = C.temperCap(s); s.hero.stats.rift_best = 24; expect(C.temperCap(s)).toBe(n + 4); s.hero.equip = { weapon: rollItem(s, 60, { quality: 'rare', slot: 'weapon' }) }; s.hero.temper.weapon = n + 4; expect(C.temperWhy(s)).toContain('再过一道守关，上限 +1'); });
 });
 
 describe('万宝录与道行', () => {

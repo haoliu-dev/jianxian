@@ -11,8 +11,21 @@ import type { Result } from '../crafting';
 /** 渊印存档：own 已得；on 按键位生效；offer 待选（没选就一直留着）；owed 还欠几次三选一，待选空了就补上；gone 旧印被撤、还没补完（1 还没告诉玩家，2 已告诉）。 */
 export interface SealSave { own: string[]; on: (string | null)[]; offer: string[]; owed?: number; gone?: 1 | 2 }
 export const newSeals = (): SealSave => ({ own: [], on: [null, null, null, null, null], offer: [] });
-/** 首通必得仙器的层 */
-export const GIFTS = [5, 10, 15, 20];
+/** 到这一层为止，守关首通给没有的仙器；再往下给套装缺的那一件 */
+const LEGENDS = 20;
+export interface Gift { layer: number; name: string; piece?: string; ancient?: boolean; set?: { name: string; have: number; of: number } }
+/** 往下最近那道守关首通给什么：件数最多那套里缺的一件；一套齐了逐件给它的上古，再换下一套。 */
+export function nextGift(sim: Sim): Gift {
+  const h = sim.hero, layer = (Math.floor((h.stats.rift_best ?? 0) / 5) + 1) * 5; if (layer <= LEGENDS) return { layer, name: '仙器' };
+  const own = [...h.bag, ...Object.values(h.equip), ...sim.drops.map((d) => d.item)], has = (id: string, ancient: boolean): Set<string | undefined> => new Set(own.flatMap((i) => (i?.set === id && (i.ancient || !ancient) ? [i.setPiece] : []))), on = (l?: string[]): boolean => !l || h.slots.some((s) => s && l.includes(s.skill));
+  const l = [...DB.sets.values()].filter((S) => S.cls === h.cls).map((S) => ({ S, fit: S.bonuses.filter((b) => on(b.needs)).length, n: has(S.id, false).size })).sort((a, b) => b.n - a.n || b.fit - a.fit);
+  for (const { S } of l) for (const ancient of [false, true]) { const got = has(S.id, ancient), p = S.pieces.find((x) => !got.has(x.id)), old = ancient ? '上古' : ''; if (p) return { layer, name: old + p.name, piece: p.id, ancient, set: { name: old + S.name, have: got.size, of: S.pieces.length } }; }
+  return { layer, name: '仙器' };
+}
+/** 任务栏那一句 */
+export const giftText = (sim: Sim): string => { const g = nextGift(sim); return g.set ? `${g.set.name} ${g.set.have}/${g.set.of}，下一件在第 ${g.layer} 层` : `第 ${g.layer} 层首通，必得一件仙器`; };
+/** 守关首通发奖。 */
+export function giveGift(sim: Sim, g: Gift, x: number, z: number): void { if (!g.piece) return giftLegendary(sim, x, z); const it = rollItem(sim, sim.hero.level, { setPiece: g.piece, ...(g.ancient ? { ancientChance: 1 } : {}) }); sim.hero.seen['set:' + g.piece] = true; spawnDrop(sim, { kind: 'item', item: it, quality: 'set', name: it.name }, x, z, 0); }
 
 /** 把生效的渊印挂到主角身上；不在渊里就全部卸下。换区、换印后调用。 */
 export function applySeals(sim: Sim): void { const p = sim.player; removePowers(p, 'seal:'); if (sim.hero.seals.gone === 1 && sim.map?.def.kind === 'town') sim.after(1.5, () => redress(sim)); if (sim.map?.def.kind !== 'rift') return; resetSeals(); for (const id of sim.hero.seals.on) { const d = id && SEAL.get(id); if (d) setPower(p, 'seal:' + d.id, d.power); } }

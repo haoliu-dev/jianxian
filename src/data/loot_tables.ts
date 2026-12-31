@@ -18,8 +18,8 @@ export const LOOT = {
   floor: { gold: 'rare', miniboss: 'rare', boss: 'rare' } as Partial<Record<Tier, ItemQuality>>,
   /** 怜悯：连续 start 件无橙青后，每件使橙青权重 +step；到 cap 件必出。 */
   pity: { start: 12, step: 0.12, cap: 40 },
-  /** 久旱必雨：斩 kills(级) 只还没变强，就掷 tries 件宝品，落下提升最大的一件（不够强则下一只再掷）。 */
-  dry: { kills: (lv: number): number => (lv < 6 ? 18 : lv < 12 ? 45 : 80 + Math.max(0, lv - 20) * 8), tries: 4 },
+  /** 久旱必雨：斩 kills(级) 只还没变强，就给最弱的部位掷 tries 件宝品，落下提升最大的一件（不够强换下一处）；定向给兵刃至少隔 weaponGap 级。 */
+  dry: { kills: (lv: number): number => (lv < 6 ? 18 : lv < 12 ? 45 : 80 + Math.max(0, lv - 20) * 8), tries: 4, weaponGap: 3 },
   /** 上古：60 级以下 / 60 级 / 每层秘境追加。 */
   ancient: { low: 0.03, base: 0.08, perLayer: 0.006, max: 0.25 },
   /** 未见过的仙器权重倍率：前期每次出橙尽量是新东西。 */
@@ -36,5 +36,6 @@ export const EMBER: Record<ItemQuality, number> = { magic: 1, rare: 3, legendary
 // ───── 部位强化 ─────
 /** 每级主属性 +3%；每满 every 级，副属性再 +5% */
 export const TEMPER = { main: 0.03, sub: 0.05, every: 5 };
-export const temperCapAt = (lv: number): number => 5 + Math.floor(lv / 3);
+/** 上限：随等级涨，烬渊每过一道守关再 +1 */
+export const temperCapAt = (lv: number, gates = 0): number => 5 + Math.floor(lv / 3) + gates;
 export const temperK = (n: number): { main: number; sub: number } => ({ main: 1 + n * TEMPER.main, sub: 1 + Math.floor(n / TEMPER.every) * TEMPER.sub });

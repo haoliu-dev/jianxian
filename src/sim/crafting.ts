@@ -4,6 +4,7 @@
  */
 import type { ItemInstance, ItemQuality, ItemSlot, ParagonDef, SlotId } from '../data/types';
 import { SLOTS } from '../data/types';
+import { MAX_LEVEL } from '../data/curves';
 import { DB, need } from '../data/registry';
 import { TEMPER, temperCapAt, temperK } from '../data/loot_tables';
 import { refreshHero } from './hero';
@@ -46,11 +47,11 @@ export const endSalvage = (sim: Sim): void => { undos.delete(sim); };
 export function toggleLock(sim: Sim, r: ItemRef): boolean { const it = getItem(sim, r); if (!it) return false; it.locked = !it.locked; return it.locked; }
 
 // ───── 强化：跟部位不跟装备，只花余烬 ─────
-export const temperCap = (sim: Sim): number => temperCapAt(sim.hero.level);
+export const temperCap = (sim: Sim): number => temperCapAt(sim.hero.level, Math.floor((sim.hero.stats.rift_best ?? 0) / 5));
 const levelOf = (sim: Sim, slot: SlotId): number => sim.hero.temper[slot] ?? 0;
 /** 从 n 级强化到下一级的余烬。 */
 export const temperEmber = (n: number): number => Math.round(5 * (1 + n / 3.5) * (1 + n * 0.12));
-const temperBar = (sim: Sim, slot: SlotId): string | null => !sim.hero.equip[slot] ? '此处没有装备' : levelOf(sim, slot) >= temperCap(sim) ? '已到当前修为的上限' : lack(sim, temperEmber(levelOf(sim, slot)));
+const temperBar = (sim: Sim, slot: SlotId): string | null => !sim.hero.equip[slot] ? '此处没有装备' : levelOf(sim, slot) >= temperCap(sim) ? '已到上限' : lack(sim, temperEmber(levelOf(sim, slot)));
 const rise = (sim: Sim, from: Power, temper: Partial<Record<SlotId, number>>): Power => { const e = evaluate(withEquip(sim, {}, temper)); return { damage: e.damage / from.damage - 1, toughness: e.toughness / from.toughness - 1 }; };
 export interface TemperView {
   slot: SlotId; level: number; cap: number; ember: number; blocked: string | null;
@@ -69,7 +70,7 @@ export function temper(sim: Sim, slot: SlotId): Result<{ level: number }> { cons
 /** 有没有哪处强化得起：最便宜的一处。 */
 export function temperReady(sim: Sim): SlotId | null { let best: SlotId | null = null; for (const s of SLOTS) if (!temperBar(sim, s) && (!best || levelOf(sim, s) < levelOf(sim, best))) best = s; return best; }
 /** 一处都强化不了时，差的是什么：说最便宜那一处 */
-export function temperWhy(sim: Sim): string { const l = SLOTS.filter((s) => sim.hero.equip[s] && levelOf(sim, s) < temperCap(sim)).map((s) => temperEmber(levelOf(sim, s))); return l.length ? lack(sim, Math.min(...l)) ?? '' : Object.keys(sim.hero.equip).length ? `各处都已强化到上限 +${temperCap(sim)}，升级后上限会涨` : '身上没有装备'; }
+export function temperWhy(sim: Sim): string { const l = SLOTS.filter((s) => sim.hero.equip[s] && levelOf(sim, s) < temperCap(sim)).map((s) => temperEmber(levelOf(sim, s))); return l.length ? lack(sim, Math.min(...l)) ?? '' : Object.keys(sim.hero.equip).length ? `各处都已到上限 +${temperCap(sim)}，${sim.hero.level < MAX_LEVEL ? '升级后上限会涨' : '再过一道守关，上限 +1'}` : '身上没有装备'; }
 /** 余烬该花在哪：每次挑「到下一档为止，每点余烬涨得最多」的部位。只推演，不动手。 */
 function spread(sim: Sim): { count: number; ember: number; levels: Partial<Record<SlotId, number>> } {
   const cap = temperCap(sim), lv: Partial<Record<SlotId, number>> = {}, at = (s: SlotId): number => lv[s] ?? levelOf(sim, s), slots = SLOTS.filter((s) => sim.hero.equip[s]); let left = sim.hero.ember, count = 0; if (!slots.some((s) => at(s) < cap && temperEmber(at(s)) <= left)) return { count, ember: 0, levels: lv };
