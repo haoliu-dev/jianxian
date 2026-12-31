@@ -119,6 +119,7 @@ export default defineContent({
   ],
   statuses: [
     { id: 'mo_roar', name: '狮吼', desc: '受到的伤害降低 40%', kind: 'buff', duration: 5, power: { mods: [{ stat: 'damageReduction', value: 0.4 }] }, icon: 'mo_roar', fx: 'roar_ward' },
+    { id: 'mo_marks', name: '金纹', desc: '攒满五格便自动震开四周', kind: 'buff', duration: 9999, maxStacks: 5, hidden: true, fx: 'mo_marks' },
     { id: 'mo_glare', name: '怒目', desc: '荆棘提高 100%', kind: 'buff', duration: 4, power: { mods: [{ stat: 'thorns', kind: 'inc', value: 1 }] }, icon: 'mo_roar', fx: 'buff_red' },
     { id: 'mo_iron', name: '铁布衫', desc: '荆棘 +60，并提高 100%', kind: 'buff', duration: 6, power: { mods: [{ stat: 'thorns', value: 60 }, { stat: 'thorns', kind: 'inc', value: 1 }] }, icon: 'mo_iron', fx: 'iron_shirt' },
     { id: 'mo_bloodcoat', name: '血衣', desc: '受伤时额外获得血怒', kind: 'buff', duration: 6, power: { triggers: [{ on: 'hurt', do: [{ kind: 'call', fn: 'mo_rage', args: { per: 1.5, max: 40 } }] }] }, icon: 'mo_iron', fx: 'buff_red' },

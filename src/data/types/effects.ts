@@ -44,7 +44,7 @@ export interface DamageSpec {
   gain?: number;
 }
 
-export interface StatusApply { id: string; chance?: number; duration?: number; stacks?: number }
+export interface StatusApply { id: string; /** 目标身上已有 id 时，再添上这一种 */ or?: string; chance?: number; duration?: number; stacks?: number }
 
 /** 条件（全部满足）。 */
 export interface Cond {

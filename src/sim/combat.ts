@@ -5,6 +5,7 @@ import type { Actor, Ctx } from './actor';
 import type { Sim } from './sim';
 import { fire } from './powers';
 import { push, react, unbrace } from './impact';
+import { hexOut, hexTake } from './innate';
 export { KNOCK_K, push } from './impact';
 
 const D_STAT = { physical: 'dmg:physical', fire: 'dmg:fire', lightning: 'dmg:lightning', cold: 'dmg:cold', poison: 'dmg:poison', holy: 'dmg:holy' } as const satisfies Record<Element, StatId>;
@@ -22,7 +23,7 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   if ((t.invuln > 0 || t.flags.warded) && !(spec.unavoidable && t.kind === 'player')) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: t.dash ? 'iframe' : 'immune' }); return 0; }
   if (!spec.unavoidable && t.stats.get('dodgeChance') > 0 && sim.rng.chance(Math.min(0.6, t.stats.get('dodgeChance')))) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: 'dodge' }); return 0; }
   const as = a.stats, ts = t.stats;
-  let dmg = offense(a, ctx.skill, ctx.tags, el) * spec.coef * ctx.mult * (opt.mult ?? 1);
+  let dmg = offense(a, ctx.skill, ctx.tags, el) * spec.coef * ctx.mult * (opt.mult ?? 1) * hexOut(a);
   // 条件桶
   let cond = 1; const dist = hyp(t.x - a.x, t.z - a.z), lp = t.life / t.maxLife;
   if (t.elite) cond *= 1 + as.get('dmgVsElite'); if (t.stunned || t.frozen || t.slow > 0 || t.rooted) cond *= 1 + as.get('dmgVsCC');
@@ -60,9 +61,10 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   damage(sim, a, t, dmg, src, heavyDeath * (crit ? 1.5 : 1) + up * 2); if (t.kind === 'player') sim.ward.hurt(sim, a, dmg, ctx);
   if (!t.dead) {
     react(sim, t, (spec.stagger ?? W.stagger) * (crit ? 1.4 : 1) * (blocked ? 0.35 : 1), w, blocked, Math.max(1, Math.sqrt(F.target)));
-    if (spec.statuses) for (const s of spec.statuses) if (sim.rng.chance((s.chance ?? 1))) sim.addStatus(a, t, s.id, s.duration, s.stacks ?? 1);
+    if (spec.statuses) for (const s of spec.statuses) if (sim.rng.chance((s.chance ?? 1))) { const had = s.or && t.status(s.id); sim.addStatus(a, t, s.id, s.duration, s.stacks ?? 1); if (had) sim.addStatus(a, t, s.or!); }
   }
   if (as.get('lifeOnHit') > 0 && a.kind === 'player') sim.heal(a, as.get('lifeOnHit') * (src.combo === 0 ? 1 : 0.3), 'hit', true);
+  if (a.kind === 'player') sim.innate.hit(ctx, t, dmg, src.combo);
   if (as.get('lifeSteal') > 0) sim.heal(a, dmg * as.get('lifeSteal'), 'hit', true);
   if (ctx.depth === 0) {
     const f = { x: t.x, z: t.z, dir, target: t, skill: ctx.skill, tags: ctx.tags, crit, killed: t.dead, element: el, depth: 0 };
@@ -76,7 +78,7 @@ export function mitigate(a: Actor, t: Actor, dmg: number, el: Element, melee: bo
   dmg *= 1 - clamp(ts.get('resAll') + ts.get(R_STAT[el]), -0.75, 0.8);
   dmg *= Math.max(0.1, 1 - ts.get('damageReduction')); if (a.elite) dmg *= Math.max(0.2, 1 - ts.get('eliteReduction'));
   if (melee) dmg *= Math.max(0.2, 1 - ts.get('meleeReduction'));
-  return dmg * (1 + t.vulnerable);
+  return dmg * (1 + t.vulnerable + hexTake(t));
 }
 export interface DmgInfo { skill: string; crit: boolean; element: Element; weight: 'light' | 'medium' | 'heavy' | 'massive'; dir: number; x: number; z: number; dot: boolean; blocked: boolean; combo: number; byPlayer: boolean; depth: number }
 type BossState = NonNullable<Actor['mini']>;
@@ -102,7 +104,7 @@ export function damage(sim: Sim, a: Actor, t: Actor, amount: number, i: DmgInfo,
   if (i.byPlayer) { sim.hero.stats.damage += amount; if (amount > sim.hero.stats.maxHit) sim.hero.stats.maxHit = amount; }
   if (t.kind === 'player') {
     sim.bus.emit('player:hurt', { amount, pct: amount / t.maxLife, element: i.element, x: t.x, z: t.z, dir: i.dir });
-    fire(sim, t, 'hurt', { target: a, depth: i.depth, amount: amount / t.maxLife }); if (before / t.maxLife > 0.3 && t.life / t.maxLife <= 0.3) fire(sim, t, 'lowLife', { target: a, depth: i.depth });
+    sim.innate.hurt(i, amount / t.maxLife); fire(sim, t, 'hurt', { target: a, depth: i.depth, amount: amount / t.maxLife }); if (before / t.maxLife > 0.3 && t.life / t.maxLife <= 0.3) fire(sim, t, 'lowLife', { target: a, depth: i.depth });
   } else if (t.ai) { sim.wake(t); if (t.triggers.length) fire(sim, t, 'hurt', { target: a, depth: i.depth }); }
   if (killed) sim.kill(t, a, i, force, amount / t.maxLife);
 }

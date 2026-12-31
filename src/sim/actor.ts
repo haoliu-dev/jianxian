@@ -64,7 +64,7 @@ export class Actor {
   hasDynamic = false; auras: { key: string; radius: number; to: 'enemies' | 'allies'; id: string; duration: number }[] = [];
   action: ActionRun | null = null; dash: DashRun | null = null;
   comboSkill = ''; comboStage = 0; comboT = 0;
-  hitstop = 0; /** 主角还能吃多少帧顿帧 */ stopFuel = 8; staggerT = 0; staggerAcc = 0; /** 刚被打空韧性，此后几秒更难再打空 */ poiseT = 0; /** 最近一次受力的方向与力道，给画面做晃动 */ hurtDir = 0; hurtF = 0; /** 没挨打但被撞的次数 */ bump = 0; bowlT = -9; /** 飞出去还能撞倒几只 */ shove = 0; invuln = 0; hurtT = 9; slow = 0; vulnerable = 0;
+  hitstop = 0; /** 主角还能吃多少帧顿帧 */ stopFuel = 8; staggerT = 0; staggerAcc = 0; /** 刚被打空韧性，此后几秒更难再打空 */ poiseT = 0; /** 最近一次受力的方向与力道，给画面做晃动 */ hurtDir = 0; hurtF = 0; /** 没挨打但被撞的次数 */ bump = 0; bowlT = -9; /** 飞出去还能撞倒几只 */ shove = 0; invuln = 0; hurtT = 9; slow = 0; vulnerable = 0; /** 符修下的咒：几种、每种的分量、何时能再引爆 */ hex = 0; hexK = 0; hexCd = 0;
   stunned = false; rooted = false; silenced = false; feared = false; frozen = false;
   dead = false; deadT = 0; /** 死后最后一次离地的时刻 */ airT = 0; corpse = false; deathStyle: 'normal' | 'launch' | 'shatter' | 'burst' | 'ash' = 'normal'; deathDir = 0;
   tier: Tier = 'trash'; level = 1; /** 出生时指定了等级，不随主角缩放 */ fixedLevel = false; /** 个体气血倍率，随等级重算时保留 */ lifeK = 1; affixes: string[] = []; pack = 0;

@@ -20,7 +20,7 @@ const crack = (sim: Sim, t: Ctx['src'], k: number): void => react(sim, t, poiseM
 export const behaviors: Record<string, Behavior> = {
   seal_gather(sim, c) {
     const s = c.src, t = c.target && !c.target.dead ? c.target : sim.nearestEnemy(s, c.aimX, c.aimZ, 4); if (!t) return;
-    sim.after(0.12, () => { const x = t.x, z = t.z; let n = 0; fx(sim, 'seal_gather', x, z, 6); for (const m of sim.enemiesIn(s, x, z, 6)) { const d = hyp(x - m.x, z - m.z); if (m === t || m.elite || m.mass >= 3 || d < 1.2) continue; push(m, (x - m.x) / d, (z - m.z) / d, d - 0.9); m.staggerT = Math.max(m.staggerT, 0.25); n++; }
+    sim.after(0.28, () => { /* 等第三击落下再拢，否则刚拢来又被打散 */ const x = t.x, z = t.z; let n = 0; fx(sim, 'seal_gather', x, z, 6); for (const m of sim.enemiesIn(s, x, z, 6)) { const d = hyp(x - m.x, z - m.z); if (m === t || m.elite || m.mass >= 3 || d < 1.2) continue; push(m, (x - m.x) / d, (z - m.z) / d, d - 0.9); m.staggerT = Math.max(m.staggerT, 0.25); n++; }
       if (n) sim.after(0.16, () => runEffects(sim, [{ kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 2 }, damage: { coef: Math.min(24, 6 + n * 3), element: 'physical', weight: 'medium', knock: 0 } }] as Effect[], own(c, x, z))); });
   },
   seal_crack(sim, c) { const t = c.target; if (!t || t.dead) return; sim.addStatus(c.src, t, 'seal_crack'); fx(sim, 'seal_crack', t.x, t.z, 1, t.id, { n: t.status('seal_crack')?.stacks ?? 1 }); },

@@ -52,7 +52,7 @@ export class AutoGuard {
   /** 紧跟在玩家操作之后：短按已经由操作层当场放出，这里只看按了多久。 */
   tick(sim: Sim, p: Actor, it: Intent, dt: number): void {
     const l = sim.hero.slots[SLOT.guard], r = p.action; if (it.pressed[SLOT.guard]) { this.held = 0; this.spent = ''; }
-    if (r && r.uid !== this.seen) { this.seen = r.uid; if (r.skill?.category === 'guard') { this.auto = false; this.wait = 0; if (this.held >= 0 && r.def === r.skill.stages[r.stage]) this.spent = r.id; } }
+    if (r && r.uid !== this.seen) { this.seen = r.uid; if (r.skill?.category === 'guard') { this.auto = false; this.wait = 0; sim.innate.pressed(); if (this.held >= 0 && r.def === r.skill.stages[r.stage]) this.spent = r.id; } }
     if (!l) { this.held = -1; return; }
     if (!it.held[SLOT.guard]) this.held = -1;
     else if (this.held >= 0 && (this.held += dt) >= HOLD_GUARD) {

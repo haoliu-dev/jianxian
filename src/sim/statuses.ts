@@ -4,6 +4,7 @@ import type { Sim } from './sim';
 import { damage, mitigate, offense } from './combat';
 import { fire, removePower, setPower } from './powers';
 import { runEffects } from './effects';
+import { countHex } from './innate';
 
 export function addStatus(sim: Sim, src: Actor, t: Actor, id: string, duration?: number, stacks = 1): void {
   if (t.dead || t.invuln > 0 && t.good !== src.good) return; const def = need(DB.statuses, id); const hostile = src.good !== t.good;
@@ -16,7 +17,7 @@ export function addStatus(sim: Sim, src: Actor, t: Actor, id: string, duration?:
     // 小头目定过一回，五秒内再也定不住；蓄势时也定不住：不能靠普攻附带的眩晕一直按着打
     if (t.tier === 'miniboss' && t.ai && def.cc !== 'root' && def.cc !== 'silence' && def.cc !== 'taunt') { if (t.flags.braced || sim.time < (t.ai.mem.ccAt ?? -9)) return; t.ai.mem.ccAt = sim.time + 5; }
   }
-  const dps = def.dot ? offense(src, id, [], def.dot.element) * def.dot.coef * (1 + src.stats.get('dotDamage')) : 0;
+  const dps = def.dot ? offense(src, id, [], def.dot.element) * def.dot.coef * (1 + src.stats.get('dotDamage') + (src.kind === 'player' && sim.hero.cls === 'talisman' ? src.stats.get('mastery') : 0)) : 0;
   const cur = t.status(id);
   if (cur) {
     const mode = def.stacking ?? 'refresh'; if (mode === 'stack') cur.stacks = Math.min(def.maxStacks ?? 1, cur.stacks + stacks);
@@ -27,6 +28,7 @@ export function addStatus(sim: Sim, src: Actor, t: Actor, id: string, duration?:
     sim.bus.emit('status:add', { target: t.id, status: id, duration: dur, x: t.x, z: t.z });
   }
   refreshCC(t); if (def.cc === 'stun' || def.cc === 'freeze' || def.cc === 'fear') sim.cancelAction(t, true);
+  if (hostile) sim.innate.cursed(src, t, id);
   if (hostile) fire(sim, src, 'statusApply', { target: t, x: t.x, z: t.z, skill: id, depth: 1 });
 }
 export function removeStatus(sim: Sim, t: Actor, id: string): void {
@@ -37,7 +39,7 @@ export function removeStatus(sim: Sim, t: Actor, id: string): void {
 function refreshCC(t: Actor): void {
   t.stunned = t.rooted = t.silenced = t.feared = t.frozen = false; t.slow = 0; t.vulnerable = 0;
   for (const s of t.statuses) { const c = s.def.cc; if (c === 'stun') t.stunned = true; else if (c === 'freeze') t.stunned = t.frozen = true; else if (c === 'fear') t.feared = true; else if (c === 'root') t.rooted = true; else if (c === 'silence') t.silenced = true; if (s.def.slow) t.slow = Math.max(t.slow, Math.min(0.85, s.def.slow * s.stacks)); if (s.def.vulnerable) t.vulnerable += s.def.vulnerable * s.stacks; }
-  if (t.elite) t.slow *= t.tier === 'boss' ? 0.3 : 0.6;
+  if (t.elite) t.slow *= t.tier === 'boss' ? 0.5 : 0.6; countHex(t);
 }
 export function tickStatuses(sim: Sim, a: Actor, dt: number): void {
   for (let i = a.statuses.length - 1; i >= 0; i--) {

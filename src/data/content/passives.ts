@@ -25,7 +25,7 @@ export default defineContent({
       ['afterrain', '剑雨余韵', '每施放 4 次范围攻击，自行射出 6 柄追踪飞剑，每柄造成 90% 伤害。', 'sw_rain', { triggers: [{ on: 'cast', if: { tag: 'core' }, count: 4, do: [{ kind: 'projectile', visual: 'flying_sword', speed: 20, radius: 0.35, range: 16, count: 6, spread: 150, stagger: 0.05, homing: 420, anchor: 'self', damage: { coef: 0.9, element: 'physical', weight: 'light' } }] }] }],
       ['gate', '剑开天门', '暴击伤害提高 25%；剑意越满暴击伤害越高，剑意满时再提高 35%。', 'sword', { mods: [{ stat: 'critDamage', value: 0.25 }], dynamic: [{ per: 'resource', max: 1, mod: { stat: 'critDamage', value: 0.35 } }] }],
     ]),
-    { id: 'talisman_innate', cls: 'talisman', name: '周天', desc: '灵力高于七成时施法加快 15%；低于三成时每秒多回 10 点灵力。', icon: 'cycle', unlock: 0, power: { triggers: [{ on: 'interval', every: 0.25, if: { resourceAtLeast: 0.7 }, do: [{ kind: 'status', to: 'self', id: 'ta_flow' }] }, { on: 'interval', every: 0.25, if: { resourceBelow: 0.3 }, do: [{ kind: 'resource', amount: 2.5 }] }] } },
+    { id: 'talisman_innate', cls: 'talisman', name: '咒缠', desc: '灼烧、感电、迟缓、虚弱都是咒：敌人每多中一种，受伤多 5%、出手轻 5%。凑满三种便引爆，造成 150% 伤害，余下的灼烧一次结清。', icon: 'ta_fire', unlock: 0, power: {} },
     ...set('talisman', [
       ['gather', '聚灵', '灵力上限 +30，每秒多回 4 点灵力。', 'cycle', { mods: [{ stat: 'maxResource', value: 30 }, { stat: 'resourceRegen', value: 4 }] }],
       ['veil', '符影', '施展身法后 3 秒内伤害提高 15%。', 'speed', { triggers: [{ on: 'dodge', do: [{ kind: 'status', to: 'self', id: 'ta_veil' }] }] }],
@@ -40,7 +40,7 @@ export default defineContent({
       ['substitute', '替劫符', '受到致命伤害时不死，回复 30% 气血并震开 5 米内敌人。冷却 90 秒。', 'heart', { flags: { cheatDeath: 90, cheatHeal: 0.3 } }],
       ['heaven', '天机', '每施放 5 次范围攻击，最后一次会自行再放一遍，威力 100%。', 'ta_chain', { triggers: [{ on: 'cast', if: { tag: 'core' }, count: 5, do: [{ kind: 'call', fn: 'it_echo', args: { mult: 1, wait: 0.25 } }] }] }],
     ]),
-    { id: 'monk_innate', cls: 'monk', name: '以血养怒', desc: '挨打积攒血怒，每损失 1% 气血得 1 点；血怒越高受到的伤害越低，至多降低 15%。', icon: 'fist', unlock: 0, power: { triggers: [{ on: 'hurt', do: [{ kind: 'call', fn: 'mo_rage', args: { per: 1, flat: 1, max: 25 } }] }], dynamic: [{ per: 'resource', max: 1, mod: { stat: 'damageReduction', value: 0.15 } }] } },
+    { id: 'monk_innate', cls: 'monk', name: '反震', desc: '挨打得血怒，也攒金纹，近战命中攒得慢些；五格攒满便自动震开四周，并得护盾。血怒越高受伤越少；亲手开护身顶住重招，金纹当场攒满。', icon: 'fist', unlock: 0, power: { triggers: [{ on: 'hurt', do: [{ kind: 'call', fn: 'mo_rage', args: { per: 1, flat: 1, max: 25 } }] }], dynamic: [{ per: 'resource', max: 1, mod: { stat: 'damageReduction', value: 0.15 } }] } },
     ...set('monk', [
       ['bronze', '铜筋铁骨', '护甲提高 20%，气血上限提高 8%。', 'shield', { mods: [{ stat: 'armor', kind: 'inc', value: 0.2 }, { stat: 'maxLife', kind: 'inc', value: 0.08 }] }],
       ['feast', '以战养战', '近战命中回复 0.4% 气血上限；一次扫中越多回得越多。', 'blood', { triggers: [{ on: 'hit', if: { tag: 'melee' }, icd: 0.05, do: [{ kind: 'heal', pct: 0.004 }] }] }],
@@ -58,7 +58,6 @@ export default defineContent({
   ],
   statuses: [
     buff('sw_swift', '身轻如燕', '移动速度提高 20%，伤害提高 14%', 2.5, { mods: [{ stat: 'moveSpeed', kind: 'inc', value: 0.2 }, { stat: 'damage', value: 0.14 }] }, 'speed'),
-    buff('ta_flow', '周天', '施法加快 15%', 0.6, { mods: [{ stat: 'attackSpeed', kind: 'inc', value: 0.15 }] }, 'cycle'),
     buff('ta_veil', '符影', '伤害提高 15%', 3, { mods: [{ stat: 'damage', value: 0.15 }] }, 'speed'),
     buff('ta_ph_fire', '相生·火', '伤害提高 7%', 4, { mods: [{ stat: 'damage', value: 0.07 }] }, 'burn'),
     buff('ta_ph_storm', '相生·雷', '伤害提高 7%', 4, { mods: [{ stat: 'damage', value: 0.07 }] }, 'shock'),

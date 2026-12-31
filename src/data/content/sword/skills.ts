@@ -118,7 +118,6 @@ export default defineContent({
     },
   ],
   statuses: [
-    { id: 'sword_aura', name: '剑意盈满', desc: '飞剑环绕，伤害提高 15%，攻速提高 10%', kind: 'buff', duration: 1.2, power: { mods: [{ stat: 'damage', value: 0.15 }, { stat: 'attackSpeed', kind: 'inc', value: 0.1 }] }, fx: 'sword_aura', icon: 'flying' },
     { id: 'sw_ward', name: '剑轮', desc: '受到的伤害降低 30%', kind: 'buff', duration: 0.5, power: { mods: [{ stat: 'damageReduction', value: 0.3 }] }, icon: 'wheel', fx: 'sword_ward' },
     { id: 'sw_ward2', name: '困龙', desc: '受到的伤害降低 40%', kind: 'buff', duration: 0.6, power: { mods: [{ stat: 'damageReduction', value: 0.4 }] }, icon: 'array', fx: 'sword_ward' },
     { id: 'sword_curtain', name: '剑幕', desc: '受到的伤害再降低 20%', kind: 'buff', duration: 0.5, power: { mods: [{ stat: 'damageReduction', value: 0.2 }] }, hidden: true },
@@ -134,6 +133,6 @@ export default defineContent({
     { id: 'sw_exile', name: '谪仙', desc: '范围攻击不耗剑意', kind: 'buff', duration: 6, power: { skills: [{ skill: '*', apply: (s) => { if (s.tags.includes('core')) s.cost = 0; } }] }, icon: 'heaven', fx: 'exile' },
   ],
   passives: [
-    { id: 'sword_innate', cls: 'sword', name: '剑意盈满', desc: '剑意满时飞剑环绕，伤害提高 15%，攻速提高 10%。', icon: 'flying', unlock: 0, power: { triggers: [{ on: 'interval', every: 0.25, if: { resourceAtLeast: 1 }, do: [{ kind: 'status', to: 'self', id: 'sword_aura', duration: 1.2 }] }] } },
+    { id: 'sword_innate', cls: 'sword', name: '饮血', desc: '命中便回血，伤得越重回得越多，停手两秒就断。范围招命中另回 3% 气血，绝技回 10%，气血低于一半时翻倍。', icon: 'blood', unlock: 0, power: {} },
   ],
 });
