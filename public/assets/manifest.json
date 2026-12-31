@@ -895,20 +895,22 @@
    "file": "models/env/act1_gate.glb",
    "clips": [],
    "sockets": [],
-   "height": 6.009,
-   "radius": 3.6,
+   "height": 7.057,
+   "radius": 6.0,
    "bbox": [
     [
-     -4.61,
+     -6.35,
      -0.1,
-     -1.02
+     -1.28
     ],
     [
-     4.61,
-     6.01,
-     1.02
+     6.35,
+     7.06,
+     1.28
     ]
-   ]
+   ],
+   "use": "青冥山门·三间四柱牌坊，明间净宽 6.1；柱脚 x=±3.3/±5.75",
+   "tall": true
   },
   "act1_shrine": {
    "file": "models/env/act1_shrine.glb",

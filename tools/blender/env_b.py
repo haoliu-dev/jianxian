@@ -32,27 +32,7 @@ def lantern_paper(c, s, lit, ch=True):
 def act1_lantern():
     m = [pole((0, -.1, 0), (.02, 2.52, 0), .062, .045, WR, 8, .012, n=5), pole((-.12, 2.30, 0), (.66, 2.38, 0), .034, .026, WR, 6, .006), pole((.03, 1.86, 0), (.34, 2.33, 0), .022, .020, WR, 5), tube([(.55, 2.37, 0), (.55, 2.29, 0)], .008, 4, RP)] + lantern_paper((.55, 2.02, 0), .95, True); m += [torus_mesh((.01, 2.30, 0), .052, .014, 8, 4, RP), torus_mesh((.01, 2.335, 0), .050, .014, 8, 4, RP), torus_mesh((.01, 1.5, 0), .056, .010, 8, 4, RP)]
     fs = [rockf((np.sin(a) * .15, .02, np.cos(a) * .15), (.11, .10, .10), 70 + i, 9) for i, a in enumerate((.3, 1.6, 2.9, 4.4, 5.4))]; m.append(sc(lambda P: np.minimum.reduce([q(P) for q in fs]), (-.32, -.08, -.32), (.32, .16, .32), .018, 220, S2)); m.append(sheetq([(.012, 1.46, .062), (.012, 1.30, .066), (.012, 1.12, .064)], .10, TL)); m.append(strip((-.10, 2.28, .0), .65, .07, CR, 1)); out_env('act1_lantern', m, 512, .28, 84)
-@env
-def act1_gate():
-    r = RS(101); m = []; plm = None
-    for s in (-1, 1):
-        x = 3.3 * s; m.append(tube([(x, .3, 0), (x, 1.6, 0), (x, 3.0, 0), (x * .997, 4.55, 0)], [.205, .20, .19, .175], 10, WR, .55)); m[-1].x.update(gl=m[-1].P[:, 1].copy(), ga=np.sin(m[-1].u * 6.283) * .2, gb=np.cos(m[-1].u * 6.283) * .2)
-        if plm is None:
-            f = lambda P: np.minimum(np.minimum(box(P, (x, .16, 0), (.38, .26, .62), .03), smin(np.maximum(np.abs(np.abs(P[:, 2]) - .47) * 0 + np.abs(P[:, 0] - x) - .11, np.hypot(np.abs(P[:, 2]) - .42, P[:, 1] - .80) - .33) , box(P, (x, .42, 0), (.15, .14, .60), .03), .06)), torus(P * np.array([1, 1, 1]) - 0, (x, .80, .42), .22, .03, 0) - .0) + .012 * fbm(P, 5, 3, 102); plm = sc(f, (x - .5, -.1, -.85), (x + .5, 1.2, .85), .032, 1000, S3, .7); m.append(plm)
-        else: k = nosdf(plm.copy()); k.P[:, 0] *= -1; k.F = k.F[:, ::-1]; k.share = plm; m.append(k)
-        m.append(beam((x * 1.19, 3.62, 0), (.62, .12, .07), WR, dens=.7))
-    m += [beam((0, 3.62, 0), (3.12, .17, .085), WR, dens=.6, n=4), beam((0, 4.22, 0), (4.0, .15, .10), WB, dens=.6, n=4), beam((0, 4.50, 0), (4.15, .065, .20), WR, dens=.5)]
-    bk = MT.reg('plaque', lambda c: (lambda q, n: dict(col=mix(mix(np.array([.05, .055, .058]) * (1 + .4 * n)[:, None], (.62, .45, .18), q * ss(-.35, .1, n)), (.20, .16, .12), ss(.15, .5, n) * .6), rough=.7 - .3 * q, metal=q * .6, h=q * .006 + n * .002))(np.maximum(glyphs((c.P[:, 0] + .92) / .62, (4.20 - c.P[:, 1]) / .50, 6) * (np.abs(c.P[:, 0]) < .92) * (c.P[:, 1] > 3.70), 0.) * (c.N[:, 2] > .5), fbm(c.P, 9, 4, 103)))
-    pq = rot('x', 14) @ rot('z', -4); m.append(nosdf(bevelbox((0, 0, 0), (1.02, .30, .035), .015, None, bk, 1.3)).tf(pq, (0, 3.95, .20))); m += [beam(pq @ V(0, s * .31, .02) + V(0, 3.95, .20), (1.10, .04, .05), WR, pq) for s in (-1, 1)] + [beam(pq @ V(s * 1.05, 0, .02) + V(0, 3.95, .20), (.04, .33, .05), WR, pq) for s in (-1, 1)]
-    bm = None
-    for x in (-3.3, -2.2, -1.1, 0, 1.1, 2.2, 3.3):
-        q = join([beam((0, 4.60, 0), (.10, .06, .16), WB, dens=.6), beam((0, 4.70, 0), (.05, .05, .42), WR, dens=.6), beam((0, 4.70, 0), (.34, .05, .05), WR, dens=.6), beam((0, 4.79, .36), (.07, .04, .07), WB, dens=.6), beam((0, 4.79, -.36), (.07, .04, .07), WB, dens=.6)]) if bm is None else None
-        if bm is None: bm = q; bm.tf(None, (x, 0, 0)); m.append(bm); x_0 = x
-        else: m.append(inst(bm, None, (x - x_0, 0, 0)))
-    for sd in (1, -1): m.append(roof(8.9, .98, 5.22, .42, TI, WD, side=sd, up=.42, th=.075, dens=.75, nu=19, nv=6)); m += eave(8.9, .98, 5.22, .42, 0, sd, .42, TI)
-    for t in m[-2 * 27:]: pass
-    m += ridge(8.7, 5.16, 0, S3, .20, up=.40) + [beam((0, 4.88, s * .36), (4.2, .05, .05), WR, dens=.4) for s in (-1, 1)]
-    m += [strip((-2.35, 3.46, .10), 1.0, .30, CR, 0, n=8), strip((1.55, 3.46, .10), .62, .26, CR, 2, n=7), strip((3.3, 2.6, .215), .42, .15, TL, 1, wind=.02), strip((-3.3, 2.3, .215), .42, .15, TL, 3, wind=.02)] + lantern_paper((2.45, 3.02, .0), 1.15, False) + [tube([(2.45, 3.45, 0), (2.45, 3.32, 0)], .01, 4, RP)]; tufts([(-3.2, 0, .75), (3.75, 0, .2), (3.1, 0, -.75), (-3.8, 0, -.1)], LG, r, 4, .4, .3, None, m); out_env('act1_gate', m, 1024, 3.6, 82, aodist=.6)
+# act1_gate(青冥山门)见 env_gate.py
 @env
 def act1_shrine():
     r = RS(111); f = lambda P: np.minimum.reduce([box(P, (0, .10, 0), (1.0, .20, .85), .03), box(P, (0, .38, -.05), (.82, .12, .66), .03), box(P, (0, .10, .98), (.42, .10, .20), .02)]) + .014 * fbm(P, 4, 4, 112); m = [sc(f, (-1.1, -.1, -.95), (1.1, .56, 1.25), .04, 800, S1, .8)]

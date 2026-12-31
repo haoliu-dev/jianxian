@@ -23,8 +23,9 @@ export function dressValley(map: AreaMap, main: PathPoint[], clear: PathPoint[],
     if (bi < 0 || bs < 0.5) continue; const p = main[bi]!, a = main[Math.max(0, bi - 3)]!, b = main[Math.min(main.length - 1, bi + 3)]!; stream(map, p, Math.atan2(-(b.z - a.z), b.x - a.x), rng, falls);
   }
   // 北侧靠背：崖壁为主，间以三叠茶梯田
+  const gate = map.props.find((p) => p.def === 'gate'); // 牌坊柱脚也占格，别当成谷边在它身后立崖
   let terr = 0; for (let x = -map.width / 2 + 8; x < map.width / 2 - 8; x += 7.4) for (let z = -map.depth / 2 + 9; z < map.depth / 2 - 6; z += 0.5) {
-    if (!(g.dist(x, z) > 0.4 && g.dist(x, z - 0.5) <= 0.4)) continue; const nx = g.dist(x + 1.5, z - 0.6) - g.dist(x - 1.5, z - 0.6), nz = g.dist(x, z + 0.9) - g.dist(x, z - 2.1), r = Math.atan2(nx, Math.max(0.01, nz)); if (nz < 0.8 || Math.abs(r) > 1.1 || falls.some((f) => hyp(f.x - x, f.z - z) < 6.5)) continue; const y = map.height(x, z + 1) - 0.15;
+    if (!(g.dist(x, z) > 0.4 && g.dist(x, z - 0.5) <= 0.4)) continue; const nx = g.dist(x + 1.5, z - 0.6) - g.dist(x - 1.5, z - 0.6), nz = g.dist(x, z + 0.9) - g.dist(x, z - 2.1), r = Math.atan2(nx, Math.max(0.01, nz)); if (nz < 0.8 || Math.abs(r) > 1.1 || (gate && hyp(gate.x - x, gate.z - z) < 9) || falls.some((f) => hyp(f.x - x, f.z - z) < 6.5)) continue; const y = map.height(x, z + 1) - 0.15;
     if (g.dist(x, z - 8) < -6 && terr-- <= 0 && rng.chance(0.55)) { outer(map, 'vale_terraces', x - Math.sin(r) * 4.6, z - Math.cos(r) * 4.6, r, 1, y); terr = 2; } else if (rng.chance(0.78)) outer(map, 'vale_cliff', x - Math.sin(r) * 2.3, z - Math.cos(r) * 2.3, r + rng.range(-0.1, 0.1), rng.range(0.92, 1.12), y - rng.range(0, 0.9));
   }
   // 茶田：第二处空地外沿五垄

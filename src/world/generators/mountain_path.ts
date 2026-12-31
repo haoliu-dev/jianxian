@@ -18,6 +18,7 @@ const gen: Generator = (def, seed) => {
   const main = spline(ctrl);
   for (const p of main) carve(map, p.x, p.z, p.w, ns);
   carve(map, main[0]!.x, main[0]!.z, 9.5, ns); carve(map, main[main.length - 1]!.x, main[main.length - 1]!.z, 13, ns);
+  if (P.gate) carve(map, main[4]!.x, main[4]!.z, 8, ns); // 牌坊四柱都落在平地上
   // 空地
   const nClear = Number(P.clearings ?? 5); const clear: PathPoint[] = [];
   for (let i = 0; i < nClear; i++) { const p = main[Math.floor(main.length * ((i + 0.75 + rng.range(-0.15, 0.15)) / (nClear + 0.5)))]!; const r = rng.range(10, 14.5); carve(map, p.x, p.z, r, ns + 1, 0.35); clear.push({ x: p.x, z: p.z, w: r }); }
@@ -39,7 +40,7 @@ const gen: Generator = (def, seed) => {
   map.markers.push({ id: 'start', kind: 'start', x: s0.x, z: s0.z, dir: dirAt(2) }, { id: 'end', kind: 'end', x: e0.x, z: e0.z, dir: dirAt(main.length - 3) });
   const cp = main[Math.floor(main.length * 0.5)]!; map.markers.push({ id: 'cp1', kind: 'checkpoint', x: cp.x + 2.5, z: cp.z, dir: 0 });
   // 地标
-  if (P.gate) { const d = dirAt(4); const q = main[4]!; addProp(map, String(P.gate), q.x, q.z, d, 1, false); const nx = Math.cos(d) * 3.3, nz = -Math.sin(d) * 3.3; map.grid.stampCircle(q.x + nx, q.z + nz, 0.5); map.grid.stampCircle(q.x - nx, q.z - nz, 0.5); }
+  if (P.gate) { const d = dirAt(4); const q = main[4]!; addProp(map, String(P.gate), q.x, q.z, d, 1, false); for (const k of [-5.75, -3.3, 3.3, 5.75]) map.grid.stampCircle(q.x + Math.cos(d) * k, q.z - Math.sin(d) * k, 0.5); /* 牌坊四根柱脚 */ }
   const lm = String(P.landmark ?? '').split(',').filter(Boolean);
   clear.forEach((c, i) => { if (!lm.length) return; const a = rng.next() * TAU, q = c.w * 0.5; const p = map.grid.nearest(c.x + Math.sin(a) * q, c.z + Math.cos(a) * q, 2.5); if (p) { placeLandmark(map, lm[i % lm.length]!, p.x, p.z, rng.range(-0.6, 0.6)); map.markers.push({ id: `lm${i}`, kind: 'landmark', x: p.x, z: p.z, dir: 0 }); } });
   ends0(branches).forEach((e, k) => map.markers.push({ id: `br${k}`, kind: 'branch', x: e.x, z: e.z, dir: 0 })); map.branches = branches; if (def.waypoint) { const w = map.grid.nearest(s0.x + 4.5, s0.z - 1, 1.5, 6) ?? s0; map.markers.push({ id: 'waypoint', kind: 'waypoint', x: w.x, z: w.z, dir: 0 }); }
