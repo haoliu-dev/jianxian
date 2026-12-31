@@ -53,7 +53,7 @@ export class Sim {
   /** seed 缺省用该存档的固定种子；at 为到达处(标记 id/kind、'cp' 上次存魂处、'return' 回城符原处)。 */
   enterArea(id: string, seed = this.world.seedOf(id), at?: string): void {
     this.trial = null;
-    const def = need(DB.areas, id), from = this.map?.def.id ?? null; if (this.map) { collectDrops(this); this.bus.emit('area:leave', { area: this.map.def.id }); } const kept = this.world.swap(id, seed); this.areaSeed = seed; this.map = kept?.map ?? generateArea(def, seed); this.flow = kept?.flow ?? new FlowField(this.map.grid);
+    const def = this.world.areaOf(id), from = this.map?.def.id ?? null; if (this.map) { collectDrops(this); this.bus.emit('area:leave', { area: this.map.def.id }); } const kept = this.world.swap(id, seed); this.areaSeed = seed; this.map = kept?.map ?? generateArea(def, seed); this.flow = kept?.flow ?? new FlowField(this.map.grid);
     this.actors = []; this.byId.clear(); this.projectiles = []; this.zones = []; this.telegraphs = []; this.drops = []; this.objects = []; this.timers = []; if (kept) { this.objects = kept.objects; this.drops = kept.drops; } this.director.clear(); this.control.reset(); this.ward.reset(); this.innate.reset(); this.respawnT = 0; this.combatT = 0; this.intensity = 0; this.musicT = 0; /* 头一步就换好本区的曲子与混响：备混响要算十几毫秒，让它落在载入画面后面 */
     this.diff = diffAt(def.kind === 'rift' ? this.world.rift().running?.layer ?? 1 : 1);
     const old = this.player as Actor | undefined; const p = new Actor(this.nextId(), 'player', this.hero.cls, null, this.hero.name, true); p.surface = 'flesh'; p.mass = 1.6; p.radius = 0.42; this.player = p; this.add(p); refreshHero(this); applySeals(this); p.life = old && !old.dead ? Math.min(p.maxLife, (old.life / old.maxLife) * p.maxLife) : p.maxLife; p.resource = resourceInfo(this.hero.cls).start; this.hero.potions = Math.round(p.stats.get('potionCharges'));
@@ -178,6 +178,7 @@ export class Sim {
   private hand(o: WorldObject): { id: number; label: string; x: number; z: number } { return { id: o.id, label: o.label, x: o.x, z: o.z }; }
   /** 眼前够得着的那一件：屏幕上的提示和交互键都只认它，看不见提示就触发不了。 */
   atHand(): { id: number; label: string; x: number; z: number } | null {
+    if (this.world.quiet) return null;
     const { x, z } = this.player, rank = (o: WorldObject): number => (o.id === aim ? 2 : o.kind === 'npc' ? 1 : 0), near = this.objects.filter((o) => !o.used && o.kind !== 'breakable' && hyp(o.x - x, o.z - z) - o.radius < 1.9); if (near.length < 2) return near[0] ? this.hand(near[0]) : null;
     /* 几样挨着时：眼下任务要找的那个 > 人 > 离得最近的 */ const id = this.world.tracked(), t = id ? this.world.q.target(id) : null, aim = t && t.what !== 'kill' ? t.id : 0; return this.hand(near.reduce((a, b) => (rank(b) - rank(a) || hyp(a.x - x, a.z - z) - a.radius - hyp(b.x - x, b.z - z) + b.radius) > 0 ? b : a));
   }

@@ -12,7 +12,7 @@ import type { World } from './world';
 /** 胸口的火：离线索多远开始亮、多近亮到头、多近自己拾起。 */
 export const HEAT = { far: 14, near: 4, take: 2.8 };
 /** 已删的支线：做到一半的旧档按此折成余烬，再乘 1+等级/12。油纸衣并进谜案，不折。 */
-const RETIRED: Record<string, number> = { s_lamp: 12, s_nail: 12, s_toad: 12, s_coffin: 12, s_coat: 0, s_wei: 0 };
+const RETIRED: Record<string, number> = { s_lamp: 12, s_nail: 12, s_toad: 12, s_coffin: 12, s_coat: 0, s_wei: 0, s_extra: 25 };
 interface Lead { o: WorldObject; k: CaseDef; c: ClueDef }
 
 /**
@@ -68,6 +68,7 @@ export class Cases {
     const k = [...DB.cases.values()].find((x) => x.dialogue === dialogue), s = this.sim, P = s.player; if (!k || this.view(k).state !== 'named') return; s.hero.seen['done:' + k.id] = true;
     const it = rollItem(s, s.hero.level, { legendary: k.reward.legendary }); s.hero.seen['leg:' + k.reward.legendary] = true; s.count('legendary'); spawnDrop(s, { kind: 'item', item: it, quality: it.quality, name: it.name }, P.x, P.z + 1);
     s.bus.emit('notice', { text: `谜案「${k.name}」了结`, tone: 'epic' }); s.bus.emit('case:done', { case: k.id });
+    if (k.id === 'c_extra') s.hero.seen['flag:named'] = true;
     if (k.id === 'c_paper') { s.hero.seen['flag:paper_told'] = s.hero.seen['flag:drizzle'] = true; s.bus.emit('story:beat', { id: 'xiaoman_rain', x: P.x, z: P.z }); }
   }
   /** 旧档：过了的关口补上线索，删掉的支线照发赏钱，已结的不再结。进区时跑，改过的不会再改。 */
@@ -78,6 +79,9 @@ export class Cases {
     const wei = Q.s_wei; if (wei && !seen['done:c_tag'] && !seen['old:wei']) { if (wei.done) { tag('a', 'b', 'c'); seen['case:c_tag'] = seen['done:c_tag'] = true; } else { seen['old:wei'] = true; tag('b'); if (wei.step > 0) tag('a', 'c'); } }
     for (const [id, n] of Object.entries(RETIRED)) { const q = Q[id]; if (!q || q.done) continue; q.done = true; const e = Math.round(n * (1 + h.level / 12)); if (e) { h.ember += e; s.bus.emit('notice', { text: `旧差事了结　余烬 +${e}`, tone: 'good' }); } }
     if (this.w.q.reached('m1_2', 4)) got('b'); if (this.w.q.reached('m1_3', 6)) seen['flag:basket'] = true; if (this.w.q.reached('m2_2', 2)) seen['open:c_tag'] = true; if (this.w.q.reached('m2_2', 4)) tag('b');
+    if (Q.s_sixteen?.done) seen['clue:c_lu:c'] = true; if (this.w.q.reached('m3_1', 1)) seen['open:c_extra'] = true; if (this.w.q.reached('m3_2', 4)) seen['clue:c_extra:c'] = true;
+    // 名字早还过的老档：那一夜不必补走
+    if (Q.m3_4 && !Q.m3_home) Q.m3_home = { step: DB.quests.get('m3_home')!.steps.length, progress: 0, done: true };
   }
 }
 /** 案卷板做好以前，用对白框指认：每桩案子一段四选一。 */

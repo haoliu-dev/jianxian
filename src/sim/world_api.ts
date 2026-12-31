@@ -1,5 +1,5 @@
-import type { CaseDef, DialogueDef, NpcDef, QuestDef, RealmDef } from '../data/types';
-import { DB } from '../data/registry';
+import type { AreaDef, CaseDef, DialogueDef, NpcDef, QuestDef, RealmDef } from '../data/types';
+import { DB, need } from '../data/registry';
 import type { Result } from './crafting';
 import type { Sim } from './sim';
 import { startTrial, trialBar } from './trial';
@@ -32,7 +32,10 @@ export interface RiftView { unlocked: boolean; best: number; maxLayer: number; /
 /** 渊印：def 见 src/data/seals.ts；offer 非空表示有三选一没选；gate 是往下最近的一道关（left=0 即下一层就是）。 */
 export interface SealView { list: { def: SealDef; owned: boolean; on: boolean }[]; offer: SealDef[]; owed: number; gone: boolean; gate: { layer: number; name: string; left: number; gift: boolean } }
 export interface WorldApi {
-  act(): number;
+  /** 这一刻的区：名字还了的那一夜，镇子是夜里的。 */
+  areaOf(id: string): AreaDef; act(): number;
+  /** 结尾那段夜路：界面让位，只留小地图与指引。 */
+  readonly quiet: boolean;
   quests(): QuestView[];
   guides(): Guide[];
   tracked(): string | null; track(id: string): void;
@@ -59,8 +62,10 @@ export interface WorldApi {
 const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 
 export class BasicWorld implements WorldApi {
+  get quiet(): boolean { return false; }
   private chatAt = new Map<string, number>(); protected trackId: string | null = null;
   constructor(protected sim: Sim) {}
+  areaOf(id: string): AreaDef { return need(DB.areas, id); }
   act(): number { const q = this.sim.hero.quests; return q.m3_3?.done ? 4 : q.m2_3?.done ? 3 : q.m1_3?.done ? 2 : 1; }
   quests(): QuestView[] { const out: QuestView[] = []; for (const [id, s] of Object.entries(this.sim.hero.quests)) { const def = DB.quests.get(id); if (!def) continue; const st = def.steps[Math.min(s.step, def.steps.length - 1)]; out.push({ def, step: s.step, ...(st?.ask ?? def.ask ? { ask: (st?.ask ?? def.ask)! } : {}), ...(st?.why ? { why: st.why } : {}), text: st?.text ?? '', progress: s.progress, goal: st?.count ?? 1, done: s.done }); } return out; }
   guides(): Guide[] { return []; }
@@ -72,7 +77,7 @@ export class BasicWorld implements WorldApi {
   private stories(npc: string): DialogueDef[] { return [...DB.dialogues.values()].filter((d) => d.npc === npc && (d.kind ?? 'story') === 'story' && !this.sim.hero.seen['dlg:' + d.id] && this.ok(d)).sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0)); }
   hasNews(npc: string): boolean { return this.stories(npc).length > 0; }
   dialogueFor(npc: string): DialogueDef | null { const s = this.stories(npc)[0]; if (s) return s; const c = [...DB.dialogues.values()].filter((d) => d.npc === npc && d.kind === 'chat' && this.ok(d)); if (!c.length) return null; const i = (this.chatAt.get(npc) ?? -1) + 1; this.chatAt.set(npc, i); return c[i % c.length]!; }
-  finishDialogue(d: DialogueDef, choice: number): string | null { const h = this.sim.hero; h.seen['dlg:' + d.id] = true; const c = d.choices?.[choice]; if (c?.action?.startsWith('flag:')) { const f = c.action.slice(5); h.seen['flag:' + f] = true; h.stats['flag:' + f] = 1; } if (d.onEnd?.startQuest && !h.quests[d.onEnd.startQuest]) { h.quests[d.onEnd.startQuest] = { step: 0, progress: 0, done: false }; const q = DB.quests.get(d.onEnd.startQuest); this.sim.bus.emit('quest:update', { quest: d.onEnd.startQuest, step: 0, progress: 0, goal: q?.steps[0]?.count ?? 1, state: 'started' }); } if (d.onEnd?.open) this.sim.bus.emit('ui:open', { panel: d.onEnd.open }); return c?.goto ?? null; }
+  finishDialogue(d: DialogueDef, choice: number): string | null { const h = this.sim.hero; h.seen['dlg:' + d.id] = true; const c = d.choices?.[choice]; if (c?.action?.startsWith('flag:')) { const f = c.action.slice(5); h.seen['flag:' + f] = true; h.stats['flag:' + f] = 1; } if (d.onEnd?.startQuest && !h.quests[d.onEnd.startQuest]) { h.quests[d.onEnd.startQuest] = { step: 0, progress: 0, done: false }; const q = DB.quests.get(d.onEnd.startQuest); this.sim.bus.emit('quest:update', { quest: d.onEnd.startQuest, step: 0, progress: 0, goal: q?.steps[0]?.count ?? 1, state: 'started' }); } if (d.onEnd?.open) this.sim.bus.emit('ui:open', { panel: d.onEnd.open }); return c?.goto ?? d.next ?? null; }
   waypoints(): Waypoint[] { return [...DB.areaTexts.values()].map((t) => { const a = DB.areas.get(t.id); return { area: t.id, name: t.name, subtitle: t.subtitle, act: a?.act ?? actOf(t.id), unlocked: !!a && (a.kind === 'town' || !!this.sim.hero.seen['area:' + t.id]), current: this.sim.map?.def.id === t.id }; }); }
   travel(area: string): Result { if (!this.waypoints().find((w) => w.area === area)?.unlocked) return no('此处尚未踏足'); if (this.sim.combatT > 0) return no('敌人在侧，不能传送'); if (!this.sim.onExit) return no('渡口无人'); this.sim.onExit(area); return { ok: true }; }
   recall(): Result { const t = [...DB.areas.values()].find((a) => a.kind === 'town'); if (!t) return no('回镇的路还没有通'); return this.travel(t.id); }

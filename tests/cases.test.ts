@@ -57,14 +57,15 @@ describe('头目倒下以后：先听完，再走', () => {
     const { s, log, run, row, gate } = slay('gumu_nest', ['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2'], 'm2_3', 3); expect(gate()).toBe(false); run(180); expect(row().step).toBe(3); expect(gate()).toBe(false); run(60); expect(log).toContain('scroll_infant:start'); expect(gate()).toBe(false); seen(s, 'scroll_infant'); run(5); expect(row().step).toBe(4); expect(gate()).toBe(true);
   });
   it('无相：落幕之前没有光门', () => {
-    const { log, run, gate } = slay('siming_hall', ['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3', 'm3_1', 'm3_2'], 'm3_3', 4); expect(gate()).toBe(false); run(280); expect(gate()).toBe(false); run(60); expect(log).toContain('ending_names:start'); expect(gate()).toBe(false);
+    const { s, log, run, gate, row } = slay('siming_hall', ['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3', 'm3_1', 'm3_2'], 'm3_3', 4), went: (string | undefined)[][] = []; s.onExit = (a, at) => went.push([a, at]); expect(gate()).toBe(false); run(180); expect(log).toContain('dialogue:k_end'); expect(gate()).toBe(false); s.world.finishDialogue(DB.dialogues.get('k_end')!, 0); run(3); expect(log).toContain('ending_names:start'); run(100); expect(row().step).toBe(4); expect(went).toEqual([]); seen(s, 'ending_names'); run(5);
+    expect(s.hero.quests.m3_3!.done).toBe(true); expect(s.hero.quests.m3_home).toMatchObject({ step: 0, done: false }); expect(s.hero.quests.m3_4).toBeUndefined(); expect(went).toEqual([['qixia_town', 'dock']]); expect(log.filter((l) => l === 'ending_names:start')).toHaveLength(1);
   });
 });
 describe('任务栏不抢话', () => {
   /** 该到这一步才知道的词：早于此步的任务栏、任务名、提示里都不许出现。 */
-  const FIRST: [string, string][] = [['沉水', 'm1_3#6'], ['篮', 'm1_3#6'], ['魏渡', 'm1_3#6'], ['药方', 'm1_2#1'], ['白芷', 'm1_2#1'], ['裘三', 'm1_2#3'], ['葛玄同', 'm1_3#0'], ['天金', 'm1_2#2'], ['第九枚', 'm1_3#0'], ['四十一', 'm2_2#1'], ['瞎子', 'm2_3#4'], ['摇篮', 'm2_3#0'], ['纸扎的', 'x']];
-  it('对话里才揭开的事，任务栏不先说；前两幕每一步都有一句为什么', () => {
-    const rows = ['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3'].flatMap((id) => { const q = DB.quests.get(id)!; return q.steps.map((st, i) => ({ at: `${id}#${i}`, st, text: [i ? '' : q.name, st.ask ?? q.ask, st.why, st.text, st.label].join('｜') })); });
+  const FIRST: [string, string][] = [['沉水', 'm1_3#6'], ['篮', 'm1_3#6'], ['魏渡', 'm1_3#6'], ['药方', 'm1_2#1'], ['白芷', 'm1_2#1'], ['裘三', 'm1_2#3'], ['葛玄同', 'm1_3#0'], ['天金', 'm1_2#2'], ['第九枚', 'm1_3#0'], ['四十一', 'm2_2#1'], ['瞎子', 'm2_3#4'], ['摇篮', 'm2_3#0'], ['纸扎的', 'x'], ['全灭', 'm3_1#4'], ['为什么烧', 'm3_2#1'], ['空甲', 'm3_2#3'], ['簿上', 'm3_3#0'], ['心火', 'm3_3#4']];
+  it('对话里才揭开的事，任务栏不先说；每一步都有一句为什么', () => {
+    const rows = [...DB.quests.values()].filter((q) => q.kind === 'main').map((q) => q.id).flatMap((id) => { const q = DB.quests.get(id)!; return q.steps.map((st, i) => ({ at: `${id}#${i}`, st, text: [i ? '' : q.name, st.ask ?? q.ask, st.why, st.text, st.label].join('｜') })); });
     for (const r of rows) { expect(r.st.why, r.at).toBeTruthy(); expect(r.st.why!.length, r.at).toBeLessThanOrEqual(20); }
     for (const [w, at] of FIRST) { const k = rows.findIndex((r) => r.at === at); for (const r of k < 0 ? rows : rows.slice(0, k)) expect(r.text, `${r.at} 先说了「${w}」`).not.toContain(w); }
   });
@@ -131,7 +132,7 @@ describe('幕二：当场的抉择与无目离镇', () => {
   it('承认之后落幕，他就不在了：凳子还在，茶还热；还了名才回来', () => {
     const { s, log, run } = make('qixia_town', { ...done('m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2'), m2_3: { step: 4, progress: 0, done: false } }), has = (id: string): boolean => s.actors.some((a) => a.defId === id && !a.dead), seat = (): boolean => s.objects.some((o) => o.data === 'seat'); expect(has('wumu')).toBe(true); expect(seat()).toBe(false); const d = s.world.dialogueFor('wumu')!; expect(d.id).toBe('k6'); s.world.finishDialogue(d, 0); expect(has('wumu')).toBe(true); run(60); expect(log).toContain('interlude_2:start'); expect(has('wumu')).toBe(false); expect(seat()).toBe(true);
     const q = s.world.quests().find((x) => x.def.id === 'm3_1')!; expect(q.ask).toBe('无目到底是谁？'); const m = s.world.dialogueFor('xiaoman')!; expect(m.id).toBe('q31_gone'); s.world.finishDialogue(m, -1); expect(s.hero.quests.m3_1!.step).toBe(1);
-    Object.assign(s.hero.quests, done('m3_1', 'm3_2', 'm3_3')); s.enterArea('qingming_road'); s.enterArea('qixia_town'); expect(has('wumu')).toBe(true); expect(seat()).toBe(false);
+    Object.assign(s.hero.quests, done('m3_1', 'm3_2', 'm3_3', 'm3_home')); s.enterArea('qingming_road'); s.enterArea('qixia_town'); expect(has('wumu')).toBe(true); expect(seat()).toBe(false);
   });
 });
 describe('旧存档接得上', () => {

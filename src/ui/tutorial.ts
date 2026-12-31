@@ -18,7 +18,7 @@ export class Tutorial {
     bus.on('quest:update', (e) => { if (e.state === 'started') this.push({ id: 'quest', text: () => '跟着金圈标记走。迷路就按下 {guide}，照亮去路', ok: D('guide'), max: 9 }); });
   }
   did(k: string): void { this.done.add(k); }
-  private push(h: Hint): void { if (!this.enabled || this.seen[h.id] || this.cur?.id === h.id || this.queue.some((q) => q.id === h.id)) return; this.queue.push(h); }
+  private push(h: Hint): void { if (!this.enabled || this.sim().world.quiet || this.seen[h.id] || this.cur?.id === h.id || this.queue.some((q) => q.id === h.id)) return; this.queue.push(h); }
   /** 刚发生的先讲 */
   private first(id: string): void { const i = this.queue.findIndex((q) => q.id === id); if (i > 0) this.queue.unshift(...this.queue.splice(i, 1)); }
   update(dt: number): void {

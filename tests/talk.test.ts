@@ -17,9 +17,9 @@ describe('人只说话，不开面板', () => {
   it('镇外：听完话再按多少次都只重复他的最后一句', () => {
     for (const area of ['qingming_road', 'siming_hall']) { const s = make(area); for (const k of keepers) { hear(s, k); expect(s.world.hasNews(k)).toBe(false); s.hero.seen['dlg:k2'] = s.hero.seen['dlg:q13_ouye'] = s.hero.seen['dlg:k5'] = true; const w = lastWord(s, k); expect(w, k).toBeTruthy(); for (let i = 0; i < 5; i++) expect(reply(s, k), `${area} ${k}`).toEqual({ again: w }); } }
   });
-  it('终战门口：选完话再按，无目重复方才那句', () => {
-    const s = make('siming_hall'), Q = DB.quests.get('m3_3')!, step = Q.steps.findIndex((x) => x.dialogue === 'q33_wumu1'); s.hero.quests = { m3_3: { step, progress: 0, done: false } }; const first = reply(s, 'wumu'); expect(first && 'say' in first && first.say.id).toBe('q33_wumu1');
-    let d = DB.dialogues.get('q33_wumu1'), end = d!; while (d) { end = d; const to = s.world.finishDialogue(d, d.choices?.length ? 0 : -1); d = to ? DB.dialogues.get(to) : undefined; } /* 镇上没听过的闲话不在这里冒出来 */ expect(s.world.hasNews('wumu')).toBe(false); const own = end.lines.filter((l) => l.who === 'wumu' && !l.text.startsWith('#')).at(-1)!.text; const R = reply(s, 'wumu'); expect(R).toEqual({ again: own });
+  it('终战门口：选完了灯归谁，再找无目是问要不要改', () => {
+    const s = make('siming_hall'), Q = DB.quests.get('m3_3')!, step = Q.steps.findIndex((x) => x.dialogue === 'k9'); s.hero.quests = { m3_3: { step, progress: 0, done: false } }; const first = reply(s, 'wumu'); expect(first && 'say' in first && first.say.id).toBe('k9');
+    let d = DB.dialogues.get('k9'); while (d) { const to = s.world.finishDialogue(d, d.choices?.length ? 0 : -1); d = to ? DB.dialogues.get(to) : undefined; } /* 镇上没听过的闲话不在这里冒出来 */ expect(s.world.hasNews('wumu')).toBe(false); const R = reply(s, 'wumu'); expect(R && 'say' in R && R.say.id).toBe('k10_again');
   });
 });
 

@@ -13,6 +13,7 @@ import type { Sim, WorldObject } from '../sim';
 import { Cases } from './cases';
 import { Events, type Ev } from './events';
 import { Fog } from './fog';
+import { Home, nightOf } from './home';
 import { Quests, type Run } from './quests';
 import { Rift, fastOf } from './rift';
 import { Field, spill } from './field';
@@ -32,7 +33,7 @@ const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reas
 
 /** 剧情/任务/事件/传送的运行时。规则见 docs/STORY.md §6，UI 契约见 world_api.ts。 */
 export class World extends BasicWorld {
-  readonly q = new Quests(this); readonly ev = new Events(this); readonly rf = new Rift(this); readonly cs = new Cases(this); fog!: Fog; traps: Trap[] = []; bossId = 0;
+  readonly q = new Quests(this); readonly ev = new Events(this); readonly rf = new Rift(this); readonly cs = new Cases(this); readonly home = new Home(this); fog!: Fog; traps: Trap[] = []; bossId = 0;
   private reach: { map: AreaMap; n: number; seen: Uint8Array } | null = null;
   /** 旁白叠在能走能打的画面上，不黑屏。 */
   narrate(c: CinematicDef): void { for (const l of c.lines) if (!l.cls || l.cls === this.sim.hero.cls) this.lines.push({ id: 'narrator', name: '', text: l.text, time: l.hold }); }
@@ -60,7 +61,7 @@ export class World extends BasicWorld {
   swap(id: string, seed: number): Instance | null {
     const s = this.sim; this.persist(); this.pend = null; this.gateQ = null; this.q.due = null; this.chan = null; this.trapSrc = null; this.lines = [];
     if (s.map) { this.insts = this.insts.filter((i) => i.id !== s.map.def.id); this.insts.push({ id: s.map.def.id, seed: s.areaSeed, map: s.map, flow: s.flow, actors: s.actors.filter((a) => a !== s.player && !(a.good && a.owner)), objects: s.objects, drops: s.drops, runs: this.q.runs, events: this.ev.list, gates: this.gates, traps: this.traps, boss: this.bossId, at: s.time }); }
-    this.insts = this.insts.filter((i) => s.time - i.at < KEEP_SEC).slice(-KEEP); const k = this.insts.findIndex((i) => i.id === id && i.seed === seed); if (k < 0) return null; const i = this.insts.splice(k, 1)[0]!;
+    this.insts = this.insts.filter((i) => s.time - i.at < KEEP_SEC && (i.id !== id || DB.areas.get(id)?.kind !== 'town' || i.map.def === this.areaOf(id))).slice(-KEEP); const k = this.insts.findIndex((i) => i.id === id && i.seed === seed); if (k < 0) return null; const i = this.insts.splice(k, 1)[0]!;
     for (const a of i.actors) if (a.ai && a.kind === 'monster' && !a.dead && a.ai.mode !== 'ambush') { a.ai.mode = 'idle'; a.ai.homeX = a.x; a.ai.homeZ = a.z; } return i;
   }
   /** 开过的箱子随存档走，与留存现场同样久：读档不能反复开同一只。 */
@@ -69,9 +70,12 @@ export class World extends BasicWorld {
   wasOpened(x: number, z: number): boolean { const t = this.save.opened?.[this.chestKey(x, z)]; return t !== undefined && this.sim.hero.playTime - t < KEEP_SEC; }
   /** 开新档/换档：丢弃一切现场。 */
   forget(): void { this.insts = []; this.rf.run = null; this.q.runs = new Map(); this.ev.list = []; }
+  override get quiet(): boolean { return this.home.night; }
+  override areaOf(id: string): AreaDef { const d = need(DB.areas, id), S = this.q.state('m3_home'); return d.night && S && !S.done ? nightOf(d) : d; }
   arrive(at: string | undefined, from: string | null): { x: number; z: number; dir: number } {
     const m = this.sim.map, st = m.marker('start') ?? { x: 0, z: 0, dir: 0 }; if (at === 'cp' && this.save.cp?.area === m.def.id) return { ...this.save.cp, dir: 0 }; if (at === 'return' && this.save.portal?.area === m.def.id) { const p = this.save.portal; this.save.portal = null; return { ...p, dir: 0 }; }
     let k: Marker | undefined; if (at && at !== 'start') k = m.markers.find((q) => q.id === at || q.kind === at); if (!k && from && !at) { const e = m.def.exits.find((q) => q.to === from); if (e) k = m.markers.find((q) => q.kind === e.at || q.id === e.at); } if (!k || k.kind === 'start') return st;
+    if (k.id === 'dock' && this.home.night) return this.home.ashore(k);
     // 离出口两三步，朝区内
     let b = m.spine[0] ?? st, bd = 1e9; for (const p of m.spine) { const d = Math.abs(hyp(p.x - k.x, p.z - k.z) - 3.4); if (d < bd) { bd = d; b = p; } } const g = m.grid.nearest(b.x, b.z, 0.6, 6) ?? k; return { x: g.x, z: g.z, dir: Math.atan2(g.x - k.x, g.z - k.z) };
   }
@@ -81,11 +85,11 @@ export class World extends BasicWorld {
     if (kept) { this.q.runs = kept.runs; this.ev.list = kept.events; this.gates = kept.gates; this.traps = kept.traps; this.bossId = kept.boss; for (const [id, r] of [...kept.runs]) { const S = this.q.state(id); if (!S || S.done || S.step !== r.si) kept.runs.delete(id); } }
     else { this.q.runs = new Map(); this.ev.list = []; this.gates = []; this.bossId = 0; this.traps = m.markersOf('trap').map((k, i) => ({ x: k.x, z: k.z, dir: k.dir, kind: k.data === 'fire' ? 'fire' : 'spikes', phase: (i * 0.37) % 1, up: 0, hit: new Set() })); if (!s.debug.noSpawn) { this.townsfolk(); this.ev.populate(); this.exitObjects(); } }
     // 结局落幕，人已经站在镇上祭坛边：下一件事就在眼前
-    if (!this.hooked) { this.hooked = true; s.bus.on('actor:aggro', (e) => this.hail(e)); s.bus.on('cinematic', (e) => { const t = [...DB.areas.values()].find((a) => a.kind === 'town'); if (e.phase === 'end') { this.film = 0; this.cs.scrolled(e.id); } if (e.phase === 'end' && e.id === 'interlude_2') this.settle(); if (e.phase === 'end' && e.id.startsWith('ending') && t && s.map.def.kind !== 'town') this.go(t.id, 'rift'); }); }
+    if (!this.hooked) { this.hooked = true; s.bus.on('actor:aggro', (e) => this.hail(e)); s.bus.on('cinematic', (e) => { if (e.phase === 'end') { this.film = 0; this.cs.scrolled(e.id); } if (e.phase === 'end' && e.id === 'interlude_2') this.settle(); }); }
     // 旧存档里步骤数变少了的任务，停在最后一步
     for (const [id, S] of Object.entries(s.hero.quests)) { const q = DB.quests.get(id); if (q && !S.done && S.step >= q.steps.length) { S.step = q.steps.length - 1; S.progress = 0; } }
     if (def.kind === 'town') s.hero.seen['flag:drizzle'] = !!s.hero.seen['flag:paper_told'] && s.rng.chance(0.25);
-    if (s.debug.noSpawn) return; this.settle(); this.cs.enter(); if (this.save.portal && def.kind === 'town') this.portalObject(); this.refreshGates(); const runs = this.q.runs; this.q.auto(); for (const [id, S] of Object.entries(s.hero.quests)) if (!S.done && !runs.has(id)) this.q.wake(id); this.maybeBoss();
+    if (s.debug.noSpawn) return; this.settle(); this.home.enter(); this.cs.enter(); if (this.save.portal && def.kind === 'town') this.portalObject(); this.refreshGates(); const runs = this.q.runs; this.q.auto(); for (const [id, S] of Object.entries(s.hero.quests)) if (!S.done && !runs.has(id)) this.q.wake(id); this.maybeBoss();
     if (first) { const t = DB.areaTexts.get(def.id); if (t?.first) this.voice('narrator', '', t.first); }
   }
   private exitObjects(): void { const m = this.sim.map; for (const e of m.def.exits) { const k = m.markers.find((q) => q.kind === e.at || q.id === e.at); if (k && DB.areas.has(e.to)) addObject(this.sim, { kind: 'exit', def: 'exit', x: k.x, z: k.z, dir: k.dir, radius: 1.2, label: e.label, data: e.to }); } if (m.def.id === 'qixia_town') { const k = m.markers.find((q) => q.id === 'rift')!; addObject(this.sim, { kind: 'custom', def: 'rift_altar', x: k.x, z: k.z, radius: 1.4, label: '烬渊', data: 'rift' }); } for (const k of m.markersOf('waypoint')) addObject(this.sim, { kind: 'waypoint', def: 'waypoint', x: k.x, z: k.z, dir: k.dir, radius: 1, label: '渡石', data: m.def.id }); }
@@ -101,16 +105,16 @@ export class World extends BasicWorld {
   broken(o: WorldObject, dir: number): void { this.field.broken(o, dir); if (/lamp|lantern/.test(o.def)) spill(this.sim, o.x, o.z); }
   private folk: { a: Actor; nav: { path: { x: number; z: number }[] | null }; to: Marker | null; wait: number }[] = [];
   private stroll(dt: number): void {
-    const s = this.sim, spots = s.map.markersOf('stroll'); if (!spots.length || s.debug.noSpawn) return;
+    if (this.home.night) return; const s = this.sim, spots = s.map.markersOf('stroll'); if (!spots.length || s.debug.noSpawn) return;
     if (!this.folk.length) { let l = s.actors.filter((a) => a.defId === 'villager' && !a.dead); if (!l.length) l = s.rng.shuffle([...spots]).slice(0, 7).map((k, i) => { const g = s.map.grid.nearest(k.x, k.z, 0.4, 5) ?? k; return spawnUnit(s, { id: 'villager', name: '镇民', model: i % 3 === 2 ? 'npc_villager_old' : 'npc_villager', x: g.x, z: g.z, speed: 1.3, scale: 0.94 + (i % 4) * 0.03 }); }); this.folk = l.map((a) => ({ a, nav: { path: null }, to: null, wait: s.rng.range(0, 7) })); }
     for (const f of this.folk) { const { a } = f; if (f.wait > 0) { f.wait -= dt; a.wantX = a.wantZ = 0; continue; } f.to ??= s.rng.pick(spots.filter((k) => !this.folk.some((o) => o.to === k) && hyp(k.x - a.x, k.z - a.z) > 3)); if (walkTo(s, a, f.nav, f.to.x, f.to.z, 1.25, dt)) { f.to = null; f.nav.path = null; f.wait = s.rng.range(4, 11); a.wantX = a.wantZ = 0; } }
   }
   /** 无目幕二末连夜离镇，还了名才回来；阿生被救下就住进镇里。 */
-  private present(id: string): boolean { if (id === 'weidu') return this.q.reached('m1_3', 6); if (id === 'wumu') return this.act() !== 3; return id !== 'asheng' || !!this.sim.hero.seen['flag:asheng_saved']; }
+  private present(id: string): boolean { if (this.home.night) return false; if (id === 'weidu') return this.q.reached('m1_3', 6); if (id === 'wumu') return this.act() !== 3; return id !== 'asheng' || !!this.sim.hero.seen['flag:asheng_saved']; }
   /** 镇上谁在谁不在，进镇与幕间落幕时对一遍；无目走了，留下凳子和一盏热茶。 */
   private settle(): void {
     const s = this.sim, m = s.map; if (m?.def.kind !== 'town' || s.debug.noSpawn) return; for (const k of m.markersOf('npc')) if (k.data) { const a = s.actors.find((o) => o.kind === 'npc' && o.defId === k.data && !o.dead); if (a && !this.present(k.data)) this.removeNpc(a); else if (!a && this.present(k.data)) this.addNpc(k.data, k.x, k.z, k.dir); }
-    const k = m.markersOf('npc').find((q) => q.data === 'wumu'), seat = s.objects.find((o) => o.data === 'seat'); if (!k) return; if (this.present('wumu')) { if (seat) removeObjects(s, [seat]); } else if (!seat) addObject(s, { kind: 'custom', def: 'town_table_set', x: k.x, z: k.z, dir: k.dir, radius: 0.9, label: '无目的凳子', data: 'seat' });
+    const k = m.markersOf('npc').find((q) => q.data === 'wumu'), seat = s.objects.find((o) => o.data === 'seat'); if (!k || this.home.night) return; if (this.present('wumu')) { if (seat) removeObjects(s, [seat]); } else if (!seat) addObject(s, { kind: 'custom', def: 'town_table_set', x: k.x, z: k.z, dir: k.dir, radius: 0.9, label: '无目的凳子', data: 'seat' });
   }
   npcScale(id: string): { scale?: number } { return id === 'xiaoman' ? { scale: 0.68 } : {}; }
   addNpc(id: string, x: number, z: number, dir: number): Actor | null {
@@ -147,11 +151,11 @@ export class World extends BasicWorld {
   override drizzle(): boolean { return this.sim.map?.def.kind === 'town' && !!this.sim.hero.seen['flag:drizzle']; }
   /** 开铺子的镇民出了镇：只说任务里的话，镇上的闲话留到镇上说。 */
   private away(npc: string): boolean { return this.sim.map?.def.kind !== 'town' && !!DB.npcs.get(npc)?.services?.some((k) => k === 'waypoint' || k === 'rift'); }
-  override dialogueFor(npc: string): DialogueDef | null { const c = this.cs.scripted(npc); return this.q.scripted(npc) ?? (c ? DB.dialogues.get(c) ?? null : null) ?? (this.away(npc) ? null : super.dialogueFor(npc)); }
-  override hasNews(npc: string): boolean { return !!this.q.scripted(npc) || !!this.cs.scripted(npc) || (!this.away(npc) && super.hasNews(npc)); }
+  override dialogueFor(npc: string): DialogueDef | null { const c = this.cs.scripted(npc); return this.q.scripted(npc) ?? this.home.lampTalk(npc) ?? (c ? DB.dialogues.get(c) ?? null : null) ?? (this.away(npc) ? null : super.dialogueFor(npc)); }
+  override hasNews(npc: string): boolean { return !!this.q.scripted(npc) || this.home.lampTalk(npc)?.id === 'k9' || !!this.cs.scripted(npc) || (!this.away(npc) && super.hasNews(npc)); }
   override finishDialogue(d: DialogueDef, choice: number): string | null {
     if (this.next !== d.id) this.root = d.id; this.asking = null; const had = new Set(Object.keys(this.sim.hero.quests)); let n = super.finishDialogue(d, choice); const g = n ? DB.dialogues.get(n) : undefined; if (g?.air) { this.speak(g); n = null; } this.next = n ?? '';
-    const act = d.choices?.[choice]?.action; if (act?.startsWith('accuse:')) { const [, k = '', o = ''] = act.split(':'), v = this.cs.accuse(k, o); if (v.text) this.voice(v.who, DB.npcs.get(v.who)?.name ?? '', v.text); } if (d.key) this.cs.told(d.id); if (d.onEnd?.scroll) this.show(d.onEnd.scroll); if (act?.startsWith('spawn:')) spawnWave(this.sim, act.slice(6), this.sim.player.x, this.sim.player.z, { r0: 5, r1: 9 }); if (d.onEnd?.startQuest && !had.has(d.onEnd.startQuest)) this.q.wake(d.onEnd.startQuest); if (!n) this.q.dialogueDone(this.root); return n;
+    const act = d.choices?.[choice]?.action; if (act?.startsWith('accuse:')) { const [, k = '', o = ''] = act.split(':'), v = this.cs.accuse(k, o); if (v.text) this.voice(v.who, DB.npcs.get(v.who)?.name ?? '', v.text); } if (act?.startsWith('swap:')) this.home.settle(act); if (d.id === 'k9') this.home.kindle(); if (d.key) this.cs.told(d.id); if (d.onEnd?.scroll) this.show(d.onEnd.scroll); if (act?.startsWith('spawn:')) spawnWave(this.sim, act.slice(6), this.sim.player.x, this.sim.player.z, { r0: 5, r1: 9 }); if (d.onEnd?.startQuest && !had.has(d.onEnd.startQuest)) this.q.wake(d.onEnd.startQuest); if (!n) this.q.dialogueDone(this.root); return n;
   }
 
   // ═════ 契约：只读视图 ═════
@@ -197,7 +201,7 @@ export class World extends BasicWorld {
 
   // ═════ 触碰 ═════
   interact(o: WorldObject): boolean {
-    const s = this.sim; if (o.data === 'rift') { s.bus.emit('ui:open', { panel: 'rift' }); return true; } if (o.data === 'seat') { this.interactSeat(); return true; } if (o.def === 'sunk_bell' && !o.used) this.field.toll(o); if (o.kind === 'custom') return this.q.use(o) || this.cs.use(o) || this.ev.use(o); if (o.kind === 'waypoint') { this.unlock(); s.bus.emit('ui:open', { panel: 'waypoints' }); return true; }
+    const s = this.sim; if (o.data === 'rift') { s.bus.emit('ui:open', { panel: 'rift' }); return true; } if (o.data === 'seat') { this.interactSeat(); return true; } if (o.data === 'fate') { this.say('k10_lamp'); return true; } if (o.def === 'sunk_bell' && !o.used) this.field.toll(o); if (o.kind === 'custom') return this.q.use(o) || this.cs.use(o) || this.ev.use(o); if (o.kind === 'waypoint') { this.unlock(); s.bus.emit('ui:open', { panel: 'waypoints' }); return true; }
     if (o.kind === 'exit') { if (this.telling) { s.bus.emit('notice', { text: '先听他把话说完', tone: 'info' }); return true; } if (o.data === 'return') { if (this.save.portal) this.go(this.save.portal.area, 'return'); return true; } if (o.data === 'town') { this.save.portal = s.map.def.kind === 'rift' || this.bossId ? null : { area: s.map.def.id, x: o.x, z: o.z }; this.go([...DB.areas.values()].find((a) => a.kind === 'town')!.id, 'portal'); return true; } const e = s.map.def.exits.find((k) => k.to === o.data); if (e?.needQuest && !this.q.done(e.needQuest)) { const q = DB.quests.get(e.needQuest); s.bus.emit('notice', { text: q ? `先了结「${q.name}」` : '此路未通', tone: 'bad' }); return true; } this.go(o.data, e?.arrive); return true; }
     return false;
   }
@@ -232,12 +236,13 @@ export class World extends BasicWorld {
     addObject(s, { kind: 'exit', def: 'portal', x, z, radius: 1, label: '回 栖霞镇', data: 'town' }); s.bus.emit('sfx', { id: 'quest_touch', x, z }); }
   onHeroDeath(): void { this.chan = null; this.q.heroDied(); this.ev.heroDied(); }
   questDone(q: QuestDef): void {
-    const s = this.sim, cine = q.id === 'm2_3' ? 'interlude_2' : q.id === 'm3_3' ? 'ending_names' : null; if (cine) { s.hero.seen['cine:' + cine] = true; this.cue = { id: cine, t: cine.startsWith('ending') ? AFTERGLOW : 0 }; } if (q.id === 'm3_3') { const P = s.player, g = s.map.grid.nearest(P.x + 2.6, P.z - 1.4, 1, 8) ?? P; this.homeGate(g.x, g.z); } if (q.id !== 'm2_3') this.settle();
+    const s = this.sim, cine = q.id === 'm2_3' ? 'interlude_2' : q.id === 'm3_3' && !s.hero.seen['cine:ending_names'] ? 'ending_names' : null; if (q.id === 'm3_3') this.home.bound = 'dock'; if (q.id === 'm3_home') this.home.bound = 'rift'; if (cine) { s.hero.seen['cine:' + cine] = true; this.cue = { id: cine, t: cine.startsWith('ending') ? AFTERGLOW : 0 }; } if (q.id !== 'm2_3') this.settle();
   }
   /** 等着上演的字幕。最后一战先让它炸开、东西落袋，再落幕。 */
   private cue: { id: string; t: number } | null = null; private hooked = false;
   tick(dt: number): void {
     if (this.cue && (this.cue.t -= dt) <= 0) { const id = this.cue.id; this.cue = null; this.film = 4; this.sim.bus.emit('cinematic', { id, phase: 'start' }); } else if (this.film > 0) this.film -= dt;
+    this.home.tick();
     if (this.gateQ && !this.telling) { const g = this.gateQ; this.gateQ = null; this.homeGate(g.x, g.z); }
     if (this.pend && (this.pend.t -= dt) <= 0 && !this.sim.player.dead && (this.sim.combatT <= 0 || this.pend.t < -6)) { const id = this.pend.id; this.pend = null; this.asking = id; this.sim.bus.emit('ui:open', { panel: 'dialogue', arg: id }); }
     const s = this.sim, P = s.player; if ((this.lineT -= dt) <= 0 && this.lines.length) { const l = this.lines.shift()!; const T = l.time ?? 1.5 + l.text.length * 0.1; this.lineT = T; s.bus.emit('voice', { ...l, text: l.text.replace(/^#/, ''), time: T }); }
@@ -250,8 +255,8 @@ export class World extends BasicWorld {
   private hail(e: EventMap['actor:aggro']): void { const s = this.sim, l = HAIL[e.def]; if (!l || s.combatT > 0 || s.time - this.hailT < 20) return; this.hailT = s.time; s.bus.emit('bark', { x: e.x, z: e.z, text: l[s.tick % l.length]! }); }
   private interactSeat(): void { this.voice('narrator', '', '茶还是热的。灯没带走。'); }
   /** 路牌：打它跟前走过就亮一句，不用停下来读。 */
-  private signs(): void { const s = this.sim, P = s.player; if (!s.hero.seen['flag:seat']) { const o = s.objects.find((q) => q.data === 'seat'); if (o && hyp(o.x - P.x, o.z - P.z) < 5) { s.hero.seen['flag:seat'] = true; this.interactSeat(); } } for (const o of s.objects) { if (o.kind !== 'lore' || hyp(o.x - P.x, o.z - P.z) > 3.5) continue; const l = DB.lore.get(o.data); if (!l?.sign || s.hero.seen['lore:' + l.id]) continue; s.hero.seen['lore:' + l.id] = true; this.voice('narrator', '', l.text); } }
-  private barks(dt: number): void { if ((this.barkT -= dt) > 0) return; this.barkT = 1; const s = this.sim, P = s.player; for (const o of s.objects) { if (o.kind !== 'npc' || hyp(o.x - P.x, o.z - P.z) > 7 || s.map.def.kind !== 'town' && this.q.scripted(o.def)) continue; const n = DB.npcs.get(o.def)!, l = [...(n.barksByAct?.[this.act()] ?? n.barks ?? []), ...[...DB.dialogues.values()].flatMap((d) => (d.air && d.kind === 'chat' && d.npc === o.def && this.ok(d) ? [d.lines[0]!.text] : []))]; if (!l.length) continue; this.barkT = s.rng.range(9, 16); s.bus.emit('bark', { x: o.x, z: o.z, text: s.rng.pick(l), name: n.name }); return; } }
+  private signs(): void { const s = this.sim, P = s.player; if (!this.home.night && !s.hero.seen['flag:seat']) { const o = s.objects.find((q) => q.data === 'seat'); if (o && hyp(o.x - P.x, o.z - P.z) < 5) { s.hero.seen['flag:seat'] = true; this.interactSeat(); } } for (const o of s.objects) { if (o.kind !== 'lore' || hyp(o.x - P.x, o.z - P.z) > 3.5) continue; const l = DB.lore.get(o.data); if (!l?.sign || s.hero.seen['lore:' + l.id]) continue; s.hero.seen['lore:' + l.id] = true; this.voice('narrator', '', l.text); } }
+  private barks(dt: number): void { if (this.home.night || (this.barkT -= dt) > 0) return; this.barkT = 1; const s = this.sim, P = s.player; for (const o of s.objects) { if (o.kind !== 'npc' || hyp(o.x - P.x, o.z - P.z) > 7 || s.map.def.kind !== 'town' && this.q.scripted(o.def)) continue; const n = DB.npcs.get(o.def)!, l = [...(n.barksByAct?.[this.act()] ?? n.barks ?? []), ...[...DB.dialogues.values()].flatMap((d) => (d.air && d.kind === 'chat' && d.npc === o.def && this.ok(d) ? [d.lines[0]!.text] : []))]; if (!l.length) continue; this.barkT = s.rng.range(9, 16); s.bus.emit('bark', { x: o.x, z: o.z, text: s.rng.pick(l), name: n.name }); return; } }
   /** 机关一视同仁：怪踩上也挨。周期 3.4 秒，升起前 0.7 秒抖动示警(up 0..0.3)。 */
   private tickTraps(): void {
     const s = this.sim, P = s.player; if (!this.traps.length) return; if (!this.trapSrc) { const a = spawnUnit(s, { id: 'trap', name: '机关', x: 0, z: 0, fixed: true }); s.actors = s.actors.filter((x) => x !== a); s.byId.delete(a.id); (a as { good: boolean }).good = false; a.hidden = true; this.trapSrc = a; }

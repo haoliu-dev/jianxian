@@ -40,7 +40,7 @@ export class Quests {
     this.sim.hero.seen[this.fell(q.id, S.step)] = true; this.due = q.id;
   }
   /** 自动任务：前置满足即接。 */
-  auto(): void { for (const q of DB.quests.values()) if (q.auto && !this.state(q.id) && (q.requires ?? []).every((r) => this.done(r))) this.accept(q.id); }
+  auto(): void { /* 打完无相到天亮之间不接支线，天亮进镇再接 */ const late = this.w.home.night || (this.done('m3_3') && !this.done('m3_home')); for (const q of DB.quests.values()) if (q.auto && !(late && q.kind !== 'main') && !this.state(q.id) && (q.requires ?? []).every((r) => this.done(r))) this.accept(q.id); }
   emit(q: QuestDef, state: 'started' | 'progress' | 'step' | 'done'): void { const s = this.state(q.id)!; const st = q.steps[Math.min(s.step, q.steps.length - 1)]; this.sim.bus.emit('quest:update', { quest: q.id, step: s.step, progress: s.progress, goal: st?.count ?? 1, state }); }
 
   /** 让一个步骤就位：不在本区则什么都不做。 */
@@ -62,6 +62,7 @@ export class Quests {
   spotsFor(at: QuestStep['at'], n: number, salt: string, track = false): Pt[] {
     const m = this.sim.map, g = m.grid, rng = new Rng(`${m.def.id}:${m.seed}:${salt}`), out: Pt[] = []; const near = (x: number, z: number, r = 0.9): Pt => g.nearest(x, z, r, 14) ?? { x, z };
     if (at === 'eave') { const p = m.markersOf('landmark').flatMap((k) => m.props.filter((o) => o.def === 'vale_pavilion' && hyp(o.x - k.x, o.z - k.z) < 6)).sort((a, b) => Math.abs(this.alongSpine(a) - m.spine.length * 0.5) - Math.abs(this.alongSpine(b) - m.spine.length * 0.5))[0]; if (p) return [near(p.x, p.z + 0.7, 0.45)]; at = 'landmark'; }
+    if (at === 'seat') { const k = m.markersOf('npc').find((p) => p.data === 'wumu'); if (k) return [near(k.x, k.z, 0.45)]; at = 'landmark'; }
     if (at === 'door') { const l = this.doors(n); if (l.length === n) return l; at = 'path'; }
     if (at === 'path' || at === undefined && n > 3) { const sp = m.spine, [lo, hi] = track ? [0.06, 0.46] : [0.14, 0.86]; const near = (x: number, z: number): Pt => g.nearest(x, z, 1.9, 9) ?? g.nearest(x, z, 0.9, 14) ?? { x, z }; for (let i = 0; i < n; i++) { const p = sp[Math.floor(sp.length * (lo + ((hi - lo) * (i + 0.5)) / n))]!; const a = rng.range(0, 6.28); out.push(near(p.x + dx(a) * p.w * 0.4, p.z + dz(a) * p.w * 0.4)); } return out; }
     let marks = at === 'branch' ? rng.shuffle([...m.markersOf('branch')]) : at === 'start' ? m.markersOf('start') : at === 'end' ? m.markersOf('end') : m.markersOf('landmark'); if (at === 'branch' && n < marks.length) marks = marks.slice(0, n);
@@ -74,9 +75,13 @@ export class Quests {
   /** 主街旁的房子：从村口起每隔三十来步挑一栋，先挑门脸正对镜头的，背对的不要；返回门板的位置与朝向。 */
   private doors(n: number): Pt[] {
     const m = this.sim.map, sp = m.spine, L = [0]; for (let i = 1; i < sp.length; i++) L.push(L[i - 1]! + hyp(sp[i]!.x - sp[i - 1]!.x, sp[i]!.z - sp[i - 1]!.z)); type D = Pt & { L: number; bad: number };
-    const all = m.props.filter((p) => /^burnt_house/.test(p.def)).flatMap((p): D[] => { const f = p.rot, x = p.x + dx(f) * 2.45, z = p.z + dz(f) * 2.45, i = this.alongSpine({ x: p.x + dx(f) * 5, z: p.z + dz(f) * 5 }), k = sp[i]!, off = hyp(k.x - x, k.z - z), w = this.w.foothold(x, z, 3), hit = m.props.some((o) => { if (o === p) return false; const a = o.x - x, b = o.z - z, side = a * dz(f) - b * dx(f), fore = a * dx(f) + b * dz(f); return Math.abs(side) < 1.4 && fore > -1.3 && fore < 0.5; }); return off < 26 && dz(f) > -0.5 && w && hyp(w.x - x, w.z - z) < 2.5 ? [{ x, z, dir: f, L: L[i]!, bad: (dz(f) > 0.7 ? 0 : 1000) + (off < 8 ? 0 : 25) + (hit ? 120 : 0) + (w && hyp(w.x - x, w.z - z) < 2.1 ? 0 : 60) }] : []; }).sort((p, q) => p.L - q.L);
+    const all = m.props.filter((p) => /^burnt_house/.test(p.def)).flatMap((p): D[] => { const f = p.rot, x = p.x + dx(f) * 2.45, z = p.z + dz(f) * 2.45, i = this.alongSpine({ x: p.x + dx(f) * 5, z: p.z + dz(f) * 5 }), k = sp[i]!, off = hyp(k.x - x, k.z - z), w = this.w.foothold(x, z, 3), hit = m.props.some((o) => { if (o === p || !DB.props.get(o.def)?.radius) return false; const a = o.x - x, b = o.z - z, side = a * dz(f) - b * dx(f), fore = a * dx(f) + b * dz(f); return Math.abs(side) < 1.4 && fore > -1.3 && fore < 0.5; }); return off < 26 && dz(f) > -0.5 && w && hyp(w.x - x, w.z - z) < 2.5 ? [{ x, z, dir: f, L: L[i]!, bad: (dz(f) > 0.7 ? 0 : 1000) + (off < 8 ? 0 : 25) + (hit ? 600 : 0) + (w && hyp(w.x - x, w.z - z) < 2.1 ? 0 : 60) }] : []; }).sort((p, q) => p.L - q.L);
     // 站得到门前两米半内(再远就敲不着)是死条件；先要门板朝着镜头，再求离主街近、每隔三十来米一户
     let best: D[] = [], low = 1e9; const pick = (from: number, l: D[], cost: number): void => { if (cost >= low) return; if (l.length === n) { best = l; low = cost; return; } const was = l.at(-1); for (let i = from; i < all.length; i++) { const d = all[i]!, gap = d.L - (was?.L ?? -10); if (was && hyp(d.x - was.x, d.z - was.z) < 9) continue; pick(i + 1, [...l, d], cost + d.bad + Math.abs(gap - 33)); } }; pick(0, [], 0); return best;
+  }
+  /** 门板上不长树、不堆石头：挨着门的、不挡路的杂物收走。 */
+  private sweep(l: readonly Pt[]): void {
+    const m = this.sim.map; for (const { x, z, dir: f = 0 } of l) for (let i = m.props.length - 1; i >= 0; i--) { const o = m.props[i]!; if (DB.props.get(o.def)?.radius !== 0 || /^burnt_house/.test(o.def)) continue; const a = o.x - x, b = o.z - z, fore = a * dx(f) + b * dz(f); if (Math.abs(a * dz(f) - b * dx(f)) < 1.6 && fore > -1.4 && fore < 1.2) m.props.splice(i, 1); }
   }
   private still: { key: string; at: (Pt & { r: number })[] } = { key: '', at: [] };
   /** 有戏要演的地方：敲门、出殡没过去之前，跟前不出奇遇。 */
@@ -89,7 +94,7 @@ export class Quests {
   private place(r: Run): void {
     const s = this.sim, st = r.step, q = r.quest, S = this.state(q.id)!, n = st.count ?? 1; const spot = (k: number): Pt[] => this.spotsFor(st.at, k, q.id + r.si, st.kind === 'track');
     switch (st.kind) {
-      case 'interact': { const l = spot(n); l.forEach((p, i) => { if (i >= S.progress || st.time) this.object(r, p, st.label ?? st.text, String(i)).used = st.at === 'door' && i > S.progress; }); if (st.time) S.progress = 0; break; }
+      case 'interact': { const l = spot(n); if (st.at === 'door') this.sweep(l); l.forEach((p, i) => { if (i >= S.progress || st.time) this.object(r, p, st.label ?? st.text, String(i)).used = st.at === 'door' && i > S.progress; }); if (st.time) S.progress = 0; break; }
       case 'track': { r.spots = this.trail(r, n - S.progress); r.spots.forEach((p, i) => { this.object(r, p, st.label ?? st.text, String(i)).life = i ? 0 : 1; }); r.objs.forEach((o, i) => { const k = r.spots[i + 1] ?? r.spots[i - 1], s = r.spots[i + 1] ? 1 : -1; if (k && hyp(k.x - o.x, k.z - o.z) > 0.1) o.dir = dirOf((k.x - o.x) * s, (k.z - o.z) * s); }); break; }
       case 'puzzle': { S.progress = 0; const names = st.order!, l = spot(names.length); const rng = new Rng(s.map.seed + q.id); let mix = names; for (let i = 0; i < 9 && mix.every((x, k) => x === names[k]); i++) mix = rng.shuffle([...names]); l.forEach((p, i) => this.object(r, p, `${st.label ?? ''}·${mix[i]}`, mix[i])); break; }
       case 'talk': case 'choice': { if (!s.actors.some((a) => a.kind === 'npc' && a.defId === st.target && !a.dead)) { const p = spot(1)[0]!; this.w.addNpc(st.target, p.x, p.z, 0); }
@@ -119,8 +124,8 @@ export class Quests {
   private trail(r: Run, n: number): Pt[] {
     const m = this.sim.map, g = m.grid, P = this.sim.player, nx = r.quest.steps[r.si + 1], to = nx && (!nx.area || nx.area === m.def.id) && nx.at ? nx : null, end = this.spotsFor(to?.at ?? r.step.at ?? 'end', 1, r.quest.id + (to ? r.si + 1 : r.si))[0]!;
     const path = [{ x: P.x, z: P.z }, ...(g.findPath(P.x, P.z, end.x, end.z, 0.6, 400000) ?? g.findPath(P.x, P.z, end.x, end.z, 0.42, 400000) ?? [end])]; let total = 0; for (let i = 1; i < path.length; i++) total += hyp(path[i]!.x - path[i - 1]!.x, path[i]!.z - path[i - 1]!.z);
-    // 末一处停在目的地几步外：捡起它就看见要找的人
-    const gap = Math.max(4, total - 4) / n, out: Pt[] = []; let run = 0, k = 1; for (let i = 1; i < path.length && out.length < n; i++) { const a = path[i - 1]!, b = path[i]!, L = hyp(b.x - a.x, b.z - a.z); while (out.length < n && run + L >= gap * k - 1e-6) { const u = L ? (gap * k - run) / L : 0, x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u; out.push(g.nearest(x, z, 1.3, 5) ?? g.nearest(x, z, 0.6, 8) ?? { x, z }); k++; } run += L; }
+    // 末一处停在目的地几步外（镇上那张凳子要走得更近些）：捡起它就看见要找的人
+    const gap = Math.max(4, total - (r.step.at === 'seat' ? 2.6 : 4)) / n, out: Pt[] = []; let run = 0, k = 1; for (let i = 1; i < path.length && out.length < n; i++) { const a = path[i - 1]!, b = path[i]!, L = hyp(b.x - a.x, b.z - a.z); while (out.length < n && run + L >= gap * k - 1e-6) { const u = L ? (gap * k - run) / L : 0, x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u; out.push(g.nearest(x, z, 1.3, 5) ?? g.nearest(x, z, 0.6, 8) ?? { x, z }); k++; } run += L; }
     while (out.length < n) out.push(out.at(-1) ?? end); return out;
   }
   private alongSpine(p: Pt): number { let b = 0, bd = 1e9; this.sim.map.spine.forEach((q, i) => { const d = hyp(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; b = i; } }); return b; }
@@ -182,8 +187,8 @@ export class Quests {
   /** 拾起第 i 处踪迹（连同前头漏掉的），下一处随即亮起。 */
   private pick(r: Run, i: number): void {
     const got = r.objs.slice(0, i + 1), o = got.at(-1), s = this.sim; if (!o) return; removeObjects(s, got); r.objs = r.objs.slice(i + 1); const nx = r.objs[0], q = r.quest, n = r.step.count ?? 1;
-    s.bus.emit('fx', { id: 'quest_pick', x: o.x, z: o.z, y: 0.6, dir: 0, scale: 1, actor: s.player.id }); s.bus.emit('sfx', { id: 'quest_touch', x: o.x, z: o.z }); s.bus.emit('notice', { text: `${r.step.label ?? '踪迹'}　${Math.min(n, this.state(q.id)!.progress + got.length)} / ${n}`, tone: 'good' });
-    if (nx) { nx.life = 1; s.bus.emit('fx', { id: 'quest_pick', x: nx.x, z: nx.z, y: 1, dir: 0, scale: 1, actor: 0 }); } this.progress(q, got.length);
+    s.bus.emit('fx', { id: 'quest_pick', x: o.x, z: o.z, y: 0.6, dir: 0, scale: 1, actor: s.player.id }); s.bus.emit('sfx', { id: 'quest_touch', x: o.x, z: o.z }); if (r.step.at !== 'seat') s.bus.emit('notice', { text: `${r.step.label ?? '踪迹'}　${Math.min(n, this.state(q.id)!.progress + got.length)} / ${n}`, tone: 'good' });
+    if (nx) { nx.life = 1; s.bus.emit('fx', { id: 'quest_pick', x: nx.x, z: nx.z, y: 1, dir: 0, scale: 1, actor: 0 }); } if (r.step.at === 'seat') this.hear(q); else this.progress(q, got.length);
   }
   kill(a: Actor): void {
     for (const r of [...this.runs.values()]) {

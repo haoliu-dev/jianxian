@@ -29,7 +29,7 @@ export function debugApi(g: Game) {
     /** 换门派重开（截图/平衡用） */
     async cls(c: 'sword' | 'talisman' | 'monk', level = 60, area?: string, seed = 7) { s().newHero(c); this.setLevel(level); await g.enter(area ?? 'qingming_road', seed); g.audio.setClass(c); },
     /** 去某区；quest='m1_3:2' 先把主线推到该步（之前的主线全算完成）。 */
-    async go(area: string, quest?: string, at?: string) { if (quest) { const [id = '', n = '0'] = quest.split(':'), h = s().hero, all = ['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3', 'm3_1', 'm3_2', 'm3_3'], k = all.indexOf(id); for (let i = 0; i < k; i++) h.quests[all[i]!] = { step: DB.quests.get(all[i]!)!.steps.length, progress: 0, done: true }; h.quests[id] = { step: Number(n), progress: 0, done: false }; } s().world.forget(); await g.enter(area, undefined, at); },
+    async go(area: string, quest?: string, at?: string) { if (quest) { const [id = '', n = '0'] = quest.split(':'), h = s().hero, all = ['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3', 'm3_1', 'm3_2', 'm3_3', 'm3_home'], k = all.indexOf(id); for (let i = 0; i < k; i++) h.quests[all[i]!] = { step: DB.quests.get(all[i]!)!.steps.length, progress: 0, done: true }; h.quests[id] = { step: Number(n), progress: 0, done: false }; } s().world.forget(); await g.enter(area, undefined, at); },
     story(on = true) { g.bot = on ? new StoryBot() : null; },
     async setSeed(seed: number, area?: string) { await g.enter(area ?? s().map.def.id, seed); }, god(on = true) { s().debug.god = on; }, freeze(on = true) { s().debug.freezeAI = on; }, clear() { for (const a of s().actors) if (!a.good && !a.dead) s().despawn(a); },
     timeScale(k: number) { s().slowmo(k, k === 1 ? 0 : 1e9); }, manual(on = true) { g.manual = on; },

@@ -96,6 +96,8 @@ export interface AreaDef {
   bossGate?: { quest: string; step: number };
   npcs?: { npc: string; at: string }[];
   waypoint?: boolean;
+  /** 名字都还了的那一夜：同一座镇子换上夜色。 */
+  night?: Partial<AreaTheme>;
 }
 
 export interface NpcDef {
@@ -132,7 +134,7 @@ export interface QuestStep {
   /** talk/choice：播放此对白，整条对白链结束即完成本步。 */
   dialogue?: string;
   /** 任务物体的交互名、外观(PropDef id 建议，缺失用占位体)与摆放位置。 */
-  label?: string; prop?: string; /** eave：山道中段观景亭的檐下；door：主街旁沿路依次几栋房子的门前，一次只亮一户 */ at?: 'start' | 'path' | 'branch' | 'landmark' | 'end' | 'door' | 'eave';
+  label?: string; prop?: string; /** eave：山道中段观景亭的檐下；door：主街旁沿路依次几栋房子的门前，一次只亮一户；seat：镇上无目那张凳子跟前 */ at?: 'start' | 'path' | 'branch' | 'landmark' | 'end' | 'door' | 'eave' | 'seat';
   /** interact：第 i 处触碰后当场的一句与从那里扑出来的怪。 */
   beats?: { text: string; spawn?: SpawnSpec }[];
   /** survive 且给了 prop：物件停在 at，两排人守着不动；走近才开打，打完留下 wreck。hold 是开打后的任务文字。 */
@@ -183,7 +185,10 @@ export interface DialogueDef {
   /** who：NPC id、Boss id、'hero'(主角) 或 'narrator'(旁白，无头像)。 */
   lines: { who: string; text: string }[];
   /** action：'flag:<id>' 立标记；'spawn:<SpawnSpec>' 刷怪。goto 为后续对白。 */
-  choices?: { text: string; goto?: string; action?: string }[];
+  /** note：选项下的小字，一句说后果、一句说数。'swap:<甲>:<乙>' 立甲去乙。 */
+  choices?: { text: string; goto?: string; action?: string; note?: string[] }[];
+  /** 没有选项、说完接着说的下一段。 */
+  next?: string;
   /** scroll：说完接着放的绘卷。 */
   onEnd?: { startQuest?: string; advance?: string; open?: string; scroll?: string };
 }
@@ -224,7 +229,7 @@ export interface CinematicDef {
   id: string; kind: 'opening' | 'interlude' | 'ending';
   /** 触发：area/任务完成由引擎按 id 约定播放，见 docs/STORY.md。 */
   /** 一行一幅；art 为 assets/scroll/<art>.webp，缺图则黑底显字。 */
-  lines: { text: string; hold: number; art?: string; cls?: import('./common').ClassId }[];
+  lines: { text: string; hold: number; art?: string; cls?: import('./common').ClassId; /** 只在立了此标记时放；'!x' 为没立时放 */ flag?: string }[];
   /** 结局标题。 */
   title?: string;
 }
@@ -233,6 +238,8 @@ export interface VoiceDef {
   id: string; name: string;
   intro: string[];
   introByClass?: Partial<Record<import('./common').ClassId, string[]>>;
+  /** 立了此标记就改说这几句。 */
+  introByFlag?: Record<string, string[]>;
   /** 键为 boss:phase 事件的 phase（1、2）。 */
   phases?: Record<number, string[]>;
   /** 战斗中随机，间隔 ≥12 秒。 */

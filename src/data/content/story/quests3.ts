@@ -1,77 +1,76 @@
 import { defineContent } from '../../types';
-import { air, pay, once, scene } from '../../storykit';
-/** 幕三主线、支线、终局抉择与完结后的烬渊。 */
+import { air, key, pay, scene } from '../../storykit';
+/**
+ * 幕三主线、支线、终局抉择与完结后的烬渊。
+ * 一段一问：无目到底是谁 → 管灯的人怎么让灯全灭了 → 他为什么烧 → 剩下那张脸是谁的。
+ */
+/** 那盏灯归谁：两条路换的是首领战的打法，数值见 behaviors/act3.ts 的 wx_fate。没打死他之前、通关以后，都能改选。 */
+const fate = (share: string, keep: string) => [
+  { text: '分一半给灯', goto: share, action: 'swap:lamp_shared:lamp_kept', note: ['你会更经不起打。殿里多一盏灯，踩上去能续命。', '气血上限少一成；多一盏灯，踩上回两成气血。重打可改选'] },
+  { text: '全留在胸口', goto: keep, action: 'swap:lamp_kept:lamp_shared', note: ['你出手更重。它的火海会少一盏灯，还手也多一招。', '伤害加一成；头一波火海少一盏灯，「照你」多一招。重打可改选'] },
+];
 export default defineContent({
   quests: [
     { id: 'm3_1', name: '口令', kind: 'main', act: 3, ask: '无目到底是谁？', requires: ['m2_3'], auto: true, next: 'm3_2', desc: '无目连夜往北走了。天宫的北门塌在断天岭上。', rewards: { ...pay(41, 0.5, 40), item: 'rare' }, steps: [
-      { kind: 'talk', target: 'xiaoman', area: 'qixia_town', dialogue: 'q31_gone', text: '在栖霞镇问小满，无目去哪了' },
-      { kind: 'reach', target: 'duantian_ridge', text: '从栖霞镇北去断天雪岭' },
-      { kind: 'choice', target: 'last_guard', area: 'duantian_ridge', at: 'landmark', hint: 'dt_1', dialogue: 'q31_guard', text: '和守门的末班天兵对口令' },
-      { kind: 'interact', target: 'beacon', area: 'duantian_ridge', count: 4, at: 'path', label: '烽灯', prop: 'lantern', text: '沿雪岭点亮四座烽灯', onDone: { dialogue: 'q31_beacon' } },
-      { kind: 'chase', target: 'crane_swordsman', area: 'duantian_ridge', time: 55, at: 'end', name: '衔钥的白鹤', text: '在雪岭追上白鹤，夺回门钥', onStart: { dialogue: 'q31_crane' }, fail: { text: '白鹤落回原处，理了理羽毛，等你再来。' } },
-      { kind: 'kill', target: 'heaven_colossus', area: 'duantian_ridge', count: 1, tier: 'miniboss', name: '北门巨灵', voice: 'mb_colossus', at: 'end', text: '去北门前，击败北门巨灵' },
+      { kind: 'talk', target: 'xiaoman', area: 'qixia_town', dialogue: 'q31_gone', text: '在栖霞镇问小满，无目去哪了', why: '茶还热着，他走不远' },
+      { kind: 'reach', target: 'duantian_ridge', text: '从栖霞镇北去断天雪岭', why: '小满说，他抱着篮子往北走了' },
+      { kind: 'choice', target: 'last_guard', area: 'duantian_ridge', at: 'landmark', hint: 'dt_1', dialogue: 'q31_guard', text: '和守门的末班天兵对口令', why: '雪里立着一副甲，拦着上山的路' },
+      { kind: 'interact', target: 'beacon', area: 'duantian_ridge', count: 4, at: 'path', label: '烽灯', prop: 'lantern', text: '沿雪岭点亮四座烽灯', why: '看不见灯，换防的就不来', onDone: { dialogue: 'q31_beacon' } },
+      { kind: 'chase', target: 'crane_swordsman', area: 'duantian_ridge', time: 55, at: 'end', name: '衔钥的白鹤', text: '在雪岭追上白鹤，夺回门钥', ask: '管灯的人，怎么让灯全灭了？', why: '没有钥匙，开不了北门', onStart: { dialogue: 'q31_crane' }, fail: { text: '白鹤落回原处，理了理羽毛，等你再来。' } },
+      { kind: 'kill', target: 'heaven_colossus', area: 'duantian_ridge', count: 1, tier: 'miniboss', name: '北门巨灵', voice: 'mb_colossus', at: 'end', text: '去北门前，击败北门巨灵', ask: '管灯的人，怎么让灯全灭了？', why: '过了北门，就是他管灯的地方' },
     ] },
-    { id: 'm3_2', name: '交班', kind: 'main', act: 3, ask: '无目到底是谁？', requires: ['m3_1'], auto: true, next: 'm3_3', desc: '天宫碎了，班还在值。', rewards: { ...pay(46, 0.5, 45), item: 'rare' }, steps: [
-      { kind: 'interact', target: 'palace_lamp', area: 'tiangong_ruin', count: 3, at: 'path', label: '宫灯', prop: 'lantern', text: '沿天宫廊道点亮三盏宫灯', onStart: { dialogue: 'q32_lamp' } },
-      { kind: 'survive', target: 'falling_terrace', area: 'tiangong_ruin', time: 70, text: '守在石台上，撑到下一块飘近', waves: { spawn: 'heaven_remnant:4,crane_swordsman:1', every: 10 } },
-      { kind: 'escort', target: 'last_guard', area: 'tiangong_ruin', at: 'branch', text: '陪末班天兵走到南廊', waves: { spawn: 'heaven_remnant:7,fallen_immortal:1', every: 0 }, onStart: { dialogue: 'q32_guard' }, onDone: { dialogue: 'q32_relief' }, fail: { text: '末班拄着枪站起来：「不碍事。再来。」' } },
-      { kind: 'kill', target: 'fallen_immortal', area: 'tiangong_ruin', count: 1, tier: 'miniboss', name: '司礼仙官', voice: 'mb_usher', at: 'end', text: '去正殿门口，击败司礼仙官' },
+    { id: 'm3_2', name: '交班', kind: 'main', act: 3, ask: '管灯的人，怎么让灯全灭了？', requires: ['m3_1'], auto: true, next: 'm3_3', desc: '天宫碎了，班还在值。', rewards: { ...pay(46, 0.5, 45), item: 'rare' }, steps: [
+      { kind: 'interact', target: 'palace_lamp', area: 'tiangong_ruin', count: 3, at: 'path', label: '宫灯', prop: 'lantern', text: '沿天宫廊道点亮三盏宫灯', why: '点亮他管过的灯，看他留下什么', onDone: { dialogue: 'q32_lamp' } },
+      { kind: 'survive', target: 'falling_terrace', area: 'tiangong_ruin', time: 70, text: '守在石台上，撑到下一块飘近', ask: '他为什么烧？', why: '廊道断了，前头是空的', waves: { spawn: 'heaven_remnant:4,crane_swordsman:1', every: 10 }, onDone: { dialogue: 'q32_mask' } },
+      { kind: 'escort', target: 'last_guard', area: 'tiangong_ruin', at: 'branch', text: '陪末班天兵走到南廊', ask: '他为什么烧？', why: '灯亮了，换防的还是没来', waves: { spawn: 'heaven_remnant:7,fallen_immortal:1', every: 0 }, onStart: { dialogue: 'q32_guard' }, onDone: { dialogue: 'q32_relief' }, fail: { text: '末班拄着枪站起来：「不碍事。再来。」' } },
+      { kind: 'kill', target: 'fallen_immortal', area: 'tiangong_ruin', count: 1, tier: 'miniboss', name: '司礼仙官', voice: 'mb_usher', at: 'end', text: '去正殿门口，击败司礼仙官', ask: '他为什么烧？', why: '满朝都是空甲，只有他还在迎客' },
     ] },
-    { id: 'm3_3', name: '还亮着么', kind: 'main', act: 3, ask: '无目到底是谁？', requires: ['m3_2'], auto: true, next: 'm3_4', desc: '司命殿记着世上每一个人的名字。', rewards: { ...pay(51, 0.8, 80), item: 'legendary' }, steps: [
-      { kind: 'collect', target: 'life_page', area: 'siming_hall', count: 6, label: '司命簿散页', drop: { from: 'mirror_spirit', chance: 0.5 }, text: '在司命殿击败铜镜妖，夺簿页' },
-      { kind: 'interact', target: 'life_book', area: 'siming_hall', count: 1, at: 'landmark', label: '司命簿', text: '去大殿中央翻看司命簿', onDone: { dialogue: 'q33_book' } },
-      { kind: 'kill', target: 'mirror_spirit', area: 'siming_hall', count: 1, tier: 'miniboss', name: '你', voice: 'mb_double', at: 'branch', text: '在司命殿找到冒牌的你，击败它' },
-      { kind: 'choice', target: 'wumu', area: 'siming_hall', at: 'end', dialogue: 'q33_wumu1', text: '去御座前和无目说话' },
-      { kind: 'boss', target: 'boss_wuxiang', area: 'siming_hall', text: '登上御座，击败无相' },
+    { id: 'm3_3', name: '还亮着么', kind: 'main', act: 3, ask: '他为什么烧？', requires: ['m3_2'], auto: true, next: 'm3_home', desc: '司命殿记着世上每一个人的名字。', rewards: { ...pay(51, 0.8, 80), item: 'legendary' }, steps: [
+      { kind: 'collect', target: 'life_page', area: 'siming_hall', count: 6, label: '司命簿散页', drop: { from: 'mirror_spirit', chance: 0.5 }, text: '在司命殿击败铜镜妖，夺簿页', why: '簿上记着每个人的名字，也该有他' },
+      { kind: 'interact', target: 'life_book', area: 'siming_hall', count: 1, at: 'landmark', label: '司命簿', text: '去大殿中央翻看司命簿', why: '散页齐了，翻翻自己那一行', onDone: { dialogue: 'q33_book' } },
+      { kind: 'kill', target: 'mirror_spirit', area: 'siming_hall', count: 1, tier: 'miniboss', name: '你', voice: 'mb_double', at: 'branch', text: '在司命殿找到冒牌的你，击败它', ask: '簿上为什么没有你？', why: '有人顶着你的脸，先进了殿' },
+      { kind: 'choice', target: 'wumu', area: 'siming_hall', at: 'end', dialogue: 'k9', text: '去御座前和无目说话', why: '御座底下站着个人，抱着篮子' },
+      { kind: 'boss', target: 'boss_wuxiang', area: 'siming_hall', text: '登上御座，击败无相', ask: '灯烧完了，它为什么还在？', why: '心火凉了一截，它要醒了', onDone: { dialogue: 'k_end' } },
     ] },
-    { id: 'm3_4', name: '没烧净的', kind: 'main', act: 3, requires: ['m3_3'], auto: true, next: 'm3_5', desc: '烬渊里还有些旧东西。去走一走，看自己还剩几分力气。', rewards: { ...pay(52, 0.3, 50) }, steps: [
-      { kind: 'event', target: 'rift', count: 1, text: '从栖霞镇祭坛进烬渊，闯下一层' },
+    { id: 'm3_home', name: '剩一张脸', kind: 'main', act: 3, ask: '剩下那张脸，是谁的？', requires: ['m3_3'], auto: true, next: 'm3_4', desc: '夜里回到栖霞镇，自己走一段。', rewards: { ...pay(51, 0.1, 10) }, steps: [
+      { kind: 'track', target: 'seat', area: 'qixia_town', count: 1, at: 'seat', label: '凳子跟前', prop: 'river_lamp', text: '从栖霞镇渡口，走到无目的凳子', why: '夜里了，镇上还亮着灯', onDone: { scroll: 'ending_home' } },
     ] },
-    { id: 'm3_5', name: '没人到过底', kind: 'main', act: 3, requires: ['m3_4'], auto: true, desc: '烬渊一层压着一层，越往下越凶，掉的东西也越好。', rewards: {}, steps: [
-      { kind: 'event', target: 'rift', count: 1, endless: true, text: '从栖霞镇祭坛再进烬渊，闯下一层' },
+    { id: 'm3_4', name: '没烧净的', kind: 'main', act: 3, ask: '烬渊底下，还有谁没领名字？', requires: ['m3_home'], auto: true, next: 'm3_5', desc: '烬渊里还有些旧东西。去走一走，看自己还剩几分力气。', rewards: { ...pay(52, 0.3, 50) }, steps: [
+      { kind: 'event', target: 'rift', count: 1, text: '从栖霞镇祭坛进烬渊，闯下一层', why: '碎片都落在那儿，一层压着一层' },
     ] },
-    // ── 支线 ──
-    { id: 's_sixteen', name: '出差', kind: 'side', act: 3, requires: ['m2_3'], desc: '陆十六往北追一个人，没有回来。韩十七想把账销了。', rewards: { ...pay(42, 0.25, 20), item: 'rare' }, steps: [
-      { kind: 'track', target: 'ice_footprint', area: 'duantian_ridge', count: 6, at: 'branch', label: '冻住的脚印', prop: 'boot_prints', text: '在雪岭跟着脚印往前找', onDone: { dialogue: 'ss_found' } },
-      { kind: 'kill', target: 'heaven_remnant', area: 'duantian_ridge', count: 1, tier: 'miniboss', name: '捕头·陆十六', voice: 'mb_lu', at: 'branch', text: '在雪岭击败陆十六，收回腰牌' },
-      { kind: 'talk', target: 'hanshiqi', area: 'qixia_town', dialogue: 'ss_end', text: '回栖霞镇，把腰牌给韩十七' },
+    { id: 'm3_5', name: '没人到过底', kind: 'main', act: 3, ask: '烬渊有没有底？', requires: ['m3_4'], auto: true, desc: '烬渊一层压着一层，越往下越凶，掉的东西也越好。', rewards: {}, steps: [
+      { kind: 'event', target: 'rift', count: 1, endless: true, text: '从栖霞镇祭坛再进烬渊，闯下一层', why: '越往下越凶，掉的东西也越好' },
     ] },
-    { id: 's_extra', name: '四十四口', kind: 'side', act: 3, requires: ['m3_1'], desc: '在籍四十三口，点出四十四。挨个问问，冬至那天在哪儿。', rewards: { ...pay(44, 0.3, 25), item: 'rare' }, steps: [
-      { kind: 'talk', target: 'ouyecan', area: 'qixia_town', dialogue: 'sx_ouye', text: '在栖霞镇问欧冶残' },
-      { kind: 'talk', target: 'qianbanxian', area: 'qixia_town', dialogue: 'sx_qian', text: '在栖霞镇问钱半仙' },
-      { kind: 'talk', target: 'xiaoman', area: 'qixia_town', dialogue: 'sx_man', text: '在栖霞镇问小满' },
-      { kind: 'choice', target: 'hanshiqi', area: 'qixia_town', dialogue: 'sx_han', text: '在栖霞镇告诉韩十七多了谁' },
-      { kind: 'kill', target: 'mirror_spirit', area: 'qingming_road', count: 1, tier: 'miniboss', name: '第四十四口', voice: 'mb_extra', at: 'start', text: '回青冥山道口，击败第四十四口' },
+    // ── 支线：谜案「陆十六追的是谁」的那一战 ──
+    { id: 's_sixteen', name: '出差', kind: 'side', act: 3, ask: '陆十六追的是谁？', requires: ['m2_3'], auto: true, desc: '陆十六往北追一个人，三个月没有回来。', rewards: { ...pay(42, 0.25, 20), item: 'rare' }, steps: [
+      { kind: 'kill', target: 'heaven_remnant', area: 'duantian_ridge', count: 1, tier: 'miniboss', name: '捕头·陆十六', voice: 'mb_lu', at: 'branch', text: '去断天雪岭的岔路，击败陆十六', why: '他追人追了三个月，见谁都抓', onStart: { dialogue: 'ss_open' } },
     ] },
   ],
   dialogues: [
-    air('q31_gone', 'xiaoman', ['说书爷爷抱着篮子，往北走了。', '他说断天岭上有门，能上天。']),
-    scene('q31_guard', 'last_guard', ['#甲里没有人，只有一团霜。枪端得很正。', '站住。口令。'], { choices: [
-      { text: '「天佑。」', goto: 'q31_wrong', action: 'spawn:heaven_remnant:5' }, { text: '「灯在。」', goto: 'q31_right', action: 'flag:guard_password' }, { text: '「我是来换防的。」', goto: 'q31_joke' }] }),
-    scene('q31_wrong', 'last_guard', ['不对。来人！', '#来的还真不少。', '……再问一遍。口令。'], { choices: [{ text: '「灯在。」', goto: 'q31_right', action: 'flag:guard_password' }, { text: '「不记得了。」', goto: 'q31_forgot' }] }),
-    scene('q31_joke', 'last_guard', ['……当真？', '#枪尖垂下去一寸，又抬起来。', '不成。换防的也得报口令。'], { choices: [{ text: '「灯在。」', goto: 'q31_right', action: 'flag:guard_password' }, { text: '「不记得了。」', goto: 'q31_forgot' }] }),
-    scene('q31_forgot', 'last_guard', ['……其实我也快不记得了。', '来，你跟我念一遍：灯在。', '#你念了。他长出一口气，白的。']),
-    scene('q31_right', 'last_guard', ['对。……对！三百年了，你是头一个答上来的。', '前头四座烽灯灭了。换防的看不见灯，就不来。劳驾你。', '我不能离岗。']),
-    scene('q31_beacon', 'last_guard', ['#四盏灯，从岭上一直亮到天边。', '看见了，看见了。这回他们该来了。']),
-    scene('q31_crane', 'narrator', ['#白鹤衔走了北门的钥匙。看门的是它的旧主人，它不肯给生人。']),
-    scene('q32_lamp', 'narrator', ['#东廊、西廊、御座，三处宫灯都灭着。', '#值灯簿的末页写着：今夜，从外头往里点。']),
-    scene('q32_guard', 'last_guard', ['灯亮了，换防的还没来。我自己过去交班吧，南廊，不远。', '>你不守了？', '规矩是守到灯亮。', '管灯的那位大人可好？他夜夜打我跟前过，都说一句「风不大」。']),
-    scene('q32_relief', 'last_guard', ['#南廊没有人。廊柱上靠着一副空甲。', '老张，我来交班。', '#他等了一会儿，在空甲旁边坐下，把枪靠好。', '……不急。你歇你的。']),
-    scene('q33_book', 'narrator', ['#你找到自己那一行。空的。纸边焦了，还温着。', '#往前翻三页，有个姓钱的，寿数写着冬至前一天。', '#勾魂的笔搁在旁边，墨干了三百年。']),
-    scene('q33_wumu1', 'wumu', ['来了。', '>你怎么上来的？', '走惯了。东边九百级，第三级缺个角。', '#他面前有一盏没有点的灯。', '值灯簿你看见了。那是我的字。'], { choices: [{ text: '「三千六百零一盏。」', goto: 'q33_wumu2' }] }),
-    scene('q33_wumu2', 'wumu', ['仙人飞升，要斩去旧名、旧脸、旧日亏欠。斩下来的，都扔进一口井。', '没人问过，井满了怎么办。', '它爬上来，穿着百官的脸上朝。奏对还比从前清楚些。', '那位察觉了。他叫我点灯，从外头往里点，末一盏是他自己。', '我答应过他不闭眼。'], { choices: [{ text: '「我胸口这块呢？」', goto: 'q33_wumu3' }] }),
-    scene('q33_wumu3', 'wumu', ['是他的心火。它一凉，底下那个就醒。我得找个暖和地方搁着。', '那年冬天，山门外有只篮子，里头的孩子哭得很响。', '葛玄同是闻着火去的。你满门的命，算在我这儿。', '#他把火折子放在你手里。', '座上那个快醒了。你说怎么办，我照办。', '>把名字还给他们。一个一个还。', '簿子不全，缺了许多页。', '缺的那些，我背得出来。这三百年，我夜里就干这个。', '>它不会站着听我们念。', '那就劳你按住它。']),
-    once('ss_start', 'hanshiqi', { questDone: 'm2_3', act: 3 }, ['陆十六出差，三个月了。差旅的账对不上，我得销。', '他往断天岭去的。靴子左跟钉过掌，脚印认得出来。'], { priority: 9, onEnd: { startQuest: 's_sixteen' } }),
-    scene('ss_found', 'narrator', ['#脚印绕了一个大圈，踩回头一个脚印里。他一直在追自己。', '#半路上少了一副天兵的空甲。大约是冷，捡来穿了。']),
-    scene('ss_end', 'hanshiqi', ['#你把腰牌放在桌上。十六号。', '他追的那个，追到没有？', '>追到了。', '……好。出差改殉职，补发抚恤。', '#她把十六号的抽屉合上，又拉开，看了一眼。']),
-    once('sx_start', 'hanshiqi', { questDone: 'm3_1', act: 3 }, ['四十四口，多一口。脸都对，名字都对，不能一个个切开看。', '你替我去问，冬至那天在哪儿。真的人，总有句废话可说。'], { priority: 9, onEnd: { startQuest: 's_extra' } }),
-    scene('sx_ouye', 'ouyecan', ['冬至？打铁！', '小满送来一碗饺子，没有馅。她说馅是心意。', '我吃了两碗。']),
-    scene('sx_qian', 'qianbanxian', ['冬至我刚死里逃生，在白芷那儿躺着。', '她给我把过脉，说我虚。你说她是不是看出来了？']),
-    scene('sx_man', 'xiaoman', ['冬至我看见你了呀。', '你站在雨里，没打伞。身上是干的。']),
-    scene('sx_han', 'hanshiqi', ['>多出来的那个，长着我的脸。', '我猜到了。所以我现在问你：你是哪一个？'], { choices: [
-      { text: '伸出手，按手印', goto: 'sx_a' }, { text: '「你说呢。」', goto: 'sx_b' }, { text: '「我也想知道。」', goto: 'sx_c' }] }),
-    scene('sx_a', 'hanshiqi', ['#她拿旧印比了两遍。', '热的。行，是你。去把另一个销了。']),
-    scene('sx_b', 'hanshiqi', ['……敢这么答的，多半是真的。手印还是要按。', '热的。去把另一个销了。']),
-    scene('sx_c', 'hanshiqi', ['它不会这么答。', '山道上有人看见它。早去早回，我给你留着名字。']),
+    air('q31_gone', 'xiaoman', ['说书爷爷抱着篮子，往北走了。', '@hanshiqi|镇上四十三口，昨夜点出四十四。']),
+    key('q31_guard', 'last_guard', ['#甲里没有人，只有一团霜。', '站住。口令。'], [
+      { text: '「灯在。」', goto: 'q31_right', action: 'flag:guard_password' }, { text: '「天佑。」', goto: 'q31_wrong', action: 'spawn:heaven_remnant:5' }]),
+    air('q31_wrong', 'last_guard', ['不对。来人！', '……身手倒像自己人。算你答对。', '劳驾，把四座烽灯点上。']),
+    air('q31_right', 'last_guard', ['对！三百年，头一个答上来的。', '四座烽灯灭了。劳驾你点上。']),
+    air('q31_beacon', 'last_guard', ['管灯的大人，夜夜打我跟前过。', '总说一句：风不大。', '>……无目。']),
+    air('q31_crane', 'narrator', ['#白鹤衔走了北门的钥匙。', '#它的旧主人，就是守门的。']),
+    air('q32_lamp', 'narrator', ['#值灯簿末页：今夜，从外头往里点。', '#底下两个字：无目。', '#天庭是他烧的。']),
+    air('q32_mask', 'narrator', ['#掀开面甲，里头没有人。', '#三块腰牌，画着同一张脸。']),
+    air('q32_guard', 'last_guard', ['灯亮了，换防的没来。', '我自己去交班。南廊，不远。']),
+    air('q32_relief', 'last_guard', ['#南廊没有人，靠着一副空甲。', '老张，我来交班。', '#他挨着空甲坐下，把枪靠好。']),
+    air('q33_book', 'narrator', ['#你翻到自己那一行。空的。', '#纸边焦了，还是热的。']),
+    // ── K9、K10 ──
+    key('k9', 'wumu', ['>灯是你烧的。三百年前那一夜。', '是他叫我烧的。末一盏，就是他自己。', '剩下这点心火，得挨着活人才不灭。', '那年冬天，山门外有个孩子，哭得最响。'], [{ text: '按住胸口', goto: 'k9_debt' }]),
+    // 全剧第一问的答案，单独一句，落在按住胸口之后
+    scene('k9_debt', 'wumu', ['葛玄同闻着它上的山。这笔账，算我的。'], { next: 'k10' }),
+    key('k10', 'wumu', ['#他从篮子里捧出一盏灯，没有点。', '最后一盏。我捧了三百年。', '>点了会怎样？', '你分它一半，你就冷一半。座上那个，快醒了。'], fate('k10_share', 'k10_keep')),
+    air('k10_share', 'wumu', ['#灯亮了。他看不见，却把脸转了过去。', '风不大。']),
+    air('k10_keep', 'wumu', ['#火顺着胳膊，爬到你手上。', '也好。烧旺些，他认得路。']),
+    key('k10_again', 'wumu', ['灯还在我这儿。换个主意？'], fate('k10_lit', 'k10_out')),
+    key('k10_lamp', 'narrator', ['#末一盏灯，还搁在御座底下。'], fate('k10_lit', 'k10_out')),
+    air('k10_lit', 'narrator', ['#灯又亮了。']),
+    air('k10_out', 'narrator', ['#火又爬回你手上。']),
+    key('k_end', 'boss_wuxiang', ['灯……还亮着么？'], [{ text: '「亮着。」' }], { onEnd: { scroll: 'ending_names' } }),
+    air('ss_open', 'narrator', ['#雪地里两行脚印，一前一后。', '#韩十七说过，陆十六往北追人去了。']),
   ],
 });

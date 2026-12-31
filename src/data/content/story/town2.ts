@@ -17,6 +17,7 @@ export default defineContent({
     quip('bai_2c', 'baizhi', A, '无目的眼是烫瞎的，睁着眼烫的。'),
     quip('bai_2s', 'baizhi', { act: 2, flag: 'asheng_saved' }, '阿生喊饿了。三个月来头一个。'),
     quip('bai_2k', 'baizhi', { act: 2, flag: 'asheng_dead' }, '今天多熬了一碗药，没人来喝。'),
+    quip('bai_2t', 'baizhi', A, '汤里放没放盐，你替我尝尝。'),
     quip('bai_2d', 'baizhi', A, '敲三下，准是你。全镇就你守规矩。'),
     quip('qian_2a', 'qianbanxian', A, '棺材付了订金，棺材铺老板死了。'),
     quip('qian_2b', 'qianbanxian', A, '老魏命里缺一个人，他自己晓得。'),

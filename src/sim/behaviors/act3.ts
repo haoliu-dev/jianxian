@@ -82,6 +82,7 @@ export const behaviors: Record<string, Behavior> = {
   // ── 无相 ──
   wx_arena(sim, c, a) {
     const s = c.src, m = mem(s), ph = Number(a.phase); const k = slotNow(sim), uid = sim.player.action?.uid ?? -1 - Math.floor(sim.player.dash ? sim.time * 2 : 0); if (ph === 2 && k >= 0 && uid !== m.echoUid) { m.echoUid = uid; m.e3 = m.e2; m.e2 = m.e1; m.e1 = k; m.sawC = sim.player.action?.skill?.color ?? 0x9fd8ff; }
+    if (s.defId === 'boss_wuxiang') fate(sim, c, m);
     for (const q of KNOWN) if (m['k_' + q] && !s.status('wx_known_' + q)) sim.addStatus(s, s, 'wx_known_' + q);
     // 二形：韧性一空，碎的是脸上那张
     const broke = s.poiseT > (m.wasPoise ?? 0) + 0.5; m.wasPoise = s.poiseT; if (ph !== 1 || !broke) return; const f = FACES.find((q) => s.status('wx_face_' + q)) ?? FACES.find((q) => !s.status('wx_lost_' + q))!; if (!f) return;
@@ -92,7 +93,7 @@ export const behaviors: Record<string, Behavior> = {
   /** 主机制头一回露面过了：记住（主角倒下重来也不忘），以后上全套 */
   wx_know(sim, c, a) { const s = c.src; mem(s)['k_' + String(a.id)] = 1; sim.addStatus(s, s, 'wx_known_' + String(a.id)); if (a.text) sim.bus.emit('notice', { text: String(a.text), tone: 'info' }); },
   /** 换形：清场、三颗灵珠、喘口气 */
-  wx_breath(sim, c) { const s = c.src, P = sim.player; for (const o of sim.actors) if (o.owner === s.id && !o.dead) sim.despawn(o); for (const z of sim.zones) if (z.ctx.src === s && z.def.tag !== 'arena') z.life = 0; for (const f of FACES) { sim.removeStatus(s, 'wx_face_' + f); sim.removeStatus(s, 'wx_lost_' + f); } for (let i = 0; i < 3; i++) spawnDrop(sim, { kind: 'orb', name: '精血' }, P.x + dx(i * 2.1) * 1.6, P.z + dz(i * 2.1) * 1.6, i); },
+  wx_breath(sim, c) { const s = c.src, P = sim.player; for (const o of sim.actors) if (o.owner === s.id && !o.dead) sim.despawn(o); for (const z of sim.zones) if (z.ctx.src === s && z.def.tag !== 'arena' && z.def.tag !== 'fate_lamp') z.life = 0; for (const f of FACES) { sim.removeStatus(s, 'wx_face_' + f); sim.removeStatus(s, 'wx_lost_' + f); } for (let i = 0; i < 3; i++) spawnDrop(sim, { kind: 'orb', name: '精血' }, P.x + dx(i * 2.1) * 1.6, P.z + dz(i * 2.1) * 1.6, i); },
   /** 敕令：玉玺一方接一方追着砸，落地立着 */
   wx_decree(sim, c, a) {
     const s = c.src, r = s.action, n = Number(a.n), T = Number(a.time), R = Number(a.r), hold = Number(a.hold ?? 6.5); if (!r) return;
@@ -123,14 +124,32 @@ export const behaviors: Record<string, Behavior> = {
   wx_ember(sim, c, a) {
     const s = c.src, r = s.action, m = mem(s), X = m.homeX ?? s.x, Z = m.homeZ ?? s.z, R = (m.R ?? s.boss?.def.arenaR ?? 15) - 2.5, T = Number(a.time), rr = Number(a.r); if (!r) return;
     const wave = (n: number, time: number, last: boolean): void => {
-      if (s.dead || s.action !== r) return; const P = sim.player, lamps: { x: number; z: number }[] = [], u0 = sim.rng.range(0, 6.28);
+      if (s.dead || s.action !== r) return; const own = m.lampZ !== undefined && s.defId === 'boss_wuxiang' && share(sim); if (own) relight(sim, c, m); m.emberT = sim.time + time + 0.1; const P = sim.player, lamps: { x: number; z: number }[] = own && !m.lampOut ? [{ x: m.lampX!, z: m.lampZ! }] : [], u0 = sim.rng.range(0, 6.28); for (const l of lamps) emit(sim, 'wx_lamp', l.x, l.z, 0, rr, s.id, { time });
       for (let i = 0; i < n; i++) { const u = u0 + (i / n) * 6.283, L = n === 1 ? 6.5 : 6 + sim.rng.next() * 2, bx = n === 1 ? P.x + dx(u) * L : X + dx(u) * L, bz = n === 1 ? P.z + dz(u) * L : Z + dz(u) * L, d = hyp(bx - X, bz - Z), q = d > R ? { x: X + ((bx - X) / d) * R, z: Z + ((bz - Z) / d) * R } : { x: bx, z: bz }, g = sim.map.grid.nearest(q.x, q.z, 1, 6) ?? q; lamps.push(g); sim.spawnZone({ kind: 'zone', visual: 'wx_lamp', shape: circle(rr), duration: time + 0.3, interval: 0, tag: 'lamp', anchor: 'origin' }, { ...c, x: g.x, z: g.z }); emit(sim, 'wx_lamp', g.x, g.z, 0, rr, s.id, { time, guide: n === 1 ? P.id : 0 }); }
       const inLamp = (x: number, z: number): boolean => lamps.some((l) => hyp(l.x - x, l.z - z) < rr + 0.25); sim.addTelegraph({ shape: circle(R + 2.5), x: X, z: Z, dir: 0, time, src: s, skill: 'wx_ember', lethal: true, follow: false, holes: lamps.map((l) => ({ ...l, r: rr })) });
       sim.after(time, () => { if (s.dead || s.action !== r) return; emit(sim, 'wx_ember_burst', X, Z, 0, R + 2.5, s.id); sim.bus.emit('shake', { strength: 0.7, duration: 0.5, x: X, z: Z }); if (!inLamp(P.x, P.z)) runEffects(sim, [{ kind: 'strike', anchor: 'origin', shape: circle(1), maxTargets: 1, damage: dmg(Number(a.coef), 'fire', { knock: 0 }), ...(a.brand ? { onHit: [{ kind: 'call' as const, fn: 'wx_brand' }] } : {}) }], { ...c, x: P.x, z: P.z }); if (last) spent(sim, c, 4); else sim.after(0.35, () => wave(1, 2.3, true)); });
     };
-    if (a.one) wave(1, T, true); else wave(3, T, false);
+    if (a.one) wave(1, T, true); else wave(s.status('wx_fed') ? 2 : 3, T, false);
   },
 };
+/** 御座前那盏灯归了谁 */
+const share = (sim: Sim): boolean => !!sim.hero.seen['flag:lamp_shared'];
+/** 分出去的那盏灯：偏开正中五米，踩上回两成气血、解天火入喉，随即熄灭，十八秒复明。亮着就能躲火海；火海烧着时不熄。 */
+export const LAMP = { off: 5, r: 2.7, touch: 1.5, heal: 0.2, again: 18 };
+function relight(sim: Sim, c: Ctx, m: ReturnType<typeof mem>): void {
+  if (sim.zones.some((z) => z.def.tag === 'fate_lamp' && z.life > 0)) return; m.lampOut = 0; const x = m.lampX!, z = m.lampZ!; sim.spawnZone({ kind: 'zone', visual: 'wx_lamp', shape: circle(LAMP.touch), duration: 1e6, interval: 0, tag: 'fate_lamp', anchor: 'origin' }, { ...c, x, z });
+  sim.bus.emit('fx', { id: 'quest_pick', x, z, y: 1, dir: 0, scale: 1.6, actor: 0 });
+}
+function fate(sim: Sim, c: Ctx, m: ReturnType<typeof mem>): void {
+  const s = c.src, P = sim.player, seen = sim.hero.seen; if (P.dead) return;
+  const worn = (a: Actor, id: string): void => { const q = a.status(id); if (!q || q.t < 1) sim.addStatus(a, a, id); };
+  if (seen['flag:lamp_kept']) { worn(P, 'wx_keen'); worn(s, 'wx_fed'); return; } if (!share(sim)) return; worn(P, 'wx_half');
+  if (m.lampZ === undefined) { const X = m.homeX ?? s.x, Z = m.homeZ ?? s.z, g = sim.map.grid.nearest(X - LAMP.off * 0.8, Z + LAMP.off * 0.6, 1, 5) ?? { x: X, z: Z }; m.lampX = g.x; m.lampZ = g.z; }
+  if (m.lampOut) { if (sim.time >= m.lampOut) relight(sim, c, m); return; } relight(sim, c, m);
+  const hurt = P.life < P.maxLife - 1, brand = !!P.status('wx_brand'); if (!hurt && !brand || hyp(P.x - m.lampX!, P.z - m.lampZ) > LAMP.touch || (m.emberT ?? 0) > sim.time) return;
+  if (hurt) sim.heal(P, P.maxLife * LAMP.heal, 'skill'); if (brand) { sim.removeStatus(P, 'wx_brand'); sim.hero.potionCd = 0; }
+  for (const z of sim.zones) if (z.def.tag === 'fate_lamp') z.life = 0; m.lampOut = sim.time + LAMP.again; sim.bus.emit('sfx', { id: 'quest_touch', x: P.x, z: P.z }); sim.bus.emit('fx', { id: 'quest_pick', x: P.x, z: P.z, y: 0.8, dir: 0, scale: 1.6, actor: P.id });
+}
 const KNOWN = ['decree', 'rage', 'laugh', 'grief', 'echo', 'ember'] as const;
 const FACES = ['rage', 'laugh', 'grief'] as const;
 /** 五个键的颜色，与技能栏的职能对应：普攻 范围 护身 绝技 身法 */

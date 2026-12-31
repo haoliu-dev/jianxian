@@ -12,6 +12,6 @@ export function lastWord(s: Sim, npc: string): string | null {
 }
 export type Reply = { say: DialogueDef } | { again: string };
 export function reply(s: Sim, npc: string): Reply | null {
-  if (s.world.hasNews(npc) || !terse(npc)) { const d = s.world.dialogueFor(npc); if (d) return { say: d }; }
+  if (s.world.hasNews(npc) || s.world.home.lampTalk(npc) || !terse(npc)) { const d = s.world.dialogueFor(npc); if (d) return { say: d }; }
   /* 还没跟他说过正经话：回一句镇上闲话，按了总有回应 */ const n = DB.npcs.get(npc), w = (terse(npc) ? lastWord(s, npc) : null) ?? (n?.barksByAct?.[s.world.act()] ?? n?.barks)?.[0]; return w ? { again: w } : null;
 }
