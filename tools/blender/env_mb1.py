@@ -5,7 +5,7 @@ from env_town import BB
 from env_dungeon import IR
 E_ = {}
 def env(f): E_[f.__name__] = f; return f
-CH_.update({'甲': 'h2,1,8,1 v2,1,2,6 v8,1,8,6 h2,3.5,8,3.5 h2,6,8,6 v5,1,5,10', '子': 'h2,1,8,1 d8,1,5,3.4 p5,3.4,5,9.4,3.6,8.8 h.6,5.2,9.4,5.2', '丙': 'h.8,1,9.2,1 v1.6,3.2,1.6,10 h1.6,3.2,8.4,3.2 v8.4,3.2,8.4,9.8 p5,1,4.8,5,2.8,7.4 d5,4.8,7.2,7',
+CH_.update({'庚': 'v5,0,5,1.4 h1.6,1.5,9.2,1.5 p1.6,1.5,1.6,6,.5,9.6 h3,3.1,8,3.1 v8,3.1,8,6.3 h2.4,4.7,9.5,4.7 h3,6.3,8,6.3 v5.3,2.1,5.3,6.3 p5.3,6.3,4.6,8.2,2.2,9.8 d5.4,6.7,9.3,9.8', '甲': 'h2,1,8,1 v2,1,2,6 v8,1,8,6 h2,3.5,8,3.5 h2,6,8,6 v5,1,5,10', '子': 'h2,1,8,1 d8,1,5,3.4 p5,3.4,5,9.4,3.6,8.8 h.6,5.2,9.4,5.2', '丙': 'h.8,1,9.2,1 v1.6,3.2,1.6,10 h1.6,3.2,8.4,3.2 v8.4,3.2,8.4,9.8 p5,1,4.8,5,2.8,7.4 d5,4.8,7.2,7',
             '午': 'd3.6,.2,1.8,3 h3,2.2,8.6,2.2 h.6,5.4,9.4,5.4 v5,2.2,5,10', '壬': 'd7.6,.4,2,1.8 h1,5,9,5 v5,1.2,5,9.4 h2,9.4,8,9.4', '申': 'h2,2.4,8,2.4 v2,2.4,2,7.4 v8,2.4,8,7.4 h2,5,8,5 h2,7.4,8,7.4 v5,.2,5,10'})
 # ---------- 门 ----------
 DW = wood('mbdoor', (.30, .215, .14), dark=(.07, .05, .035), seed=1301, worn=.5); DW = M_('mbdoor'); DF = wood('mbframe', (.20, .145, .10), dark=(.05, .035, .025), seed=1303, worn=.4); DF = M_('mbframe'); DARK = MT.flat('mbdark', (.012, .010, .010), .97, 0.)
@@ -50,7 +50,7 @@ def panel(c):
 RP1 = redp('sedan_side', panel); RP2 = redp('sedan_roof', lambda c: np.maximum(ss(.07, .05, 1 - c.v) , ss(.012, .007, np.abs(c.v - .86))) + ss(.03, .02, np.abs((c.u * 6) % 1 - .5) * .3) * .0, .30, (.47, .028, .028), seed=1333)
 def bazi(c):
     q = 0
-    for k, t in enumerate(('甲子丙午', '壬申甲午')): q = np.maximum(q, words(t, (c.u - (.53 - k * .36)) / .30, (c.v - .06) / .84, True, .07, 1.25))
+    for k, t in enumerate(('甲子庚午', '壬申丙午')): q = np.maximum(q, words(t, (c.u - (.53 - k * .36)) / .30, (c.v - .33) / .64, True, .07, 1.25))
     return q
 CURT = redp('sedan_curtain', None, .42, (.66, .055, .04), seed=1335); CURTI = redp('sedan_bazi', bazi, .42, (.66, .055, .04), (.012, .010, .012), seed=1335); WP = paper('sedan_white', (.80, .77, .68), emi=lambda c, b: b * .22, seed=1337); GP = paper('sedan_gold', GOLD, emi=lambda c, b: b * .30, seed=1339); PL = wood('sedpole', (.26, .16, .09), dark=(.07, .04, .025), seed=1341, worn=.4); PL = M_('sedpole')
 def flower(p, r, mat, seed=0, n=9):
@@ -78,7 +78,7 @@ def curtain(z=HZ + .03, R=None, t=None, sway=.045):
 @env
 def paper_sedan():
     m = body() + roof() + curtain(); m += [pole((s * .84, .86, -2.05), (s * .84, .86, 2.05), .038, .034, PL, 7, .012, .7, 5) for s in (-1, 1)] + [pole((-1.0, .86, z), (1.0, .86, z), .026, .026, PL, 6, .006, .7) for z in (-1.75, 1.75)] + [beam((s * .78, .86, z), (.07, .03, .03), PL, dens=.6) for s in (-1, 1) for z in (-.5, .5)]
-    m += flower((0, Y1 + .10, .99), .21, WP) + flower((-.56, Y1 + .02, .97), .12, WP, n=8) + flower((.56, Y1 + .02, .97), .12, WP, n=8); m += [strip((s * .60, Y1 - .02, 1.0), .62, .10, WP, s, wind=.03, n=6) for s in (-1, 1)]
+    m += flower((0, Y1 + .27, .93), .19, WP) + flower((-.58, Y1 + .17, .95), .12, WP, n=8) + flower((.58, Y1 + .17, .95), .12, WP, n=8); m += [strip((s * .72, Y1 - .02, 1.0), .62, .10, WP, s, wind=.03, n=6) for s in (-1, 1)]
     out('paper_sedan', m, 1024, 1., light=[0, 1.35, 1.15, '#ff4a2c', 7, 4.5], col=[.95, .95], tall=True, sway=.02, aodist=.45, use='出殡的红纸轿，轿帘朝 +Z，帘上墨写八字；抬杠前后各伸到 z=±2.05')
 @env
 def paper_sedan_broken():
@@ -88,7 +88,7 @@ def paper_sedan_broken():
     m += grp([quad((0, 0, 0), (.62, 0, 0), (0, .62, 0), RP1, 1.3, 4, 4)], rot('y', 38) @ rot('x', -58), (-.95, .46, -.30)) + grp([quad((0, 0, 0), (.62, 0, 0), (0, .62, 0), RP1, 1.3, 4, 4)], rot('y', 158) @ rot('x', -40), (-.62, .42, -.72))
     for i in range(13):   # 揉碎的红纸
         a, d, w_ = r.uniform(0, 6.28), r.uniform(.25, 1.35), r.uniform(.18, .38); c = V(np.cos(a) * d, .05 + .30 * max(0, 1 - d), np.sin(a) * d * .85); q = np.linspace(-1, 1, 4); ph = r.uniform(0, 6); Q = np.array([[V(u * w_, .10 * np.sin(u * 2.4 + ph) * np.cos(v * 2.1 + ph) + .08, v * w_ * .8) for u in q] for v in q]); m.append(dbl_(Q @ (rot('y', r.uniform(0, 360)) @ rot('x', r.uniform(-28, 28))).T + c, (RP1, RP2, CURT)[i % 3], .9))
-    for i in range(16): a = r.uniform(0, 3.14); L = r.uniform(.45, .95); c = V(r.uniform(-.9, .9), r.uniform(.08, .30), r.uniform(-.7, .8)); d = V(np.cos(a), r.uniform(-.05, .75), np.sin(a)); d = d / np.linalg.norm(d); m.append(pole(c - d * L * .35, c + d * L, .014, .009, BB, 4, .02, .8, 3))   # 支棱出来的竹篾
+    for i in range(16): a = r.uniform(0, 3.14); L = r.uniform(.45, .95); c = V(r.uniform(-.9, .9), r.uniform(.08, .30), r.uniform(-.7, .8)); d = V(np.cos(a), r.uniform(-.05, .75), np.sin(a)); d = d / np.linalg.norm(d); on = any(-1.35 < q[0] < .15 and q[2] > .25 for q in (c - d * L * .35, c, c + d * L * .5, c + d * L)); on or m.append(pole(c - d * L * .35, c + d * L, .014, .009, BB, 4, .02, .8, 3))   # 支棱出来的竹篾
     m += [pole((-1.55, .05, 1.0), (.75, .16, -1.35), .038, .034, PL, 7, .012, .7, 4), pole((.35, .06, 1.75), (1.55, .10, .35), .038, .030, PL, 7, .012, .7, 3), pole((.9, .10, -1.2), (1.75, .42, -.55), .036, .022, PL, 6, .01, .7, 3)]
     m += grp(flower((0, 0, 0), .20, WP), rot('x', -78), (.95, .05, 1.15)) + grp(flower((0, 0, 0), .12, WP, n=8), rot('x', -70), (-1.25, .05, .55)); m = [k for k in flat_(m)]
     for k in m: k.P[:, 1] = np.maximum(k.P[:, 1], .012 + .004 * np.sin(k.P[:, 0] * 9 + k.P[:, 2] * 7))
