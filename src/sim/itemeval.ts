@@ -103,7 +103,7 @@ function judge(sim: Sim, it: ItemInstance, to?: SlotId): Judge {
   const [best] = slots.map((slot) => { const e = evaluate(withEquip(sim, { [slot]: it })), damage = e.damage / b.now.damage - 1, toughness = e.toughness / b.now.toughness - 1, next = gifts(sim, { ...h.equip, [slot]: it }); return { slot, damage, toughness, next, v: score(e, b.now) + total(next) - total(b.own) }; }).sort((x, y) => y.v - x.v);
   const { v, slot, damage, toughness, next } = best!, old = h.equip[slot], gain = [...next.keys()].some((k) => !b.own.has(k)), loss = [...b.own.keys()].filter((k) => !next.has(k));
   // 能力换来换去而总账接近：不硬判强弱，留给玩家自己看
-  const verdict: Compare['verdict'] = !old ? 'better' : (gain || loss.length) && Math.abs(v) <= (gain && loss.length ? WORTH * 2 : WORTH) ? 'depends' : v > WORTH ? 'better' : v < -WORTH ? 'worse' : 'same';
+  const verdict: Compare['verdict'] = !old ? 'better' : (gain || loss.length) && Math.abs(v) <= (gain && loss.length ? WORTH * 2 : WORTH) ? 'depends' : v > WORTH || (v > 0 && lifts(it, old)) ? 'better' : v < -WORTH ? 'worse' : 'same';
   const c: Compare = { verdict, slot, damage, toughness, reason: why(verdict, old, damage, toughness, gain, loss), salvageable: !it.locked && (verdict === 'worse' || verdict === 'same') && !wanted(sim, it), perStat: versus(sim, it, slot) }, z = dormant(sim, it); if (z) c.dormant = z; const r = { v, c }; b.memo.set(key, r); return r;
 }
 /** 能力有得有失：差距超过一成就把代价说出来，不说“接近” */
@@ -117,14 +117,16 @@ function why(verdict: Compare['verdict'], old: ItemInstance | undefined, damage:
   if (verdict === 'worse') return `身上的「${old.name}」更强`; if (verdict === 'same') return `和身上的「${old.name}」差不多`; if (verdict === 'depends') return trade(damage, toughness, gain); const d = Math.abs(damage) < 0.02 ? 0 : damage, t = Math.abs(toughness) < 0.02 ? 0 : toughness;
   return d > 0 ? (t > 0 ? '伤害、坚韧都更高' : t < 0 ? '伤害更高，坚韧略低' : '伤害更高') : t > 0 ? (d < 0 ? '更耐打，伤害略低' : '更耐打') : gain ? '多一份能力' : '综合更强';
 }
+/** 是不是身上那件套装部件的上古：任务栏在数它，强一点就换，弱一点也留着。 */
+const lifts = (it: ItemInstance, on: ItemInstance): boolean => !!it.ancient && !on.ancient && !!it.setPiece && it.setPiece === on.setPiece;
 /** 留着还有用：能力没录过，或是能成套的那件（同一件有几份只留最好的）。 */
 function wanted(sim: Sim, it: ItemInstance): boolean {
   const h = sim.hero, worn = Object.values(h.equip); if (it.legendary) return !(it.legendary in h.codex) && !worn.some((x) => x.legendary === it.legendary);
-  if (!it.set || worn.some((x) => x.setPiece === it.setPiece)) return false; const l = [...worn, ...h.bag].filter((x): x is ItemInstance => x?.set === it.set);
+  if (!it.set || worn.some((x) => x.setPiece === it.setPiece && !lifts(it, x))) return false; const l = [...worn, ...h.bag].filter((x): x is ItemInstance => x?.set === it.set);
   return new Set(l.map((x) => x.setPiece)).size >= 2 && !l.some((x) => x !== it && x.setPiece === it.setPiece && finer(x, it));
 }
 /** 同一件套装部件哪份更好：物等、上古、掷点，再相同看先后。 */
-function finer(a: ItemInstance, b: ItemInstance): boolean { const q = (x: ItemInstance): number => x.ilvl * (x.ancient ? ANCIENT : 1) + [x.main, ...x.affixes].reduce((n, r) => n + (r && r.max > r.min ? (r.value - r.min) / (r.max - r.min) : 0), 0), d = q(a) - q(b); return d ? d > 0 : a.uid < b.uid; }
+export function finer(a: ItemInstance, b: ItemInstance): boolean { const q = (x: ItemInstance): number => x.ilvl * (x.ancient ? ANCIENT : 1) + [x.main, ...x.affixes].reduce((n, r) => n + (r && r.max > r.min ? (r.value - r.min) / (r.max - r.min) : 0), 0), d = q(a) - q(b); return d ? d > 0 : a.uid < b.uid; }
 const mine = (sim: Sim, it: ItemInstance): boolean => { const c = need(DB.itemBases, it.base).cls; return !c || c === sim.hero.cls; };
 /** 换上这件怎么样；非本门之物为 null。戒指不指定部位时取更合适的一侧。同一身装备只算一次。 */
 export const compareItem = (sim: Sim, it: ItemInstance, to?: SlotId): Compare | null => (mine(sim, it) ? judge(sim, it, to).c : null);

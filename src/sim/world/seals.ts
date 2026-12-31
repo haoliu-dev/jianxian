@@ -1,8 +1,9 @@
 import { SEAL, SEALS, type SealDef } from '../../data/seals';
 import { DB } from '../../data/registry';
-import type { LegendaryDef } from '../../data/types';
+import type { ItemInstance, LegendaryDef } from '../../data/types';
 import { resetSeals } from '../behaviors/seals';
-import { rollItem } from '../itemgen';
+import { finer } from '../itemeval';
+import { liftFrom, rollItem } from '../itemgen';
 import { spawnDrop } from '../loot';
 import { removePowers, setPower } from '../powers';
 import type { Sim } from '../sim';
@@ -24,8 +25,8 @@ export function nextGift(sim: Sim): Gift {
 }
 /** 任务栏那一句 */
 export const giftText = (sim: Sim): string => { const g = nextGift(sim); return g.set ? `${g.set.name} ${g.set.have}/${g.set.of}，下一件在第 ${g.layer} 层` : `第 ${g.layer} 层首通，必得一件仙器`; };
-/** 守关首通发奖。 */
-export function giveGift(sim: Sim, g: Gift, x: number, z: number): void { if (!g.piece) return giftLegendary(sim, x, z); const it = rollItem(sim, sim.hero.level, { setPiece: g.piece, ...(g.ancient ? { ancientChance: 1 } : {}) }); sim.hero.seen['set:' + g.piece] = true; spawnDrop(sim, { kind: 'item', item: it, quality: 'set', name: it.name }, x, z, 0); }
+/** 守关首通发奖。上古件照手上那件做，换上一定更强。 */
+export function giveGift(sim: Sim, g: Gift, x: number, z: number): void { if (!g.piece) return giftLegendary(sim, x, z); const it = rollItem(sim, sim.hero.level, { setPiece: g.piece, ...(g.ancient ? { ancientChance: 1 } : {}) }), old = g.ancient && (Object.values(sim.hero.equip).find((i) => i.setPiece === g.piece) ?? sim.hero.bag.filter((i): i is ItemInstance => i?.setPiece === g.piece).sort((a, b) => (finer(a, b) ? -1 : 1))[0]); if (old) liftFrom(it, old); sim.hero.seen['set:' + g.piece] = true; spawnDrop(sim, { kind: 'item', item: it, quality: 'set', name: it.name }, x, z, 0); }
 
 /** 把生效的渊印挂到主角身上；不在渊里就全部卸下。换区、换印后调用。 */
 export function applySeals(sim: Sim): void { const p = sim.player; removePowers(p, 'seal:'); if (sim.hero.seals.gone === 1 && sim.map?.def.kind === 'town') sim.after(1.5, () => redress(sim)); if (sim.map?.def.kind !== 'rift') return; resetSeals(); for (const id of sim.hero.seals.on) { const d = id && SEAL.get(id); if (d) setPower(p, 'seal:' + d.id, d.power); } }

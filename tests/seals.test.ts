@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { need, DB } from '../src/data/registry';
 import { SEAL, SEALS } from '../src/data/seals';
-import { SLOT, cdOf } from '../src/sim/hero';
+import { SLOT, cdOf, refreshHero } from '../src/sim/hero';
 import { poiseMax } from '../src/sim/impact';
 import { setPower } from '../src/sim/powers';
 import { rollItem } from '../src/sim/itemgen';
@@ -11,6 +11,8 @@ import { emptyIntent } from '../src/sim/player';
 import { DT, Sim } from '../src/sim/sim';
 import { EventBus } from '../src/core/events';
 import { resetSeals } from '../src/sim/behaviors/seals';
+import { compareItem } from '../src/sim/itemeval';
+import type { SlotId } from '../src/data/types';
 import { giftText, giveGift, nextGift, offerSeals, pickSeal, wearSeal } from '../src/sim/world/seals';
 import { Arena } from './helpers/arena';
 
@@ -76,6 +78,10 @@ describe('三选一与守关', () => {
     expect(nextGift(s)).toMatchObject({ layer: 25, piece: D.pieces[1]!.id, ancient: false }); expect(giftText(s)).toBe('断岳孤锋 2/6，下一件在第 25 层'); const got: string[] = [], names = new Set<string>();
     for (let L = 25; L <= 100; L += 5) { h.stats.rift_best = L - 1; const g = nextGift(s); expect(g.layer).toBe(L); expect(giftText(s)).toContain(`第 ${L} 层`); names.add(g.name); giveGift(s, g, 0, 0); const it = s.drops.pop()!.item!; expect(it.setPiece).toBe(g.piece); expect(!!it.ancient || !g.ancient).toBe(true); got.push(`${it.set}${g.ancient ? '古' : ''}`); h.bag[h.bag.indexOf(null)] = it; }
     expect(names.size).toBe(16); expect([...new Set(got)].slice(0, 3)).toEqual(['set_duanyue', 'set_duanyue古', 'set_lingxiao']);
+  });
+  it('上古首通件照手上那件做：同样词条、换上一定更强，不会被当成可拆', () => {
+    const { sim: s } = new Arena('sword', null), h = s.hero, D = need(DB.sets, 'set_duanyue'); for (let k = 0; k < 20; k++) { h.level = 60; h.stats.rift_best = 34; for (const p of D.pieces) { const it = rollItem(s, 40 + k, { setPiece: p.id, ancientChance: 0 }); h.equip[need(DB.itemBases, it.base).slot as SlotId] = it; } refreshHero(s); const g = nextGift(s); expect(g.ancient).toBe(true); giveGift(s, g, 0, 0); const it = s.drops.pop()!.item!, on = Object.values(h.equip).find((x) => x.setPiece === g.piece)!; expect(it.affixes.map((a) => a.id)).toEqual(on.affixes.map((a) => a.id)); expect(it.main!.value).toBeGreaterThan(on.main!.value); h.bag[0] = it; expect(compareItem(s, it)).toMatchObject({ verdict: 'better', salvageable: false }); }
+    h.equip = {}; const a = rollItem(s, 60, { setPiece: 'lx_head', ancientChance: 0 }), b = rollItem(s, 60, { setPiece: 'lx_head', ancientChance: 1 }); for (const r of [b.main!, ...b.affixes]) r.value = 0; h.equip.head = a; h.equip.boots = rollItem(s, 60, { setPiece: 'lx_boots' }); h.bag[0] = b; refreshHero(s); expect(compareItem(s, b)!.verdict).not.toBe('better'); expect(compareItem(s, b)!.salvageable).toBe(false);
   });
   it('任务栏与任务志：没有写死的酬赏就写下一件在哪一层', () => { const { sim: s } = new Arena(); s.hero.quests.m3_5 = { step: 0, progress: 0, done: false }; s.hero.stats.rift_best = 7; expect(s.world.quests().find((q) => q.def.id === 'm3_5')!.why).toBe('第 10 层首通，必得一件仙器'); });
 });

@@ -41,6 +41,8 @@ export function rollItem(sim: Sim, ilvl: number, o: RollOpts = {}): ItemInstance
 }
 /** 兵刃伤害：k 为同级标准的几倍（掷点 0.94–1.06）。 */
 export function weaponRoll(it: ItemInstance, k: number): [number, number] { const avg = weaponBase(it.ilvl) * (need(DB.itemBases, it.base).damageMult ?? 1) * mainK(it) * k; return [Math.max(1, Math.round(avg * 0.8)), Math.max(2, Math.round(avg * 1.2))]; }
+/** 照着手上那件做它的上古：词条一样，掷点一样，数值按上古抬高，只高不低。 */
+export function liftFrom(it: ItemInstance, old: ItemInstance): void { const up = (r: RolledAffix, main: boolean): RolledAffix => attrAt(r.id, main, it.ilvl, r.max > r.min ? Math.min(1, Math.max(0, (r.value - r.min) / (r.max - r.min))) : 1, main ? mainK(it) : ANCIENT); if (old.main) it.main = up(old.main, true); it.affixes = old.affixes.map((r) => up(r, false)); }
 /** 仙器特效 roll。上古取上半区间。 */
 export function rollLegendary(rng: Rng, l: LegendaryDef, ancient = false): number { if (!l.roll) return 0; const { min, max, step = 0.01 } = l.roll; const v = rng.range(ancient ? (min + max) / 2 : min, max); return Math.min(max, Math.max(min, Math.round(Math.round(v / step) * step * 1e4) / 1e4)); }
 /** 掷出主副属性：固定的先占位，余下随机。 */
