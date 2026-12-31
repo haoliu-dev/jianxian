@@ -3,6 +3,7 @@ import type { ItemBaseDef, ItemQuality } from '../data/types';
 import type { Sim } from '../sim/sim';
 import { homeEase } from '../sim/loot';
 import { assets } from './assets';
+import { objectScale } from './clear';
 import { DB } from '../data/registry';
 import { fallbackGeometry } from './fallback';
 import { GLSL_NOISE, U } from './globals';
@@ -48,7 +49,7 @@ export class Objects {
     }
     for (const o of sim.objects) {
       if (o.kind === 'breakable' || Math.abs(o.x - H.x) > 24 || Math.abs(o.z - H.z) > 21) continue; const y = fx.groundY(o.x, o.z);
-      if (o.kind === 'chest') { let u = 0; if (o.used) { u = Math.min(1, (this.opened.get(o.id) ?? 0) + dt * 3); this.opened.set(o.id, u); } const rich = o.data === 'rich', s = (rich ? 1.35 : 1) * (1 + Math.sin(u * Math.PI) * 0.22); P.chest!.put(o.x, y, o.z, 0, o.dir, 0, s, o.used ? 0x3a3632 : rich ? 0xffd890 : 0xffffff, 1); if (!o.used) { fx.sprite('glow', o.x, y + 0.7, o.z, rich ? 1.5 : 0.9, 0xffb050, 0.22 + Math.sin(t * 2 + o.id) * 0.06, 1); if (rich) this.light(o.x, y, o.z, 0.8, 3, 0xffb050, 0.6); } }
+      if (o.kind === 'chest') { let u = 0; if (o.used) { u = Math.min(1, (this.opened.get(o.id) ?? 0) + dt * 3); this.opened.set(o.id, u); } const k = objectScale(o, sim.time); if (k <= 0) continue; if (k < 1 && Math.random() < dt * 60) fx.emit({ tex: 'ember', x: o.x, y: y + 0.3, z: o.z, spread: 0.5, up: [1, 2.6], size: [0.03, 0.06], life: [0.3, 0.6], color: 0xffd070, bright: 4 }); const rich = o.data === 'rich', s = (rich ? 1.35 : 1) * (1 + Math.sin(u * Math.PI) * 0.22) * k; P.chest!.put(o.x, y, o.z, 0, o.dir, 0, s, o.used ? 0x3a3632 : rich ? 0xffd890 : 0xffffff, 1); if (!o.used) { fx.sprite('glow', o.x, y + 0.7, o.z, rich ? 1.5 : 0.9, 0xffb050, 0.22 + Math.sin(t * 2 + o.id) * 0.06, 1); if (rich) this.light(o.x, y, o.z, 0.8, 3, 0xffb050, 0.6); } }
       else if (o.kind === 'shrine') { const col = DB.shrines.get(o.data)?.color ?? 0xffc46a; P.shrine!.put(o.x, y, o.z, 0, o.dir, 0, 0.9, o.used ? 0x55504a : 0xffffff, 1); if (!o.used) { fire(fx, o.x, y + (this.glb.has('shrine') ? 1.22 : 1.45), o.z, col, dt, 1.3); fx.lights.add(o.x, y + 1.9, o.z, col, 26, 8); if (Math.random() < dt) fx.decal('array', o.x, o.z, 1.9, 0xc9a35a, 0.3, 1.8, 0, 1); } }
       else if (o.kind === 'lore') { P.stele!.put(o.x, y, o.z, 0, o.dir, 0, 0.8, o.used ? 0x99958c : 0xffffff, 1); if (!sim.hero.seen['lore:' + o.data]) fx.sprite('rune', o.x, y + 1.08, o.z + 0.2, 0.26, 0xe8dcb8, 0.2 + Math.sin(t * 2) * 0.08, 0.7); }
       else if (o.kind === 'checkpoint') { (o.used ? P.checkpoint! : P.checkpoint0!).put(o.x, y, o.z, 0, o.dir, 0, 1.1, 0xffffff, 1); const col = o.used ? 0xffa040 : 0x4f7a90; fire(fx, o.x, y + (this.glb.has('checkpoint') ? 1.58 : 1.62), o.z, col, dt, o.used ? 0.8 : 0.4); fx.lights.add(o.x, y + 1.9, o.z, col, o.used ? 24 : 7, 8); }

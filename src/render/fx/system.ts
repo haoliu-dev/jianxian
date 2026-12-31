@@ -6,6 +6,7 @@ import type { Sim } from '../../sim/sim';
 import type { Actor } from '../../sim/actor';
 import type { Lights } from '../lights';
 import { GLSL_CLEAR, GLSL_HEIGHT, GLSL_NOISE, U } from '../globals';
+import { markLife } from '../clear';
 import { DEC, SPR, decalAtlas, spriteAtlas, type Dec, type Spr } from './atlas';
 import { fallbackGeometry } from '../fallback';
 import { SHAPES, type FxShape } from './shapes';
@@ -153,13 +154,16 @@ export class Fx {
   /** 己方常驻特效（剑轮、阵、雷池……）的不透明度：画它们时降到 VEIL，让怪、主角和预警透出来 */
   veil = 1;
   veiled(on: boolean, fn: () => void): void { const v = this.veil; if (on) this.veil = VEIL; fn(); this.veil = v; }
-  spawnZone(z: Zone): void { this.veiled(z.ctx.src.good, () => this.zones.get(z.def.visual)?.spawn?.(this, z)); }
+  spawnZone(z: Zone): void { this.veiled(z.ctx.src.good, () => this.lasting(() => this.zones.get(z.def.visual)?.spawn?.(this, z))); }
+  private stay = false;
+  /** 这段里画的地面纹是在告诉玩家范围或状态，不按痕迹 2 秒清掉 */
+  lasting(f: () => void): void { this.stay = true; try { f(); } finally { this.stay = false; } }
   emit(o: EmitOpts): void { this.particles.emit(this.veil < 1 ? { ...o, alpha: (o.alpha ?? 1) * this.veil } : o, this.density); }
   sprite(tex: Spr, x: number, y: number, z: number, size: number, color: number, alpha = 1, bright = 1, add = 1, rot = 0): void { this.particles.sprite(tex, x, y, z, size, color, alpha * this.veil, bright, add, rot); }
   /** 敌方弹丸：深色描边 + 实色球芯 + 一点高光。亮底暗底都看得清，不靠过曝 */
   orb(x: number, y: number, z: number, size: number, color: number, rim: number): void { this.sprite('ember', x, y, z, size * 1.3, rim, 1, 1, 0); this.sprite('ember', x, y, z, size, color, 1, 1, 0); this.sprite('ember', x, y + size * 0.14, z, size * 0.36, 0xffffff, 0.7, 1, 0); }
   shader(kind: ShaderKind, o: ShaderFxOpts): void { this.sh.play(kind, this.veil < 1 ? { ...o, bright: (o.bright ?? 1) * this.veil } : o); }
-  decal(d: Dec, x: number, z: number, size: number, color: number, alpha = 0.8, life = 14, rot = Math.random() * 6.28, glow = 0, bright = 1): void { this.dec.add(d, x, z, size, rot, color, alpha * this.veil, life, glow, bright); }
+  decal(d: Dec, x: number, z: number, size: number, color: number, alpha = 0.8, life = 14, rot = Math.random() * 6.28, glow = 0, bright = 1): void { this.dec.add(d, x, z, size, rot, color, alpha * this.veil, markLife(life, glow, this.stay), glow, bright); }
   /** 立即模式贴地环：每帧调用（主角脚下标识等） */
   footRing(x: number, z: number, r: number, color: number, a: number): void { this.shadows.put('ring', x, z, r, 0, color, a * this.veil, 0.75); }
   /** 立即模式贴花：会移动的区域用它画地面纹，不留残印 */

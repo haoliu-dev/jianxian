@@ -43,6 +43,8 @@ export function spawnUnit(sim: Sim, o: { id: string; name: string; model?: strin
   s.setBase('maxLife', (o.hits ?? 1) * monsterDamage(a.level) * sim.diff.damage); s.setBase('moveSpeed', o.speed ?? 3.1); a.life = a.maxLife; a.noLoot = true; a.teleport(o.x, o.z); sim.add(a); return a;
 }
 export function addObject(sim: Sim, o: Partial<WorldObject> & Pick<WorldObject, 'kind' | 'def' | 'x' | 'z' | 'label'>): WorldObject { const n: WorldObject = { id: sim.nextId(), dir: 0, radius: 0.6, used: false, life: 1, data: '', prop: 0, scale: 1, ...o }; sim.objects = [...sim.objects, n]; return n; }
+/** 用完的物件 1 秒后消散、不再挡路，别堆在地上 */
+export function clearAway(sim: Sim, o: WorldObject): void { o.goneAt = sim.time + 1; sim.after(1.4, () => removeObjects(sim, [o])); }
 export function removeObjects(sim: Sim, l: readonly WorldObject[]): void { if (l.length) sim.objects = sim.objects.filter((o) => !l.includes(o)); }
 /** 沿路径行走；到达返回 true。 */
 export function walkTo(sim: Sim, a: Actor, st: { path: { x: number; z: number }[] | null; stuck?: number; px?: number; pz?: number }, x: number, z: number, speed: number, dt: number): boolean {

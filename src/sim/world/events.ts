@@ -7,7 +7,7 @@ import type { Actor } from '../actor';
 import type { Sim, WorldObject } from '../sim';
 import { grantXp } from '../hero';
 import { spawnDrop } from '../loot';
-import { addObject, monsterOf, removeObjects, spawnUnit, spawnWave, walkTo } from './spawn';
+import { addObject, clearAway, monsterOf, removeObjects, spawnUnit, spawnWave, walkTo } from './spawn';
 import type { World } from './world';
 
 /** 一次随机事件的现场。脚本只写自己的规则；进出场、字幕、计时、奖励由 Events 统一处理。 */
@@ -75,7 +75,7 @@ export class Events {
   heroDied(): void { for (const e of [...this.list]) if (e.state === 'on') this.end(e, false); }
   private end(e: Ev, win: boolean): void {
     if (e.state === 'over') return; const s = this.w.sim, c = this.ctx(e); e.state = 'over'; S[e.def.script]!.over?.(c, win); this.line(win ? e.def.lines?.success : e.def.lines?.fail); this.emit(e, win ? 'success' : e.def.script === 'ev_thief' ? 'ended' : 'failed');
-    for (const id of e.units) { const a = s.byId.get(id); if (a && !a.dead && a.good) { const n = DB.npcs.get(a.defId); s.despawn(a); if (n && win) this.w.addNpc(n.id, a.x, a.z, a.facing); } } for (const o of e.objs) { o.used = true; o.label = ''; }
+    for (const id of e.units) { const a = s.byId.get(id); if (a && !a.dead && a.good) { const n = DB.npcs.get(a.defId); s.despawn(a); if (n && win) this.w.addNpc(n.id, a.x, a.z, a.facing); } } for (const o of e.objs) { o.used = true; o.label = ''; if (o.def === 'chest_cursed') clearAway(s, o); }
     if (!win) return; const R = e.def.rewards, h = s.hero, k = R.scaled ? xpNeed(h.level) : 1, g = R.scaled ? goldDrop(h.level) : 1; if (R.xp) grantXp(s, Math.round(R.xp * k)); s.count('events'); s.count('event:' + e.def.id); const n = R.gold ? 5 : 0; for (let i = 0; i < n; i++) spawnDrop(s, { kind: 'gold', amount: Math.round((R.gold * g) / n), name: '灵石' }, e.x, e.z, i);
     if (R.chest) this.w.rewardChest(R.chest, e.x, e.z);
   }
