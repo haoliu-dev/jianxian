@@ -26,7 +26,7 @@ const line = ((): THREE.MeshBasicMaterial => {
   m.onBeforeCompile = (s) => { s.uniforms.uLine = LINE; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + GLSL_LINE).replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position = lineClip(mvPosition.xyz, normalize(normalMatrix * objectNormal), 1., .10);'); };
   m.customProgramCacheKey = () => 'toonline'; return m;
 })();
-export function addOutline(s: THREE.Mesh): void {
+function addOutline(s: THREE.Mesh): void {
   if (s.name.endsWith('_line')) return; const o = s.clone() as THREE.Mesh; o.name = s.name + '_line'; o.material = line; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; if ((s as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).bind((s as THREE.SkinnedMesh).skeleton, (s as THREE.SkinnedMesh).bindMatrix); s.parent!.add(o);
 }
 
@@ -42,6 +42,14 @@ const ghost = ((): THREE.MeshBasicMaterial => {
   };
   m.customProgramCacheKey = () => 'heroghost'; return m;
 })();
-export function addGhost(s: THREE.Mesh): void {
+function addGhost(s: THREE.Mesh): void {
   const o = s.clone() as THREE.Mesh; o.name = s.name + '_ghost'; o.material = ghost; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; o.renderOrder = GHOST.mark; if ((s as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).bind((s as THREE.SkinnedMesh).skeleton, (s as THREE.SkinnedMesh).bindMatrix); s.parent!.add(o);
+}
+
+/** 给主角换上材质、描边与遮挡剪影。模型有缓存，换人再换回来拿到的是同一份：只穿一次，
+ *  否则上回加的描边壳会被当成衣服再上一层材质，整个人发白；手里的剑也会被一起描边。 */
+export function dressHero(scene: THREE.Object3D, toon: boolean, patch: (m: THREE.Material) => THREE.Material): void {
+  if (scene.userData.dressed) return; scene.userData.dressed = true; const body: THREE.Mesh[] = [];
+  scene.traverse((o) => { o.renderOrder = GHOST.hero; const s = o as THREE.Mesh; if (!s.isMesh) return; body.push(s); s.frustumCulled = false; s.castShadow = true; s.receiveShadow = !(toon && /^head/.test(s.name)); s.material = Array.isArray(s.material) ? s.material.map(patch) : patch(s.material); });
+  if (toon) body.forEach(addOutline); body.forEach(addGhost);
 }
