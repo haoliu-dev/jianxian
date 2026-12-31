@@ -27,6 +27,7 @@ describe('谜案：胸口的火与线索', () => {
   });
 });
 describe('谜案：指认与结案', () => {
+  it('给多出来的那一口起过名，镇名底下就是四十四口', () => { const { s } = make('qixia_town'); expect(s.world.subtitle()).toContain('四十三口'); s.hero.seen['flag:named'] = true; expect(s.world.subtitle()).toContain('四十四口'); expect(s.world.waypoints().find((w) => w.area === 'qixia_town')!.subtitle).toContain('四十四口'); });
   it('不齐不能指；指错只有一句，指对放绘卷，说开才给赏，只给一次', () => {
     const { s, log, run } = make('qixia_town'); expect(s.world.accuse('c_paper', 'paper').right).toBe(false); expect(s.world.hasNews('xiaoman')).toBe(false); all(s); s.enterArea('qixia_town'); const me = s.actors.find((a) => a.defId === 'xiaoman')!; s.player.teleport(me.x + 1.5, me.z);
     expect(s.world.hasNews('xiaoman')).toBe(true); const ask = s.world.dialogueFor('xiaoman')!; expect(ask.choices).toHaveLength(4); const wrong = s.world.accuse('c_paper', 'ghost'); expect(wrong).toMatchObject({ right: false, who: 'xiaoman' }); expect(wrong.text).toBeTruthy(); expect(s.world.cases()[0]!.state).toBe('ready');
