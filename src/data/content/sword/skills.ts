@@ -42,8 +42,8 @@ export default defineContent({
     },
     {
       id: 'sw_wave', cls: 'sword', name: '剑气斩', flavor: '剑未至，气已断流。', icon: 'wave', color: BLUE, category: 'core', tags: ['core', 'ranged', 'projectile', 'aoe'], unlock: 1, cost: 25, targeting: 'direction', range: 12,
-      desc: (s) => { const p = find(s, 'projectile') as ProjectileEffect; return `挥出弯月剑气贯穿全部敌人，造成 ${pct(p.damage!.coef)} ${p.damage!.element === 'cold' ? '冰霜' : '物理'}伤害。`; },
-      stages: [{ anim: 'attack3', duration: 0.5, cancelAt: 0.32, moveCancelAt: 0.34, timeline: [{ at: 0.14, do: [{ kind: 'fx', id: 'slash', params: { r: 2.6, arc: 180, tilt: 0, flip: 0, color: BLUE } }, { kind: 'projectile', visual: 'sword_wave', speed: 24, radius: 2, range: 13, pierce: -1, hitsOnce: true, damage: { coef: 4.6, element: 'physical', weight: 'heavy', knock: 1.4 } }, { kind: 'shake', strength: 0.12 }] }] }],
+      desc: (s) => { const p = find(s, 'projectile') as ProjectileEffect; return `挥出弯月剑气贯穿全部敌人，对第一个造成 ${pct(p.damage!.coef)} ${p.damage!.element === 'cold' ? '冰霜' : '物理'}伤害；每多穿一人减 ${pct(p.thin ?? 0)}，至多减半。`; },
+      stages: [{ anim: 'attack3', duration: 0.5, cancelAt: 0.32, moveCancelAt: 0.34, timeline: [{ at: 0.14, do: [{ kind: 'fx', id: 'slash', params: { r: 2.6, arc: 180, tilt: 0, flip: 0, color: BLUE } }, { kind: 'projectile', visual: 'sword_wave', speed: 24, radius: 2, range: 13, pierce: -1, thin: 0.15, hitsOnce: true, damage: { coef: 4.6, element: 'physical', weight: 'heavy', knock: 1.4 } }, { kind: 'shake', strength: 0.12 }] }] }],
       runes: [
         { id: 'sw_wave_a', name: '十字', desc: '改为斩出两道交错的剑气，各造成 240% 伤害，可同时命中同一目标。', unlock: 6, apply: (s) => { const l = s.stages[0]!.timeline[0]!.do; const p = l.find((e) => e.kind === 'projectile') as ProjectileEffect; p.count = 2; p.spread = 16; p.damage!.coef = 2.4; delete p.hitsOnce; } },
         { id: 'sw_wave_b', name: '霜锋', desc: '剑气化为寒霜，使敌人迟缓，并有 30% 概率冰封 1.5 秒。', unlock: 10, apply: (s) => { const p = find(s, 'projectile') as ProjectileEffect; p.visual = 'sword_wave_cold'; p.damage!.element = 'cold'; p.damage!.statuses = [{ id: 'chill' }, { id: 'freeze', chance: 0.3 }]; } },
@@ -133,6 +133,6 @@ export default defineContent({
     { id: 'sw_exile', name: '谪仙', desc: '范围攻击不耗剑意', kind: 'buff', duration: 6, power: { skills: [{ skill: '*', apply: (s) => { if (s.tags.includes('core')) s.cost = 0; } }] }, icon: 'heaven', fx: 'exile' },
   ],
   passives: [
-    { id: 'sword_innate', cls: 'sword', name: '饮血', desc: '命中便回血，伤得越重回得越多，停手两秒就断。范围招命中另回 4% 气血，绝技回 10%，气血低于一半时翻倍。', icon: 'blood', unlock: 0, power: {} },
+    { id: 'sword_innate', cls: 'sword', name: '饮血', desc: '斩敌回 10 点剑意；命中便回血，伤得越重回得越多，停手两秒就断。范围招命中另回 4% 气血，绝技回 10%，气血低于一半时翻倍。', icon: 'blood', unlock: 0, power: {} },
   ],
 });

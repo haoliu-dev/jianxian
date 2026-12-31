@@ -8,7 +8,7 @@ import { runEffects } from './effects';
 /** 三派本命的全部数字。百分比都是气血上限的比例。 */
 export const DRINK = { per: 0.01, low: 0.005, high: 0.015, stop: 2, core: 0.04, ult: 0.1, gap: 0.6, edge: 0.4 };
 export const HEX = { need: 3, take: 0.06, out: 0.08, burst: 4, cd: 4, show: 0.18, mast: 0.8 };
-export const RECOIL = { hurt: 10, per: 200, one: 30, rate: 40, melee: 7, cd: 2.5, r: 4.5, coef: 2.6, boss: 1, shield: 0.14, rage: 20, calm: 4, fade: 12, mast: 0.6, wall: 0.35 };
+export const RECOIL = { hurt: 10, per: 200, one: 30, rate: 40, melee: 7, cd: 2.5, r: 4.5, coef: 2.6, boss: 1, shield: 0.14, rage: 20, calm: 4, fade: 12, mast: 0.6, wall: 0.3, solo: 0.27 };
 
 /** 四种咒各占一位：灼烧、感电、迟缓、虚弱。减速的几种算同一种 */
 const CURSE: Record<string, number> = { burn: 1, shock: 2, chill: 4, slow: 4, freeze: 4, ta_mire: 4, ta_weak: 8 };
@@ -75,7 +75,9 @@ export class Innate {
   gain(v: number): void { if (this.sim.hero.cls !== 'monk') return; v = Math.min(v, this.rateLeft); this.rateLeft -= v; this.gauge = Math.min(100, this.gauge + v); }
   private quake(p: Actor): void {
     const s = this.sim, m = this.mastery; this.gauge = 0; this.readyAt = s.time + RECOIL.cd; s.count('vajra');
-    const d: DamageSpec = { coef: RECOIL.coef * (1 + RECOIL.mast * m) * (1 + (p.flags.vajraUp ?? 0)), element: 'holy', weight: 'heavy', knock: 3.2, boss: RECOIL.boss };
+    // 力道摊给震到的人：人越少，每个挨得越重，但总伤害始终是人多更高。二十级起逐级加，四十级封顶
+    const n = Math.max(1, s.enemiesIn(p, p.x, p.z, RECOIL.r).length), solo = 1 + (RECOIL.solo * Math.min(20, Math.max(0, p.level - 20))) / Math.sqrt(n);
+    const d: DamageSpec = { coef: RECOIL.coef * solo * (1 + RECOIL.mast * m) * (1 + (p.flags.vajraUp ?? 0)), element: 'holy', weight: 'heavy', knock: 3.2, boss: RECOIL.boss };
     const l: Effect[] = [{ kind: 'fx', id: 'vajra', anchor: 'self', scale: RECOIL.r }, { kind: 'strike', anchor: 'self', shape: { kind: 'circle', r: RECOIL.r }, damage: d }, { kind: 'shield', pct: RECOIL.shield * (1 + RECOIL.wall * m), duration: 4 }, { kind: 'resource', amount: RECOIL.rage }, { kind: 'shake', strength: 0.35 }];
     runEffects(s, l, { src: p, skill: 'vajra', tags: ['melee'], x: p.x, z: p.z, dir: p.facing, aimX: p.x, aimZ: p.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } });
   }

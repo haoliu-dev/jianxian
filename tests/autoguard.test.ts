@@ -24,7 +24,7 @@ describe('护身自动施放', () => {
   });
   for (const [cls, id] of ALL) it(`${id} 挨打就张开，朝着打人的那边；那一下照常受伤，手上的招不断`, () => {
     const a = at(id, cls), off = at(id, cls, false), ev: { auto?: true; dir: number }[] = []; a.bus.on('skill:cast', (e) => { if (e.skill === id) ev.push(e); }); const b = a.dummy(3, 0), c = off.dummy(3, 0);
-    expect(a.hurt(b, { melee: true, coef: 3 })).toBeCloseTo(off.hurt(c, { melee: true, coef: 3 })); expect(a.p.life).toBeCloseTo(off.p.life); a.run(0.4); off.run(0.4);
+    expect(a.hurt(b, { melee: true, coef: 5 })).toBeCloseTo(off.hurt(c, { melee: true, coef: 5 })); expect(a.p.life).toBeCloseTo(off.p.life); a.run(0.4); off.run(0.4);
     expect(a.p.status(WARD[id]!)).toBeTruthy(); expect(off.p.status(WARD[id]!)).toBeFalsy(); expect(ready(a, id)).toBe(false); expect(ev).toHaveLength(1); expect(ev[0]!.auto).toBe(true); expect(ev[0]!.dir).toBeCloseTo(Math.atan2(3, 0)); expect(a.p.action).toBeNull(); expect(guarded(a.sim)).toBe(false);
   });
   it('地上的余伤、中毒一类和蹭破皮的小伤不动用护身', () => {
@@ -51,7 +51,7 @@ describe('护身自动施放', () => {
   for (const d of [...DB.skills.values()].filter((x) => x.category === 'guard')) it(`${d.name} 自动张开只有七成：每种符纹都有东西可打折`, () => {
     // 新护身若既无护盾也无持续时间，会在这里报错：到 autoguard.ts 的 weak() 里给它定个打折的办法
     for (const rune of [null, ...d.runes.map((r) => r.id)]) { const a = at(d.id, d.cls); a.sim.hero.slots[SLOT.guard] = { skill: d.id, rune }; a.refresh(); const all = skillDef(a.sim, d.id).stages[0]!.timeline.flatMap((t) => t.do); expect(all.some((e) => weak(e) !== e), `${d.id} ${rune ?? '无符纹'}`).toBe(true); }
-    const last = (hand: boolean): number => { const a = at(d.id, d.cls), b = a.dummy(3, 0); if (hand) key(a, 0.02); else a.hurt(b, { melee: true, coef: 3 }); let n = 0; for (let i = 0; i < 9 * 60; i++) { a.idle(1); if (a.p.status(WARD[d.id]!)) n++; } return n / 60; };
+    const last = (hand: boolean): number => { const a = at(d.id, d.cls), b = a.dummy(3, 0); if (hand) key(a, 0.02); else a.hurt(b, { melee: true, coef: 5 }); let n = 0; for (let i = 0; i < 9 * 60; i++) { a.idle(1); if (a.p.status(WARD[d.id]!)) n++; } return n / 60; };
     const h = last(true), k = last(false) / h; expect(h).toBeGreaterThan(3); expect(k).toBeGreaterThan(AUTO_POWER - 0.05); expect(k).toBeLessThan(AUTO_POWER + 0.05);
   });
   it('铁布衫自动张开时护盾也是七成，炸罡在护盾到时那一刻炸', () => {

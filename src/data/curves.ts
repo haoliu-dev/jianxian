@@ -5,8 +5,9 @@ export const MAX_LEVEL = 60;
 export const weaponLevel = (lv: number) => 1.02 + 0.0085 * lv;
 export const weaponBase = (lv: number) => (10 * Math.pow(1.105, lv - 1) + (lv - 1) * 1.2) * weaponLevel(lv);
 /** 玩家裸装气血与护甲：只看等级，装备再按百分比往上加。 */
-export const heroLife = (lv: number) => 110 + (lv - 1) * 33 + (lv - 1) ** 2 * 0.42;
-export const heroArmor = (lv: number) => 15 + (lv - 1) * 35;
+export const heroLife = (lv: number) => 110 + (lv - 1) * 33 + (lv - 1) ** 2 * 0.42 + Math.max(0, lv - 40) ** 2 * 3.1;
+/** 装备上没有抗性与护甲词条，后期的硬度全在这两条里：同级头目最重一击，最脆的剑修约掉四成多。 */
+export const heroArmor = (lv: number) => 15 + (lv - 1) * 35 + 30 * Math.max(0, lv - 20) + 60 * Math.max(0, lv - 40);
 /** 怪物基准气血：杂兵 life≈1 时同级 1–2 击。 */
 export const monsterLife = (lv: number) => 15 * Math.pow(1.15, lv - 1) + (lv - 1) * 4;
 /** 怪物基准单击伤害。 */

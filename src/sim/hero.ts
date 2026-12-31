@@ -59,7 +59,7 @@ const RESOURCE: Record<ClassId, { name: string; max: number; regen: number; star
   sword: { name: '剑意', max: 100, regen: 0, start: 40, color: 0x6fb4ff }, talisman: { name: '灵力', max: 200, regen: 17, start: 200, color: 0x5fb8a0 }, monk: { name: '血怒', max: 100, regen: -2.5, start: 0, color: 0xc8321e },
 };
 /** 三派身板：气血、护甲、兵刃伤害各乘几成 */
-export const BODY: Record<ClassId, { life: number; armor: number; damage: number }> = { sword: { life: 0.85, armor: 0.8, damage: 1.12 }, talisman: { life: 0.92, armor: 0.9, damage: 0.88 }, monk: { life: 1.15, armor: 1.25, damage: 0.9 } };
+export const BODY: Record<ClassId, { life: number; armor: number; damage: number }> = { sword: { life: 0.88, armor: 0.85, damage: 1.12 }, talisman: { life: 0.92, armor: 0.9, damage: 0.88 }, monk: { life: 1.15, armor: 1.25, damage: 0.9 } };
 /** 体修的反震力：近战打他的人受到的反伤，跟着等级长（每十级一档，档间按比例过渡） */
 const THORNS = [4, 15, 46, 117, 290, 745, 1900];
 export const thornsAt = (lv: number): number => { const k = Math.min(6, Math.max(0, lv / 10)), i = Math.min(5, Math.floor(k)); return THORNS[i]! * (THORNS[i + 1]! / THORNS[i]!) ** (k - i); };
@@ -71,7 +71,7 @@ export const potionOf = (h: Hero): PotionDef => [...DB.potions.values()].filter(
 export function refreshHero(sim: Sim): void {
   const h = sim.hero, a = sim.player, s = a.stats, B = BODY[h.cls]; h.gearVer++; const ratio = a.life / Math.max(1, a.maxLife); a.level = h.level;
   s.setBase('maxLife', heroLife(h.level) * B.life); s.setBase('critChance', 0.06); s.setBase('critDamage', 0.5); s.setBase('attackSpeed', 1); s.setBase('moveSpeed', 6.3); s.setBase('lifeRegen', 1 + h.level * 0.5);
-  s.setBase('dodgeCharges', 2); s.setBase('dodgeRecharge', 4.5); const pot = potionOf(h); s.setBase('potionCharges', pot.charges); s.setBase('blockAmount', heroLife(h.level) * 0.12); s.setBase('armor', heroArmor(h.level) * B.armor); const R = RESOURCE[h.cls]; s.setBase('maxResource', R.max); s.setBase('resourceRegen', R.regen);
+  s.setBase('resourceOnKill', h.cls === 'sword' ? 10 : 0); s.setBase('dodgeCharges', 2); s.setBase('dodgeRecharge', 4.5); const pot = potionOf(h); s.setBase('potionCharges', pot.charges); s.setBase('blockAmount', heroLife(h.level) * 0.12); s.setBase('armor', heroArmor(h.level) * B.armor); const R = RESOURCE[h.cls]; s.setBase('maxResource', R.max); s.setBase('resourceRegen', R.regen);
   removePowers(a, 'gear:'); removePowers(a, 'passive:'); removePowers(a, 'set:'); removePowers(a, 'codex:'); removePowers(a, 'realm:'); removePowers(a, 'rune:'); removePower(a, 'paragon'); removePower(a, 'potion'); if (pot.power) setPower(a, 'potion', pot.power);
   let wd = weaponBase(1) * 0.8, aps = 1.3; const sets = new Map<string, number>();
   for (const slot of SLOTS) {

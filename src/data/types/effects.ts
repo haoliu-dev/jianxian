@@ -95,6 +95,8 @@ export interface ProjectileEffect extends Base {
   bounce?: number; bounceRadius?: number;                 // 命中后弹向附近敌人次数
   homing?: number;                                        // 转向速率 度/秒
   returns?: boolean;                                      // 到头返回施法者，可再次命中
+  thin?: number;                                          // 每多穿一人伤害减几成，至多减半
+  back?: number;                                          // 返程伤害倍率，默认 1
   accel?: number;
   /** 抛物线：直接飞到 aim，过程中不碰撞，落地触发 onEnd。 */
   lob?: { height: number; time: number };

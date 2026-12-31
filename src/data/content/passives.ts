@@ -40,7 +40,7 @@ export default defineContent({
       ['substitute', '替劫符', '受到致命伤害时不死，回复 30% 气血并震开 5 米内敌人。冷却 90 秒。', 'heart', { flags: { cheatDeath: 90, cheatHeal: 0.3 } }],
       ['heaven', '天机', '每施放 5 次范围攻击，最后一次会自行再放一遍，威力 100%。', 'ta_chain', { triggers: [{ on: 'cast', if: { tag: 'core' }, count: 5, do: [{ kind: 'call', fn: 'it_echo', args: { mult: 1, wait: 0.25 } }] }] }],
     ]),
-    { id: 'monk_innate', cls: 'monk', name: '反震', desc: '挨打得血怒、攒金纹，近战命中也攒一点；五格攒满自动震开四周并得护盾，血怒越高受伤越少。近战打你的人自受反震力；亲手开护身顶住重招，金纹当场攒满。', icon: 'fist', unlock: 0, power: { triggers: [{ on: 'hurt', do: [{ kind: 'call', fn: 'mo_rage', args: { per: 1, flat: 1, max: 25 } }] }], dynamic: [{ per: 'resource', max: 1, mod: { stat: 'damageReduction', value: 0.15 } }] } },
+    { id: 'monk_innate', cls: 'monk', name: '反震', desc: '挨打得血怒、攒金纹，近战命中也攒一点；五格攒满自动震开四周并得护盾，震到的人越少，每个挨得越重。血怒越高受伤越少。近战打你的人自受反震力；亲手开护身顶住重招，金纹当场攒满。', icon: 'fist', unlock: 0, power: { triggers: [{ on: 'hurt', do: [{ kind: 'call', fn: 'mo_rage', args: { per: 1, flat: 1, max: 25 } }] }], dynamic: [{ per: 'resource', max: 1, mod: { stat: 'damageReduction', value: 0.15 } }] } },
     ...set('monk', [
       ['bronze', '铜筋铁骨', '护甲提高 20%，气血上限提高 8%。', 'shield', { mods: [{ stat: 'armor', kind: 'inc', value: 0.2 }, { stat: 'maxLife', kind: 'inc', value: 0.08 }] }],
       ['feast', '以战养战', '近战命中攒金纹快一倍。', 'blood', { flags: { feast: 1 } }],
