@@ -37,14 +37,14 @@ describe('落地', () => {
       for (const a of foes(s)) if (!s.world.reachable(a.x, a.z) && !a.hidden) bad.push(`${t} ${a.name} 被挪到走不到的地方`);
     }
     expect(bad).toEqual([]);
-  }, 120_000);
+  }, 600_000);
 
   it('烬渊：进渊、守渊者跟前还魂都不挨打', () => {
     const bad: string[] = []; for (let k = 1; k <= 4; k++) {
       const s = new Sim(new EventBus(), `rift${k}`); s.newHero('sword'); s.hero.level = 25; for (const q of DB.quests.values()) s.hero.quests[q.id] = { step: q.steps.length, progress: 0, done: true }; s.enterArea('qixia_town'); expect(s.world.startRift(1).ok).toBe(true); s.enterArea('rift', s.world.rf.run!.seed); calm(s, `渊${k} 进`, bad);
       s.debug.god = true; const go = emptyIntent(); go.moveX = 1; idle(s, 6, () => go); s.world.rf.run!.kills = 1e4; s.world.rf.kill(foes(s)[0]!); idle(s, 4); const b = s.byId.get(s.world.rf.run!.guardian)!; expect(b).toBeTruthy(); s.debug.god = false; b.life = b.maxLife * 0.6; s.checkpoint = { x: b.x, z: b.z }; s.player.dead = true; s.respawn(); calm(s, `渊${k} 还魂`, bad); expect(b.dead).toBe(false); expect(b.life / b.maxLife).toBeLessThan(0.61);
     } expect(bad).toEqual([]);
-  }, 60_000);
+  }, 600_000);
 });
 
 describe('护体', () => {

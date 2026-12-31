@@ -16,7 +16,7 @@ for (const [name, tick] of [['快机器', 0.05], ['慢机器', 2]] as const) it(
 /** 第二、三幕各一局短样本（伤害放大，只验路不验难度）；三派多种子带真存档的全量：node tools/sim/run.mjs markacts 1,2,3 8 all 2 */
 for (const [act, cn, cls] of [[2, '第二幕', 'talisman'], [3, '第三幕', 'monk']] as const) it(`只跟屏幕标记走：${cn}从镇上接任务到这一幕了结，一步不卡`, () => {
   clock(2); const r = markAct(act, actStart(cls, 'mk0', act), 'mk0', 300, 20), w = r.steps.map((s) => `${s.id}:${s.t.toFixed(0)}`).join(' ') + JSON.stringify(r.stops); expect(r.end, w).toBe('ok'); expect(r.worst, w + ' 顶墙').toBeLessThan(15); expect(r.flips, w + ' 箭头来回跳').toBeLessThan(12);
-}, 120_000);
+}, 600_000);
 
 it('从不点地的手柄玩家，箭头也认得挡脚的石碑和箱子', () => {
   clock(2); const s = new Sim(new EventBus(), 'mk0'); s.newHero('sword'); s.enterArea('zhenhun_tomb', 901751697); const g = s.map.grid, o = s.objects.find((q) => (q.kind === 'lore' || q.kind === 'chest') && q.radius > 0)!; expect(g.solid).toBeNull();

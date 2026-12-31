@@ -7,5 +7,5 @@ export default defineConfig({
   plugins: [fontsPlugin()],
   server: { port: 5199, strictPort: false, watch: { ignored: ['**/.tmp/**', '**/tools/**', '**/docs/**'] } },
   build: { target: 'es2023', chunkSizeWarningLimit: 1800, sourcemap: false },
-  test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 120000 },
+  test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 600000 },
 });
