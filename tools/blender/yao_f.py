@@ -12,18 +12,19 @@ LEAF = lambda p, d, L, w, mat, up=(0, 1, 0): strand([p, p + d * L * .5 + V(0, .0
 def bamboo_fiend():
     sk, hu = humanoid(arm=(.36, .35), leg=(.86, .46, .07), neck=1.60, shw=.185, hipw=.105, fingers=False, handscale=1.); J = sk.p; hc = V(0, 1.83, .0); P = []
     for k, (a, y) in enumerate(((20, 0), (140, 0), (260, 0))): d = V(np.sin(R2(a)), 0, np.cos(R2(a))); sk.chain(f'lf{k}', 'head', [hc + V(0, .30, 0) + d * .06, hc + V(0, .50, 0) + d * .20, hc + V(0, .52, 0) + d * .38, hc + V(0, .40, 0) + d * .56], stiff=(.5, .3, .2), drag=.08, grav=.25, rad=.01, coll=False)
-    GR, GS, GL = (.95, .74, .28), (.66, .38, .16), (1., .93, .58); LF, LS = (.36, .70, .32), (.14, .42, .30)
-    def cul(c, b, o): return mix(b, (.93, .92, .66), ss(.0, .05, c.x['nd']) * .85) if 'nd' in c.x else b
-    pm('bf_cul', GR, GS, GL, cul, fold=.25, stroke=((70, 5, 70), .10), rough=.45); pm('bf_old', (.90, .60, .24), (.56, .30, .16), (1., .84, .48), cul, fold=.3, stroke=((70, 5, 70), .10)); pm('bf_leaf', LF, LS, (.66, .90, .44), lambda c, b, o: mix(mix(b, (.78, .94, .56), Sx(np.abs(c.u * 2 % 1 - .5) - .05, .03) * .5), (1., .72, .24), ss(.45, .95, c.v) * .85)); pm('bf_rope', (.94, .20, .14), (.58, .08, .12)); pm('bf_shoot', (.72, .50, .34), (.44, .26, .24), (.92, .78, .50))
+    # 紫竹：避开草绿、米黄石板，也避开主角的青蓝；竹节留亮线，缩小了也认得出是竹子
+    GR, GS, GL = (.46, .25, .56), (.26, .12, .36), (.68, .46, .78); LF, LS = (.84, .62, .26), (.54, .32, .18)
+    def cul(c, b, o): return mix(b, (1., .97, .84), ss(.66, .80, c.x['nd'])) if 'nd' in c.x else b
+    pm('bf_cul', GR, GS, GL, cul, fold=.25, stroke=((70, 5, 70), .10), rough=.45); pm('bf_old', tuple(np.array(GR) * .86), GS, GL, cul, fold=.3, stroke=((70, 5, 70), .10)); pm('bf_leaf', LF, LS, (1., .84, .46), lambda c, b, o: mix(mix(b, (1., .90, .60), Sx(np.abs(c.u * 2 % 1 - .5) - .05, .03) * .5), (1., .72, .24), ss(.45, .95, c.v) * .85)); pm('bf_rope', (.94, .20, .14), (.58, .08, .12)); pm('bf_shoot', tuple(np.array(GR) * .8), GS, GL)
     def culm(a, b, r, n, mat='bf_cul', nu=9, r2=None):
         a, b = np.asarray(a, float), np.asarray(b, float); L = np.linalg.norm(b - a); r2 = r2 or r; pr = [(0, 0)]; nd = [0]
         for k in range(n):
-            y0, y1 = L * k / n, L * (k + 1) / n; q = lerp(r, r2, (k + .5) / n); pr += [(q * 1.13, y0 + .004), (q * 1.13, y0 + .016), (q, y0 + .030), (q * .96, (y0 + y1) / 2), (q, y1 - .010)]; nd += [1, 1, 0, 0, 0]
+            y0, y1 = L * k / n, L * (k + 1) / n; q = lerp(r, r2, (k + .5) / n); pr += [(q * 1.13, y0 + .004), (q * 1.13, y0 + .016), (q, y0 + .030), (q * .96, (y0 + y1) / 2), (q, y1 - .010)]; nd += [1, 1, .4, 0, .4]
         pr.append((0, L)); nd.append(0); m = lathe(pr, nu, M_(mat), 1., 60); m.x['nd'] = np.interp(m.P[:, 1], [p[1] + 1e-6 * i for i, p in enumerate(pr)], nd); return m.tf(swing(V(0, 1, 0), unit(b - a))).tf(t=a)
     # 躯干：三根粗竹 + 头筒
     for x, z, y0, y1, r in ((0, .02, .84, 1.60, .140), (.140, -.05, .90, 1.54, .094), (-.140, -.05, .92, 1.50, .094), (0, -.15, .96, 1.46, .082)): P.append(rigid(sk, culm(V(x * .8, y0, z), V(x, y1, z), r, 3, 'bf_cul' if z > 0 else 'bf_old'), torso_segs(sk)[:3], .07))
     def hd(c, b, o):
-        q = c.P - hc; x, y, z = q.T; ax = np.abs(x); b = cul(c, b, o); b = eyes(b, o, q, .056, .040, .036, .030, .10, (1., .86, .28), (.99, .97, .84), (.34, .8), (0, 0), .34, zmin=.03, lidc=GS, w=.003); br = np.abs(y - .098 - .30 * (ax - .05)) - .010 * np.clip(1.2 - np.abs(ax - .058) / .045, 0, 1); b = mix(b, (.16, .30, .20), Sx(br, .003) * (z > .03)); b = mix(b, (.95, .56, .44), Sx(np.hypot(ax - .105, y + .012) - .022, .008) * (z > 0) * .7)
+        q = c.P - hc; x, y, z = q.T; ax = np.abs(x); b = cul(c, b, o); b = eyes(b, o, q, .056, .040, .036, .030, .10, (1., .86, .28), (.99, .97, .84), (.34, .8), (0, 0), .34, zmin=.03, lidc=GS, w=.003); br = np.abs(y - .098 - .30 * (ax - .05)) - .010 * np.clip(1.2 - np.abs(ax - .058) / .045, 0, 1); b = mix(b, (.14, .06, .18), Sx(br, .003) * (z > .03)); b = mix(b, (.95, .56, .44), Sx(np.hypot(ax - .105, y + .012) - .022, .008) * (z > 0) * .7)
         mo = np.abs(y + .055 - 3.2 * x * x) - .026 * np.clip(1. - (ax / .080) ** 2, 0, 1); b = mix(b, (.24, .10, .12), Sx(mo, .003) * (z > .03) * (ax < .08)); return mix(b, (.98, .94, .78), Sx(np.abs(y + .040 - 3.2 * x * x) - .008, .002) * (z > .03) * (np.abs(ax - .022) < .012))
     pm('bf_head', GR, GS, GL, hd, fold=.2, stroke=((70, 5, 70), .08), rough=.5); m = culm(hc + V(0, -.17, 0), hc + V(0, .235, 0), .142, 1, 'bf_head', 16); top = m.P[:, 1] > hc[1] + .20; m.P[top, 1] += (m.P[top, 2]) * -.45; m.dens = [1.9]; P.append(on(sk, m, 'head')); P.append(on(sk, lathe([(0, .0), (.118, .0), (.118, .006), (0, .006)], 14, M_('bf_old'), 1.).tf(rot('x', 24)).tf(t=hc + V(0, .232, 0)), 'head')); P.append(on(sk, culm(V(0, 1.52, 0), hc + V(0, -.16, 0), .060, 1), 'neck'))
     # 发叶
