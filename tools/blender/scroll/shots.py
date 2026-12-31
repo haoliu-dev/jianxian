@@ -363,15 +363,19 @@ def teahouse(S):
 def leave_1(S):
     """空凳子、一盏还冒热气的茶；远处镇口，一个没提灯的背影往北走。"""
     S.begin(sun=(50, 0, 50)); teahouse(S); blind(S, 'man', 3.15, 0, -10.6, 172, 1.05, lamp=False); S.look((.2, 1.35, 5.6), (.35, .78, 0), 29); S.finish('leave_1', ['gate', 'tree', 'floor', 'stool', 'table', 'man', 'tail'], shadow_from={'floor': ['stool', 'table', 'man', 'tree']})
-@shot
-def leave_2(S):
-    """同一张凳子上端端正正坐着一个人，只见背影，身形和你一样；坐得太端正了，像在学人坐。"""
-    S.begin(sun=(50, 0, 50)); teahouse(S); R_ = 158; a = S.actor('man', 'hero_sword', 'idle', .6, -.12, 0, .30, R_, 1., parts=[p for p in S.HERO if p != 'crown_t2']); O = S.a_objs[a.name]; S.only(O, drop=['sf_*', 'rb_*', 'cp*', 'pf*', 'ps*', 'pbl_2', 'pbl_3', 'pbr_2', 'pbr_3', 'pbc_2', 'pbc_3'])
-    q = np.radians(R_); f, r = np.array([np.sin(q), 0, np.cos(q)]), np.array([np.cos(q), 0, -np.sin(q)]); up = np.array([0, 1., 0]); B = lambda n: np.array(S.bone(a, n)); E_ = [o for o in S.bpy.data.objects if o.name.startswith('A') and o.type == 'EMPTY'][-1]; y0 = B('hips')[1]; E_.location = S.V(-.12 - f[0] * .02, .55 - y0, .30 - f[2] * .02); S.bpy.context.view_layer.update()
+def seated(S, R_=158, x=-.12, z=.30):
+    """坐在凳上的「你」：主角的身形和衣裳，去掉冠、剑、飘带这些一派才有的东西"""
+    a = S.actor('man', 'hero_sword', 'idle', .6, x, 0, z, R_, 1., parts=[p for p in S.HERO if p != 'crown_t2']); O = S.a_objs[a.name]; S.only(O, drop=['sf_*', 'rb_*', 'cp*', 'pf*', 'ps*', 'pbl_2', 'pbl_3', 'pbr_2', 'pbr_3', 'pbc_2', 'pbc_3'])
+    q = np.radians(R_); f, r = np.array([np.sin(q), 0, np.cos(q)]), np.array([np.cos(q), 0, -np.sin(q)]); up = np.array([0, 1., 0]); B = lambda n: np.array(S.bone(a, n)); E_ = [o for o in S.bpy.data.objects if o.name.startswith('A') and o.type == 'EMPTY'][-1]; y0 = B('hips')[1]; E_.location = S.V(x - f[0] * .02, .55 - y0, z - f[2] * .02); S.bpy.context.view_layer.update()
     for n in ('spine', 'chest', 'neck', 'head'): S.aim(a, n, up + f * (.02 if n != 'head' else .10))
     for k, d in (('l', .13), ('r', -.13)):
         h_, kn, ft, to = (B(f'{n}_{k}') for n in ('thigh', 'shin', 'foot', 'toe')); tl, sl = np.linalg.norm(kn - h_), np.linalg.norm(ft - kn); dy = np.clip((sl + .085 - h_[1]) / tl, -.6, .25); S.aim(a, f'thigh_{k}', (f + r * d) / np.linalg.norm(f + r * d) * np.sqrt(1 - dy * dy) + up * dy); S.aim(a, f'shin_{k}', -up); S.aim(a, f'foot_{k}', f - up * .45); print('[腿]', k, B(f'shin_{k}').round(2), B(f'foot_{k}').round(2), B(f'toe_{k}').round(2))
     for k in 'lr': S.grab(a, f'hand_{k}', B(f'shin_{k}') + up * .085 - f * .05)
+    return a, B, f, r
+@shot
+def leave_2(S):
+    """同一张凳子上端端正正坐着一个人，只见背影，身形和你一样；坐得太端正了，像在学人坐。"""
+    S.begin(sun=(50, 0, 50)); teahouse(S); seated(S)
     S.look((.2, 1.35, 5.6), (.35, .78, 0), 29); S.finish('leave_2', ['gate', 'tree', 'floor', 'stool', 'table', 'man'], shadow_from={'floor': ['stool', 'table', 'man', 'tree']})
 @shot
 def tag_1(S):
@@ -440,3 +444,322 @@ def clue_tag_c(S):
     S.mesh('shoe', 'sole', vs, [(i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j) for i in range(n - 1) for j in range(4)] + [(0, 1, 2, 3)], .95, False); S.beads('flower', 'fl', [[(*at(.42 + .075 * np.cos(a), .205 + .055 * np.sin(a), .195 + .012 * np.sin(a) * -1), .030), (*at(.42 + .078 * np.cos(a), .205 + .058 * np.sin(a), .195), .030)] for a in np.linspace(0, 6.28, 5, endpoint=False) + .3] + [[(*at(.42, .205, .215), .020), (*at(.421, .205, .215), .020)]], .9, .008, 1)
     S.beads('rope', 'loop', [[(*at(-.74, .24, .05), .026), (*at(-.70, .62, .06), .024), (*at(-.58, .92, .02), .024), (*at(-.52, .95, -.10), .024)], [(*at(-.74, .24, -.05), .026), (*at(-.74, .60, -.10), .024), (*at(-.60, .90, -.12), .024)]], .5, .010, 1)
     S.look((.5, .6, 6), (-.20, .14, 0), 22.5); S.finish('clue_tag_c', ['shoe', 'flower', 'rope'])
+# ---------- 幕三结局 ----------
+def along(P, n):
+    """整条曲线上取 n 点"""
+    Q = np.array(curve(P, 40), float); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; return np.stack([np.interp(np.linspace(0, d[-1], n), d, Q[:, i]) for i in range(3)], -1)
+def twist(S, a, n, deg):
+    """骨头绕竖直轴转过去(骨根不动)：扭身、回头"""
+    b = a.pose.bones[n]; M = a.matrix_world @ b.matrix; T_ = S.Matrix.Translation(M.translation); b.matrix = a.matrix_world.inverted() @ T_ @ S.Matrix.Rotation(np.radians(deg), 4, 'Z') @ T_.inverted() @ M; S.bpy.context.view_layer.update()
+def low_hair(S, a, B, f, r, yaw, layer='hair'):
+    """「你」的头发：不用哪一派的发式。从额前鬓边往后拢，脑后低低一束，贴着背垂到腰。脸另成一层"""
+    for o in list(S.LAY['man']):
+        t = o.name.split('.')[0]
+        if t in ('head', 'hair'): S.LAY['man'].remove(o)
+        if t == 'head': S.LAY.setdefault('face', []).append(o); sk = o
+        if t == 'hair': o.hide_render = True
+    e = sk.evaluated_get(S.bpy.context.evaluated_depsgraph_get()); me = e.to_mesh(); V = np.array([e.matrix_world @ v.co for v in me.vertices]); e.to_mesh_clear(); V = np.stack([V[:, 0], V[:, 2], -V[:, 1]], 1)
+    g = np.radians(yaw); g = np.array([np.sin(g), 0, np.cos(g)]); s_ = np.array([g[2], 0, -g[0]]); up = np.array([0, 1., 0]); top = V[:, 1].max(); U = V[V[:, 1] > top - .13]; b0, b1 = np.percentile(U @ g, [1, 99]); w0, w1 = np.percentile(U @ s_, [1, 99]); rb, rs, ru = (b1 - b0) / 2, (w1 - w0) / 2, (b1 - b0) / 2 * .98; C = g * (b0 + b1) / 2 + s_ * (w0 + w1) / 2 + up * (top - ru); print('[头]', V.shape, 'top', round(top, 3), 'rb rs', round(rb, 3), round(rs, 3), 'C', C.round(3), 'head', B('head').round(3), 'min', V[:, 1].min().round(3))
+    on = lambda d, k=1.06: C + (g * d[0] * rb + s_ * d[1] * rs + up * d[2] * ru) * k; un = lambda d: d / np.linalg.norm(d); kd = un(np.array([-1., 0, -.42])); L = []
+    for m_, t in enumerate(np.linspace(-1, 1, 41)):   # 发际：额上高、鬓边低、耳后更低
+        p = t * 2.45; el = np.interp(abs(p), [0, .7, 1.25, 1.6, 2.45], [.80, .66, .12, -.30, -.42]); d0 = np.array([np.cos(p) * np.cos(el), np.sin(p) * np.cos(el), np.sin(el)]); mid = un(d0 + kd + np.array([0, 0, .55 * max(0, np.cos(p))]))
+        L.append([(*on(un((1 - q) ** 2 * d0 + 2 * q * (1 - q) * mid * 1.3 + q * q * kd), 1.02 + .07 * np.sin(np.pi * min(1, q * 1.3)) ** .5), (.011 + .011 * min(1, q * 4)) * (1 - .28 * (m_ % 2))) for q in np.linspace(0, 1, 22)])
+    [S.mark(n, on(un(np.array([np.cos(q), np.sin(q), e + b * (q - .55)])), 1.)) for n, e, b in (('eye', -.60, .16), ('brow', -.20, .10)) for q in np.linspace(.42, 1.12, 7)]; K = on(kd, 1.16)
+    S.beads(layer, 'cap', L, .06, .0035, 1); L = []
+    for d in (-1, 1):   # 耳前两绺散发
+        for u, l_ in ((.10, .15), (-.04, .11)): p0 = on(un(np.array([u, d * .95, .05])), 1.05); L.append([(*(p0 + up * -l_ * q + g * .014 * np.sin(q * 3.4) - g * .012 * q), .0085 * (1 - .8 * q)) for q in np.linspace(0, 1, 14)])
+    S.beads(layer, 'wisp', L, .06, .0025, 1); C_, W_ = B('chest'), B('hips'); L = []
+    for i in range(11):
+        o = (i - 5) / 5; q = r * o; P = along([tuple(on(kd, 1.02)), tuple(K + q * .016), tuple(K - g * .02 - up * .07 + q * .026), tuple(C_ + up * .10 - f * .155 + q * .045), tuple(C_ - up * .07 - f * .170 + q * .058 + r * .010 * np.sin(i * 2.)), tuple(W_ + up * (.07 + .05 * (i * 7 % 4)) - f * .180 + q * .046 + r * .03 * np.sin(i * 1.7))], 50); L.append([(*c, .020 if t < .5 else .020 * (1 - ((t - .5) / .5) ** 1.5 * .88)) for t, c in zip(np.linspace(0, 1, 50), P)])
+    S.beads(layer, 'tail', L, .05, .004, 1); S.beads('tie', 'tie', [[(*(K - up * .012 - g * .004 + (r * np.cos(t) + un(np.cross(r, up)) * np.sin(t)) * .034 + up * dy), .006) for t in np.linspace(0, 6.28, 20)] for dy in (-.006, .006)], .9, .003, 1)
+def stool_end(S):
+    """最后一幅：夜里的镇口，灯都亮着。还是那张凳子，这回坐的是你；一碗热面，有人喊，头回到一半。"""
+    S.begin(sun=(46, 0, 62)); teahouse(S); S.LAY['table'] = [o for o in S.LAY['table'] if not o.name.startswith(('saucer', 'cup'))]; S.PT.pop('cup', None); a, B, f, r = seated(S); S.only(S.a_objs[a.name], drop=['lk_*'])
+    for n, d in (('spine', 10), ('chest', 18), ('neck', 28), ('head', 48)): twist(S, a, n, d)   # 面在右边，喊声在左后：整个上身跟着拧过来
+    low_hair(S, a, B, f, r, 262)
+    k = max('lr', key=lambda q: B(f'hand_{q}')[0]); S.grab(a, f'hand_{k}', (.50, .585, .44))
+    c = (.76, .545, .40); S.lathe('bowl', 'bowl', [(q * .46, y * .46) for q, y in BOWL(.36, .28)], c, 56, .95); S.lathe('bowl', 'soup', [(0, .100), (.140, .100)], c, 40, .75)
+    R = np.random.RandomState(5); L = []
+    for i in range(16): t0, q = R.uniform(0, 6.28), R.uniform(.02, .10); L.append([(c[0] + q * np.cos(t) + .02 * np.sin(3 * t), c[1] + .106 + .008 * np.sin(4 * t + i), c[2] + q * np.sin(t), .0055) for t in np.linspace(t0, t0 + 3.6, 16)])
+    S.beads('noodle', 'noodle', L, .95, .003, 1); S.beads('noodle', 'chop', [[(c[0] - .19, c[1] + .138, c[2] + .10 + d, .006), (c[0] + .22, c[1] + .142, c[2] - .03 + d * .4, .0045)] for d in (0, .028)], .25, .003, 1); S.mark('cup', (c[0], c[1] + .13, c[2]))
+    P = along([(-3.0, 1.92, -1.4), (-1.6, 1.70, -1.1), (.3, 1.66, -1.0), (2.0, 1.70, -1.0), (3.2, 1.92, -1.2)], 60); S.beads('cord', 'cord', [[(*p, .007) for p in P]], .1, .006, 1)
+    for x in (-1.42, -.82, .62, 1.18, 1.72): i = int(np.argmin(np.abs(P[:, 0] - x))); lantern(S, 'lamp', (P[i][0], P[i][1] - .21, P[i][2]), .105, .05)
+    [S.mark('far', p) for p in ((2.05, 2.75, -13.6), (5.0, 2.75, -13.2), (8.8, 1.5, -11.2), (-9.4, 1.6, -12.2))]; S.mark('me', B('chest'))
+    S.look((.30, 1.06, 3.55), (.29, .95, 0), 27.5); S.finish('stool', ['gate', 'tree', 'cord', 'lamp', 'floor', 'stool', 'table', 'man', 'face', 'hair', 'tie', 'bowl', 'noodle'], shadow_from={'floor': ['stool', 'table', 'man', 'bowl'], 'table': ['bowl', 'man']})
+SHOTS['stool'] = stool_end
+def sheep(S, layer, x, y, z, ry, s=1., graze=False):
+    """羊：一团卷毛、黑脸黑腿、弯角"""
+    q = np.radians(ry); at = lambda u, v, w_, rr: (x + s * (u * np.cos(q) + w_ * np.sin(q)), y + s * v, z + s * (w_ * np.cos(q) - u * np.sin(q)), rr * s); R = np.random.RandomState(int(abs(x * 97 + z * 13)) + 1); n = len(S.LAY.get(layer, [])); L = [[at(0, .52, -.26, .20), at(0, .54, .22, .20)], [at(0, .56, .28, .14), at(0, .34 if graze else .66, .46 if graze else .42, .105)]]
+    for i in range(46): t, p = R.uniform(0, 6.28), R.uniform(-.34, .32); w_ = .175 * np.sqrt(max(.2, 1 - (p / .42) ** 2)); c = at(w_ * np.cos(t), .53 + w_ * np.sin(t), p, .066); L.append([c, (c[0] + .002, *c[1:])])
+    S.beads(layer, f'wool{n}', L, .97, .016 * s, 1); h, g = (.20, .56) if graze else (.74, .52)
+    S.beads(layer + '_d', f'face{n}', ([[at(0, h + .06, g - .05, .080), at(0, h - .10, g + .05, .050)]] if graze else [[at(0, .62, .36, .09), at(0, h + .04, g - .06, .075), at(0, h - .07, g + .08, .050)]]) + [[at(d * .06, h + .07, g - .08, .026), at(d * .15, h + .06, g - .10, .018)] for d in (-1, 1)] + [[at(d * .10, .40, p, .036), at(d * .10, .02, p, .024)] for d in (-1, 1) for p in (-.24, .20)], .06, .010 * s, 1)
+    S.beads(layer, f'horn{n}', [[at(d * (.045 + .075 * np.sin(t * .5)), h + .10 + .055 * np.sin(t), g - .10 - .06 * (1 - np.cos(t)), .021 - .004 * t) for t in np.linspace(0, 3.6, 12)] for d in (-1, 1)], .5, .006 * s, 1)
+@shot
+def names_3(S):
+    """春天的草坡，天帝的冠冕歪在草里；放羊的少年背着我们往坡上走，羊在前头。"""
+    S.begin(sun=(50, 0, 40)); ss_ = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); H_ = lambda x, z: .07 * x + .16 * np.sin(.45 * x + .5) + .07 * np.sin(.9 * z + .3 * x) + 1.5 * ss_(-4.5, -13, z) * (.75 + .25 * np.sin(.22 * x + .9)) - .9 * ss_(-14, -22, z)
+    X_, Z_ = np.linspace(-15, 15, 130), np.linspace(-24, 7, 120); vs = [(x, float(H_(x, z)), z) for z in Z_ for x in X_]; n = len(X_); S.mesh('hill', 'hill', vs, [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(len(Z_) - 1) for j in range(n - 1)], .93)
+    R = np.random.RandomState(8); vs, fs = [], []
+    def tuft(x, z, k, m=8):
+        for _ in range(m): a, l, d = R.uniform(0, 6.28), k * R.uniform(.6, 1.2), R.uniform(0, .05); bx, bz = x + d * np.cos(a), z + d * np.sin(a); y = float(H_(bx, bz)) - .02; e = R.uniform(.15, .55); c, s_ = np.cos(a), np.sin(a); w_ = .0065 + .012 * k; i = len(vs); vs.extend([(bx - w_, y, bz), (bx + w_, y, bz), (bx + c * l * e * .35 + w_ * .6, y + l * .6, bz + s_ * l * e * .35), (bx + c * l * e + .10 * l, y + l, bz + s_ * l * e), (bx + c * l * e * .35 - w_ * .6, y + l * .6, bz + s_ * l * e * .35)]); fs.append((i, i + 1, i + 2, i + 3, i + 4))
+    [tuft(R.uniform(-6, 6), R.uniform(-4, 4.6), R.uniform(.09, .22)) for _ in range(150)]; [tuft(R.uniform(-9, 9), R.uniform(-13, -4), R.uniform(.10, .20), 5) for _ in range(120)]; C = np.array([-1.45, 0, 1.9]); C[1] = H_(C[0], C[2])
+    [tuft(C[0] + .70 * np.cos(t) * R.uniform(.85, 1.5), C[2] + .40 * np.sin(t) * R.uniform(.85, 1.6), R.uniform(.12, .22), 7) for t in np.linspace(-.6, 3.8, 22)]; S.mesh('grass', 'grass', vs, fs, .35, False)
+    # 冠冕：黑胎金箍的冠、前低后高的冕板、前后各一排珠串，歪在草窝里
+    from mathutils import Euler
+    M = Euler((np.radians(10), np.radians(-13), np.radians(34))).to_matrix(); K = 1.75; at = lambda u, v, w_: (lambda p: (C[0] + p[0], C[1] + .02 + p[2], C[2] - p[1]))(M @ S.V(u * K, v * K, w_ * K)); T_ = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+    pr = [(.205, .0), (.205, .05), (.195, .055), (.19, .20), (.17, .27), (.10, .29), (0, .295)]; vs = [at(q * np.sin(t), y, q * np.cos(t) * 1.08) for q, y in pr for t in T_]; S.mesh('crown', 'cap', vs, [(i * 48 + j, i * 48 + (j + 1) % 48, (i + 1) * 48 + (j + 1) % 48, (i + 1) * 48 + j) for i in range(6) for j in range(48)], .07)
+    bd = [at(u, .305 + .02 * (w_ < 0) + o - .035 * (w_ / .42) ** 2 * (w_ > 0), w_) for o in (0, .022) for u in (-.20, .20) for w_ in np.linspace(-.42, .42, 9)]; fs = []
+    for o in (0, 18): fs += [(o + i, o + i + 1, o + 10 + i, o + 9 + i) for i in range(8)]
+    for i in range(8): fs += [(i, i + 1, 19 + i, 18 + i), (9 + i, 10 + i, 28 + i, 27 + i)]
+    fs += [(0, 9, 27, 18), (8, 17, 35, 26)]; S.mesh('crown', 'board', bd, fs, .10, False)
+    S.beads('trim', 'band', [[(*at(.21 * np.sin(t), y, .227 * np.cos(t)), .014 * K) for t in np.linspace(0, 2 * np.pi, 49)] for y in (.012, .055)] + [[(*at(-.30, .13, 0), .012 * K), (*at(.30, .13, 0), .012 * K)], [(*at(.30, .13, 0), .026 * K), (*at(.315, .13, 0), .026 * K)]] + [[(*at(u, .316, w_), .010 * K) for u, w_ in ((-.2, -.42), (.2, -.42), (.2, .40), (-.2, .40), (-.2, -.42))]], .8, .008, 1)
+    L = []
+    for e in (-1, 1):
+        for i in range(9):
+            u = -.18 + .045 * i; p = np.array(at(u, .29, .42 * e)); d = np.array([.05 * R.uniform(-1, 1), -1, .10 * e]); l = .17
+            for q in range(7): c = p + d * (l * (q + .5) / 7) * K; y = H_(c[0], c[2]) + .02; c[1] = max(c[1], y); L.append([(*c, .0125 * K), (c[0] + .001, c[1], c[2], .0125 * K)])
+    S.beads('trim', 'beads', L, .95, .006, 1); S.mark('gold', at(0, .055, .23)); S.mark('gold', at(.31, .13, 0))
+    bx_, bz_ = 1.15, -2.6; y = float(H_(bx_, bz_)); a = S.actor('boy', 'npc_villager', 'idle', .5, bx_, y - .02, bz_, 172, .92, reach=dict(hand_r=(bx_ + .42, y + 1.02, bz_ + .02))); q = S.bone(a, 'hand_r')
+    S.beads('whip', 'whip', [[(q[0] - .10, q[1] - .34, q[2], .016), (*q, .016), (q[0] + .30, q[1] + .92, q[2] - .05, .011)], [(*p, .006) for p in curve([(q[0] + .30, q[1] + .92, q[2] - .05), (q[0] + .52, q[1] + .86, q[2] - .05), (q[0] + .66, q[1] + .52, q[2] - .05), (q[0] + .60, q[1] + .28, q[2] - .05), (q[0] + .74, q[1] + .10, q[2] - .05)], 40)]], .15, .006, 1)
+    for x, z, ry, k, g in ((-.75, -6.4, 150, 1.0, 0), (.35, -7.6, 120, 1.0, 1), (2.9, -7.0, 215, 1.05, 0), (-2.3, -9.6, 95, 1., 1), (4.3, -10.0, 200, 1., 0), (1.6, -11.2, 170, 1., 0), (-.6, -11.8, 60, 1., 1)): sheep(S, 'flock', x, float(H_(x, z)) - .02, z, ry, k, g)
+    S.look((0, 1.75, 8.2), (0, 1.02, 0), 30); S.finish('names_3', ['hill', 'flock', 'flock_d', 'boy', 'whip', 'crown', 'trim', 'grass'], shadow_from={'hill': ['flock', 'boy', 'crown']})
+def book(S, layer, c, k=.45, ry=0, rx=0, torn=False):
+    """摊开的簿子；torn=当中几页撕得只剩毛茬。返回 局部->世界"""
+    from mathutils import Euler
+    M = Euler((np.radians(rx), 0, np.radians(ry))).to_matrix(); at = lambda u, v, w_: (lambda p: (c[0] + p[0], c[1] + p[2], c[2] - p[1]))(M @ S.V(u * k, v * k, w_ * k)); f = lambda t: .035 + .13 * np.sin(np.clip(t * 1.25, 0, 1) * np.pi) ** .8 * (1 - .45 * t); n, m = 22, 12; N = len(S.LAY.get(layer, []))
+    for s in (-1, 1): S.mesh(layer, f'pg{N}{s}', [at(s * t, f(t), -.66 + 1.32 * j / m) for t in np.linspace(0, 1, n) for j in range(m + 1)], [(i * (m + 1) + j, i * (m + 1) + j + 1, (i + 1) * (m + 1) + j + 1, (i + 1) * (m + 1) + j) for i in range(n - 1) for j in range(m)], .95)
+    for s in (-1, 1): S.mesh(layer, f'cv{N}{s}', [at(s * a, b, d) for a in (0, 1.06) for b in (-.07, .005) for d in (-.71, .71)], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], .10, False)
+    if torn:
+        R = np.random.RandomState(4)
+        for q in range(4): z = np.linspace(-.64, .64, 30); r_ = .14 + .08 * q + .05 * R.rand(30) + .03 * np.sin(z * 9 + q); vs = [at(.02 + .03 * q, .06 + .02 * q, a) for a in z] + [at(.02 + .03 * q + b * .7, .10 + .03 * q + b * .75, a) for a, b in zip(z, r_)]; S.mesh(layer, f'tn{N}{q}', vs, [(i, i + 1, 31 + i, 30 + i) for i in range(29)], .9)
+    return at
+def sheet_(S, layer, c, e, w_=.30, l=.42, bend=.12):
+    """一页飞着的纸"""
+    from mathutils import Euler
+    M = Euler(np.radians(e)).to_matrix(); U = np.linspace(-1, 1, 7); vs = [(lambda p: (c[0] + p[0], c[1] + p[2], c[2] - p[1]))(M @ S.V(u * w_ / 2, bend * w_ * (u * u * 1.6 + .8 * u * v), v * l / 2)) for u in U for v in U]; S.mesh(layer, f'sh{len(S.LAY.get(layer, []))}', vs, [(i * 7 + j, i * 7 + j + 1, i * 7 + j + 8, i * 7 + j + 7) for i in range(6) for j in range(6)], .95)
+def mask(S, c, e, k=.2, face='mask', hole='hole', skew=0., blank=0.):
+    """一张脸：只有壳，眼是两道缝，嘴微张。谁也不像"""
+    from mathutils import Euler
+    M = Euler(np.radians(e), 'ZXY').to_matrix(); at = lambda u, v, d: (lambda p: (c[0] + p[0], c[1] + p[2], c[2] - p[1]))(M @ S.V(u * k, v * k, d * k)); g = lambda x, y, sx, sy: np.exp(-(x / sx) ** 2 - (y / sy) ** 2)
+    prof = lambda u, v: .62 * np.sqrt(np.clip(1 - u * u * .92 - (v / 1.32) ** 2 * .92, 0, 1)) + .20 * g(u, v + .08, .13, .30) + .06 * g(u, v + .24, .17, .10) - (.11 + blank) * (g(u - .36, v - .16, .20, .13) + g(u + .36, v - .16, .20, .13)) + .05 * (g(u - .40, v + .14, .22, .18) + g(u + .40, v + .14, .22, .18)) + .07 * g(u, v + .55, .20, .09) + .05 * g(u, v + .92, .22, .16)
+    n = 34; A_ = np.linspace(-np.pi, np.pi, n, endpoint=False); Q = [(r * np.cos(a) * (1 - .16 * max(0, -np.sin(a)) * r), r * 1.30 * np.sin(a)) for r in np.linspace(0, .985, 16) for a in A_]; i_ = len(S.LAY.get(face, [])); S.mesh(face, f'mk{i_}', [at(u, v, prof(u, v)) for u, v in Q], [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(15) for j in range(n)], .97)
+    L = [[(*at(d * (.36 + .19 * t), .13 - .05 * (1 - t * t) + skew * t * .04, prof(d * (.36 + .19 * t), .13) + .012), (.030 - .014 * abs(t)) * k) for t in np.linspace(-1, 1, 9)] for d in (-1, 1)] + [[(*at(.17 * t, -.535 - .02 * t * t, prof(.17 * t, -.535) + .010), (.034 - .016 * abs(t)) * k) for t in np.linspace(-1, 1, 9)]]
+    if not blank: S.beads(hole, f'ho{i_}', L, .02, .008 * k / .2, 1)
+    return at
+def back_(S, layer, x, y, z, R_, s=1., **k):
+    """站着的「你」，只给背影：主角身形，去掉冠、剑、飘带"""
+    a = S.actor(layer, 'hero_sword', 'idle', .6, x, y, z, R_, s, parts=[p for p in S.HERO if p != 'crown_t2'], **k); S.only(S.a_objs[a.name], drop=['sf_*', 'rb_*', 'cp*', 'pf*', 'ps*', 'pbl_2', 'pbl_3', 'pbr_2', 'pbr_3', 'pbc_2', 'pbc_3']); return a
+def drop_(S, layer, x, z, top=9.):
+    """从上往下量：这儿的面有多高"""
+    from mathutils.bvhtree import BVHTree
+    best = -9; o_ = S.V(x, top, z)
+    for o in S.LAY[layer]:
+        i = o.matrix_world.inverted(); p = i @ o_; d = (i.to_3x3() @ S.V(0, -1, 0)); b = BVHTree.FromPolygons([v.co for v in o.data.vertices], [q.vertices for q in o.data.polygons]).ray_cast(p, d)
+        if b[0] is not None: best = max(best, (o.matrix_world @ b[0])[2])
+    return best
+def hall(S, z=0., n=4):
+    """司命殿：两排墨柱退进暗里"""
+    for i in range(4 - n, 4):
+        for d in (-1, 1): S.put('hall', 'env/fate_column', d * (4.6 + .25 * i), 0, z - 1.5 - 4.2 * i, 0, 1.)
+    S.mesh('floor', 'f', [(-30, 0, -40), (30, 0, -40), (30, 0, 9), (-30, 0, 9)], [(0, 1, 2, 3)], .6)
+@shot
+def names_1(S):
+    """大殿里，你背对着我们翻开司命簿，纸页一张张飞起；座上那一大团身上挤满了脸，正一张张剥落，化成光点往外飘。"""
+    S.begin(sun=(48, 0, 40)); hall(S, 0, 3); R = np.random.RandomState(12); S.put('throne', 'env/fate_throne', 1.5, 0, -8.2, 0, 1.12); O = np.array([1.5, 2.9, -6.6])
+    B_ = lambda y, dx=0., dz=0., rr=1.: (O[0] + dx, y, O[2] + dz, rr); S.beads('mass', 'mass', [[B_(1.3, 0, .3, 1.15), B_(1.9, 0, .1, 1.10), B_(2.8, .1, -.1, .98), B_(3.7, .22, 0, .72), B_(4.25, .34, .25, .52)], [B_(3.2, -.7, 0, .42), B_(2.3, -1.45, .5, .30), B_(1.75, -1.25, 1.1, .22), B_(1.2, -1.15, 1.35, .15)], [B_(3.2, .85, 0, .42), B_(2.3, 1.55, .5, .30), B_(1.75, 1.35, 1.1, .22), B_(1.2, 1.25, 1.35, .15)], [B_(1.1, -.6, 1.0, .48), B_(.5, -.75, 1.3, .40)], [B_(1.1, .6, 1.0, .48), B_(.5, .75, 1.3, .40)]], .10, .05, 4)
+    n = 0; seat = []
+    for _ in range(900):   # 挤在身上的脸：互不相压
+        y, q = R.uniform(1.5, 4.5), R.uniform(-1.15, 1.15); r = np.interp(y, [1.3, 1.9, 2.8, 3.7, 4.3, 4.7], [1.20, 1.14, 1.0, .75, .55, .32]); k = R.uniform(.19, .29); p = np.array([O[0] + np.interp(y, [2, 4.3], [0, .34]) + r * np.sin(q), y, O[2] + np.interp(y, [1.3, 2.8, 4.3], [.3, -.1, .25]) + r * np.cos(q) - .03])
+        if all(np.linalg.norm(p - b) > (k + j) * 1.12 for b, j in seat) and len(seat) < 30: seat.append((p, k))
+    for p, k in seat: q = np.degrees(np.arctan2(p[0] - O[0], p[2] - O[2])); mask(S, tuple(p - [np.sin(np.radians(q)) * k * .25, 0, np.cos(np.radians(q)) * k * .25]), (R.uniform(-12, 8), R.uniform(-22, 22), q), k)
+    W = along([(O[0] - 1.2, 3.5, -5.2), (O[0] - 2.2, 4.0, -4.6), (O[0] - 3.7, 4.0, -4.0), (O[0] - 6.2, 4.7, -3.4)], 100)
+    for i, t in enumerate((3, 21, 39, 56, 72)): p = W[t] + R.uniform(-.12, .12, 3); mask(S, tuple(p), (R.uniform(-30, 5), R.uniform(-45, 45), R.uniform(-45, 5)), .29 - .035 * i, 'peel', 'peel_h')
+    [S.mark('dot', tuple(W[min(99, int(t))] + R.normal(0, .10 + t * .006, 3))) for t in 100 * R.uniform(.25, 1, 80) ** .7]
+    [S.mark('dot', (O[0] + R.uniform(-1.7, 1.7), R.uniform(3.6, 6.0), O[2] + 1.)) for _ in range(16)]
+    back_(S, 'man', -1.75, 0, 2.2, 160, 1., reach=dict(hand_r=(-1.06, 1.16, 1.72))); S.slab('desk', 'desk', (-.55, .92, 1.45), (.62, .035, .40), .3, 12); S.slab('desk', 'leg', (-.55, .45, 1.45), (.16, .45, .14), .2, 12); book(S, 'book', (-.55, .985, 1.45), .46, 12, 8)
+    for i in range(7): t = i / 6; sheet_(S, 'paper', (-.75 - .25 * np.sin(t * 4) + .15 * t, 1.26 + 1.10 * t, 1.3 - .7 * t), (R.uniform(-60, 60), R.uniform(-60, 60), R.uniform(0, 360)), .27, .38, .28)
+    S.look((-.25, 1.75, 6.6), (.05, 1.98, 0), 33); S.finish('names_1', ['floor', 'hall', 'throne', 'mass', 'mask', 'hole', 'peel', 'peel_h', 'desk', 'book', 'paper', 'man'])
+@shot
+def names_2(S):
+    """无目盘腿坐着，宽袍铺开，双手搁在膝上，背着我们仰脸在念；身前摊着缺了页的簿子，一行行小字从纸上浮起来，越升越散。"""
+    S.begin(sun=(50, 0, 50)); hall(S, -3.); x, z, ry = .74, 0, 238; a = blind(S, 'man', x, -.84, z, ry, 1.08, lamp=False, bend=dict(neck=(-16, 0, 0), head=(-24, 0, 0))); O = S.a_objs[a.name]; S.only(O, drop=['thigh_*', 'shin_*', 'foot_*', 'toe_*', 'sk*', 'sv*', 'sash*', 'uparm*', 'foarm*', 'wrist*', 'hand*'])
+    q = np.radians(ry); f, r = np.array([np.sin(q), 0, np.cos(q)]), np.array([np.cos(q), 0, -np.sin(q)]); B = lambda n: np.array(S.bone(a, n)); at = lambda u, v, w_: np.array([x, 0, z]) + r * u + f * w_ + [0, v, 0]; y0, y1 = B('hips')[1], B('neck')[1]; print('[胯颈]', round(y0, 2), round(y1, 2)); t = np.linspace(0, 2 * np.pi, 96, endpoint=False); n = 96
+    PR = [(.0, .60, .50, .10), (.05, .62, .52, .10), (.13, .56, .46, .11), (.20, .42, .35, .08), (.27, .27, .24, .04), (y0 + .16, .195, .165, .015), (y0 + .30, .205, .160, .02), (y1 - .20, .235, .165, .02), (y1 - .10, .225, .145, .012), (y1 - .03, .115, .105, 0), (y1 + .035, .085, .090, 0)]   # 袍子：从领口到铺在地上的下摆，褶子往外放
+    vs = [tuple(at(w_ * np.sin(k) * (1 + fd * np.sin(9 * k + 1.3 * np.sin(2 * k))), v, d_ * np.cos(k) * (1 + fd * np.sin(9 * k + 1.3 * np.sin(2 * k))) + (.10 if v < .25 else .02 if v < .4 else 0))) for v, w_, d_, fd in PR for k in t]; S.mesh('robe', 'gown', vs, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(len(PR) - 1) for j in range(n)], .42, mods=[('SUBSURF', dict(levels=1, render_levels=1))])
+    for d in (-1, 1):   # 宽袖：肩上窄、腕上阔，袖口垂到膝边；手搁在膝上
+        S_, E_, W_ = at(d * .19, y1 - .12, .0), at(d * .37, .40, .04), at(d * .38, .30, .36); P = along([tuple(S_), tuple(S_ * .45 + E_ * .55 + r * d * .04), tuple(E_), tuple(W_)], 22); vs = []
+        for i, c in enumerate(P):
+            u_ = i / 21; T_ = P[min(i + 1, 21)] - P[max(i - 1, 0)]; T_ /= np.linalg.norm(T_); s_ = np.cross(T_, [0, 1., 0]); s_ /= np.linalg.norm(s_) + 1e-6; w_ = np.cross(s_, T_); R_ = .085 + .035 * u_; dr = .05 + .17 * u_ ** 1.5
+            for k in np.linspace(0, 2 * np.pi, 28, endpoint=False): h_ = np.sin(k); p_ = c + s_ * R_ * np.cos(k) * (1 + .06 * np.sin(5 * k + 4 * u_)) + w_ * (R_ * h_ if h_ > 0 else (R_ + dr) * h_); p_[1] = max(p_[1], .03); vs.append(tuple(p_))
+        S.mesh('robe', f'slv{d}', vs, [(i * 28 + j, i * 28 + (j + 1) % 28, (i + 1) * 28 + (j + 1) % 28, (i + 1) * 28 + j) for i in range(21) for j in range(28)], .48, mods=[('SOLIDIFY', dict(thickness=.012))])
+        S.beads('hand', f'h{d}', [[(*(W_ - f * .03), .036), (*(W_ + f * .06), .040)]] + [[(*(W_ + f * .07 + r * o), .017), (*(W_ + f * .145 + r * o * 1.3 - [0, .03, 0]), .015), (*(W_ + f * .165 + r * o * 1.3 - [0, .07, 0]), .012)] for o in (-.033, -.011, .011, .033)], .95, .005, 2)
+    S.beads('collar', 'collar', [[(*at(.088 * np.sin(k), y1 + .030 - .02 * np.cos(k), .092 * np.cos(k)), .017) for k in np.linspace(0, 6.28, 40)], [(*at(.208 * np.sin(k), y0 + .17, .178 * np.cos(k)), .020) for k in np.linspace(0, 6.28, 48)]], .9, .008, 1)
+    at_ = book(S, 'book', (-.62, .05, .30), .60, 20, 6, True); f_ = lambda u: .035 + .13 * np.sin(np.clip(u * 1.25, 0, 1) * np.pi) ** .8 * (1 - .45 * u); R = np.random.RandomState(3)
+    for i, (u, v) in enumerate(((-1.65, .75), (-1.25, 1.10), (.05, 1.15), (-1.75, -.15))): sheet_(S, 'paper', (u, .02, v), (0, 0, R.uniform(0, 360)), .30, .42, .05)
+    for c in range(8):   # 八行字：起处还排在纸面上，升到半空便散
+        u = (c % 4 + .7) / 4.6 * (1 if c < 4 else -1); o = np.array(at_(u, f_(abs(u)), .0)); w_ = (c - 3.5) if c < 4 else -(c - 3.5) + 1; bx = u * .9
+        for k in range(14): e = k / 13; j = e ** 1.6; S.mark('zi', tuple(o + [bx * j * 2.0 - .10 * j + R.normal(0, .07) * j, .10 + 1.58 * e + ((c * 5) % 3 - 1) * .05 * j + R.normal(0, .03) * j, -.5 * e])); S.mark('zr', (o[0], 0, 0))
+    S.mark('me', tuple(B('head'))); S.look((-.05, 1.35, 5.4), (-.05, .78, 0), 29); S.finish('names_2', ['hall', 'floor', 'book', 'paper', 'man', 'robe', 'hand', 'collar', 'tail'], shadow_from={'floor': ['robe', 'book']})
+@shot
+def names_4(S):
+    """空荡荡的御座：屏风靠背、云头、扶手，匾上「司命」；座上只搁着一张脸，空白的，眉眼只剩两汪浅影。没人来领。"""
+    S.begin(sun=(50, 0, 38)); T = 'throne'; S.mesh('floor', 'f', [(-30, 0, -9), (30, 0, -9), (30, 0, 12), (-30, 0, 12)], [(0, 3, 2, 1)], .6)
+    for i in range(3): S.slab(T, f'st{i}', (0, .11 + .22 * i, .55 - .30 * i), (3.6 - .45 * i, .11, 1.9 - .30 * i), .35, 0, .03)
+    S.slab(T, 'seat', (0, 1.08, -.15), (1.55, .10, .85), .22, 0, .03); S.slab(T, 'skirt', (0, .84, -.15), (1.42, .16, .76), .10); S.slab(T, 'cushion', (0, 1.22, -.10), (1.30, .06, .72), .55, 0, .05)
+    def panel(n, x, w_, y1, yaw):
+        q = np.radians(yaw); at = lambda u, v, d=0.: (x + u * np.cos(q) + d * np.sin(q), v, -.98 + abs(x) * .10 - u * np.sin(q) + d * np.cos(q)); S.slab(T, 'p' + n, at(0, (1.1 + y1) / 2), (w_, (y1 - 1.1) / 2, .05), .13, yaw)
+        S.beads('trim', 'f' + n, [[(*at(-w_, 1.2, .05), .055), (*at(-w_, y1, .05), .055), (*at(w_, y1, .05), .055), (*at(w_, 1.2, .05), .055)], [(*at(-w_ * .80, 1.75, .06), .018), (*at(-w_ * .80, y1 - .20, .06), .018), (*at(w_ * .80, y1 - .20, .06), .018), (*at(w_ * .80, 1.75, .06), .018), (*at(-w_ * .80, 1.75, .06), .018)]], .5, .014, 1)
+        k = min(.42, w_ * .62); sp = lambda cx, cy, r0, d, a0: [(*at(cx + d * r0 * (1 - .80 * t) * np.cos(a0 + t * 8.2), cy + r0 * (1 - .80 * t) * np.sin(a0 + t * 8.2), .07), .034 * k / .42) for t in np.linspace(0, 1, 40)]   # 如意头：两朵对卷的云托着中间一瓣
+        y = y1 + .02; S.beads('trim', 'ry' + n, [sp(-k * .72, y + k * .34, k * .34, 1, 0), sp(k * .72, y + k * .34, k * .34, -1, 0), [(*at(k * .52 * np.cos(t), y + k * (.46 + .46 * np.sin(t)), .07), .040 * k / .42) for t in np.linspace(-.35, np.pi + .35, 26)], [(*at(k * .20 * np.cos(t), y + k * (.46 + .20 * np.sin(t)), .07), .026 * k / .42) for t in np.linspace(0, 6.3, 20)], [(*at(-k * 1.15, y - .03, .07), .035), (*at(k * 1.15, y - .03, .07), .035)]], .55, .012, 1)
+        if n != 'c': d = 1 if x < 0 else -1; S.beads('trim', f'yun{n}', [sp(d * .06, y1 - .82, .19, d, 0)], .45, .010, 1)
+        return at
+    c = panel('c', 0, .95, 3.35, 0); [panel('lr'[d > 0], d * 1.42, .44, 2.75, -d * 16) for d in (-1, 1)]
+    for d in (-1, 1): S.slab(T, f'arm{d}', (d * 1.50, 1.62, -.25), (.075, .06, .66), .2, 0, .02); S.slab(T, f'ap{d}', (d * 1.50, 1.36, -.25), (.045, .22, .60), .12); q = [(d * 1.50, 1.70 + .13 * np.sin(t * 7.) * (1 - .6 * t), .44 + .15 * (1 - np.cos(t * 7.)) * (1 - .6 * t), .055) for t in np.linspace(0, 1, 30)]; S.beads('trim', f'vol{d}', [q, [(d * 1.50, 1.18, .42, .06), (d * 1.50, 1.70, .44, .06)]], .5, .014, 1)
+    S.slab('plaque', 'pl', (0, 3.02, -.90), (.50, .19, .035), .12, 0, .02); S.beads('trim', 'plf', [[(-.50, 2.83, -.86, .028), (.50, 2.83, -.86, .028), (.50, 3.21, -.86, .028), (-.50, 3.21, -.86, .028), (-.50, 2.83, -.86, .028)]], .6, .010, 1); [S.mark('zi', (u, v, -.865)) for u, v in ((-.40, 3.17), (.40, 3.17), (.40, 2.87), (-.40, 2.87))]
+    mask(S, (0, 1.98, -.28), (-13, 6, 4), .62, blank=.10); S.mark('face', (0, 1.95, 0)); R = np.random.RandomState(21)
+    for x, y, z in ((-1.0, 1.31, .15), (.95, 1.31, .30), (-1.9, .69, .9), (1.75, .69, 1.05), (.35, .69, 1.10)): sheet_(S, 'paper', (x, y, z), (R.uniform(-5, 5), R.uniform(-5, 5), R.uniform(0, 360)), .36, .50, .07)
+    S.look((.0, 2.75, 8.0), (0, 1.96, 0), 28); S.finish('names_4', ['floor', 'throne', 'trim', 'plaque', 'mask', 'paper'], shadow_from={'floor': ['throne'], 'throne': ['mask']})
+@shot
+def cradle(S):
+    """夜里屋内，一灯如豆；旧竹篮里睡着个女婴，篮身上编着一个“九”。"""
+    S.begin(sun=(46, 0, 48)); S.mesh('wall', 'w', [(-7, -1, -1.9), (7, -1, -1.9), (7, 5, -1.9), (-7, 5, -1.9)], [(0, 1, 2, 3)], .8); S.slab('win', 'sky', (1.45, 1.30, -1.86), (.62, .50, .02), .05)
+    for u in np.linspace(-.62, .62, 8): S.slab('frame', f'b{u:.2f}', (1.45 + u, 1.30, -1.80), (.026 if abs(u) < .6 else .06, .52, .03), .35)
+    for v in (-.52, .52): S.slab('frame', f'h{v}', (1.45, 1.30 + v, -1.79), (.70, .06, .04), .35)
+    S.slab('table', 'bed', (0, -.06, .1), (2.6, .06, 1.0), .35); S.slab('table', 'apron', (0, -.42, 1.02), (2.5, .30, .03), .15)
+    n, rows, q, k = 336, 7, 6, .74; T_ = np.linspace(0, 2 * np.pi, n, endpoint=False); vs = []; H_ = .62; A = lambda x, y, z: (x * k, y * k, .12 + z * k)
+    rr = lambda t: .80 + .26 * t ** .7
+    for i in range(rows * q + 1):
+        t = i / (rows * q); b = np.sin((i / q % 1) * np.pi); j = min(i // q, rows - 1); r0 = rr(t)
+        for a in T_: r = r0 + .024 * b * np.sin(21 * a + j * np.pi) + .010 * b; vs.append(A(r * 1.42 * np.sin(a), H_ * t, r * .92 * np.cos(a)))
+    S.mesh('bk', 'wall', vs, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(rows * q) for j in range(n)], .55); rim = [(1.06 * 1.42 * np.sin(a), H_ + .01, 1.06 * .92 * np.cos(a)) for a in np.linspace(0, 2 * np.pi, 97)]
+    S.beads('rim', 'rim', [[(*A(*p), .036) for p in rim]], .75, .009, 2); S.beads('rim', 'wrap', [[(*A(x + x / np.hypot(x, z) * .054 * np.cos(g), y + .054 * np.sin(g), z + z / np.hypot(x, z) * .054 * np.cos(g)), .008) for g in np.linspace(0, 6.28, 14)] for x, y, z in rim[::3]], .35, .006, 1)
+    for u, t in ((-.30, .93), (.30, .93), (.30, .07), (-.30, .07)): a = u; r = rr(t) + .035; S.mark('nine', A(r * 1.42 * np.sin(a), H_ * t, r * .92 * np.cos(a)))
+    # 娃整个躺在篮里：头枕在左边，脸朝上朝着我们，小布盖到胸口
+    N = np.array([.06, .76, .65]); N /= np.linalg.norm(N); U_ = np.array([-.42, .30, -.60]); U_ -= N * (U_ @ N); U_ /= np.linalg.norm(U_); R_ = np.cross(U_, N); hd = np.array(A(-.60, .50, .02)); r_ = .200; on = lambda a, b, c=1.: tuple(hd + r_ * (R_ * a + U_ * b + N * np.sqrt(max(0, 1 - a * a - b * b)) * c)); bl = lambda p, r: [(*p, r), (p[0] + .002, p[1], p[2], r)]
+    S.beads('pillow', 'p', [[(*(hd - N * .13 - R_ * .16), .15), (*(hd - N * .13 + R_ * .16), .15)], [(*(hd - N * .15 + U_ * .10 - R_ * .1), .15), (*(hd - N * .15 + U_ * .10 + R_ * .1), .15)]], .85, .014, 5)
+    S.beads('baby', 'head', [bl(tuple(hd), r_), bl(on(-.42, -.32, .72), .092), bl(on(.42, -.32, .72), .092), bl(on(0, -.60, .75), .078), bl(on(0, -.13, 1.02), .017), bl(tuple(hd - R_ * r_ * .98 - U_ * .03), .040), bl(tuple(hd + R_ * r_ * .98 - U_ * .03), .040)], .97, .008, 3)
+    S.beads('hair', 'h', [bl(tuple(hd + U_ * .100 - N * .020), .187), [(*on(-.10, .74, 1.), .034), (*on(.02, .60, 1.06), .024), (*on(.10, .46, 1.05), .008)], [(*on(.05, .78, 1.), .034), (*on(.16, .62, 1.05), .020), (*on(.20, .50, 1.04), .008)]], .06, .007, 2)
+    Q0 = hd - U_ * .30; S.beads('quilt', 'q', [[(*(Q0 + [.04, -.10, .04]), .19), A(-.02, .40, .12) + (.23,), A(.42, .38, .10) + (.24,), A(.86, .34, .04) + (.19,), A(1.08, .32, 0) + (.12,)], [A(-.10, .26, .55) + (.12,), A(.5, .24, .55) + (.13,), A(.95, .24, .30) + (.12,)], [A(-.05, .26, -.45) + (.12,), A(.5, .24, -.5) + (.13,), A(.95, .24, -.3) + (.12,)]], .92, .014, 7)
+    W = np.array(A(-.10, .66, .22)); S.beads('hand', 'fist', [bl(tuple(W), .046), bl(tuple(W + R_ * .02 + N * .012), .042)] + [bl(tuple(W + R_ * (-.045 + .028 * i) + N * .036 + U_ * .012), .018) for i in range(4)], .97, .006, 2)
+    for d in (-1, 1):
+        for t in np.linspace(-1, 1, 7): S.mark('eye' + 'lr'[d > 0], on(d * .40 + .17 * t, .02 - .07 * (1 - t * t), 1.03))
+        S.mark('cheek', on(d * .60, -.28, 1.))
+    for t in np.linspace(-1, 1, 5): S.mark('mouth', on(.10 * t, -.40 - .03 * (1 - t * t), 1.1))
+    S.lathe('lampst', 'st', [(0, .02), (.13, .02), (.14, 0), (.05, .04), (.03, .34), (.045, .37), (.13, .40), (.16, .45), (.14, .45), (0, .41)], (-1.62, 0, .05), base=.3); S.mark('lamp', (-1.62, .55, .05))
+    S.look((-.02, 3.55, 4.10), (-.10, .24, .06), 24); S.finish('cradle', ['wall', 'win', 'frame', 'table', 'lampst', 'pillow', 'quilt', 'baby', 'hair', 'hand', 'bk', 'rim'], shadow_from={'table': ['bk', 'lampst']})
+# ---------- 谜案三、四：雪地里的脚印 / 多出来的一个 ----------
+def sole(u, v):
+    """靴底：u 横 v 纵(前为正)，里头为负。前掌、腰、后跟"""
+    w_ = np.interp(v, [-.5, -.42, -.22, -.02, .25, .42, .5], [.09, .135, .13, .095, .155, .12, .05]); return np.maximum(np.abs(u) - w_, np.abs(v) - .5)
+def snowbed(S, layer, name, dent, ax=1.15, az=.80, n=230, amp=.03):
+    """一块雪：边上不齐，dent(x,z)=往下陷多少"""
+    R = np.random.RandomState(7); ph = R.uniform(0, 6.28, 6); m = n; q, a = np.meshgrid(np.linspace(0, 1, n // 2) ** .8, np.linspace(0, 2 * np.pi, m, endpoint=False), indexing='ij'); e = .95 + .035 * np.sin(5 * a + ph[0]) + .025 * np.sin(11 * a + ph[1]); x, z = ax * e * q * np.cos(a), az * e * q * np.sin(a)
+    y = amp * (np.sin(3.1 * x + ph[3]) * np.sin(2.7 * z + ph[4]) + .5 * np.sin(7 * x + 5 * z)) * (1 - q ** 4) - dent(x, z) + .02 - .16 * np.clip((q - .90) / .10, 0, 1) ** 2
+    S.mesh(layer, name, np.stack([x, y, z], -1).reshape(-1, 3), [(i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j) for i in range(n // 2 - 1) for j in range(m)], .95)
+@shot
+def clue_lu_a(S):
+    """雪地里一行官靴脚印；左脚那只，后跟印着一枚铁掌。"""
+    S.begin(sun=(58, 0, 55), amb=.18); snowbed(S, 'snow', 'snow', lambda x, z: 0 * x, 1.2, .86, amp=.006); [S.mark('p', (u, .02, v)) for u, v in ((-1.2, -.9), (1.2, -.9), (1.2, .9), (-1.2, .9))]
+    S.look((0, 3.1, 1.75), (0, -.02, .02), 28); S.finish('clue_lu_a', ['snow'])
+def page_(S, seed=5, name='page'):
+    """一摞装订的册子，摊着一面；四角记在 p 上"""
+    n, m = 40, 40; ph = np.random.RandomState(seed).uniform(0, 6.28, 4); H_ = lambda u, v: .05 + .018 * np.sin(u * 5 + ph[0]) + .010 * np.sin(v * 7 + 2 * u + ph[1]); S.mesh(name, 'p', [(u * .98, H_(u, v), v * .74) for u in np.linspace(-1, 1, n) for v in np.linspace(-1, 1, m)], [(i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j) for i in range(n - 1) for j in range(m - 1)], .92)
+    for q in range(5): S.slab(name, f's{q}', (.010 * (q % 2), .010 - .022 * q, 0), (1.0 + .008 * q, .006, .75), .75, .5 * q, .003)
+    S.beads('sew', 'sew', [[(.93, .075, z, .012), (1.015, .03, z, .012), (1.02, -.09, z, .012)] for z in np.linspace(-.6, .6, 5)] + [[(.93, .080, z, .012) for z in np.linspace(-.7, .7, 14)]], .05, .006, 1)
+    for u, v in ((-.90, -.88), (.84, -.88), (.84, .88), (-.90, .88)): S.mark('p', (u * .98, H_(u, v) + .004, v * .74))
+JAR = [(0, .0), (.17, .0), (.20, .03), (.30, .22), (.32, .36), (.27, .50), (.13, .60), (.095, .66), (.10, .74), (.135, .78), (.12, .79), (.08, .74), (.075, .66), (0, .64)]
+@shot
+def clue_lu_b(S):
+    """一张欠账单，压着两只喝空的酒壶：一只立着，一只倒了，口朝外，一滴也没剩。"""
+    S.begin(sun=(48, 0, 45)); n, m = 40, 30; H_ = lambda u, v: .015 + .06 * np.clip(np.abs(u) - .72, 0, 1) ** 1.3 * 2.2 + .010 * np.sin(u * 6 + v * 3); S.mesh('page', 'p', [(-.15 + u * 1.02, H_(u, v), .22 + v * .56) for u in np.linspace(-1, 1, n) for v in np.linspace(-1, 1, m)], [(i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j) for i in range(n - 1) for j in range(m - 1)], .93)
+    for u, v in ((-.93, -.86), (.93, -.86), (.93, .86), (-.93, .86)): S.mark('p', (-.15 + u * 1.02, H_(u, v), .22 + v * .56))
+    S.lathe('jar', 'j0', JAR, (.42, .02, -.12), base=.32, wob=.006); t = np.linspace(0, 2 * np.pi, 64, endpoint=False); a = np.radians(28); vs = []
+    for r, y in JAR:
+        for k in t: u, d, v = r * np.sin(k), r * np.cos(k), y - .36; vs.append((-.42 - v * np.cos(a) + d * np.sin(a), .33 + u, -.18 + v * np.sin(a) + d * np.cos(a)))
+    S.mesh('jar', 'j1', vs, [(i * 64 + j, i * 64 + (j + 1) % 64, (i + 1) * 64 + (j + 1) % 64, (i + 1) * 64 + j) for i in range(len(JAR) - 1) for j in range(64)], .24); S.beads('cord', 'cord', [[(.42 + .125 * np.sin(k), .67 + .01 * np.sin(3 * k), -.12 + .125 * np.cos(k), .018) for k in np.linspace(0, 6.28, 30)], [(.50, .67, -.02, .016), (.56, .55, .10, .014), (.55, .44, .17, .012)]], .8, .008, 1)
+    S.look((-.10, 2.05, 3.25), (-.12, .20, .05), 26.5); S.finish('clue_lu_b', ['page', 'jar', 'cord'], shadow_from={'page': ['jar']})
+@shot
+def clue_lu_c(S):
+    """冻硬的追捕簿：边上挂着冰凌，摊着末页，页上画着一行脚印，绕了个圈。"""
+    S.begin(sun=(46, 0, 48)); page_(S, 9); R = np.random.RandomState(3); L = []
+    for x in np.arange(-.98, .98, .062): l = R.uniform(.03, .20) * (1.2 if R.rand() < .3 else .8); L.append([(x, .0, .745, .032), (x + .004, -.06 - l * .5, .765, .020), (x + .006, -.08 - l, .77, .005)])
+    S.beads('ice', 'ice', L + [[(x, -.01 + .014 * np.sin(x * 9), .750, .036) for x in np.linspace(-1.0, 1.0, 40)]], .97, .009, 2)
+    S.look((-.1, 2.9, 2.9), (0, -.05, .06), 24); S.finish('clue_lu_c', ['page', 'sew', 'ice'])
+@shot
+def clue_extra_a(S):
+    """半扇旧门，一只铜门环；门环上头的木头上留着几枚湿指印，水还在往下淌。"""
+    S.begin(sun=(42, 0, 42)); [S.slab('door', f'd{i}', (-.62 + .31 * i, .02 * (-1) ** i, 0), (.150, .92 + .03 * ((i * 7) % 3), .05), .30, 0, .01) for i in range(5)]; [S.slab('door', f'r{y}', (0, y, .07), (.80, .075, .03), .22, 0, .01) for y in (.62, -.66)]
+    O = (0, -.05); t = np.linspace(0, 2 * np.pi, 49); S.beads('ring', 'plate', [[(O[0] + .20 * np.cos(k), O[1] + .20 * np.sin(k), .065, .030) for k in t], [(O[0], O[1], .06, .16), (O[0] + .001, O[1], .06, .16)], [(O[0], O[1] - .03, .20, .055), (O[0], O[1] - .05, .24, .045)]], .5, .010, 2); S.beads('ring', 'ring', [[(O[0] + .235 * np.sin(k), O[1] - .29 + .235 * np.cos(k), .235 - .02 * np.cos(k), .032) for k in t]], .55, .009, 2)
+    for x, y in ((-.27, .36), (-.10, .43), (.08, .44), (.25, .37)): S.mark('tip', (x, y, .055))
+    S.look((0, .06, 4.2), (0, .02, 0), 26); S.finish('clue_extra_a', ['door', 'ring'], shadow_from={'door': ['ring']})
+def mirror(S, c, r, yaw, tilt, layer='mirror'):
+    """小铜镜：圆，厚边，镜面朝 +Z(转 yaw、仰 tilt)；照不出东西，一片白"""
+    a, b = np.radians(yaw), np.radians(tilt); M = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]]) @ np.array([[1, 0, 0], [0, np.cos(b), -np.sin(b)], [0, np.sin(b), np.cos(b)]]); at = lambda q: tuple(np.add(c, M @ np.array(q, float))); t = np.linspace(0, 2 * np.pi, 72, endpoint=False)
+    vs = [at((q * np.cos(k), q * np.sin(k), d)) for q, d in ((0, .0), (r * .9, .0), (r * .9, -.03), (0, -.03)) for k in t]; S.mesh('glass', 'glass', vs, [(i * 72 + j, i * 72 + (j + 1) % 72, (i + 1) * 72 + (j + 1) % 72, (i + 1) * 72 + j) for i in range(3) for j in range(72)], .99); S.beads(layer, 'rim', [[(*at((r * .96 * np.cos(k), r * .96 * np.sin(k), .0)), r * .075) for k in np.r_[t, 0]]], .25, r * .025, 1); S.mark('mirror', at((0, 0, .01)))
+def boulder(S, layer, c, s, seed=1, base=.45):
+    R = np.random.RandomState(seed); S.beads(layer, f'bo{seed}', [[(c[0] + s[0] * p[0], c[1] + s[1] * p[1], c[2] + s[2] * p[2], q), (c[0] + s[0] * p[0] + .001, c[1] + s[1] * p[1], c[2] + s[2] * p[2], q)] for p, q in ((R.uniform(-1, 1, 3) * [.62, .5, .55], R.uniform(.45, .62) * min(s)) for _ in range(26))], base, min(s) * .07, 3)
+@shot
+def clue_extra_b(S):
+    """石头上立着一面小铜镜，镜前的雪被人坐出一个窝。"""
+    S.begin(sun=(58, 0, 55), amb=.18); g = lambda x, z, a, b, sx, sz: np.exp(-((x - a) / sx) ** 4 - ((z - b) / sz) ** 4); snowbed(S, 'snow', 'snow', lambda x, z: .15 * np.maximum(g(x, z, -.17, .22, .21, .24), g(x, z, .17, .22, .21, .24)) + .06 * np.maximum(g(x, z, -.24, -.16, .09, .26), g(x, z, .24, -.16, .09, .26)) - .03 * np.exp(-((np.hypot(x / 1.2, z - .2) - .48) / .09) ** 2), 1.2, .88)
+    boulder(S, 'rock', (0, .06, -.56), (.42, .24, .24), 3, .4); mirror(S, (0, .52, -.50), .27, 0, -10); S.look((.35, 2.15, 3.0), (0, .16, -.05), 27); S.finish('clue_extra_b', ['snow', 'rock', 'mirror', 'glass'], shadow_from={'snow': ['rock', 'mirror']})
+@shot
+def clue_extra_c(S):
+    """迎客簿搁在石阶上；底下那级石阶裂了一道。"""
+    S.begin(sun=(46, 0, 45)); [S.slab('step', f's{i}', (0, -.13 - .24 * i, -.10 + .34 * i), (1.15 + .04 * i, .115, .62), .62, 0, .02) for i in range(3)]
+    Z_ = [(.62, -.012, -.60), (.70, -.012, -.30), (.58, -.012, .0), (.68, -.012, .30), (.62, -.02, .522), (.68, -.13, .523), (.60, -.24, .523), (.66, -.252, .60), (.56, -.252, .74), (.64, -.258, .862), (.58, -.37, .863), (.65, -.48, .863)]; S.beads('crack', 'c', [[(*p, .012 + .005 * np.sin(i * 1.7)) for i, p in enumerate(Z_)], [(*Z_[2], .009), (.40, -.012, .10, .008), (.30, -.012, .22, .004)], [(*Z_[8], .010), (.38, -.252, .78, .007), (.26, -.252, .84, .004)]], .02, .006, 1)
+    at = book(S, 'book', (-.34, .03, -.12), .46, 14, 0); f = lambda t: .035 + .13 * np.sin(np.clip(t * 1.25, 0, 1) * np.pi) ** .8 * (1 - .45 * t)
+    for s, k in ((-1, 'L'), (1, 'R')): [S.mark(k, at(s * t, f(t) + .004, z)) for t, z in (((.10, -.60), (.94, -.60), (.94, .60), (.10, .60)) if s > 0 else ((.94, -.60), (.10, -.60), (.10, .60), (.94, .60)))]
+    S.look((.2, 2.3, 3.6), (0, -.20, .30), 26); S.finish('clue_extra_c', ['step', 'crack', 'book'], shadow_from={'step': ['book']})
+def prints(S, layer, P, step=.62, wide=.17, s=.30, h=lambda x, z: 0.):
+    """顺着路踩出来的一行脚印(平躺的靴底)"""
+    Q = along([(p[0], 0, p[1]) for p in P], 2000); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; N = int(d[-1] / step); vs, fs = [], []; V_ = np.linspace(-.5, .5, 12)
+    for i in range(N):
+        j = min(int(np.searchsorted(d, (i + .5) * step)), 1998); f = Q[j + 1] - Q[j]; f = f / np.linalg.norm(f); r = np.array([f[2], 0, -f[0]]); c = Q[j] + r * wide * (-1) ** i; b = len(vs)
+        for v in V_:
+            w_ = .05 + float(np.interp(v, [-.5, -.42, -.22, -.02, .25, .42, .5], [.05, .11, .11, .07, .13, .10, .03]))
+            for e in (-1, 1): p = c + f * v * s * 1.5 + r * e * w_ * s * 1.5; vs.append((p[0], h(p[0], p[2]) + .012, p[2]))
+        fs += [(b + 2 * k, b + 2 * k + 1, b + 2 * k + 3, b + 2 * k + 2) for k in range(11)]
+    S.mesh(layer, f'pr{len(S.LAY.get(layer, []))}', vs, fs, .3, False)
+def snowfield(S, H_, x0, x1, z0, z1, n=160):
+    X_, Z_ = np.linspace(x0, x1, n), np.linspace(z0, z1, n); S.mesh('snow', 'snow', [(x, float(H_(x, z)), z) for z in Z_ for x in X_], [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(n - 1) for j in range(n - 1)], .95)
+@shot
+def lu_1(S):
+    """俯看雪坡：一行脚印从坡下上来，兜了一个大圈；戴官帽的人正踩进自己踩过的脚印。"""
+    S.begin(sun=(50, 0, 55)); H_ = lambda x, z: -.05 * z + .18 * np.sin(.35 * x + .4) * np.sin(.3 * z); snowfield(S, H_, -26, 26, -30, 14)
+    C = [(5.3 * np.sin(k) * (1 + .05 * np.sin(3 * k)), -1.0 + 3.9 * np.cos(k)) for k in np.linspace(np.radians(60), np.radians(398), 22)]; prints(S, 'print', [(11.5, 6.6), (9.0, 4.4), (6.6, 2.4)] + C, .74, .19, .36, H_)
+    e, b = C[-1], C[-2]; ry = np.degrees(np.arctan2(e[0] - b[0], e[1] - b[1])); official(S, 'man', 'run', .10, e[0], float(H_(*e)), e[1], ry, 1.35, bend=dict(spine=(14, 0, 0), neck=(16, 0, 0), head=(14, 0, 0)))
+    for x, z, k, a in ((-10.5, -7.5, 1.0, 20), (-8.2, -11.5, .85, 80), (9.5, -10.5, 1.0, 140), (12.0, -6.5, .8, 200), (-12.5, 2.5, .9, 260)): S.put('pine', 'env/vale_pine', x, float(H_(x, z)) - .1, z, a, k)
+    for i, (x, z) in enumerate(((-7.6, 3.2), (.4, -1.2), (7.4, -4.6))): boulder(S, 'rock', (x, float(H_(x, z)), z), (.55, .32, .42), 11 + i, .4)
+    S.look((0, 13.0, 15.5), (.3, 0, .6), 34); S.finish('lu_1', ['snow', 'print', 'rock', 'pine', 'man'], shadow_from={'snow': ['man', 'pine', 'rock']})
+@shot
+def lu_2(S):
+    """雪埋到膝。戴官帽的人低着头，一只手死死攥着自己另一只手腕；身后一圈脚印绕回他脚下。"""
+    S.begin(sun=(50, 0, 48)); H_ = lambda x, z: .06 * np.sin(.8 * x + 1) * np.sin(.6 * z) + .015 * x + .10 * np.exp(-(np.hypot(x, z) - .42) ** 2 / .02); snowfield(S, H_, -16, 16, -24, 5, 220)
+    ry = 28; q = np.radians(ry); f, r = np.array([np.sin(q), 0, np.cos(q)]), np.array([np.cos(q), 0, -np.sin(q)]); W = np.array([0, .62, 0]) + f * .36; a = official(S, 'man', 'idle', .4, 0, -.48, 0, ry, 1.12, bend=dict(spine=(12, 0, 0), chest=(6, 0, 0), neck=(20, 0, 0), head=(20, 0, 0)), reach=dict(hand_l=tuple(W - r * .10 + [0, .08, 0]), hand_r=tuple(W + r * .10))); O = S.a_objs[a.name]; B = lambda k: np.array(S.bone(a, k)); [S.near(O, a, f'hand_{k}', 0) for k in 'lr']
+    wl, el, wr, er = B('hand_l'), B('foarm_l'), B('hand_r'), B('foarm_r'); d = (wl - el) / np.linalg.norm(wl - el); u = np.cross(d, [0, 1., 0]); u /= np.linalg.norm(u); v = np.cross(u, d); L = [[(*(el * .3 + wl * .7), .034), (*(wl + d * .06), .036)]]
+    for i in range(4): o = (-1.5 + i) * .022; L.append([(*(wl + d * .06 + u * o), .015), (*(wl + d * .125 + u * o * 1.2 - v * .012), .013), (*(wl + d * .13 + u * o * 1.2 - v * .045), .012)])   # 被攥住的那只手，指头松着
+    g = el * .22 + wl * .78; k = (wr - g) / np.linalg.norm(wr - g); L.append([(*(er * .3 + wr * .7), .034), (*(g + (wr - g) * .35), .036), (*(g + v * .03), .034)])
+    for i in range(4): o = (-1.5 + i) * .024; L.append([(*(g + d * o + (wr - g) * .15 + v * .040), .017), (*(g + d * o + v * .052 - k * .035), .016), (*(g + d * o - k * .055 - v * .01), .015), (*(g + d * o - k * .035 - v * .042), .014)])
+    S.beads('grip', 'grip', L, .95, .005, 2); prints(S, 'print', [(4.6 * np.sin(k_) - .2, -4.6 + 4.2 * np.cos(k_)) for k_ in np.linspace(-.35, 5.9, 22)], .66, .17, .32, H_); S.put('pine', 'env/vale_pine', -8.6, -.2, -13, 40, 1.0); S.put('pine', 'env/vale_pine', 7.2, -.2, -16, 200, 1.2)
+    S.mark('me', W); S.look((-.1, 1.65, 5.0), (.02, .55, 0), 27); S.finish('lu_2', ['pine', 'snow', 'print', 'man', 'grip'], shadow_from={'snow': ['man']})
+@shot
+def extra_1(S):
+    """月夜雪地：它坐在雪里，背着我们，对着石头上一面小铜镜；镜里什么也没有，只一团白。"""
+    S.begin(sun=(50, 0, 50)); snowfield(S, lambda x, z: .05 * np.sin(1.1 * x + .6) * np.sin(.9 * z) + .02, -14, 14, -20, 5)
+    a, B, f, r = seated(S, 150, -.55, .55); E_ = [o for o in S.bpy.data.objects if o.name.startswith('A') and o.type == 'EMPTY'][-1]; E_.location = E_.location + S.V(0, -.40, 0); S.bpy.context.view_layer.update(); S.aim(a, 'neck', np.array([0, 1, 0]) + f * .18); S.aim(a, 'head', np.array([0, 1, 0]) + f * .30)
+    c = np.array([-.55, 0, .55]) + f * 1.45; boulder(S, 'rock', (c[0] + .05, .10, c[2] - .05), (.46, .30, .34), 5, .4); mirror(S, (c[0], .74, c[2]), .30, -28, -6)
+    [S.put('pine', 'env/vale_pine', x, -.2, z, k * 57, 1.1) for k, (x, z) in enumerate(((-7.5, -13), (8.0, -14), (5.0, -17)))]; S.look((.10, 1.45, 4.9), (.05, .50, 0), 28); S.finish('extra_1', ['pine', 'snow', 'rock', 'mirror', 'glass', 'man'], shadow_from={'snow': ['man', 'rock', 'mirror']})
+@shot
+def extra_2(S):
+    """夜里长街，两边一扇扇门全关着；它站在尽头最末一扇前，手还抬着。"""
+    S.begin(sun=(44, 0, -50)); S.mesh('floor', 'f', [(-9, 0, -60), (9, 0, -60), (9, 0, 9), (-9, 0, 9)], [(0, 3, 2, 1)], .8); w_ = 3.1
+    for i in range(9):
+        z = 2.6 - w_ * i
+        for d in (-1, 1):
+            x = d * (2.35 + .06 * np.sin(i * 2.1)); L = 'near' if i < 3 else 'mid' if i < 6 else 'far'; h = 2.75 + .25 * np.sin(i * 1.7 + d)
+            S.slab(L, f'w{i}{d}', (x + d * .20, h / 2, z), (.12, h / 2, w_ / 2), .85); [S.slab(L, f'p{i}{d}{e}', (x + d * .05, h / 2, z + e * .80), (.08, h / 2, .07), .22) for e in (-1, 1)]; S.slab(L, f'li{i}{d}', (x + d * .05, 2.22, z), (.10, .09, .90), .2); [S.slab(L, f'le{i}{d}{e}', (x + d * .08, 1.08, z + e * .36), (.035, 1.04, .345), .34) for e in (-1, 1)]; S.slab(L, f'st{i}{d}', (x - d * .22, .06, z), (.22, .06, .75), .7)
+            S.beads(L, f'kn{i}{d}', [[(x + d * .03, 1.12 + .055 * np.cos(k), z + e * .09 + .055 * np.sin(k), .011) for k in np.linspace(0, 6.28, 14)] for e in (-1, 1)], .1, .008, 1)
+            S.mesh(L, f'rf{i}{d}', [(x - d * .55, h - .02, z - w_ / 2 - .03), (x - d * .55, h - .02, z + w_ / 2 + .03), (x + d * 1.3, h + .95, z + w_ / 2 + .03), (x + d * 1.3, h + .95, z - w_ / 2 - .03)], [(0, 1, 2, 3)], .28, False, [('SOLIDIFY', dict(thickness=.10))]); S.beads(L, f'ti{i}{d}', [[(x - d * .55, h + .02, z - w_ / 2 + .17 * k, .055), (x + d * .60, h + .62, z - w_ / 2 + .17 * k, .055)] for k in range(19)], .3, .022, 1)
+    z = 2.6 - w_ * 5; px, pz = -2.35 + .78, z + .05; back_(S, 'man', px, .0, pz, 262, 1.12, reach=dict(hand_r=(px - .46, 1.42, pz + .10))); S.mark('me', (px, 1.2, pz)); S.slab('far', 'end', (0, 1.6, -27), (6, 1.6, .2), .6)
+    S.look((.75, 1.75, 7.6), (-.42, 1.35, -8), 36); S.finish('extra_2', ['floor', 'far', 'mid', 'man', 'near'], shadow_from={'floor': ['near', 'mid', 'far', 'man']})

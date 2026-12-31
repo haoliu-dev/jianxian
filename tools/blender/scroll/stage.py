@@ -132,4 +132,5 @@ def finish(shot_id, order, shadow_from={}, suns={}):
         a = np.clip(R[0][..., 3:], 0, 1); q = np.maximum(a, 1e-3); z = np.concatenate([R[0][..., :3] / q, R[1][..., :3] / q, a], -1).astype(np.float16); np.save(f'{d}/{l}.npy', z); print('[层]', shot_id, l, f'{a.mean():.3f}', flush=True)
     P = {k: [[*(lambda c: (c.x, 1 - c.y, c.z))(w2c(s, s.camera, V(*p)))] for p in v] for k, v in PT.items()}; json.dump(dict(layers=order, points=P), open(f'{d}/meta.json', 'w'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from shots import SHOTS as ALL
-for k in (sys.argv[sys.argv.index('--') + 1:] or ALL): ALL[k](sys.modules[__name__])
+if __name__ == '__main__':
+    for k in (sys.argv[sys.argv.index('--') + 1:] or ALL): ALL[k](sys.modules[__name__])

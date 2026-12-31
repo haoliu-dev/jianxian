@@ -218,6 +218,9 @@ def infant_4(P):
         x, y, r = R.randint(10, w - 10), int(R.uniform(0, .86) * h) + 8, R.uniform(1.2, 4.4) ** 1.; k = int(r * 2) + 2; yy, xx = np.mgrid[-k:k + 1, -k:k + 1]; y0 = max(k, min(h - k - 1, y)); x0 = max(k, min(w - k - 1, x)); m[y0 - k:y0 + k + 1, x0 - k:x0 + k + 1] = np.maximum(m[y0 - k:y0 + k + 1, x0 - k:x0 + k + 1], ss(r + .8, r - .8, np.hypot(xx, yy)))
     s.d *= 1 - .85 * m * (1 - np.exp(-(np.hypot(X - f[0] * w, Y - f[1] * h) / h / .06) ** 2)); s.write('infant_4')
 # ---------- 幕间、谜案二 ----------
+def stroke(s, p, r, d=1.2):
+    """一笔：眉、眼、嘴"""
+    for a, b in zip(p, p[1:]): ax, ay, bx, by = a[0] * w, a[1] * h, b[0] * w, b[1] * h; t = np.clip(((X - ax) * (bx - ax) + (Y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 + 1e-6), 0, 1); s.d = np.maximum(s.d, d * ss(r + 1, r - 1, np.hypot(X - ax - (bx - ax) * t, Y - ay - (by - ay) * t)))
 def steam(s, x, y, k=1., seed=5):
     """一盏热茶的白气：两股，越往上越散"""
     for i in (0, 1): t = (y * h - Y) / (.17 * h * k); c = x * w + (np.sin(t * 6 + i * 2.4 + seed) * 13 * t + (i - .5) * 10) * SS * k; m = ss(8 * SS * k * (.45 + 1.4 * np.clip(t, 0, 1)), 0, np.abs(X - c)) * ss(0, .12, t) * ss(1, .35, t); s.d *= 1 - .8 * m
@@ -256,3 +259,110 @@ def clue_tag_b(P):
 @paint
 def clue_tag_c(P):
     s = Scroll(67); lay(s, 'clue_tag_c', 671, ('rope', (.32, 1.2), dict(line=1.2, lw=1.2)), ('shoe', (.12, 1.05), dict(line=1.5, lw=2.0))); L = Layer('clue_tag_c', 'flower', 1.2, 673, 2); m = blur(L.a, .8); s.d *= 1 - .85 * m; s.red = np.maximum(s.red, m * 1.2); s.d = np.maximum(s.d, .5 * blur(L.edges(), 1.) * m); s.write('clue_tag_c', cut=CUT)
+# ---------- 幕三结局 ----------
+def stool_end(P):
+    s = Scroll(91); me, c = P['me'][0], P['cup'][0]; night(s, 911, (.46, .50), (me[0] + .05, .62, .60)); lay(s, 'stool', 912, ('gate', (.10, .60), dict(line=1.1, lw=1.3, a=.95)), ('tree', (.30, 1.0), dict(line=1., lw=1.5)))
+    q = np.hypot((X / w - me[0] - .06) * 1.25, (Y / h - .74) * 1.5); L = Layer('stool', 'floor', 2, 915, 6); s.add(.05 + .34 * ss(.75, .35, L.light) + .62 * ss(.20, .78, q) * (.8 + .4 * fbm(260, 60, 916)), L.a, .95)   # 灯只照这一小圈，再外头是夜
+    lay(s, 'stool', 917, ('cord', (1., 1.4), dict(line=.5, lw=.8, wob=1., k=1)), ('lamp', (.0, .35), dict(line=1.1, lw=1.2, wob=1.))); s.warm += .13 * ss(.62, .05, q) + .10 * ss(.30, .0, np.hypot((X / w - me[0]) * 1.3, Y / h - .30)); [s.lamp(x, y, 17, .95) for x, y, _ in P['lamp']]; [s.lamp(x, y, 7, .75) for x, y, _ in P['far']]
+    b = sum(Layer('stool', n, 1.2, 921, 1).a for n in ('man', 'face', 'hair')); s.glow *= 1 - np.clip(b, 0, 1); s.warm *= 1 - .75 * np.clip(b, 0, 1)   # 灯在身后
+    lay(s, 'stool', 921, ('stool', (.05, .9), dict(line=1.2, lw=1.4)), ('table', (.0, .85), dict(line=1.2, lw=1.5)), ('man', (.12, 1.35), dict(line=1.2, lw=1.5, wob=1.2, hid=['table'])), ('face', (.0, .30), dict(line=1.3, lw=1.3, wob=.8, k=2, hid=['man', 'hair'])), ('hair', (.62, 1.55), dict(line=1.1, lw=1.4, wob=1., k=3, hid=['man', 'face'])), ('tie', (.0, .3), dict(line=1.1, lw=1., wob=.8, k=1, hid=['man', 'hair'])), ('bowl', (.0, .75), dict(line=1.3, lw=1.4, wob=1.)), ('noodle', (.0, .55), dict(line=1.1, lw=.9, wob=.6, k=1)))
+    stroke(s, P['eye'], 3.4, 1.25); stroke(s, P['brow'], 2.2, .85); steam(s, c[0], c[1], 1.9); s.write('stool')
+PAINT['stool'] = stool_end
+@paint
+def names_3(P):
+    s = Scroll(93); cl = fbm(640, 130, 931, 5); s.wash(.16 * ss(.42, 0, T) * (1 - .9 * ss(.42, .60, cl))); [s.add(k * (np.exp(-(Y / h - y - e * (fbm(c, seed=932 + i)[600] - .5)) / .13) * ss(-.004, .004, Y / h - y - e * (fbm(c, seed=932 + i)[600] - .5))), ss(-.004, .004, Y / h - y - e * (fbm(c, seed=932 + i)[600] - .5)), .8) for i, (y, e, c, k) in enumerate(((.24, .20, 760, .16), (.33, .14, 520, .24)))]   # 两道远山，只有淡墨
+    L = Layer('names_3', 'hill', 3, 934, 7); s.add(ink(L, (.0, .30), .3, line=.55, lw=1.6, cun=.10, fine=False) + .10 * ss(.5, .7, fbm(300, 40, 935)) * L.a, L.a, 1., 1 - .45 * ss(.86, 1., T))
+    lay(s, 'names_3', 936, ('flock', (.0, .38), dict(line=1.1, lw=1.1, wob=1.2, k=2)), ('flock_d', (.95, 1.4), dict(line=.4, lw=.8, wob=1.2, k=1)), ('boy', (.10, 1.05), dict(line=1.2, lw=1.4)), ('whip', (.9, 1.3), dict(line=.6, lw=.9, wob=1., k=1)), ('crown', (.55, 1.45), dict(line=1.1, lw=1.5)), ('trim', (.0, .55), dict(line=1.1, lw=1.1, wob=1., k=1)), ('grass', (.22, .55), dict(line=.4, lw=.8, wob=1., k=1, a=1 - .7 * ss(.80, .98, T))))
+    [s.lamp(x, y, 7, .5) for x, y, _ in P['gold']]; s.write('names_3')
+def dots(s, pts, r=(1.6, 3.4), k=.9, seed=1):
+    """名字：一粒粒小光点"""
+    R = np.random.RandomState(seed); [s.lamp(x, y, R.uniform(*r), k * R.uniform(.6, 1.)) for x, y, _ in pts if .01 < x < .99 and .01 < y < .97]
+@paint
+def names_1(P):
+    s = Scroll(94); night(s, 941, (.72, .45), (.60, .36, .62)); lay(s, 'names_1', 942, ('floor', (.30, .80), dict(line=0, k=6, a=ss(.52, .66, T) * mist(.80, 1., 943))), ('hall', (.55, 1.25), dict(line=.6, lw=1.2, a=.8)), ('throne', (.40, 1.15), dict(line=.9, lw=1.3, a=mist(.66, .84, 946))), ('mass', (.95, 1.55), dict(line=1.1, lw=1.6, a=mist(.62, .80, 944))), ('mask', (.0, .55), dict(line=1.1, lw=1.1, wob=1., k=2, hid=['mass'], a=mist(.62, .78, 944))), ('hole', (1.2, 1.5), dict(line=0, wob=1., k=1, a=mist(.62, .78, 944))), ('peel', (.0, .45), dict(line=1.1, lw=1.1, wob=1., k=2)), ('peel_h', (1.2, 1.5), dict(line=0, wob=1., k=1)), ('desk', (.40, 1.3), dict(line=1.1, lw=1.5)), ('book', (.0, .85), dict(line=1.2, lw=1.4)), ('paper', (.0, .45), dict(line=1.2, lw=1.3, wob=1.2)), ('man', (.50, 1.55), dict(line=1.2, lw=1.6)))
+    s.d *= ss(1.04, .86, T); dots(s, P['dot'], seed=945); s.write('names_1')
+@paint
+def names_2(P):
+    s = Scroll(95); m = P['me'][0]; night(s, 951, (.80, .5), (.44, .46, .70)); lay(s, 'names_2', 952, ('hall', (.65, 1.25), dict(line=.5, lw=1.2, a=.7)), ('floor', (.10, .70), dict(line=0, k=6, a=ss(.55, .68, T) * mist(.82, 1., 953))), ('book', (.0, .95), dict(line=1.2, lw=1.4)), ('paper', (.0, .40), dict(line=1.1, lw=1.2)), ('man', (.30, 1.35), dict(line=1.2, lw=1.5, hid=['robe'])), ('robe', (.12, 1.10), dict(line=1.3, lw=1.7, k=4, fine=True)), ('hand', (.0, .30), dict(line=1.3, lw=1.3, wob=1., hid=['robe'])), ('collar', (.0, .30), dict(line=1.2, lw=1.2, wob=1., hid=['robe', 'man'])), ('tail', (.0, .25), dict(line=1.2, lw=1.2)))
+    pool_ = '赵大李二孙嫂王木匠吴三文家马五六四月十女'; R = np.random.RandomState(955); g = np.zeros((h, w), np.float32)   # 一个个名字：越高越淡、越歪
+    for i, (x, y, _) in enumerate(P['zi']):
+        e = (i % 14) / 13; z_ = (15.5 + 5 * e) * SS; a = R.normal(0, .55) * e ** 1.4; dx, dy = X - x * w, Y - y * h; k = (np.abs(dx) < z_ * 1.5) & (np.abs(dy) < z_ * 1.5)
+        if not k.any(): continue
+        q_, r_ = (dx[k] * np.cos(a) + dy[k] * np.sin(a)) / z_ / 1.9 + .5, (-dx[k] * np.sin(a) + dy[k] * np.cos(a)) / z_ / 1.9 + .5; g[k] = np.maximum(g[k], zi(pool_[R.randint(len(pool_))], q_, r_, 1.15) * (q_ > 0) * (q_ < 1) * (r_ > 0) * (r_ < 1) * (1.05 - .45 * e))
+    b = Layer('names_2', 'robe', 1.6, 957, 1).a; b = np.maximum(b, Layer('names_2', 'man', 1.6, 957, 1).a); g *= 1 - b; s.d = s.d * (1 - .8 * blur(g, 3)) + .35 * g; s.warm = np.maximum(s.warm, 1.25 * g + .35 * blur(g, 7)); dots(s, P['zi'][13::14], (1.6, 3.0), .9, 958); s.write('names_2')
+@paint
+def names_4(P):
+    s = Scroll(96); f = P['face'][0]; night(s, 961, (.85, .45), (f[0], f[1], .80)); lay(s, 'names_4', 962, ('floor', (.18, .85), dict(line=0, k=6, a=ss(.60, .72, T) * mist(.84, 1., 963))), ('throne', (.60, 1.42), dict(line=1.1, lw=1.7, a=mist(.82, 1.0, 964))), ('trim', (.10, .95), dict(line=1.1, lw=1.3, wob=1.2, k=2, hid=['throne'], a=mist(.82, 1.0, 964))), ('plaque', (1.0, 1.4), dict(line=1., lw=1.3)))
+    u, v = plane(P['zi']); on = (u > 0) & (u < 1) & (v > 0) & (v < 1); s.d *= 1 - .85 * np.maximum(zi('司', u / .44, v), zi('命', (u - .56) / .44, v)) * on
+    L = Layer('names_4', 'mask', 1.2, 966, 3); s.add(ink(L, (.0, .62), .15, .55, line=1.5, lw=1.8), L.a, 1.); lay(s, 'names_4', 967, ('paper', (.02, .50), dict(line=1.1, lw=1.2, hid=['throne']))); s.write('names_4')
+@paint
+def cradle(P):
+    s = Scroll(97); l = P['lamp'][0]; q = np.hypot((X - l[0] * w) / 1.5, Y - l[1] * h) / h * (1 + (fbm(220, seed=971) - .5) * .4); s.wash((.80 + .3 * fbm(280, seed=972)) * ss(.28, 1.05, q)); lay(s, 'cradle', 973, ('win', (1.15, 1.35), dict(line=.4)), ('frame', (.35, 1.0), dict(line=1., lw=1.3)), ('table', (.10, .95), dict(line=1.1, lw=1.5, a=mist(.86, 1., 974))), ('lampst', (.25, 1.1), dict(line=1.2, lw=1.4)), ('bk', (.08, 1.05), dict(line=1., lw=1.3)))
+    L = Layer('cradle', 'bk', 1.6, 990, 1); u, v = plane(P['nine']); c = ss(.35, .62, blur(zi('九', u, v, 1.15).astype(np.float32), 1.2)) * L.a; st = (u * 34 + v * 9) % 1; s.d = s.d * (1 - c) + c * (1.12 + .35 * ss(.30, .08, np.abs(st - .5)) - .30 * (((v * 11) % 1) < .10))
+    lay(s, 'cradle', 991, ('rim', (.0, .95), dict(line=1.2, lw=1.4))); f = ['bk', 'rim']; lay(s, 'cradle', 992, ('pillow', (.08, .55), dict(line=1.1, lw=1.3, hid=f)), ('quilt', (.0, .42), dict(line=1.2, lw=1.5, hid=f)), ('baby', (.0, .22), dict(line=1.3, lw=1.5, wob=1., hid=f)), ('hair', (.85, 1.35), dict(line=.8, lw=1.2, wob=1., hid=f + ['baby'])), ('hand', (.0, .22), dict(line=1.3, lw=1.3, wob=1., hid=f)))   # 娃在篮里：篮前沿挡着
+    stroke(s, P['eyel'], 2.6); stroke(s, P['eyer'], 2.6); stroke(s, P['mouth'], 2.4, .9)
+    for x, y, _ in P['cheek']: s.red = np.maximum(s.red, .16 * np.exp(-(np.hypot(X - x * w, Y - y * h) / (15 * SS)) ** 2))
+    s.warm += .16 * ss(.95, .1, q); s.lamp(l[0], l[1], 20, 1.); s.write('cradle')
+# ---------- 谜案三、四 ----------
+def rows(s, on, u, v, cols, seed, skip=(), k=.62, bl=6.5):
+    """洇开的字行：看得出是账，认不出一个字"""
+    R = np.random.RandomState(seed); m = np.zeros((h, w), np.float32); pool_ = '马两五六四三日月纸钱文木李王家'; s.d += on * .16 * ss(.010, .004, np.abs((u * cols) % 1 - .02) / cols)
+    for c in range(cols):
+        if c in skip: continue
+        for i in range(R.randint(4, 8)): m = np.maximum(m, zi(pool_[R.randint(len(pool_))], (u - (c + .5) / cols + .05) / .10, (v - .05 - .112 * i) / .095, 1.15) * on * R.uniform(.6, 1.))
+    b = blur(m, bl) * 1.25; s.d = np.maximum(s.d, np.clip(b * (.6 + .8 * fbm(26, 60, seed + 3)), 0, k) * ss(0, .05, b))
+inside = lambda u, v: (u > 0) & (u < 1) & (v > 0) & (v < 1)
+@paint
+def clue_lu_a(P):
+    s = Scroll(101); lay(s, 'clue_lu_a', 1011, ('snow', (.02, .55), dict(line=.8, lw=1.6, wob=2., k=6))); u, v = plane(P['p']); x, y = (u - .5) * 2.4, (v - .5) * 1.8; L_ = .74
+    for i, (cx, cy, sd) in enumerate(((-.72, .22, -1), (.02, -.26, 1), (.70, .16, -1))):   # 三只靴印，走向右上；左脚那两只后跟有铁掌
+        a = np.radians(66); a_, b_ = (x - cx) / L_, (y - cy) / L_; f = a_ * np.sin(a) - b_ * np.cos(a); g = (a_ * np.cos(a) + b_ * np.sin(a)) * -sd; f = f + (fbm(60, seed=1013 + i) - .5) * .012
+        c = np.interp(f, [-.5, -.1, .2, .5], [.0, .012, -.012, -.035]); w_ = np.interp(f, [-.5, -.47, -.40, -.25, -.05, .15, .30, .42, .48, .5], [.0, .075, .115, .118, .088, .125, .140, .110, .060, .0]); e = np.abs(g - c) - w_
+        rim = ss(.055, .0, e) * ss(-.004, .006, e); s.d *= 1 - .9 * rim; s.d += .16 * ss(.09, .05, e) * ss(.035, .06, e); m = ss(.006, -.006, e); d = .50 + .30 * ss(-.045, 0., e) + .16 * (fbm(50, seed=1016 + i) - .5) + .16 * ss(.03, .012, np.abs((f * 11) % 1 - .5) * .1) * ss(-.03, -.045, e) * (np.abs(f - .24) < .17)
+        s.d = s.d * (1 - m) + d * m; s.d = np.maximum(s.d, 1.1 * ss(.007, .003, np.abs(e)) * (.6 + .6 * fbm(40, seed=1019 + i)))
+        if sd < 0:
+            t = np.arctan2(g - c, -(f + .335)); q = np.hypot(g - c, (f + .335) * .92); ir = ss(.026, .021, np.abs(q - .078)) * (np.abs(t) < 2.2); s.d = s.d * (1 - ir) + 1.5 * ir
+            for k in (-1.6, -.8, 0, .8, 1.6): n = ss(.013, .008, np.hypot(g - c - .078 * np.sin(k), f + .335 + .078 * np.cos(k) / .92)); s.d *= 1 - .95 * n
+    s.write('clue_lu_a', cut=CUT)
+@paint
+def clue_lu_b(P):
+    s = Scroll(102); lay(s, 'clue_lu_b', 1021, ('page', (.0, .75), dict(line=1.4, lw=2.0, wob=2.2, k=4))); u, v = plane(P['p']); rows(s, inside(u, v), u, v, 9, 1024); st = np.abs(np.hypot((u - .40) * 1.8, v - .66) - .20); s.d += .30 * ss(.022, .006, st) * inside(u, v) * ss(.3, .55, fbm(90, seed=1025))   # 壶底留的一圈酒渍
+    lay(s, 'clue_lu_b', 1026, ('jar', (.10, 1.25), dict(line=1.4, lw=1.9, wob=2.)), ('cord', (.0, .6), dict(line=1.2, lw=1.2))); s.write('clue_lu_b', cut=CUT)
+@paint
+def clue_lu_c(P):
+    s = Scroll(103); lay(s, 'clue_lu_c', 1031, ('page', (.0, .75), dict(line=1.4, lw=2.0, wob=2.2, k=4))); u, v = plane(P['p']); on = inside(u, v); m = np.zeros_like(s.d)
+    C = [(.88, .93), (.80, .82)] + [(.46 + .30 * np.sin(k + 1.6), .46 + .32 * np.cos(k + 1.6)) for k in np.linspace(-.9, 5.0, 15)]
+    for i in range(len(C) - 1):
+        a, b = np.array(C[i]), np.array(C[i + 1]); f = (b - a) * [1.33, 1.]; f = f / np.linalg.norm(f); n = np.array([-f[1], f[0]]) * .030 * (-1) ** i; x, y = (u - a[0]) * 1.33 - n[0], v - a[1] - n[1]; p, q = x * f[0] + y * f[1], -x * f[1] + y * f[0]; m = np.maximum(m, np.maximum(ss(1.12, .9, np.hypot((p - .014) / .030, q / .017)), ss(1.12, .9, np.hypot((p + .034) / .015, q / .013))))
+    s.d = np.maximum(s.d, 1.05 * m * on * (.75 + .4 * fbm(30, seed=1034))); s.d *= 1 - .3 * ss(.60, .75, fbm(120, 40, 1035)) * on; lay(s, 'clue_lu_c', 1036, ('sew', (.7, 1.3), dict(line=1., lw=1.)), ('ice', (.0, .42), dict(line=1.2, lw=1.3, wob=1.2, k=2))); s.write('clue_lu_c', cut=CUT)
+@paint
+def clue_extra_a(P):
+    s = Scroll(104); lay(s, 'clue_extra_a', 1041, ('door', (.30, 1.20), dict(line=1.3, lw=1.9, wob=2., cun=.45, cun_dir=(7, 130)))); R = np.random.RandomState(6)
+    for x, y, _ in P['tip']:   # 湿指印：深一块，里头几圈纹，底下淌一道
+        dx, dy = X - x * w, Y - y * h; a = R.uniform(-.25, .25); p, q = dx * np.cos(a) + dy * np.sin(a), -dx * np.sin(a) + dy * np.cos(a); r = np.hypot(p / (30 * SS), q / (42 * SS)); e = ss(1.06, .92, r); s.d = s.d * (1 - .72 * e) + e * (.10 + .95 * ss(.25, .6, np.abs(np.sin((r + .06 * fbm(40, seed=1043)) * 17)))); l = R.uniform(80, 170) * SS; t = dy - 36 * SS; c = ss(6.5 * SS, 4 * SS, np.abs(dx + 3 * np.sin(t / 40))) * (t > 0) * ss(l + 6, l - 6, t); s.d = s.d * (1 - .5 * c)
+    lay(s, 'clue_extra_a', 1046, ('ring', (.08, 1.15), dict(line=1.4, lw=1.9))); s.write('clue_extra_a', cut=CUT)
+@paint
+def clue_extra_b(P):
+    s = Scroll(105); lay(s, 'clue_extra_b', 1051, ('snow', (.0, .80), dict(line=.9, lw=1.6, wob=2., k=4)), ('rock', (.25, 1.25), dict(line=1.2, lw=1.8, cun=.4)), ('glass', (.0, .10), dict(line=0)), ('mirror', (.55, 1.35), dict(line=1.1, lw=1.5, wob=1.2, k=2))); s.write('clue_extra_b', cut=CUT)
+@paint
+def clue_extra_c(P):
+    s = Scroll(106); lay(s, 'clue_extra_c', 1061, ('step', (.05, .95), dict(line=1.3, lw=1.9, wob=2., cun=.3)), ('crack', (1.4, 1.7), dict(line=1., lw=1.4, wob=2., k=1)), ('book', (.0, .80), dict(line=1.4, lw=1.8)))
+    for k, n in (('R', ()), ('L', (0, 1, 2, 3))): u, v = plane(P[k]); rows(s, inside(u, v), u, v, 6, 1064, n, bl=4.5)
+    s.write('clue_extra_c', cut=CUT)
+def snowfall(s, seed, n=420, keep=1.):
+    R = np.random.RandomState(seed); m = np.zeros((h, w), np.float32)
+    for _ in range(n):
+        x, y, r = R.randint(12, w - 12), int(R.uniform(0, .9) * h) + 10, R.uniform(1.2, 4.4); k = int(r * 2) + 2; yy, xx = np.mgrid[-k:k + 1, -k:k + 1]; y0, x0 = max(k, min(h - k - 1, y)), max(k, min(w - k - 1, x)); m[y0 - k:y0 + k + 1, x0 - k:x0 + k + 1] = np.maximum(m[y0 - k:y0 + k + 1, x0 - k:x0 + k + 1], ss(r + .8, r - .8, np.hypot(xx, yy)))
+    s.d *= 1 - .85 * m * keep
+@paint
+def lu_1(P):
+    s = Scroll(107); lay(s, 'lu_1', 1071, ('snow', (.02, .55), dict(line=.3, lw=1.6, k=7, wob=3., cun=.08)), ('print', (.62, .95), dict(line=.6, lw=1., wob=1.2, k=1, base=.9)), ('rock', (.2, 1.2), dict(line=1.1, lw=1.5, cun=.4)), ('pine', (.35, 1.30), dict(line=1., lw=1.4)), ('man', (.55, 1.55), dict(line=1.2, lw=1.3, wob=1.2, k=2))); s.d += .34 * ss(.55, 1.05, np.hypot((X / w - .5) * 1.1, Y / h - .46) * 1.5) * (.7 + .6 * fbm(300, seed=1074)); s.d *= ss(1.05, .84, T); s.write('lu_1')
+@paint
+def lu_2(P):
+    s = Scroll(108); m = P['me'][0]; night(s, 1081, (.50, .45), (m[0], m[1] - .1, .55)); lay(s, 'lu_2', 1082, ('pine', (.45, 1.10), dict(line=.8, lw=1.4, a=.75)), ('snow', (.0, .48), dict(line=.4, lw=1.6, k=6, a=mist(.88, 1.02, 1083))), ('print', (.55, .85), dict(line=.4, lw=1., wob=1.2, k=1, base=.9)), ('man', (.28, 1.40), dict(line=1.3, lw=1.6, hid=['snow'])), ('grip', (.0, .30), dict(line=1.4, lw=1.4, wob=1., k=2))); q = np.hypot(X - m[0] * w, Y - m[1] * h) / h; snowfall(s, 1085, 420, 1 - np.exp(-(q / .10) ** 2)); s.write('lu_2')
+@paint
+def extra_1(P):
+    s = Scroll(109); m = P['mirror'][0]; night(s, 1091, (.72, .45), (m[0], m[1] - .05, .45)); lay(s, 'extra_1', 1092, ('pine', (.50, 1.15), dict(line=.8, lw=1.4, a=.75)), ('snow', (.02, .52), dict(line=.4, lw=1.6, k=6, a=mist(.88, 1.02, 1093))), ('rock', (.30, 1.25), dict(line=1.1, lw=1.6, cun=.4, hid=['snow'])), ('glass', (.0, .06), dict(line=0)), ('mirror', (.75, 1.45), dict(line=1.2, lw=1.4, wob=1.2, k=2)), ('man', (.45, 1.50), dict(line=1.2, lw=1.5, hid=['snow']))); r = np.hypot(X - m[0] * w, Y - m[1] * h) / h; s.d *= 1 - .22 * ss(.22, .07, r) * ss(.06, .075, r); s.write('extra_1')
+@paint
+def extra_2(P):
+    s = Scroll(110); night(s, 1101, (.95, .35)); m = P['me'][0]; lay(s, 'extra_2', 1102, ('floor', (.10, .85), dict(line=0, k=6, a=mist(.90, 1.04, 1103))), ('far', (.42, .95), dict(line=.6, lw=1., a=.85)), ('mid', (.30, 1.15), dict(line=.9, lw=1.2)), ('man', (.75, 1.6), dict(line=1.1, lw=1.2, wob=1.1, k=2)), ('near', (.35, 1.45), dict(line=1.2, lw=1.7))); s.d *= 1 - .35 * ss(.30, .04, np.hypot((X / w - m[0]) * 1.3, Y / h - m[1])) * (1 - Layer('extra_2', 'man', 1.1, 1105, 1).a); s.d *= ss(1.06, .88, T); s.write('extra_2')
