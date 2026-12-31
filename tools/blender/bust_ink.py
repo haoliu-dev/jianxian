@@ -149,7 +149,7 @@ def zoom(P, k, src, dst):
 def finish(P, id, lim=200_000, rim=5., rk=.93, pad=6):
     """纸、墨、本色合成；外缘留一圈不匀的纸白，压在暗底上不糊"""
     for x in (P.d, P.c, P.a): x[-pad:] = x[-pad - 1:-pad]
-    a = clip(P.a, 0, 1); d = clip(P.d, 0, 1.7); gr = fbm(2.4, seed=71, o=2); cl = fbm(420, seed=72, o=3); d = d * (.90 + .2 * gr); halo = I.ss(.10, .42, I.blur(a, rim * K * .8) * (.75 + .5 * P.g3)); A = np.maximum(a, halo * rk)
+    a = clip(P.a, 0, 1); d = clip(P.d, 0, 1.7); gr = fbm(2.4, seed=71, o=2); cl = fbm(420, seed=72, o=3); d = d * (.90 + .2 * gr); halo = I.ss(.10, .42, I.blur(a, rim * K * .8) * (.75 + .5 * P.g3)); halo = halo if getattr(P, 'sheer', None) is None else halo * (1 - I.blur(P.sheer, 3.)); A = np.maximum(a, halo * rk)
     paper = np.stack([.955 - .03 * cl, .935 - .04 * cl, .885 - .05 * cl], -1) * (1 - .03 * (gr - .5))[..., None]; im = paper * np.exp(-d[..., None] * np.array([2.05, 1.95, 1.78], F32)) * np.exp(-P.c); r = np.concatenate([im * A[..., None], A[..., None]], -1).astype(F32)
     r = r[:h // 3 * 3, :w // 3 * 3]; o = []
     for ax in (0, 1): r = np.moveaxis(r, ax, 0); g = [r[i::3] for i in range(3)]; b = np.empty((len(g[0]) * 2,) + r.shape[1:], F32); b[0::2] = (g[0] * 2 + g[1]) / 3; b[1::2] = (g[1] + g[2] * 2) / 3; r = np.moveaxis(b, 0, ax)
