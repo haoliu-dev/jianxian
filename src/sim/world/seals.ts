@@ -12,14 +12,22 @@ import type { Result } from '../crafting';
 /** 渊印存档：own 已得；on 按键位生效；offer 待选（没选就一直留着）；owed 还欠几次三选一，待选空了就补上；gone 旧印被撤、还没补完（1 还没告诉玩家，2 已告诉）。 */
 export interface SealSave { own: string[]; on: (string | null)[]; offer: string[]; owed?: number; gone?: 1 | 2 }
 export const newSeals = (): SealSave => ({ own: [], on: [null, null, null, null, null], offer: [] });
+/** 第几枚渊印在哪道守关给：前五道每道一枚，之后拉开，最后一枚在第 60 层。 */
+export const SEAL_GATES = [5, 10, 15, 20, 25, 35, 45, 60] as const;
+/** 已得的，连同还没选、还欠着的 */
+const sealsHeld = (S: SealSave): number => S.own.length + (S.offer.length ? 1 : 0) + (S.owed ?? 0);
+/** 打通 best 层后该不该再给一枚：按层数该有几枚算，旧档多拿的不收回，也不重复给。 */
+export const sealDue = (sim: Sim, best: number): boolean => sealsHeld(sim.hero.seals) < SEAL_GATES.filter((l) => l <= best).length;
+/** 下一枚渊印在第几层守关；集齐了是 null */
+export function nextSeal(sim: Sim): number | null { const at = SEAL_GATES[sealsHeld(sim.hero.seals)]; return at === undefined ? null : Math.max(at, (Math.floor((sim.hero.stats.rift_best ?? 0) / 5) + 1) * 5); }
 /** 到这一层为止，守关首通给没有的仙器；再往下给套装缺的那一件 */
 const LEGENDS = 20;
 export interface Gift { layer: number; name: string; piece?: string; ancient?: boolean; set?: { name: string; have: number; of: number } }
-/** 往下最近那道守关首通给什么：件数最多那套里缺的一件；一套齐了逐件给它的上古，再换下一套。 */
+/** 往下最近那道守关首通给什么：身上正穿的那套（两件起）里缺的一件，没有就看件数最多的；一套齐了逐件给它的上古，再换下一套。 */
 export function nextGift(sim: Sim): Gift {
   const h = sim.hero, layer = (Math.floor((h.stats.rift_best ?? 0) / 5) + 1) * 5; if (layer <= LEGENDS) return { layer, name: '仙器' };
   const own = [...h.bag, ...Object.values(h.equip), ...sim.drops.map((d) => d.item)], has = (id: string, ancient: boolean): Set<string | undefined> => new Set(own.flatMap((i) => (i?.set === id && (i.ancient || !ancient) ? [i.setPiece] : []))), on = (l?: string[]): boolean => !l || h.slots.some((s) => s && l.includes(s.skill));
-  const l = [...DB.sets.values()].filter((S) => S.cls === h.cls).map((S) => ({ S, fit: S.bonuses.filter((b) => on(b.needs)).length, n: has(S.id, false).size, worn: Object.values(h.equip).filter((i) => i.set === S.id).length })).sort((a, b) => b.n - a.n || b.worn - a.worn || b.fit - a.fit);
+  const l = [...DB.sets.values()].filter((S) => S.cls === h.cls).map((S) => ({ S, fit: S.bonuses.filter((b) => on(b.needs)).length, n: has(S.id, false).size, on: Object.values(h.equip).filter((i) => i.set === S.id).length })).map((x) => ({ ...x, on: x.on > 1 ? x.on : 0 })).sort((a, b) => b.on - a.on || b.n - a.n || b.fit - a.fit);
   for (const { S } of l) for (const ancient of [false, true]) { const got = has(S.id, ancient), p = S.pieces.find((x) => !got.has(x.id)), old = ancient ? '上古' : ''; if (p) return { layer, name: old + p.name, piece: p.id, ancient, set: { name: old + S.name, have: got.size, of: S.pieces.length } }; }
   return { layer, name: '仙器' };
 }

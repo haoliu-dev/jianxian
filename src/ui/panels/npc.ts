@@ -15,7 +15,7 @@ const mul = (v: number): string => (v >= 100 ? big(v) : v >= 10 ? v.toFixed(0) :
 const mins = (n: number): string => `${Math.floor(n / 60)} 分${n % 60 === 30 ? '半' : n % 60 ? ` ${n % 60} 秒` : '钟'}`;
 /** 打得快就少走几层：两档各一句；跳不了就只说老规矩 */
 function quick(lv: number, f: RiftView['fast']): string {
-  if (!f) return '通关此层，便可入更深一层'; const [a, b] = FAST; return f.max > b.down ? `${mins(a.sec)}内打完，直达第 ${lv + f.max} 层守关<br>${mins(b.sec)}内打完，直下 ${b.down} 层` : `${mins(b.sec)}内打完，直下 ${f.max} 层，便是守关`;
+  if (!f) return '通关此层，便可入更深一层'; const [a, b] = FAST; return f.max > b.down ? `${mins(a.sec)}内打完，直下 ${f.max} 层<br>${mins(b.sec)}内打完，直下 ${b.down} 层` : `${mins(b.sec)}内打完，直下 ${f.max} 层`;
 }
 export function riftView(c: NpcCtx): View {
   const { ui, sim } = c; let lv = 0; const seal = (): string => { const v = sim().world.seals(), n = v.offer.length; return n ? btn('seals', '渊印待选', { c: 'red' }) : v.list.some((x) => x.owned) ? btn('seals', '换渊印') : ''; }; return { id: 'rift', title: '烬渊', kind: 'center', first: '.btn.pri', open() { lv = 0; },

@@ -117,7 +117,7 @@ export interface BossDef extends MonsterDef {
   quiet?: boolean;
   /** 开战多少秒后开始狂暴（每 10 秒叠一层），缺省 240。 */
   enrage?: number;
-  drops?: { legendary?: string[]; guaranteed?: number };
+  drops?: { legendary?: string[]; guaranteed?: number; /** 首杀必掉一件，换上当场让总伤害高出这么多 */ first?: number };
 }
 
 export interface EliteAffixDef {

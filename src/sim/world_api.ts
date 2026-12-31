@@ -5,7 +5,7 @@ import type { Sim } from './sim';
 import { startTrial, trialBar } from './trial';
 import { SEAL, SEALS, type SealDef } from '../data/seals';
 import { guardOf } from './world/guardian';
-import { nextGift, pickSeal, wearSeal } from './world/seals';
+import { nextGift, nextSeal, pickSeal, wearSeal } from './world/seals';
 
 /**
  * 剧情/任务/传送/秘境的「UI ←→ 世界」契约（语义见 docs/STORY.md §6）。
@@ -30,7 +30,7 @@ export interface Verdict { right: boolean; who: string; text: string; scroll: st
 export interface Waypoint { area: string; name: string; subtitle: string; act: number; unlocked: boolean; current: boolean }
 export interface RiftView { unlocked: boolean; best: number; maxLayer: number; /** 最深可入那层打得快能多下几层：sec 秒内有份，最多开 max 层；null 是跳不了 */ fast: { sec: number; max: number } | null; running: { layer: number; progress: number; timeLeft?: number; name: string; /** 此刻该做什么 */ text?: string } | null }
 /** 渊印：def 见 src/data/seals.ts；offer 非空表示有三选一没选；gate 是往下最近的一道关（left=0 即下一层就是）。 */
-export interface SealView { list: { def: SealDef; owned: boolean; on: boolean }[]; offer: SealDef[]; owed: number; gone: boolean; gate: { layer: number; name: string; left: number; /** 首通必得什么 */ gift: string } }
+export interface SealView { list: { def: SealDef; owned: boolean; on: boolean }[]; offer: SealDef[]; owed: number; gone: boolean; gate: { layer: number; name: string; left: number; /** 首通必得什么 */ gift: string; /** 下一枚渊印在第几层守关，集齐了是 null */ seal: number | null } }
 export interface WorldApi {
   /** 这一刻的区：名字还了的那一夜，镇子是夜里的。 */
   areaOf(id: string): AreaDef; act(): number;
@@ -93,7 +93,7 @@ export class BasicWorld implements WorldApi {
   leads(_area: string): number { return 0; }
   heat(): number { return 0; }
   drizzle(): boolean { return false; }
-  seals(): SealView { const S = this.sim.hero.seals, best = this.sim.hero.stats.rift_best ?? 0, next = best + 1, { layer, name: gift } = nextGift(this.sim); return { list: SEALS.map((def) => ({ def, owned: S.own.includes(def.id), on: S.on[def.slot] === def.id })), offer: S.offer.map((id) => SEAL.get(id)!), owed: S.owed ?? 0, gone: !!S.gone, gate: { layer, name: guardOf(layer)?.name ?? '', left: layer - next, gift } }; }
+  seals(): SealView { const S = this.sim.hero.seals, best = this.sim.hero.stats.rift_best ?? 0, next = best + 1, { layer, name: gift } = nextGift(this.sim); return { list: SEALS.map((def) => ({ def, owned: S.own.includes(def.id), on: S.on[def.slot] === def.id })), offer: S.offer.map((id) => SEAL.get(id)!), owed: S.owed ?? 0, gone: !!S.gone, gate: { layer, name: guardOf(layer)?.name ?? '', left: layer - next, gift, seal: nextSeal(this.sim) } }; }
   pickSeal(id: string): Result { return pickSeal(this.sim, id); }
   wearSeal(id: string): Result { return wearSeal(this.sim, id); }
   trial(): { realm: RealmDef; locked: string | null; bar: string | null } | null { const r = [...DB.realms.values()].sort((a, b) => a.id - b.id).find((x) => x.id > this.sim.hero.realm); return r ? { realm: r, locked: this.sim.hero.level < r.level ? `需要 ${r.level} 级` : null, bar: this.sim.map ? trialBar(this.sim) : null } : null; }

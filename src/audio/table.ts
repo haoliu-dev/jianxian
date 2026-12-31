@@ -397,6 +397,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   },
   'item:equip': (e) => [EQUIP[e.slot], (e.quality === 'legendary' || e.quality === 'set') && { id: 'power_full', gain: 0.7, delay: 0.1 }],
   'item:salvage': () => 'salvage',
+  'suit:full': () => ({ id: 'ui_notice_epic', gain: 0.8 }),
   'seal:offer': () => ({ id: 'ui_notice_epic', gain: 0.8 }),
   'seal:wear': () => ({ id: 'power_full', gain: 0.7 }),
   'item:craft': () => 'craft_forge',

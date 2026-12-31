@@ -93,7 +93,8 @@ export interface EventMap {
   'drop:fly': { id: number; kind: DropKind; quality: ItemQuality | null; x: number; z: number };
   /** 飞抵主角入身。chain：连续拾取同类的序号(音调上行)。物品带 uid；upgrade 比身上强；ember > 0 表示没有留下，已化为余烬。 */
   'drop:pickup': { id: number; kind: DropKind; quality: ItemQuality | null; amount: number; name: string; x: number; z: number; chain: number; uid: number; upgrade: boolean; ember: number; /** 空着的部位已自动穿上 */ worn?: boolean };
-  /** 同阶三枚自动合成，tier 为新阶。 */
+  /** 身上加行囊刚凑齐一整套（还没全穿上）。每套每档只说一次。 */
+  'suit:full': { set: string };
   /** 过关三选一；没选会一直留着，祭坛处可补选。 */
   'seal:offer': { layer: number; seals: string[] };
   /** 换上一枚渊印。slot 0 普攻 1 范围 2 护身 3 绝技 4 身法。 */

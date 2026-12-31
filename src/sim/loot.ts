@@ -8,7 +8,7 @@ import type { Actor } from './actor';
 import type { Sim } from './sim';
 import { mainK, rollItem } from './itemgen';
 import { refreshHero } from './hero';
-import { compareItem, isUpgrade, suitUp, upgradeScore } from './itemeval';
+import { compareItem, isUpgrade, suitUp, tellSuits, upgradeScore } from './itemeval';
 import { fire } from './powers';
 import { EMBER, LOOT, PICKUP } from '../data/loot_tables';
 
@@ -41,6 +41,11 @@ function dropRelief(sim: Sim, lv: number, x: number, z: number, i: number): void
     if (!best || !isUpgrade(sim, best)) continue; if (s === 'weapon') S.weapon_dry = lv; h.dry = 0; spawnDrop(sim, { kind: 'item', item: best, quality: best.quality, name: best.name }, x, z, i); return;
   } h.dry -= 5;
 }
+/** 头目首杀的那一件：各部位都掷几件仙器，挑换上后总伤害刚好跨过 want 的；都不够就把物等一级级往上抬。 */
+function dropPrize(sim: Sim, lv: number, want: number, x: number, z: number, i: number): void {
+  let best: ItemInstance | null = null, bv = -1; for (let up = 0; up <= 8 && !(bv >= want && bv < want * 1.6); up++) for (const s of SLOTS) for (let k = 0; k < 3; k++) { const it = rollItem(sim, lv + up, { quality: 'legendary', slot: s.replace(/\d$/, '') as ItemSlot }), c = compareItem(sim, it, s); if (!c || c.verdict !== 'better' || c.dormant || c.toughness < -0.05) continue; if (bv < want ? c.damage > bv : c.damage >= want && c.damage < bv) { bv = c.damage; best = it; } }
+  if (best) { if (best.legendary) sim.hero.seen['leg:' + best.legendary] = true; spawnDrop(sim, { kind: 'item', item: best, quality: best.quality, name: best.name }, x, z, i); }
+}
 /** 怪物死亡掉落。首只精英必给一件宝品兵刃：第一次变强要来得早、看得见。 */
 export function dropFor(sim: Sim, m: Actor): void {
   const rng = sim.rng, T = TIER[m.tier], h = sim.hero, k = T.drops * (m.def?.dropMult ?? 1), L = LOOT.tier[m.tier], E = LOOT.ember[m.tier]; let i = 0; const lv = Math.max(1, m.level);
@@ -50,6 +55,7 @@ export function dropFor(sim: Sim, m: Actor): void {
   for (let j = 0; j < n || (j === 0 && m.elite && !h.seen.firstElite); j++) { let q = rollQuality(sim, L.boost); if (j === 0 && q === 'magic' && (floor || !h.seen.firstElite)) q = floor ?? (m.elite ? 'rare' : q); dropItem(sim, lv, q, m.x, m.z, i++, m.defId, m.elite && !h.seen.firstElite ? 'weapon' : undefined); if (m.elite) h.seen.firstElite = true; }
   if (++h.dry >= LOOT.dry.kills(h.level)) dropRelief(sim, lv, m.x, m.z, i++);
   if (m.boss) for (const id of m.boss.def.drops?.legendary ?? []) if (rng.chance(0.35) && DB.legendaries.has(id)) { const it = rollItem(sim, lv, { legendary: id }); h.seen['leg:' + id] = true; spawnDrop(sim, { kind: 'item', item: it, quality: 'legendary', name: it.name }, m.x, m.z, i++); }
+  const first = m.boss?.def.drops?.first; if (first && !h.seen['first:' + m.defId]) { h.seen['first:' + m.defId] = true; dropPrize(sim, lv, first, m.x, m.z, i++); }
   if (rng.chance(E.chance)) dropEmber(sim, lv, E.k, E.n, m.x, m.z, i);
 }
 
@@ -79,6 +85,7 @@ function receive(sim: Sim, d: Drop): void {
   else if (d.kind === 'ember') h.ember += d.amount; else if (d.kind === 'orb') { sim.heal(P, P.maxLife * 0.12, 'orb'); fire(sim, P, 'pickupOrb'); }
   if (worn || upgrade) h.dry = 0;
   sim.bus.emit('drop:pickup', { id: d.id, kind: d.kind, quality: d.quality, amount: d.amount, name: d.name, x: P.x, z: P.z, chain: n, uid: d.item?.uid ?? 0, upgrade, ember, worn });
+  if (d.item?.set && !ember) tellSuits(sim);
 }
 
 // ───── 行囊：永远装得下 ─────

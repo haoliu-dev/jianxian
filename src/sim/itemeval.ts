@@ -1,4 +1,4 @@
-import type { DamageSpec, Effect, ItemInstance, RolledAffix, SkillDef, SlotId } from '../data/types';
+import type { DamageSpec, Effect, ItemInstance, RolledAffix, SetDef, SkillDef, SlotId } from '../data/types';
 import { DB, need } from '../data/registry';
 import { armorDR } from '../data/curves';
 import { attrName, type AttrId } from '../data/attrs';
@@ -24,7 +24,7 @@ const GUARD = 0.65;
 /** 专精每 1.0 折算成多少伤害与坚韧：本命机制进不了面板，按实战测得的份额给；三派每 0.1 都约值 2–3%。 */
 const MASTERY = { sword: { damage: 0.2, toughness: 0.05 }, talisman: { damage: 0.23, toughness: 0.06 }, monk: { damage: 0.12, toughness: 0.17 } } as const;
 /** 生效的套装档里面板算不到的那部分。认的那一招没装上就不算。 */
-function setWorth(sim: Sim): Power { const w = { damage: 1, toughness: 1 }; for (const S of DB.sets.values()) for (const b of S.bonuses) if (sim.player.powers.has(`set:${S.id}:${b.count}`) && (!b.needs || sim.hero.slots.some((s) => s && b.needs!.includes(s.skill)))) { w.damage *= 1 + b.worth[0]; w.toughness *= 1 + b.worth[1]; } return w; }
+function setWorth(sim: Sim): Power { const w = { damage: 1, toughness: 1 }; for (const S of DB.sets.values()) for (const b of S.bonuses) if (sim.player.powers.has(`set:${S.id}:${b.count}`) && (!b.needs || sim.hero.slots.some((s) => s && b.needs!.includes(s.skill)))) { w.damage *= 1 + b.worth[0] * Object.entries(b.fit ?? {}).reduce((k, [id, x]) => (sim.hero.slots.some((l) => l?.skill === id) ? k * x : k), 1); w.toughness *= 1 + b.worth[1]; } return w; }
 /** 角色强度：伤害 = 主攻持续输出 + 其余技能按冷却/资源折算；坚韧 = 有效气血。仙器的触发类能力不计入。 */
 export function evaluate(sim: Sim): Power {
   const p = sim.player, h = sim.hero, s = p.stats; const crit = Math.min(1, s.get('critChance')); let cond = 1 + crit * s.get('critDamage'); cond *= 1 + s.get('dmgVsElite') * 0.4; cond *= 1 + s.get('dmgVsCC') * 0.35; cond *= 1 + s.get('dmgVsLowLife') * 0.3; cond *= 1 + s.get('dmgVsHealthy') * 0.25; cond *= 1 + (s.get('dmgClose') + s.get('dmgFar')) * 0.5;
@@ -80,7 +80,7 @@ export interface Compare {
 /** 综合强出这么多才算更强，蝇头小利不打扰玩家。 */
 const WORTH = 0.03;
 /** 仙器能力折算不成面板，用得上的一种给一份固定估值；套装已算进面板，这里只记有哪几档。 */
-const LEG = 0.15;
+const LEG = 0.03;
 /** 这件仙器认的招没装上，能力在睡 */
 export const dormantId = (sim: Sim, id: string): boolean => { const n = DB.legendaries.get(id)?.needs; return !!n && !sim.hero.slots.some((s) => s?.skill === n); };
 /** 仙器认的那一招没装上：说清楚是哪一招。 */
@@ -137,11 +137,11 @@ export const isUpgrade = (sim: Sim, it: ItemInstance): boolean => compareItem(si
 interface Picks { l: { i: number; slot: SlotId }[]; v: Sim; now: Power; set?: { name: string; count: number } }
 const sizes = (l: Iterable<ItemInstance | null>, id: string): number => new Set([...l].flatMap((x) => (x?.set === id ? [x.setPiece] : []))).size;
 /** 从现在这身出发，先穿齐某一套（可不给），再反复取当前提升最大的一件，直到没有更强的。在替身上推演，不动真身。 */
-function climb(sim: Sim, set?: string): Picks {
+function climb(sim: Sim, set?: string, whole = false): Picks {
   const l: Picks['l'] = [], v = withEquip(sim, {}), h = v.hero, put = (i: number, slot: SlotId): void => { const it = h.bag[i]!; l.push({ i, slot }); h.bag[i] = h.equip[slot] ?? null; h.equip[slot] = it; }; h.bag = [...sim.hero.bag];
   if (set) { h.bag.forEach((it, i) => { if (it?.set !== set) return; const slot = need(DB.itemBases, it.base).slot as SlotId, on = h.equip[slot]; if (!on || on.setPiece !== it.setPiece || finer(it, on)) put(i, slot); }); refreshHero(v); }
   // 一遍全看，从提升最大的往下逐件复核着换；差得远的后面几遍不再看，满包也只要几十毫秒
-  let at = h.bag.map((_, i) => i); for (let k = 0; k < 6; k++) { const r = at.flatMap((i) => (h.bag[i] && mine(v, h.bag[i]) ? [{ i, s: upgradeScore(v, h.bag[i]) }] : [])).sort((a, b) => b.s - a.s), n = l.length; at = r.filter((x) => x.s > -0.1).map((x) => x.i); for (const { i } of r) { const it = h.bag[i]!; if (upgradeScore(v, it) <= 0) { if (l.length > n) continue; break; } if (isUpgrade(v, it)) { put(i, judge(v, it).c.slot); refreshHero(v); } } if (l.length === n) break; }
+  let at = h.bag.map((_, i) => i); for (let k = 0; k < 6; k++) { const r = at.flatMap((i) => (h.bag[i] && mine(v, h.bag[i]) ? [{ i, s: upgradeScore(v, h.bag[i]) }] : [])).sort((a, b) => b.s - a.s), n = l.length; at = r.filter((x) => x.s > -0.1).map((x) => x.i); for (const { i } of r) { const it = h.bag[i]!; if (upgradeScore(v, it) <= 0) { if (l.length > n) continue; break; } if (isUpgrade(v, it)) { const slot = judge(v, it).c.slot, on = h.equip[slot]; if (whole && on?.set === set && it.setPiece !== on?.setPiece) continue; put(i, slot); refreshHero(v); } } if (l.length === n) break; }
   return { l, v, now: evaluate(v) };
 }
 const plans = new WeakMap<Hero, { key: string; p: Picks }>();
@@ -160,3 +160,13 @@ export function suitUp(sim: Sim, it: ItemInstance): boolean {
 export function equipBestView(sim: Sim): { count: number; damage: number; toughness: number; set?: { name: string; count: number } } { const { v, now, set } = picks(sim), a = book(sim).now, E = sim.hero.equip; return { count: Object.entries(v.hero.equip).filter(([k, it]) => E[k as SlotId] !== it).length, damage: now.damage / a.damage - 1, toughness: now.toughness / a.toughness - 1, ...(set ? { set } : {}) }; }
 /** 一键换装，返回换上的件数。换下的留在行囊里。 */
 export function equipBest(sim: Sim): number { const { l } = picks(sim), { count } = equipBestView(sim); for (const { i, slot } of l) sim.equipFromBag(i, slot); return count; }
+/** 齐了一整套、还没全穿上：整套穿上，其余部位换成最好的，会怎样。better 为假多半是招式对不上。 */
+export interface SuitView { id: string; name: string; of: number; damage: number; toughness: number; better: boolean }
+const suitOf = (sim: Sim, id: string): { S: SetDef; all: boolean; worn: boolean } => { const h = sim.hero, S = need(DB.sets, id), E = Object.values(h.equip), n = S.pieces.length; return { S, all: sizes([...h.bag, ...E], id) >= n, worn: sizes(E, id) >= n }; };
+const suits = new WeakMap<Hero, { key: string; p: Picks }>();
+function suitPlan(sim: Sim, id: string): Picks | null { const { all, worn } = suitOf(sim, id); if (!all || worn) return null; const h = sim.hero, key = id + h.gearVer + ':' + h.bag.map((x) => (x ? x.uid : '')).join(), hit = suits.get(h); if (hit?.key === key) return hit.p; const p = climb(sim, id, true); suits.set(h, { key, p }); return p; }
+export function suitView(sim: Sim, id: string): SuitView | null { const p = suitPlan(sim, id); if (!p) return null; const b = book(sim), S = need(DB.sets, id); return { id, name: S.name, of: S.pieces.length, damage: p.now.damage / b.now.damage - 1, toughness: p.now.toughness / b.now.toughness - 1, better: score(p.now, b.now) + total(gifts(sim, p.v.hero.equip)) - total(b.own) > WORTH }; }
+/** 整套穿上，返回换了几件。换下的留在行囊。 */
+export function wearSuit(sim: Sim, id: string): number { const p = suitPlan(sim, id); if (!p) return 0; const E = sim.hero.equip, n = Object.entries(p.v.hero.equip).filter(([k, it]) => E[k as SlotId] !== it).length; for (const { i, slot } of p.l) sim.equipFromBag(i, slot); return n; }
+/** 凑齐了没说过的，说一次；已经全穿在身上的不必说。 */
+export function tellSuits(sim: Sim): void { const h = sim.hero; for (const S of DB.sets.values()) { if (S.cls !== h.cls || h.seen['suit:' + S.id]) continue; const { all, worn } = suitOf(sim, S.id); if (!all) continue; h.seen['suit:' + S.id] = true; if (!worn) sim.bus.emit('suit:full', { set: S.id }); } }

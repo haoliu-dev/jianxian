@@ -34,7 +34,7 @@ const S: Record<string, MonsterSkillDef> = Object.fromEntries(([
 const SPEED = (v: number): BossDef['power'] => ({ mods: [{ stat: 'attackSpeed', kind: 'inc', value: v }] });
 const GE: BossDef = {
   id: 'boss_corpse_immortal', name: '尸解仙·葛玄同', title: '死得很规矩', act: 1, role: 'boss', surface: 'husk', life: 540, damage: 2.15, xp: 60, armor: 0.25, speed: 3.1, radius: 0.85, height: 2.9, mass: 999, poise: 999, tint: 0x8a9a88, glow: 0xe0a848, immune: ['cc'], resist: { holy: -0.15, cold: 0.2 },
-  ai: { brain: 'boss', aggro: 14, leash: 999 }, gap: [0.45, 0.85], rest: { heat: 7, time: 2.8 }, arenaR: 15, enrage: 240, music: 'boss1', intro: { time: 4.2 }, lore: '他把成仙的步骤一步不差地做完了。', drops: { legendary: ['leg_zhenhun', 'leg_huangquan', 'leg_tunyun'], guaranteed: 2 },
+  ai: { brain: 'boss', aggro: 14, leash: 999 }, gap: [0.45, 0.85], rest: { heat: 7, time: 2.8 }, arenaR: 15, enrage: 240, music: 'boss1', intro: { time: 4.2 }, lore: '他把成仙的步骤一步不差地做完了。', drops: { legendary: ['leg_zhenhun', 'leg_huangquan', 'leg_tunyun'], guaranteed: 2, first: 0.15 },
   phases: [
     { at: 1, name: '点名', sign: { id: 'ge_reap', after: 0.1 } },
     { at: 0.68, name: '初蜕', sign: { id: 'ge_talisman_storm', after: 2.2 }, transition: { time: 2.2, anim: 'cast_up' }, onEnter: [call('shed_husk', { unit: 'ge_husk_staff' })], power: SPEED(0.08)! },
