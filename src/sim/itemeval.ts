@@ -91,6 +91,8 @@ function gifts(sim: Sim, equip: Worn): Map<string, number> {
   const m = new Map<string, number>(), n = new Map<string, number>(); for (const it of Object.values(equip)) { if (it.legendary && !dormantId(sim, it.legendary)) m.set(it.legendary, LEG); if (it.set) n.set(it.set, (n.get(it.set) ?? 0) + 1); } for (const id of sim.hero.codexActive) if (id && !dormantId(sim, id)) m.set(id, LEG);
   for (const [id, k] of n) for (const b of DB.sets.get(id)?.bonuses ?? []) if (k >= b.count) m.set(`${id}:${b.count}`, 0); return m;
 }
+/** 一身换另一身强多少：取对数再加权，来回比是同一个数，不会甲强过乙、乙又强过甲地换个不停。 */
+const score = (now: Power, was: Power): number => (Math.log(now.damage / was.damage) * 1.2 + Math.log(now.toughness / was.toughness)) / 2.2;
 const total = (m: Map<string, number>): number => [...m.values()].reduce((a, b) => a + b, 0);
 interface Judge { v: number; c: Compare }
 interface Book { ver: number; now: Power; own: Map<string, number>; memo: Map<string, Judge> }
@@ -98,7 +100,7 @@ const books = new WeakMap<Hero, Book>();
 function book(sim: Sim): Book { const h = sim.hero; let b = books.get(h); if (!b || b.ver !== h.gearVer) books.set(h, (b = { ver: h.gearVer, now: evaluate(withEquip(sim, {})), own: gifts(sim, h.equip), memo: new Map() })); return b; }
 function judge(sim: Sim, it: ItemInstance, to?: SlotId): Judge {
   const b = book(sim), key = it.uid + (it.locked ? 'L' : '') + (to ?? ''), hit = b.memo.get(key); if (hit) return hit; const h = sim.hero, part = need(DB.itemBases, it.base).slot, slots: SlotId[] = to ? [to] : part === 'ring' ? ['ring1', 'ring2'] : [part];
-  const [best] = slots.map((slot) => { const e = evaluate(withEquip(sim, { [slot]: it })), damage = e.damage / b.now.damage - 1, toughness = e.toughness / b.now.toughness - 1, next = gifts(sim, { ...h.equip, [slot]: it }); return { slot, damage, toughness, next, v: (damage * 1.2 + toughness) / 2.2 + total(next) - total(b.own) }; }).sort((x, y) => y.v - x.v);
+  const [best] = slots.map((slot) => { const e = evaluate(withEquip(sim, { [slot]: it })), damage = e.damage / b.now.damage - 1, toughness = e.toughness / b.now.toughness - 1, next = gifts(sim, { ...h.equip, [slot]: it }); return { slot, damage, toughness, next, v: score(e, b.now) + total(next) - total(b.own) }; }).sort((x, y) => y.v - x.v);
   const { v, slot, damage, toughness, next } = best!, old = h.equip[slot], gain = [...next.keys()].some((k) => !b.own.has(k)), loss = [...b.own.keys()].filter((k) => !next.has(k));
   // 能力换来换去而总账接近：不硬判强弱，留给玩家自己看
   const verdict: Compare['verdict'] = !old ? 'better' : (gain || loss.length) && Math.abs(v) <= (gain && loss.length ? WORTH * 2 : WORTH) ? 'depends' : v > WORTH ? 'better' : v < -WORTH ? 'worse' : 'same';
@@ -141,7 +143,7 @@ function climb(sim: Sim, set?: string): Picks {
 const plans = new WeakMap<Hero, { key: string; p: Picks }>();
 /** 一键换装的挑选：逐件比之外，再试每一套「能凑出的全穿上」，整身更强就整套换。 */
 function picks(sim: Sim): Picks {
-  const h = sim.hero, key = h.gearVer + ':' + h.bag.map((x) => (x ? x.uid : '')).join(), hit = plans.get(h); if (hit?.key === key) return hit.p; const from = book(sim).now, worth = (p: Picks): number => (p.now.damage / from.damage * 1.2 + p.now.toughness / from.toughness) / 2.2 + total(gifts(sim, p.v.hero.equip));
+  const h = sim.hero, key = h.gearVer + ':' + h.bag.map((x) => (x ? x.uid : '')).join(), hit = plans.get(h); if (hit?.key === key) return hit.p; const from = book(sim).now, worth = (p: Picks): number => score(p.now, from) + total(gifts(sim, p.v.hero.equip));
   let best = climb(sim), top = worth(best) + WORTH; const worn = Object.values(h.equip); for (const S of DB.sets.values()) { if (S.cls !== h.cls || !h.bag.some((x) => x?.set === S.id) || sizes([...h.bag, ...worn], S.id) < 2) continue; const p = climb(sim, S.id), v = worth(p), count = sizes(Object.values(p.v.hero.equip) as ItemInstance[], S.id); if (v <= top) continue; top = v; best = count > sizes(worn, S.id) ? { ...p, set: { name: S.name, count } } : p; }
   plans.set(h, { key, p: best }); return best;
 }
