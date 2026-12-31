@@ -21,7 +21,7 @@ export default defineContent({
     ] },
     { id: 'm3_2', name: '交班', kind: 'main', act: 3, ask: '管灯的人，怎么让灯全灭了？', requires: ['m3_1'], auto: true, next: 'm3_3', desc: '天宫碎了，班还在值。', rewards: { ...pay(46, 0.5, 45), item: 'rare' }, steps: [
       { kind: 'interact', target: 'palace_lamp', area: 'tiangong_ruin', count: 3, at: 'path', label: '宫灯', prop: 'lantern', text: '沿天宫廊道点亮三盏宫灯', why: '点亮他管过的灯，看他留下什么', onDone: { dialogue: 'q32_lamp' } },
-      { kind: 'survive', target: 'falling_terrace', area: 'tiangong_ruin', time: 70, text: '守在石台上，撑到下一块飘近', ask: '他为什么烧？', why: '廊道断了，前头是空的', waves: { spawn: 'heaven_remnant:4,crane_swordsman:1', every: 10 }, onDone: { dialogue: 'q32_mask' } },
+      { kind: 'survive', target: 'falling_terrace', area: 'tiangong_ruin', time: 44, crumble: 3.2, text: '守在石台上，撑到下一块飘近', ask: '他为什么烧？', why: '廊道断了，前头是空的', waves: { spawn: 'heaven_remnant:4,crane_swordsman:1', every: 10 }, onDone: { dialogue: 'q32_mask' } },
       { kind: 'escort', target: 'last_guard', area: 'tiangong_ruin', at: 'branch', text: '陪末班天兵走到南廊', ask: '他为什么烧？', why: '灯亮了，换防的还是没来', waves: { spawn: 'heaven_remnant:7,fallen_immortal:1', every: 0 }, onStart: { dialogue: 'q32_guard' }, onDone: { dialogue: 'q32_relief' }, fail: { text: '末班拄着枪站起来：「不碍事。再来。」' } },
       { kind: 'kill', target: 'fallen_immortal', area: 'tiangong_ruin', count: 1, tier: 'miniboss', name: '司礼仙官', voice: 'mb_usher', at: 'end', text: '去正殿门口，击败司礼仙官', ask: '他为什么烧？', why: '满朝都是空甲，只有他还在迎客' },
     ] },

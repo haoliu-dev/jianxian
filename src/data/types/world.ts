@@ -147,6 +147,8 @@ export interface QuestStep {
   order?: string[]; hint?: string;
   /** defend/survive/escort：每 every 秒来一波。 */
   waves?: { spawn: SpawnSpec; every: number };
+  /** survive：脚下的台面每隔这么多秒裂开一块，先抖后坠，谁站在上面谁掉下去。 */
+  crumble?: number;
   /** 失败（超时/目标被毁/次序错）时的提示与惩罚；之后本步重来，任务不会失败。 */
   fail?: { text: string; spawn?: SpawnSpec };
 }

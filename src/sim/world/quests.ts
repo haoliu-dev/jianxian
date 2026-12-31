@@ -253,7 +253,10 @@ export class Quests {
           if ((r.t += dt) < 1.9) return; for (const a of l) if (!a.dead) rouse(s, a); r.on = true; r.t = 0; r.waveT = 6; this.emit(q, 'progress'); return;
         }
         if (!r.on) { if ((r.t += dt) > (st.target === 'bamboo_bloom' ? 0.8 : 2.5)) { r.on = true; r.t = 0; r.waveT = 0; this.emit(q, 'progress'); } return; }
-        r.t += dt; this.rush(r, P.x, P.z, dt, 34); if (r.t >= st.time!) this.progress(q); break;
+        r.t += dt; this.rush(r, P.x, P.z, dt, 34);
+        // 石台在碎：主角脚下先抖后坠，得换地方站；追过来的妖怪站在上头，就一起下去
+        if (st.crumble && r.order && (r.supplyT -= dt) <= 0) { r.supplyT = this.w.field.perils.crumble(P.x, P.z) ? st.crumble * (r.order > 2 ? 0.8 : 1) : 0.4; if (!r.talked && r.supplyT > 0.5) { r.talked = true; s.bus.emit('notice', { text: '脚下一抖就走开，把妖怪留在裂块上', tone: 'good' }); } }
+        if (r.t >= st.time!) { if (st.crumble) { this.w.field.perils.mend(); for (const id of r.units) { const a = s.byId.get(id); if (a && !a.dead) s.despawn(a); } } this.progress(q); } break;
       case 'defend': {
         if (!r.on) return; if (d(r.home) > BOUND) { if (!r.miss) s.bus.emit('notice', { text: `离${st.label ?? '这里'}太远，${GRACE} 秒内回到圈里`, tone: 'bad' }); if ((r.miss += dt) > GRACE) this.lapse(r); return; } r.miss = 0; r.t += dt; this.rush(r, r.home.x, r.home.z, dt); if (r.t >= st.time!) this.progress(q, st.count ?? 1); break;
       }

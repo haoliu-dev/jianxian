@@ -48,10 +48,17 @@ class Pool {
   put(x: number, y: number, z: number, rot: number, scale: number, color: number): void { if (this.n >= this.cap) return; this.m.compose(this.p.set(x, y, z), this.q.setFromAxisAngle(this.U, rot), this.s.setScalar(scale)); for (const i of this.meshes) { i.setMatrixAt(this.n, this.m); i.setColorAt(this.n, this.c.set(color)); } this.n++; }
   end(): void { for (const i of this.meshes) { i.count = this.n; i.visible = this.n > 0; i.instanceMatrix.needsUpdate = true; if (i.instanceColor) i.instanceColor.needsUpdate = true; } }
 }
+/** 台面上塌出的坑：碎沿、对面的断壁、底下的云。镜头从南往下看，云那一片就往南挪、露出北壁。 */
+function pitGeometry(): THREE.BufferGeometry {
+  const pos: number[] = [], col: number[] = [], idx: number[] = [], c = new THREE.Color(), N = 40; const disc = (y: number, pt: (u: number, i: number) => [number, number], mid: [number, number], a: number, b: number): void => { const k = pos.length / 3; pos.push(mid[0], y, mid[1]); c.set(a); col.push(c.r, c.g, c.b); for (let i = 0; i < N; i++) { const [x, z] = pt((i / N) * 6.2832, i); pos.push(x, y, z); c.set(b); col.push(c.r, c.g, c.b); } for (let i = 0; i < N; i++) idx.push(k, k + 1 + i, k + 1 + ((i + 1) % N)); };
+  const jag = (i: number): number => 0.97 + Math.sin(i * 2.7) * 0.035 + Math.sin(i * 5.1) * 0.025; disc(0.03, (u, i) => [Math.sin(u) * (jag(i) + 0.07), Math.cos(u) * (jag(i) + 0.07)], [0, 0], 0xfff2dc, 0xc8b4c8); disc(0.036, (u, i) => [Math.sin(u) * jag(i), Math.cos(u) * jag(i)], [0, -0.6], 0x8a78a8, 0x5a4a80);
+  disc(0.042, (u, i) => { let x = Math.sin(u) * 0.9, z = Math.cos(u) * 0.9 + 0.42; const L = Math.hypot(x, z), m = jag(i) - 0.01; if (L > m) { x *= m / L; z *= m / L; } return [x, z]; }, [0, 0.35], 0xd8d0ff, 0x7f86d8);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 /** 任务件、事件件、封门、渡石、回城门、机关，以及 NPC 头顶的话头。 */
 export class Customs {
-  readonly group = new THREE.Group(); private prints = new Prints(); private pools = new Map<string, Pool>(); private open = new Map<number, number>();
-  constructor() { this.group.add(this.prints.mesh); }
+  readonly group = new THREE.Group(); private prints = new Prints(); private pools = new Map<string, Pool>(); private open = new Map<number, number>(); private pits = new THREE.InstancedMesh(pitGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 12); private pm = new THREE.Matrix4();
+  constructor() { this.pits.frustumCulled = false; this.pits.count = 0; this.group.add(this.prints.mesh, this.pits); }
   private pool(id: string, cap = 16): Pool { let p = this.pools.get(id); if (!p) { this.pools.set(id, (p = new Pool(id, cap))); this.group.add(p.group); } return p; }
   /** 本区可能用到的件进区时就备好：在场的、机关与冰面、任务与奇遇要摆出来的。否则走近才现载，正打着顿一下。 */
   async preload(sim: Sim): Promise<void> {
@@ -76,10 +83,11 @@ export class Customs {
       if (L.mark !== undefined || !model) { if (o.used) continue; const col = L.mark ?? 0xffc46a; fx.footRing(o.x, o.z, 1.05 + Math.sin(t * 2.4) * 0.05, col, 0.5); fx.sprite('rune', o.x, y + 0.9 + (model ? 1 : 0) + Math.sin(t * 2 + o.id) * 0.07, o.z, 0.42, col, 0.85, 2.2); if (!L.light && L.trace !== 'prints') fx.sprite('glow', o.x, y + 0.5, o.z, 0.9, col, 0.25, 1); if (Math.random() < dt * 8) fx.emit({ tex: 'ember', x: o.x, y: y + 0.1, z: o.z, spread: 0.7, up: [0.6, 1.8], size: [0.02, 0.05], life: [0.6, 1.3], color: col, bright: 4 }); if (!model && !L.trace) fx.lights.add(o.x, y + 1.2, o.z, col, 14, 6); }
     }
     // 冰面与坠台：三态同位替换；坠台先抖后落，复原时从云里浮上来
-    for (const h of sim.map.hazards) {
+    let np = 0; for (const h of sim.map.hazards) {
       if (far(h.x, h.z)) continue; const y = fx.groundY(h.x, h.z), k = h.st === 1 ? Math.sin(t * 60) * 0.03 : 0; if (h.kind === 'ice') { this.pool(h.st === 2 ? 'snow_ice_hole' : h.st === 1 || h.load > 0.5 ? 'snow_ice_crack' : 'snow_ice', 24).put(h.x + k, y - 0.02, h.z, h.rot, h.r / 2.1, 0xffffff); continue; }
-      const dy = h.st === 2 ? (h.t > 3.3 ? -Math.pow((4 - h.t) / 0.7, 2) * 3 : -9 * h.t * h.t) : h.st === 1 ? k - 0.06 : 0; if (dy < -14) continue; this.pool('sky_lift_fall', 24).put(h.x + k, y + 0.02 + dy, h.z, h.rot, h.r / 1.6, 0xffffff); if (h.st < 2) fx.lights.add(h.x, y + 0.5, h.z, 0xff9a40, 9, 5);
+      const dy = h.st === 2 ? (h.t > 3.3 ? -Math.pow((4 - h.t) / 0.7, 2) * 3 : -9 * h.t * h.t) : h.st === 1 ? k - 0.06 : 0; if (h.slab && h.st === 2 && np < 12) this.pits.setMatrixAt(np++, this.pm.makeScale(h.r, 1, h.r).setPosition(h.x, y + 0.06, h.z)); if (dy < -14 || (h.slab && h.st === 2 && h.t > 0.35 && h.t < 3.3)) continue; this.pool('sky_lift_fall', 24).put(h.x + k, y + (h.slab ? 0.1 : 0.02) + dy, h.z, h.rot, h.r / 1.6, 0xffffff); if (h.st < 2) fx.lights.add(h.x, y + 0.5, h.z, 0xff9a40, 9, 5);
     }
+    this.pits.count = np; this.pits.visible = np > 0; this.pits.instanceMatrix.needsUpdate = true;
     for (const g of sim.world.traps) {
       if (far(g.x, g.z)) continue; const y = fx.groundY(g.x, g.z); if (g.kind === 'spikes') { this.pool('dun_trap_plate', 24).put(g.x, y + 0.01, g.z, g.dir, 1, g.up > 0 && g.up < 0.4 ? 0xffb0a0 : 0xffffff); if (g.up > 0) this.pool('dun_trap_spikes', 24).put(g.x + (g.up < 0.4 ? Math.sin(t * 70) * 0.02 : 0), y - 0.8 * (1 - g.up), g.z, g.dir, 1, 0xffffff); continue; }
       const sx = Math.sin(g.dir), sz = Math.cos(g.dir), mx = g.x + sx * 0.6, mz = g.z + sz * 0.6; if (g.up > 0 && g.up < 0.4) fx.sprite('glow', mx, y + 0.94, mz, 0.3 + g.up, 0xff7a20, 0.8, 2); if (g.up > 0.8) { fx.lights.add(mx + sx * 2.5, y + 1.1, mz + sz * 2.5, 0xff6a20, 40, 8); const n = dt * 90; for (let i = 0; i < n; i++) if (Math.random() < n - i) { const q = Math.random() * 5.6; fx.emit({ tex: 'glow', x: mx + sx * q, y: y + 0.9 - q * 0.05, z: mz + sz * q, spread: 0.1 + q * 0.09, up: [0.2, 1], size: [0.25 + q * 0.05, 0.4 + q * 0.09], grow: -0.3, life: [0.12, 0.3], color: 0xff8a30, color2: 0xd02a08, bright: 1.7 }); } }

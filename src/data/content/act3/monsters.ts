@@ -68,7 +68,7 @@ export default defineContent({
         { id: 'usher_seat', name: '请上座', range: [0, 16], cooldown: 9, initialCooldown: 3, heat: 2, action: move('attack2', 0.7, 2, [rain(1.6, 10, 5.5, 0.16, 0.95, dmg(1.2, 'holy'), { seek: 0.35, also: [fx('ink_verdict', 1.6, undefined, { anchor: 'origin' })] })]) },
         { id: 'usher_band', name: '奏乐', range: [0, 16], cooldown: 18, initialCooldown: 6, action: move('special', 0.8, 0.6, [call('summon_cap', { unit: 'heaven_remnant', n: 4, max: 4, r: 3 }), fx('shout', 6, { color: 0xffb0c8 })]) },
       ] }),
-    mb({ id: 'mb_double', base: 'mirror_spirit', area: 'siming_hall', name: '你', title: '照过你的镇子了', role: 'ranged', surface: 'pottery', life: 1.9, damage: 2, xp: 1, speed: 3.6, radius: 0.5, height: 2.1, mass: 3, fly: 0.15, tint: 0xd0e0d8, glow: 0xc8f0ff, deathStyle: 'shatter',
+    mb({ id: 'mb_double', base: 'mirror_spirit', area: 'siming_hall', name: '你', title: '照过你的镇子了', /* 主角眼下的模样与穿戴，只换色调 */ model: 'hero_self', role: 'ranged', surface: 'pottery', life: 1.9, damage: 2, xp: 1, speed: 3.6, radius: 0.5, height: 1.8, mass: 3, tint: 0xd0e0d8, glow: 0xc8f0ff, deathStyle: 'shatter',
       power: { triggers: [{ on: 'interval', every: 0.1, do: [call('mirror_watch')] }] }, ai: { brain: 'ranged', prefer: 5.5, flee: 1.8, strafe: 0.5 }, signs: [{ id: 'mirror_copy', after: 1.2 }, { id: 'double_ult', after: 1.6 }],
       skills: [
         chain({ ...S.mirror_copy, cooldown: 3.6, weight: 4, windup: [call('mirror_copy', { time: 1.05 })], action: move('attack1', 1.05, 0.35, [fx('mirror_split', 1)]) }, 'double_again', 0.6),

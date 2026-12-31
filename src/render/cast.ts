@@ -8,7 +8,7 @@ import { guardOf } from '../sim/world/guardian';
  *  名单直接从数据里翻（凡写着怪物 id 或刷怪串的字段都算），新内容不必另行登记。 */
 export function castOf(sim: Sim): MonsterDef[] {
   const out = new Map<string, MonsterDef>(), area = sim.map.def, h = sim.hero;
-  const add = (d: MonsterDef | null | undefined): void => { if (!d || out.has(d.id)) return; out.set(d.id, d); walk([d.skills, d.onDeath, d.power, (d as { phases?: unknown }).phases]); if ((d.base ?? d.id) === 'boss_nine_infant') for (const [k, m] of DB.monsters) if (k.startsWith('nine_')) add(m); };
+  const add = (d: MonsterDef | null | undefined): void => { if (!d || out.has(d.id)) return; if (d.model === 'hero_self') d = { ...d, model: 'self_' + h.cls }; out.set(d.id, d); walk([d.skills, d.onDeath, d.power, (d as { phases?: unknown }).phases]); if ((d.base ?? d.id) === 'boss_nine_infant') for (const [k, m] of DB.monsters) if (k.startsWith('nine_')) add(m); };
   const walk = (v: unknown): void => {
     if (typeof v === 'string') { if (v.length < 90) for (const w of v.split(/[,:]/)) if (DB.monsters.has(w)) add(DB.monsters.get(w)); }
     else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk);

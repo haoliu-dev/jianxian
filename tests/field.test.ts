@@ -31,6 +31,11 @@ describe('场地特色', () => {
     const m = sim.map, d = m.decks[0]!; let a = 0; for (; a < 6.28; a += 0.1) if (m.height(d.x + Math.sin(a) * (d.hx + 1.6), d.z + Math.cos(a) * (d.hx + 1.6)) < -3) break; p.x = d.x; p.z = d.z; const at = (tier: 'trash' | 'blue') => { const f = sim.spawnMonster('bandit_blade', d.x + Math.sin(a) * (d.hx - 1), d.z + Math.cos(a) * (d.hx - 1), { level: 38, tier }); f.kx = Math.sin(a) * 11; f.kz = Math.cos(a) * 11; run(sim, 0.4); return f; };
     expect(at('trash').dead).toBe(true); const e = at('blue'); expect(e.dead).toBe(false); expect(e.life).toBeLessThan(e.maxLife); expect(m.grid.dist(e.x, e.z)).toBeGreaterThan(0);
   });
+  it('石台在碎：脚下先抖后坠，站着不走会掉一截血、回到坑外，留在上头的小怪就没了，过后浮回来不留坑', () => {
+    const sim = make('tiangong_ruin', true), p = sim.player, d = sim.map.decks[0]!, H = sim.map.hazards.length, f = sim.world.field.perils; for (const a of [...sim.actors]) if (a !== p) sim.despawn(a); p.x = d.x; p.z = d.z; run(sim, 0.3); expect(f.crumble(p.x, p.z)).toBe(true); expect(f.crumble(p.x, p.z)).toBe(false); const h = sim.map.hazards.at(-1)!;
+    const foe = sim.spawnMonster('bandit_blade', h.x + 1, h.z, { level: 38, tier: 'trash' }); run(sim, 0.9); expect(foe.dead).toBe(false); run(sim, 0.5); expect(foe.dead).toBe(true); expect(Math.hypot(p.x - h.x, p.z - h.z)).toBeGreaterThan(h.r); run(sim, 4.5); expect(sim.map.hazards.length).toBe(H);
+    sim.debug.god = false; p.invuln = 0; p.x = d.x; p.z = d.z; run(sim, 0.3); const L = p.life; expect(f.crumble(p.x, p.z)).toBe(true); run(sim, 1.3); expect(p.life).toBeLessThan(L * 0.95); expect(p.life).toBeGreaterThan(L * 0.8);
+  });
   it('司命殿：走近熄灯就点亮，越点越强；斩断垂天金锁砸翻底下的', () => {
     const sim = make('siming_hall', true), p = sim.player, L = sim.objects.filter((o) => o.def === 'fate_lamp_off'); expect(L.length).toBeGreaterThanOrEqual(9); p.life = p.maxLife * 0.5; for (const o of L.slice(0, 2)) { p.x = o.x; p.z = o.z + 2; run(sim, 0.3); expect(o.def).toBe('fate_lamp'); } expect(p.status('lamp_fire')?.stacks).toBe(2); expect(p.life).toBeGreaterThan(p.maxLife * 0.7);
     const c = sim.objects.find((o) => o.def === 'fate_chain')!; p.x = c.x; p.z = c.z + 3; const foe = sim.spawnMonster('bandit_blade', c.x + 1.5, c.z, { level: 44, tier: 'trash' }), life = foe.life; smash(sim, c); run(sim, 0.6); expect(foe.life).toBeLessThan(life * 0.6);
