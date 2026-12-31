@@ -12,7 +12,7 @@ import { itemIcon, matIcon } from './icons';
 export const SLOT_ZH = (s: SlotId): string => SLOT_NAME[s.startsWith('ring') ? 'ring' : (s as ItemSlot)];
 /** ▲ 绿 / ▼ 红；小于半个百分点不写；翻了几倍的写“大增”，不报吓人的数 */
 export const pctDiff = (n: string, v: number): string => { const p = Math.round(v * 100); if (v > 3 || v < -0.75) return `<span>${n} <b class="${v > 0 ? 'u' : 'n'}">${v > 0 ? '▲大增' : '▼大减'}</b></span>`; return `<span>${n} ${p ? `<b class="${p > 0 ? 'u' : 'n'}">${p > 0 ? '▲' : '▼'}${Math.abs(p)}%</b>` : '<b>不变</b>'}</span>`; };
-const VERDICT: Record<Compare['verdict'], [string, string]> = { better: ['更强', 'up'], same: ['相当', 'eq'], worse: ['更弱', 'dn'], depends: ['看打法', 'dp'] };
+const VERDICT: Record<Compare['verdict'], [string, string]> = { better: ['更强', 'up'], same: ['相当', 'eq'], worse: ['更弱', 'dn'], depends: ['看打法', 'dep'] };
 const d = (l: StatLine): string => (l.deltaText ? `<i class="${(l.delta ?? 0) > 0 ? 'u' : 'n'}">${l.deltaText}</i>` : l.delta === undefined ? '' : '<i></i>');
 const power = (it: ItemInstance): string => { const L = it.legendary ? DB.legendaries.get(it.legendary) : undefined; return L ? L.desc(it.roll ?? 0) : ''; };
 /** 主属性一个大数，副属性一条一行 */

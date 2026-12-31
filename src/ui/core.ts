@@ -27,6 +27,8 @@ export interface View {
   /** 返回 true 表示已处理 */
   key?(v: Verb, cur: HTMLElement | null): boolean;
   frame?(dt: number, root: HTMLElement): void;
+  /** 对白、绘卷、碑文：交互键、空格、点任何地方都当确认 */
+  talk?: boolean;
   /** Esc/B 不关闭 */
   sticky?: boolean;
   /** 首个焦点选择器 */
@@ -41,12 +43,12 @@ export class Ui {
   onChange: () => void = () => {}; /** 物品格操作（items.ts 注入） */ onRef: (ref: string, how: 'ok' | 'alt' | 'cmp' | 'shift' | 'ctrl', e: HTMLElement) => void = () => {}; private dirty = false;
   constructor(parent: HTMLElement, readonly bus: EventBus, readonly input: Input) {
     this.root = add(parent, 'div', 'ui'); this.bar = add(this.root, 'div', 'hintbar'); this.tip = new Tooltip(this.root); const R = this.root;
-    R.addEventListener('pointerover', (e) => { if (input.device === 'pad') return; const t = e.target as HTMLElement, n = t.closest<HTMLElement>(NAV); if (n && this.inScope(n)) this.setCur(n, false); this.tip.over(t.closest<HTMLElement>('[data-tip],[data-ref]')); });
+    R.addEventListener('pointerover', (e) => { if (input.device === 'pad') return; const t = e.target as HTMLElement, n = t.closest<HTMLElement>(NAV); if (this.holdEl) return; /* 按着时手抖滑出一点不算松手 */ if (n && this.inScope(n)) this.setCur(n, false); this.tip.over(t.closest<HTMLElement>('[data-tip],[data-ref]')); });
     R.addEventListener('pointerleave', () => this.tip.over(null)); R.addEventListener('pointerdown', (e) => { if (e.button) return; const h = (e.target as HTMLElement).closest<HTMLElement>('[data-hold]'); if (h && !h.hasAttribute('disabled')) this.holdStart(h); const s = (e.target as HTMLElement).closest<HTMLElement>('[data-slide]'); if (s) { this.sliding = s; this.slideAt(s, e.clientX, false); s.setPointerCapture?.(e.pointerId); } });
     R.addEventListener('pointermove', (e) => { if (this.sliding) this.slideAt(this.sliding, e.clientX, false); }); addEventListener('pointerup', (e) => { this.holdEnd(); if (this.sliding) { this.slideAt(this.sliding, e.clientX, true); this.sliding = null; } });
-    R.addEventListener('click', (e) => { const t = e.target as HTMLElement; if (this.suppress) { this.suppress = false; return; } const r = t.closest<HTMLElement>('[data-ref]'); if (r) { this.onRef(r.dataset.ref!, e.shiftKey ? 'shift' : e.ctrlKey || e.metaKey ? 'ctrl' : 'ok', r); return; } const a = t.closest<HTMLElement>('[data-act]'); if (a) { if (!a.dataset.hold && (a.dataset.act!.startsWith('@') || this.input.tempo.pass(this.surfOf(a)?.v.id ?? ''))) this.fire(a); return; } if (t.classList.contains('veil') && this.modals.length) this.back(); });
+    R.addEventListener('click', (e) => { const t = e.target as HTMLElement; if (this.suppress) { this.suppress = false; return; } const r = t.closest<HTMLElement>('[data-ref]'); if (r) { this.onRef(r.dataset.ref!, e.shiftKey ? 'shift' : e.ctrlKey || e.metaKey ? 'ctrl' : 'ok', r); return; } const a = t.closest<HTMLElement>('[data-act]'); if (a) { if (!a.dataset.hold) this.fire(a); return; } const m = this.modals.at(-1); if (m?.v.talk) m.v.key?.('ok', null); else if (m && t.classList.contains('veil')) this.back(); });
     R.addEventListener('contextmenu', (e) => { e.preventDefault(); const t = e.target as HTMLElement, r = t.closest<HTMLElement>('[data-ref]'); if (r) { this.onRef(r.dataset.ref!, 'alt', r); return; } const a = t.closest<HTMLElement>('[data-alt]'); if (a) this.fire(a, a.dataset.alt!); });
-    bus.on('input:device', () => { refreshGlyphs(); this.hints(); if (input.device === 'pad') this.ensure(); else this.tip.over(null); cls(document.body, 'navon', input.device === 'pad'); }); input.onUi = (v) => this.verb(v); input.onScroll = (d) => this.scroll(d);
+    bus.on('input:device', () => { refreshGlyphs(); this.hints(); if (input.device === 'pad') this.ensure(); else this.tip.over(null); cls(document.body, 'navon', input.device === 'pad'); }); input.onUi = (v) => this.verb(v); input.talking = () => !!this.top()?.v.talk; input.onScroll = (d) => this.scroll(d);
   }
   snd(id: Snd): void { this.bus.emit('ui:sound', { id }); }
   // ───── 面板栈 ─────
@@ -77,10 +79,10 @@ export class Ui {
     s.el.innerHTML = plain ? v.render() : h + `<div class="body">${v.render()}</div>`; for (const e of s.el.querySelectorAll<HTMLElement>('[data-scroll]')) { const y = keep.get(e.dataset.scroll!); if (y) e.scrollTop = y; } v.after?.(s.el);
   }
   /** 立即重画所有打开的界面，焦点留在原处 */
-  refresh(): void { this.dirty = false; for (const s of [...(this.screen && !this.open_.length ? [this.screen] : []), ...this.open_, ...this.modals]) this.draw(s); this.restore(); }
+  refresh(): void { this.dirty = false; const h = this.holdEl, t0 = this.holdT, k = h && this.keyOf(h), id = h && this.surfOf(h)?.v.id; for (const s of [...(this.screen && !this.open_.length ? [this.screen] : []), ...this.open_, ...this.modals]) this.draw(s); this.restore(); /* 按到一半界面重画：换上来的同一颗按钮接着计时 */ if (h && id && this.isOpen(id)) { const e = this.items().find((x) => this.keyOf(x) === k && this.surfOf(x)?.v.id === id); if (e?.dataset.hold) { this.holdEl = e; this.holdT = t0; } } }
   /** 合并到下一帧 */
   invalidate(): void { this.dirty = true; }
-  update(dt: number): void { if (this.dirty) this.refresh(); const top = this.top(); if (top) cls(top.el, 'fresh', this.input.tempo.waiting(top.v.id)); for (const s of [...this.open_, ...this.modals, ...(this.screen ? [this.screen] : [])]) s.v.frame?.(dt, s.el); if (this.holdEl) { this.holdT += dt * 1000; this.holdEl.style.setProperty('--h', String(Math.min(1, this.holdT / this.holdMs))); if (this.holdT >= this.holdMs) { const e = this.holdEl; this.holdEnd(); this.suppress = this.input.device === 'kbm' && !document.body.dataset.keynav; this.fire(e); if (this.suppress) setTimeout(() => { this.suppress = false; }, 400); } } }
+  update(dt: number): void { if (this.dirty) this.refresh(); for (const s of [...this.open_, ...this.modals, ...(this.screen ? [this.screen] : [])]) s.v.frame?.(dt, s.el); if (this.holdEl) { /* 按钟表算，不按帧累计：掉帧时手按了多久就是多久 */ const k = (performance.now() - this.holdT) / this.holdMs; this.holdEl.style.setProperty('--h', String(Math.min(1, k))); if (k >= 1) { const e = this.holdEl; this.holdEnd(); this.suppress = this.input.device === 'kbm' && !document.body.dataset.keynav; this.fire(e); if (this.suppress) setTimeout(() => { this.suppress = false; }, 400); } } }
   // ───── 焦点 ─────
   private items(): HTMLElement[] { const o: HTMLElement[] = []; for (const s of this.scope()) for (const e of s.querySelectorAll<HTMLElement>(NAV)) if (e.offsetParent !== null && !e.hasAttribute('disabled') && !e.classList.contains('nonav')) o.push(e); return o; }
   private keyOf(e: HTMLElement): string { const d = e.dataset; return d.k ?? d.ref ?? d.act ?? d.slide ?? ''; }
@@ -100,7 +102,7 @@ export class Ui {
   private scroll(d: number): void { const t = this.modals.at(-1) ?? this.surfOf(this.cur ?? document.body) ?? this.top(); if (!t) return; let e = this.cur?.closest<HTMLElement>('[data-scroll]') ?? null; if (!e || e.scrollHeight <= e.clientHeight + 2) e = [...t.el.querySelectorAll<HTMLElement>('[data-scroll]')].find((x) => x.scrollHeight > x.clientHeight + 2) ?? e; e?.scrollBy(0, d); }
   // ───── 动词 ─────
   verb(v: Verb): void {
-    const t = this.top(); if (!t) return; if ((v === 'ok' || v === 'skip') && !this.input.tempo.pass(t.v.id)) return; const shown = document.body.classList.contains('navon'); cls(document.body, 'navon', true); if (v !== 'okUp' && t.v.key?.(v, this.cur?.isConnected ? this.cur : null)) return;
+    const t = this.top(); if (!t) return; if (v === 'skip' && t.v.talk) v = 'ok'; const shown = document.body.classList.contains('navon'); cls(document.body, 'navon', true); if (v !== 'okUp' && t.v.key?.(v, this.cur?.isConnected ? this.cur : null)) return;
     switch (v) {
       case 'up': case 'down': case 'left': case 'right': { if (!shown && this.input.device === 'kbm') { this.ensure(); return; } const s = this.cur?.dataset.slide ? this.cur : null; if (s && (v === 'left' || v === 'right')) { const st = Number(s.dataset.step ?? 5), lo = Number(s.dataset.min ?? 0), hi = Number(s.dataset.max ?? 100); this.setSlide(s, Math.max(lo, Math.min(hi, Number(s.dataset.v) + (v === 'left' ? -st : st))), true); this.snd('hover'); return; } this.move(v); return; }
       case 'ok': { const c = this.cur; if (!c?.isConnected || !this.inScope(c)) { this.restore(); return; } if (c.dataset.hold) { this.holdStart(c); return; } if (c.dataset.ref) this.onRef(c.dataset.ref, 'ok', c); else if (c.dataset.act) this.fire(c); return; }
@@ -117,7 +119,7 @@ export class Ui {
     if (e.hasAttribute('disabled') || e.classList.contains('dis')) { this.snd('error'); return; } const i = spec.indexOf(':'), n = i < 0 ? spec : spec.slice(0, i), a = i < 0 ? '' : spec.slice(i + 1), s = this.surfOf(e); if (!s) return; if (n === '@close') { this.close(a); return; } if (n === '@open') { if (!this.isOpen(a)) this.open(a); return; } if (n === '@tab') { this.setTab(s.v, a); return; }
     const f = s.v.act?.[n]; if (!f) return; if (!e.dataset.quiet) this.snd('click'); if (f(a, e) !== false) this.refresh();
   }
-  private holdStart(e: HTMLElement): void { if (e.classList.contains('dis') || e.hasAttribute('disabled')) { this.snd('error'); return; } this.holdEl = e; this.holdT = 0; this.holdMs = Number(e.dataset.hold) || 600; } private holdEnd(): void { this.holdEl?.style.setProperty('--h', '0'); this.holdEl = null; }
+  private holdStart(e: HTMLElement): void { if (e.classList.contains('dis') || e.hasAttribute('disabled')) { this.snd('error'); return; } this.holdEl = e; this.holdT = performance.now(); this.holdMs = Number(e.dataset.hold) || 600; } private holdEnd(): void { this.holdEl?.style.setProperty('--h', '0'); this.holdEl = null; }
   private slideAt(e: HTMLElement, x: number, done: boolean): void { const t = e.querySelector('.tr')!.getBoundingClientRect(), lo = Number(e.dataset.min ?? 0), hi = Number(e.dataset.max ?? 100), st = Number(e.dataset.step ?? 5); this.setSlide(e, Math.round((lo + Math.max(0, Math.min(1, (x - t.left) / t.width)) * (hi - lo)) / st) * st, done); }
   private setSlide(e: HTMLElement, v: number, done: boolean): void { const lo = Number(e.dataset.min ?? 0), hi = Number(e.dataset.max ?? 100); e.dataset.v = String(v); e.style.setProperty('--v', String((v - lo) / (hi - lo))); const o = e.querySelector('.vl'); if (o) o.textContent = v + (e.dataset.unit ?? ''); this.surfOf(e)?.v.slide?.(e.dataset.slide!, v, done); }
   /** 底部手柄操作提示 */

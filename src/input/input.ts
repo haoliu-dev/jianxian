@@ -1,4 +1,3 @@
-import { Tempo } from './tempo';
 import type { EventBus } from '../core/events';
 import { DB } from '../data/registry';
 import { emptyIntent, type Intent } from '../sim/player';
@@ -26,24 +25,24 @@ export class Input {
   keys: Keys = structuredClone(DEFAULT_KEYS); pad: PadMap = { ...DEFAULT_PAD };
   device: 'kbm' | 'pad' = 'kbm'; padKind: 'xbox' | 'ps' = 'xbox'; glyphs: 'auto' | 'xbox' | 'ps' = 'auto'; wasd = false; mouse = { x: innerWidth / 2, y: innerHeight / 2 }; vibration = true;
   /** 世界瞄准，由 game 每帧 pick 写入 */
-  aim = { x: 0, z: 0, hover: 0 }; /** 确认键的节奏：连按还是停过手 */ readonly tempo = new Tempo();
+  aim = { x: 0, z: 0, hover: 0 }; 
   /** 光标下可交互物，由 game 每帧写入 */
   object: Intent['interact'] = null;
   /** 面板里判断长按：手柄某键或键盘某键此刻是否按着 */
   holding(btn: number, ...codes: string[]): boolean { return !!this.padPrev[btn] || codes.some((c) => this.down.has(c)); }
   /** 界面占用输入时为真：角色不响应，方向/确认等转为界面动词 */
-  blocked = false; onAction: (a: Action) => void = () => {}; onWheel: (d: number) => void = () => {}; onUi: (v: Verb) => void = () => {}; onScroll: (d: number) => void = () => {};
+  blocked = false; onAction: (a: Action) => void = () => {}; onWheel: (d: number) => void = () => {}; onUi: (v: Verb) => void = () => {}; /** 眼前是对白、绘卷、碑文：开口用的交互键这时就是翻页键 */ talking: () => boolean = () => false; onScroll: (d: number) => void = () => {};
   /** 改键时独占下一次按键；返回后自动清除。null 表示取消(Esc)。 */
   capture: { pad: boolean; done: (code: string | number | null) => void } | null = null;
   private down = new Set<string>(); private pressed = new Map<Action, number>(); private lmb = false; private lmbEdge = false; private click: Intent['interact'] = null; private padPrev: boolean[] = []; private padHeld = new Set<Action>(); private mute = new Set<number>(); private stick = { x: 0, z: 0, rx: 0, rz: 0 }; private navT = 0; private navD: Verb | null = null; private wasBlocked = false; private halt = false;
   constructor(private el: HTMLElement, private bus: EventBus) {
     addEventListener('keydown', (e) => {
-      if (e.code === 'Tab' || e.code === 'Space' || e.altKey || e.code === 'AltLeft' || e.code.startsWith('Arrow')) e.preventDefault(); if (this.capture) { e.preventDefault(); if (!this.capture.pad || e.code === 'Escape') this.captured(e.code === 'Escape' ? null : e.code); return; } if ((e.target as HTMLElement).tagName === 'INPUT') return; this.dev('kbm'); if (!e.repeat && (KEY_VERB[e.code] === 'ok' || KEY_VERB[e.code] === 'skip' || this.keys.interact.includes(e.code))) this.tempo.press();
-      const v = this.blocked ? KEY_VERB[e.code] : undefined; if (v) { if (v.length > 2 && v !== 'skip') document.body.dataset.keynav = '1'; if (!e.repeat || v === 'up' || v === 'down' || v === 'left' || v === 'right') this.onUi(v); return; } if (!e.repeat) this.press(e.code);
+      if (e.code === 'Tab' || e.code === 'Space' || e.altKey || e.code === 'AltLeft' || e.code.startsWith('Arrow')) e.preventDefault(); if (this.capture) { e.preventDefault(); if (!this.capture.pad || e.code === 'Escape') this.captured(e.code === 'Escape' ? null : e.code); return; } if ((e.target as HTMLElement).tagName === 'INPUT') return; this.dev('kbm');
+      const v = this.blocked ? (this.talking() && this.keys.interact.includes(e.code) ? 'skip' : KEY_VERB[e.code]) : undefined; if (v) { if (v.length > 2 && v !== 'skip') document.body.dataset.keynav = '1'; if (!e.repeat || v === 'up' || v === 'down' || v === 'left' || v === 'right') this.onUi(v); return; } if (!e.repeat) this.press(e.code);
     });
-    addEventListener('keyup', (e) => { this.down.delete(e.code); if (e.code.startsWith('Alt')) e.preventDefault(); if (e.code === 'Enter') this.onUi('okUp'); });
+    addEventListener('keyup', (e) => { this.down.delete(e.code); if (e.code.startsWith('Alt')) e.preventDefault(); if (this.blocked && (KEY_VERB[e.code] === 'ok' || KEY_VERB[e.code] === 'skip' || this.keys.interact.includes(e.code))) this.onUi('okUp'); });
     // 必须听 mouse* 而非 pointer*：已有键按住时，再按第二个键浏览器只发 mousedown，不再发 pointerdown
-    addEventListener('pointerdown', (e) => { if (this.blocked && !e.button) this.tempo.press(); if (this.capture && !this.capture.pad) e.stopPropagation(); }, true);
+    addEventListener('pointerdown', (e) => { if (this.capture && !this.capture.pad) e.stopPropagation(); }, true);
     addEventListener('mousedown', (e) => { if (this.capture && !this.capture.pad) { e.preventDefault(); e.stopPropagation(); if (e.button !== 0) this.captured('Mouse' + e.button); } }, true);
     el.addEventListener('mousedown', (e) => { if (e.button) e.preventDefault(); this.dev('kbm'); this.mouse.x = e.clientX; this.mouse.y = e.clientY; if (e.button === 0) { this.lmb = this.lmbEdge = true; } this.press('Mouse' + e.button); }); addEventListener('mouseup', (e) => { if (e.button) e.preventDefault(); this.let(e.button); }, true);
     // 在窗外或弹窗上松开的键收不到 mouseup：下一次鼠标动静按 buttons 位对账，只补松开、不补按下
@@ -73,15 +72,14 @@ export class Input {
   rumble(strong: number, weak: number, ms: number): void { if (!this.vibration || this.device !== 'pad') return; void this.gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch(() => {}); }
   /** 每帧轮询手柄 */
   poll(dt: number): void {
-    this.tempo.tick(dt);
     if (this.blocked !== this.wasBlocked) { this.wasBlocked = this.blocked; this.padPrev.forEach((b, i) => { if (b) this.mute.add(i); }); if (this.blocked) this.release(); else this.resume(); this.navT = 0.3; }
     const p = this.gp; if (!p) { this.padHeld.clear(); this.stick.x = this.stick.z = this.stick.rx = this.stick.rz = 0; return; } const dz = (x: number, y: number): [number, number] => { const l = Math.hypot(x, y); if (l < 0.18) return [0, 0]; const k = Math.min(1, (l - 0.18) / 0.72) / l; return [x * k, y * k]; }; [this.stick.x, this.stick.z] = dz(p.axes[0] ?? 0, p.axes[1] ?? 0); [this.stick.rx, this.stick.rz] = dz(p.axes[2] ?? 0, p.axes[3] ?? 0);
     const b = p.buttons.map((q) => q.pressed || q.value > 0.4); const edge = (i: number): boolean => !!b[i] && !this.padPrev[i];
     if (b.some((v, i) => v && !this.padPrev[i]) || Math.hypot(this.stick.x, this.stick.z) > 0.3) { const k = /054c|playstation|dualshock|dualsense|wireless controller/i.test(p.id ?? '') ? 'ps' : 'xbox'; if (k !== this.padKind) { this.padKind = k; if (this.device === 'pad') this.bus.emit('input:device', { device: 'pad' }); } this.dev('pad'); }
-    for (const i of this.mute) if (!b[i]) this.mute.delete(i); if (edge(0) || edge(this.pad.interact ?? 0)) this.tempo.press();
+    for (const i of this.mute) if (!b[i]) this.mute.delete(i);
     if (this.capture?.pad) { const i = b.findIndex((v, k) => v && !this.padPrev[k]); this.padPrev = b; if (i >= 0) { this.mute.add(i); this.captured(i); } return; }
     if (this.blocked) {
-      PAD_VERB.forEach((v, i) => { if (edge(i)) this.onUi(v); }); if (!b[0] && this.padPrev[0]) this.onUi('okUp'); if (Math.abs(this.stick.rz) > 0.1) this.onScroll(this.stick.rz * dt * 1500);
+      const t = this.talking() ? this.pad.interact : undefined; b.forEach((_, i) => { const v = i === t ? 'skip' : PAD_VERB[i]; if (v && edge(i)) this.onUi(v); }); for (const i of [0, t ?? 0]) if (!b[i] && this.padPrev[i]) this.onUi('okUp'); if (Math.abs(this.stick.rz) > 0.1) this.onScroll(this.stick.rz * dt * 1500);
       const sx = this.stick.x, sz = this.stick.z, h = Math.abs(sx) > Math.abs(sz); const d: Verb | null = b[12] || (!h && sz < -0.5) ? 'up' : b[13] || (!h && sz > 0.5) ? 'down' : b[14] || (h && sx < -0.5) ? 'left' : b[15] || (h && sx > 0.5) ? 'right' : null;
       if (!d) { this.navD = null; this.navT = 0; } else if (d !== this.navD && !(this.navD === null && this.navT > 0)) { this.navD = d; this.onUi(d); this.navT = 0.3; } else if ((this.navT -= dt) <= 0) { this.navD = d; this.onUi(d); this.navT = 0.085; } this.padHeld.clear();
     } else for (const [a, i] of Object.entries(this.pad) as [Action, number][]) { if (this.mute.has(i)) { this.padHeld.delete(a); continue; } if (edge(i)) this.fire(a); if (b[i] && !this.blocked) this.padHeld.add(a); else this.padHeld.delete(a); }
