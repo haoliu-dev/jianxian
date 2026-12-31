@@ -10791,174 +10791,6 @@
    "loop": true,
    "gain": 1
   },
-  "drop_toss": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "land_common": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "land_magic": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "land_rare": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "land_legendary": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "land_set": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "land_ancient": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "land_gold": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "land_gem": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "land_material": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "pick_item": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "pick_legendary": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "pick_gold": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "pick_gem": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "pick_material": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "pick_ember": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "pick_upgrade": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "pick_orb": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "equip_metal": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "equip_cloth": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "equip_jade": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "salvage": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "craft_forge": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "craft_reforge": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "craft_socket": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "craft_extract": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "craft_gamble": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "craft_upgrade": {
-   "file": "audio/sfx/loot.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
   "mob_swing": {
    "file": "audio/sfx/mob.m4a",
    "bus": "sfx",
@@ -13469,6 +13301,120 @@
   },
   "storm_strike": {
    "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "drop_toss": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "land_common": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "land_magic": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "land_rare": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "land_legendary": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "land_set": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "land_ancient": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "land_material": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "pick_item": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "pick_legendary": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "pick_material": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "pick_ember": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "pick_upgrade": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "pick_orb": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "equip_metal": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "equip_cloth": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "equip_jade": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "salvage": {
+   "file": "audio/sfx/loot.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "craft_forge": {
+   "file": "audio/sfx/loot.m4a",
    "bus": "sfx",
    "loop": false,
    "gain": 1

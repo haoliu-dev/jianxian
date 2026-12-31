@@ -49,13 +49,9 @@ def legendary(r, i, root=62, anc=False, green=False):
     if anc: P += [(gong('tam', 1, i, 4.5), t0, .6), (horn([root - 24, root - 12], 1.4, 1, .1, 1.2, seed=i).mean(0), t0 + .05, 1.6), (boom(1, 3, i + 5), t0 + .62, .8), (zhong(root - 12, 1, 4, 9), t0 + .62, .6)]
     return rev(M(*P), 'hall', .42, 2.)
 S('land_legendary', 'loot', 3, -12.5, lambda r, i: legendary(r, i, [62, 60, 64][i])); S('land_set', 'loot', 2, -13, lambda r, i: legendary(r, i, [64, 62][i], green=True)); S('land_ancient', 'loot', 1, -11, lambda r, i: legendary(r, i, 62, True))
-S('land_gold', 'loot', 4, -33, lambda r, i: M(*[(modes([J(r, 2700, .15) * q for q in (1, 1.5, 2.2)], [1, .6, .3], [.14, .1, .06], .2, r), r.uniform(0, .16), .7) for _ in range(4)]))
-S('land_gem', 'loot', 3, -28, lambda r, i: M((jade(r, 2300, .4), 0, .8), (jade(r, 2950, .4), .08, .5), (jade(r, 2300, .2), .15, .3)))
 S('land_material', 'loot', 3, -34, lambda r, i: M((grains(r, .15, 14, 600, 3000), 0, .7), (thump(r, 160, .5, .08), 0, .6)))
 S('pick_item', 'loot', 3, -28, lambda r, i: M((whoosh(r, .16, 500, 1800, 900), 0, .5), (thump(r, 120, 1, .1, .1), .04, .6), (jade(r, 1175, .3), .04, .5)))
 S('pick_legendary', 'loot', 1, -20, lambda r, i: rev(M((shing(r, .6, 3000), 0, .6), (thump(r, 70, 2, .4), 0, .9), (zhong(74, .8, 2), .04, .5), (zhong(81, .8, 2), .16, .5)), 'hall', .35))
-S('pick_gold', 'loot', 5, -30, lambda r, i: M((modes([1468 * q for q in (1, 2.01, 2.74, 4.1)], [1, .35, .3, .12], [.22, .12, .1, .05], .3, r), 0, 1), (crack(r, 3000, 9000, .006), 0, .25 + .05 * i)))  # 固定音高：chain 沿五声音阶变速上行
-S('pick_gem', 'loot', 2, -27, lambda r, i: M((jade(r, 1980, .5), 0, .8), (jade(r, 2960, .6), .07, .8)))
 S('pick_material', 'loot', 3, -32, lambda r, i: M((flame(r, .2, 900, 30, .02), 0, .6), (tone(74, .3, .26), .01, .6)))
 S('pick_ember', 'loot', 3, -27, lambda r, i: M((flame(r, .34, 700, 45, .02), 0, .8), (thump(r, 92, 1.4, .16, .1), 0, .6), (tone(69, .55, .45), .01, .7), (tone(76, .5, .4), .05, .4)))  # 余烬入身：火星一缩，暖音一沉
 S('pick_upgrade', 'loot', 1, -19, lambda r, i: rev(M((whoosh(r, .2, 400, 3000), 0, .5), (zheng(r, 2350, .6), .1, .5), (dong(r, 62, .25, 1.8), .1, .6), (zhong(69, .8, 1.6), .1, .5), (zhong(76, .8, 1.8), .2, .55), (qing(93, .5, 1.2), .2, .25)), 'yard', .3))  # 比身上强
@@ -66,11 +62,6 @@ S('equip_jade', 'loot', 3, -27, lambda r, i: M((jade(r, 1250, .5), 0, .7), (jade
 S('salvage', 'loot', 3, -25, lambda r, i: M((clang(r, 380, .3), 0, .8), (grains(r, .5, 50, 1200, 7000, .008), .04, .6), (flame(r, .5, 500, 40), .03, .5), (thump(r, 85, 2, .25), 0, .7)))
 hammer = lambda r, i, f=430: M((clang(r, f, .8, .6), 0, 1), (thump(r, 100, 1.5, .18), 0, .8), (grains(r, .25, 20, 3000, 9000, .003), 0, .3))
 S('craft_forge', 'loot', 2, -20, lambda r, i: rev(M((flame(r, .8, 420, 50, .1), 0, .4), (hammer(r, i), .02, .8), (hammer(r, i, 410), .25, 1), (dong(r, 58, .3), .25, .7), (blade(r, 1960, 1.3), .26, .35), (zhong(74, .8, 1.8), .27, .45), (zhong(81, .7, 1.8), .37, .35)), 'yard', .25))
-S('craft_reforge', 'loot', 2, -23, lambda r, i: rev(M((flame(r, .7, 600, 50), 0, .7), (hammer(r, i, 520), .3, .8), (jade(r, 1560, .7), .34, .4), (suck(r, .3), 0, .3)), 'yard', .25))
-S('craft_socket', 'loot', 2, -26, lambda r, i: M((stonegrind(r, .22, 900), 0, .5), (clang(r, 900, .2), .2, .6), (jade(r, 2200, .7), .21, .8)))
-S('craft_extract', 'loot', 1, -19, lambda r, i: rev(M((suck(r, .9, 150, 4500), 0, .7), (blade(r, 1500, 1.6), .5, .5), (boom(.8), .9, .8), (choir([62, 69, 74], .8, .8, .3, 1.).mean(0), .5, 2), (zhong(69, .8, 2.5), .92, .6), (zhong(76, .8, 2.5), 1.03, .5)), 'hall', .4))
-S('craft_gamble', 'loot', 2, -26, lambda r, i: M((grains(r, .5, 26, 900, 3200, .014, tonal=.5), 0, .9), (wood(500, .9, i), .52, .8), (jade(r, 1400, .4), .56, .5)))
-S('craft_upgrade', 'loot', 1, -22, lambda r, i: rev(M((bubbles(r, .6, 18), 0, .5), (flame(r, .8, 700, 20), 0, .4), (zhong(69, .7, 2), .5, .6), (zhong(76, .7, 2), .62, .6)), 'yard', .3))
 
 # ============ 玩家通用 ============
 S('dodge', 'common', 4, -25, lambda r, i: M((whoosh(r, .34, 350, 1500, 500, 1.6, .3), 0, 1), (paper(r, .22, 28, 3000), .02, .4)))
