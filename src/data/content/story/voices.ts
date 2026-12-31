@@ -36,11 +36,10 @@ export default defineContent({
       { text: '名字都还了。还剩一张脸，没人来领。', hold: 7.5, art: 'names_4' },
     ] },
     { id: 'ending_home', kind: 'ending', title: '还名', lines: [
-      { text: '巢底捞上来的篮子，编着「九」。十八睡熟了。', hold: 7, art: 'cradle' },
+      { text: '巢底抱回来的孩子，叫十八。她睡熟了。', hold: 7, art: 'cradle' },
       { text: '阿四，吃面了。', hold: 6, art: 'stool', flag: 'named_asi' },
       { text: '冬至，吃面了。', hold: 6, art: 'stool', flag: 'named_dongzhi' },
       { text: '余生，吃面了。', hold: 6, art: 'stool', flag: 'named_yusheng' },
-      { text: '喂，吃面了。', hold: 6, art: 'stool', flag: '!named' },
     ] },
   ],
   voices: [

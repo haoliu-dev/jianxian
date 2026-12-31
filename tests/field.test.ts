@@ -93,7 +93,7 @@ describe('评审 A：不空跑', () => {
   });
   it('陪末班交班：路上两处遭遇，掉队他自己跟上来', () => {
     const { sim, Q } = at('tiangong_ruin', 'm3_2', 2), P = sim.player, r = sim.world.q.runs.get('m3_2')!, u = r.unit!, e = r.spots[0]!; P.teleport(u.x + 1.5, u.z); run(sim, 0.2); expect(r.on).toBe(true); expect(r.order).toBe(0);
-    const path = sim.map.grid.findPath(P.x, P.z, e.x, e.z, 0.5, 400000)!; let far = 0; for (const k of path) { P.teleport(k.x, k.z); run(sim, 0.15); far = Math.max(far, Math.hypot(u.x - P.x, u.z - P.z)); if (Q.m3_2!.step !== 2) break; } expect(r.order).toBe(2); expect(far).toBeLessThan(18); run(sim, 4); expect(Q.m3_2!.step).toBe(3);
+    const path = sim.map.grid.findPath(P.x, P.z, e.x, e.z, 0.5, 400000)!; let far = 0; for (const k of path) { P.teleport(k.x, k.z); run(sim, 0.15); far = Math.max(far, Math.hypot(u.x - P.x, u.z - P.z)); if (Q.m3_2!.step !== 2) break; } expect(r.order).toBe(2); expect(far).toBeLessThan(18); run(sim, 10); expect(Q.m3_2!.step, '他坐下、说完才往下走').toBe(2); sim.world.finishDialogue(DB.dialogues.get('q32_relief')!, 0); run(sim, 0.1); expect(Q.m3_2!.step).toBe(3);
   });
   it('要护送的人等你时不会被围死：打不着、没人盯；走到跟前才算数', () => {
     for (const [area, quest] of [['tiangong_ruin', 'm3_2'], ['qingming_road', 'm1_1'], ['chenshui_city', 'm2_2']] as const) {
@@ -104,7 +104,7 @@ describe('评审 A：不空跑', () => {
     }
   });
   it('交完班的末班停在窄桥正中也不堵路：朝他身上走能挤过去', () => {
-    const { sim, Q } = at('tiangong_ruin', 'm3_2', 2), P = sim.player, r = sim.world.q.runs.get('m3_2')!, e = r.spots[0]!; P.teleport(r.unit!.x + 1, r.unit!.z); run(sim, 0.1); r.order = 2; P.teleport(e.x, e.z); r.unit!.teleport(-27.3, 23.2); for (let i = 0; i < 20 && Q.m3_2!.step === 2; i++) { P.teleport(e.x, e.z); r.unit!.teleport(-27.3, 23.2); run(sim, 0.1); } expect(Q.m3_2!.step).toBe(3);
+    const { sim, Q } = at('tiangong_ruin', 'm3_2', 2), P = sim.player, r = sim.world.q.runs.get('m3_2')!, e = r.spots[0]!; P.teleport(r.unit!.x + 1, r.unit!.z); run(sim, 0.1); r.order = 2; P.teleport(e.x, e.z); r.unit!.teleport(-27.3, 23.2); for (let i = 0; i < 20 && !sim.world.q.due; i++) { P.teleport(e.x, e.z); r.unit!.teleport(-27.3, 23.2); run(sim, 0.1); } run(sim, 10); sim.world.finishDialogue(DB.dialogues.get('q32_relief')!, 0); run(sim, 0.1); expect(Q.m3_2!.step).toBe(3);
     const g = sim.actors.find((a) => a.defId === 'last_guard' && !a.dead)!, x = g.x, z = g.z; expect(g.kind).toBe('npc'); for (const a of sim.actors) if (a.kind === 'monster') sim.despawn(a); P.teleport(x + 0.6, z + 2.5); let d = 9; for (let i = 0; i < 180; i++) { const l = Math.hypot(x - P.x, z - P.z) || 1; sim.step({ ...emptyIntent(), moveX: (x - P.x) / l, moveZ: (z - P.z) / l }); d = Math.min(d, Math.hypot(x - P.x, z - P.z)); } expect(d).toBeLessThan(0.45);
   });
   it('路上不空：身边没怪时，远处一队没醒的挪到前头路上，怪的总数不变', () => {

@@ -129,8 +129,8 @@ export interface QuestStep {
   endless?: boolean;
   /** scroll：接着放的绘卷，看过不重放。 */
   onStart?: { dialogue?: string; spawn?: SpawnSpec; scroll?: string }; onDone?: { dialogue?: string; scroll?: string };
-  /** choice 的另一种演法：不开框，当事人身旁摆出两件事，做了哪件就算选了哪件，后果当场看见。ember 再乘 1+等级/12。 */
-  acts?: { label: string; prop: string; flag: string; dialogue: string; spawn?: SpawnSpec; ember?: number }[];
+  /** choice 当场见后果：与对白的选项一一对应，选了哪项就立标记、说一句结果、来怪或落余烬。ember 再乘 1+等级/12。 */
+  acts?: { flag: string; dialogue: string; spawn?: SpawnSpec; ember?: number }[];
   /** talk/choice：播放此对白，整条对白链结束即完成本步。 */
   dialogue?: string;
   /** 任务物体的交互名、外观(PropDef id 建议，缺失用占位体)与摆放位置。 */
@@ -155,6 +155,8 @@ export interface QuestStep {
 export interface QuestDef {
   id: string; name: string; kind: 'main' | 'side'; act: 1 | 2 | 3;
   desc: string;
+  /** 做完以后：查到了什么，一句 ≤30 字。 */
+  found?: string;
   /** 这一段玩家在追问什么（任务栏第一行）。 */
   ask?: string;
   steps: QuestStep[];
@@ -174,6 +176,8 @@ export interface DialogueDef {
     cls?: import('./common').ClassId;
     /** 剧情标记，存 hero.seen['flag:'+id]。 */
     flag?: string; notFlag?: string;
+    /** 某桩谜案已了结。 */
+    caseDone?: string;
   };
   /** story 主动说一次；chat 闲谈，看完可循环；scripted 只由任务步骤或 goto 触发，不参与自动挑选。缺省 story。 */
   kind?: 'story' | 'chat' | 'scripted';
@@ -210,6 +214,8 @@ export interface CaseDef {
   /** 听到这段话就知道有这桩案子（一条线索都没有也上案卷板）。 */
   opens?: string;
   reward: { legendary: string };
+  /** 结案后：查到了什么，一句。 */
+  found: string;
 }
 export interface LoreDef { id: string; title: string; text: string; area?: string; kind: 'stele' | 'letter' | 'talk'; /** 路牌：走过时亮一句，不弹框 */ sign?: boolean }
 

@@ -202,6 +202,7 @@ export class Sim {
 
   // ═════ 主循环 ═════
   step(intent: Intent): void {
+    if (this.world.quiet) intent = this.world.home.stroll(intent);
     const dt = DT; this.time += dt; this.tick++; this.hero.playTime += dt; for (const a of this.actors) { a.px = a.x; a.pz = a.z; a.py = a.y; a.pfacing = a.facing; }
     if (this.cine) { if (this.time > this.cine.until) this.cine = null; else this.player.invuln = Math.max(this.player.invuln, 0.1); }
     if (this.timers.length) { const due: (() => void)[] = []; this.timers = this.timers.filter((t) => (t.at <= this.time ? (due.push(t.fn), false) : true)); for (const f of due) f(); }

@@ -13,7 +13,7 @@ export default defineContent({
     },
     layout: { generator: 'snow_ridge', size: [128, 236], params: { fields: 6, width: 5.2, pockets: 3, ice: 4 } },
     props: [{ prop: 'snow_pine_b', density: 0.25, where: 'edge', scale: [0.6, 0.9] }, { prop: 'snow_rock', density: 0.3, where: 'edge', scale: [0.4, 0.8] }, { prop: 'jar', density: 0.12, where: 'field', cluster: 3 }],
-    packs: packsOf('duantian_ridge'), density: 6.2, elites: { blue: 4, gold: 2 }, events: ['ev_sealed', 'ev_altar', 'ev_vigil', 'ev_thief'], eventCount: 2, chests: 4, shrines: 3, lore: ['dt_1', 'dt_2', 'dt_3', 'dt_4'], music: 'act3_snow', ambience: 'wind', waypoint: true,
+    packs: packsOf('duantian_ridge'), density: 6.2, elites: { blue: 4, gold: 2 }, events: ['ev_sealed', 'ev_altar', 'ev_vigil', 'ev_thief'], eventCount: 2, chests: 4, shrines: 3, lore: ['dt_1', 'dt_2', 'dt_4'], music: 'act3_snow', ambience: 'wind', waypoint: true,
     exits: [{ to: 'qixia_town', at: 'start', label: '回 栖霞镇', arrive: 'gate_n' }, { to: 'tiangong_ruin', at: 'exit', label: '登 崩坏天宫', needQuest: 'm3_1', arrive: 'start' }],
   }],
 });

@@ -3,7 +3,7 @@ import { air, key } from '../../storykit';
 /** 谜案。线索三条、任意次序；指认指错只有当事人一句。规则见 docs/STORY.md §6。 */
 export default defineContent({
   cases: [
-    { id: 'c_paper', act: 1, name: '小满为什么怕水', subject: 'xiaoman', blank: '小满是——',
+    { id: 'c_paper', act: 1, name: '小满为什么怕水', found: '小满是沈三娘扎的纸人。真小满早没了。她自己知道。', subject: 'xiaoman', blank: '小满是——',
       clues: [
         { id: 'a', area: 'qingming_road', art: 'clue_paper_a', at: 'branch', prop: 'village_door_open', label: '门框上的刻痕', text: '量身高的刻痕：三年，一寸没长。' },
         { id: 'b', area: 'huangci_village', art: 'clue_paper_b', drop: 'mb_papermaker', label: '沈三娘的账', text: '沈三娘最后一笔：眼睛一双，不收钱。' },
@@ -14,7 +14,7 @@ export default defineContent({
         { id: 'paper', text: '纸扎的童女', mark: '纸' }, { id: 'ghost', text: '阿娘的鬼魂', mark: '魂', reply: '鬼又不怕水，钱伯伯说的。' },
       ], answer: 'paper', scroll: 'case_paper', dialogue: 'k7', reward: { legendary: 'leg_buwen' } },
     // 桨：没上船；册：不收钱；鞋：是女人。每个错选只违一条，缺哪条都剩两个可疑的
-    { id: 'c_tag', act: 2, name: '四十一号是谁', subject: 'weidu', blank: '四十一号是——', opens: 'q22_tag',
+    { id: 'c_tag', act: 2, name: '四十一号是谁', found: '四十一号是魏渡的妻子。她把船推开，自己没上。', subject: 'weidu', blank: '四十一号是——', opens: 'q22_tag',
       clues: [
         { id: 'a', area: 'xuezhu_sea', art: 'clue_tag_a', at: 'branch', prop: 'quest_mark', label: '魏渡的旧桨', text: '旧桨四十道：上船一个，刻一道。' },
         { id: 'b', area: 'chenshui_city', art: 'clue_tag_b', drop: 'mb_liu', label: '乘船册', text: '第四十一行没写名字，只批：不收钱。' },
@@ -25,7 +25,7 @@ export default defineContent({
         { id: 'wife', text: '魏渡的妻子', mark: '妻' }, { id: 'hand', text: '船上的帮工', mark: '工', reply: '帮工上了船。桨上有她一道。' },
       ], answer: 'wife', scroll: 'case_tag', dialogue: 'k8', reward: { legendary: 'leg_jifeng' } },
     // 脚印：穿官靴；酒账：会喝酒；追捕簿：三个月。每个错选只违一条
-    { id: 'c_lu', act: 3, name: '陆十六追的是谁', subject: 'hanshiqi', blank: '他追的是——', opens: 'ss_open',
+    { id: 'c_lu', act: 3, name: '陆十六追的是谁', found: '陆十六绕着雪山，追了三个月自己的脚印。', subject: 'hanshiqi', blank: '他追的是——', opens: 'ss_open',
       clues: [
         { id: 'a', area: 'duantian_ridge', art: 'clue_lu_a', at: 'path', prop: 'boot_prints', label: '前头那行脚印', text: '前头那行脚印，左跟也钉着官靴的掌。' },
         { id: 'b', area: 'qixia_town', art: 'clue_lu_b', at: { x: 10.4, z: 2.6 }, prop: 'jar', label: '酒肆的欠账单', text: '他追的人赊过酒：热的两壶，喝干了。' },
@@ -36,7 +36,7 @@ export default defineContent({
         { id: 'double', text: '会学人样的假人', mark: '假', reply: '它来镇上才几天。他走了三个月。' }, { id: 'self', text: '他自己', mark: '己' },
       ], answer: 'self', scroll: 'case_lu', dialogue: 'k_lu', reward: { legendary: 'leg_yinguo' } },
     // 指印：有手；铜镜：看得见；石阶：有分量
-    { id: 'c_extra', act: 3, name: '镇上多出来的是谁', subject: 'hanshiqi', blank: '多出来的是——', opens: 'q31_gone',
+    { id: 'c_extra', act: 3, name: '镇上多出来的是谁', found: '多出来的那口照着你长。你给它起了名，入了籍。', subject: 'hanshiqi', blank: '多出来的是——', opens: 'q31_gone',
       clues: [
         { id: 'a', area: 'qixia_town', art: 'clue_extra_a', at: { x: -10.6, z: 5.6 }, prop: 'quest_mark', label: '门环上的指印', text: '夜里敲门四下，门环上留着指印。' },
         { id: 'b', area: 'tiangong_ruin', art: 'clue_extra_b', at: 'branch', prop: 'quest_mark', label: '一面小铜镜', text: '一面小铜镜，有人对着照了半宿。' },
@@ -50,7 +50,7 @@ export default defineContent({
   dialogues: [
     key('k_lu', 'hanshiqi', ['他追的那个，追到没有？', '>追到了。是他自己。', '……出差改殉职，补发抚恤。', '十六号，我亲手合上。'], [{ text: '把腰牌放进抽屉', goto: 'k_lu_shut' }]),
     air('k_lu_shut', 'hanshiqi', ['#抽屉合上了。', '#她又拉开，看了一眼。']),
-    key('k_extra', 'hanshiqi', ['多的那口，长着你的脸。', '户籍上不能空着。你给它起一个。'], [{ text: '阿四', goto: 'k_extra_in', action: 'flag:named_asi' }, { text: '冬至', goto: 'k_extra_in', action: 'flag:named_dongzhi' }, { text: '余生', goto: 'k_extra_in', action: 'flag:named_yusheng' }]),
+    key('k_extra', 'hanshiqi', ['镇上多出一口，长着你的脸。', '户籍上不能空着。它叫什么？'], [{ text: '阿四', goto: 'k_extra_in', action: 'flag:named_asi' }, { text: '冬至', goto: 'k_extra_in', action: 'flag:named_dongzhi' }, { text: '余生', goto: 'k_extra_in', action: 'flag:named_yusheng' }]),
     air('k_extra_in', 'hanshiqi', ['#她蘸了墨，一笔一笔写上去。', '在籍四十四口。齐了。']),
     key('k8', 'weidu', ['我数到四十，回头看她。她说，你数你的。', '船动了，我以为她上来了。', '码头桩上多一道，刻得浅。不是我刻的。'], [{ text: '把船牌还给他', goto: 'k8_tag' }]),
     air('k8_tag', 'weidu', ['#他把船牌挂上船头。', '下回开船，载四十一个。']),

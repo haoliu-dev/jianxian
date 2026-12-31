@@ -25,8 +25,8 @@ export default defineContent({
     { id: 'weidu', name: '魏渡', title: '渡口人', model: 'npc_weidu', services: ['waypoint'], barksByAct: {
       1: ['踩稳。', '船不卖。', '云海也算水。'],
       2: ['听见水声没有？', '踩稳。', '四十……四十。'],
-      3: ['鞋湿了就对了。', '踩稳。', '四十一。'],
-      4: ['水回来了。', '四十一，齐了。'] } },
+      3: ['鞋湿了就对了。', '踩稳。'],
+      4: ['水回来了。', '上船？踩稳。'] } },
     { id: 'hanshiqi', name: '韩十七', title: '捕快', model: 'npc_hanshiqi', barksByAct: {
       1: ['按手印。', '公文今日又没人收。', '银杏叶不归我扫。'],
       2: ['领赏要签字。', '十七号，在。', '案子一件一件来。'],
@@ -38,6 +38,8 @@ export default defineContent({
       3: ['你是哪一个你？', '我闻一下。嗯，是你。', '箱子好好的，我也好好的。'],
       4: ['下雨啦！', '十八会翻身了！'] } },
     { id: 'asheng', name: '阿生', title: '拾金人', model: 'npc_villager', barks: ['别看我肚子。', '青瓦好，不漏。'] },
+    // 照着你长的那一口。名字是你起的，进镇时改上，见 world/home.ts
+    { id: 'double', name: '那一口', title: '新入籍', model: 'hero_self' },
     { id: 'yapo', name: '哑婆', title: '敲钟人', model: 'npc_villager_old' },
     { id: 'aheng', name: '阿蘅', title: '提灯的妇人', model: 'npc_aheng' },
     { id: 'last_guard', name: '末班', title: '北门天兵', model: 'heaven_remnant', barks: ['口令。', '换防的快到了。'] },

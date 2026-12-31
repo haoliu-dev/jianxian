@@ -30,6 +30,8 @@ export interface Intent {
 }
 export const emptyIntent = (): Intent => ({ moveX: 0, moveZ: 0, smart: false, smartPressed: false, aimX: 0, aimZ: 0, hover: 0, held: [false, false, false, false, false], pressed: [false, false, false, false, false], dodge: false, potion: false, stand: false, interact: null, assist: false });
 
+/** 结尾那段夜路：慢慢走。 */
+export const NIGHT_PACE = 0.5;
 const BUFFER = 0.28;
 /** 保命键（闪避、丹药）最多替玩家记这么久；技能在身不由己时也不超过它。 */
 export const SAVE = 0.6;
@@ -95,7 +97,7 @@ export class PlayerControl {
       if (a.action && r.def.moveSpeed) this.walk(a, it, moving, r.def.moveSpeed, dt); else if (a.action) return;
     } else if (!(this.yieldT > 0 && !it.pressed.some(Boolean)) && this.next(sim, a, it)) return;
     if (a.action || a.dash) return;
-    if (!a.rooted && !(it.stand && !moving)) this.walk(a, it, moving, 1, dt);
+    if (!a.rooted && !(it.stand && !moving)) this.walk(a, it, moving, sim.world.quiet ? NIGHT_PACE : 1, dt);
     this.tryInteract(sim, a, it);
   }
   private clampAim(a: Actor, r: { aimX: number; aimZ: number; skill: SkillDef | null }): void { const R = r.skill?.range ?? 0; if (r.skill?.targeting !== 'point') return; const d = hyp(r.aimX - a.x, r.aimZ - a.z); if (d > R) { r.aimX = a.x + ((r.aimX - a.x) / d) * R; r.aimZ = a.z + ((r.aimZ - a.z) / d) * R; } }

@@ -23,6 +23,7 @@ describe('人只说话，不开面板', () => {
   });
 });
 
+describe('结局以后', () => { it('魏渡不再重复上船那句旧话', () => { const s = make('qixia_town', false); s.hero.quests = Object.fromEntries(['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3', 'm3_1', 'm3_2', 'm3_3', 'm3_home'].map((q) => [q, { step: 9, progress: 0, done: true }])); s.hero.seen['dlg:k5'] = true; for (let i = 0; i < 6; i++) { const R = reply(s, 'weidu')!; expect('again' in R ? R.again : R.say.lines[0]!.text).not.toContain('我送你'); } }); });
 describe('几样挨着时，提示认谁', () => {
   it('站在无目和渡石之间：先是人；任务要找渡石那边的东西，就先是它', () => {
     const s = make('qixia_town', false), w = s.objects.find((o) => o.def === 'wumu')!, st = s.objects.find((o) => o.kind === 'waypoint')!, P = s.player; let both = 0;

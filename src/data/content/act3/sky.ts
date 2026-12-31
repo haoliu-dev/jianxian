@@ -12,7 +12,7 @@ export default defineContent({
       sky: { top: 0x7aa8f0, horizon: 0xffd8c8, glow: 0xffc890, intensity: 0.42 }, cloud: 0.25, lampK: 0.15, propGain: 0.68,
     },
     layout: { generator: 'sky_isles', size: [131, 192], params: { gx: 3, gz: 4, nodes: 8, sides: 3, loops: 2 } },
-    props: [], packs: packsOf('tiangong_ruin'), density: 7.4, elites: { blue: 4, gold: 2 }, events: ['ev_sealed', 'ev_altar'], eventCount: 1, chests: 4, shrines: 3, lore: ['tg_1', 'tg_2', 'tg_3', 'tg_4', 'tg_5'], music: 'act3_sky', ambience: 'wind', waypoint: true,
+    props: [], packs: packsOf('tiangong_ruin'), density: 7.4, elites: { blue: 4, gold: 2 }, events: ['ev_sealed', 'ev_altar'], eventCount: 1, chests: 4, shrines: 3, lore: ['tg_1', 'tg_4', 'tg_5'], music: 'act3_sky', ambience: 'wind', waypoint: true,
     exits: [{ to: 'duantian_ridge', at: 'start', label: '回 断天雪岭', arrive: 'exit' }, { to: 'siming_hall', at: 'exit', label: '入 司命殿', needQuest: 'm3_2', arrive: 'start' }],
   }],
 });

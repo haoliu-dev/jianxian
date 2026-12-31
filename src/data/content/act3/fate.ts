@@ -11,7 +11,7 @@ export default defineContent({
       weather: 'ash', weatherIntensity: 0.25, wetness: 0.25, wind: 0.1, edge: 'wall', relief: 0, backdrop: 'none', propGain: 0.95, lampK: 1,
     },
     layout: { generator: 'fate_hall', size: [124, 176], params: { gx: 3, gz: 3, nodes: 6, sides: 2, loops: 1 } },
-    props: [], packs: packsOf('siming_hall'), density: 6.6, elites: { blue: 4, gold: 2 }, boss: 'boss_wuxiang', bossGate: { quest: 'm3_3', step: 4 }, events: ['ev_sealed', 'ev_altar'], eventCount: 1, chests: 4, shrines: 3, lore: ['sm_1', 'sm_2', 'sm_3', 'sm_4'], music: 'act3_hall', ambience: 'cave', waypoint: true,
+    props: [], packs: packsOf('siming_hall'), density: 6.6, elites: { blue: 4, gold: 2 }, boss: 'boss_wuxiang', bossGate: { quest: 'm3_3', step: 4 }, events: ['ev_sealed', 'ev_altar'], eventCount: 1, chests: 4, shrines: 3, lore: ['sm_1', 'sm_4'], music: 'act3_hall', ambience: 'cave', waypoint: true,
     exits: [{ to: 'tiangong_ruin', at: 'start', label: '回 崩坏天宫', arrive: 'exit' }],
   }],
 });

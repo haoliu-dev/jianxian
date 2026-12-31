@@ -5,7 +5,6 @@ const A = { act: 1 }, by = (cls: 'sword' | 'talisman' | 'monk') => ({ act: 1, cl
 export default defineContent({
   dialogues: [
     quip('wumu_1b', 'wumu', A, '塌天那夜没有风，灯亮得齐整。'),
-    quip('wumu_1c', 'wumu', A, '戒火了。那盏灯，劳驾你点。'),
     quip('wumu_1d', 'wumu', A, '三千六百盏，还是三千六百零一？'),
     quip('wumu_1s', 'wumu', by('sword'), '剑宗的姑娘，左脚落地略重。'),
     quip('wumu_1t', 'wumu', by('talisman'), '你师父欠我两回茶钱，不用还了。'),
@@ -16,7 +15,6 @@ export default defineContent({
     quip('bai_1d', 'baizhi', A, '蜜饯在顶格。小满以为我不知道。'),
     quip('qian_1c', 'qianbanxian', A, '我冬至前一天死，概不赊账。'),
     quip('qian_1d', 'qianbanxian', A, '箱子没开以前，里头都是仙器。'),
-    quip('qian_1e', 'qianbanxian', after('m1_2'), '敲过荒祠村的门？手气真硬。'),
     quip('han_1b', 'hanshiqi', A, '衙门十七个人，没销号就算在编。'),
     quip('han_1c', 'hanshiqi', { act: 1, questActive: 'm1_2' }, '荒祠村三个月没交公文，去敲敲门。'),
     quip('han_1e', 'hanshiqi', after('m1_2'), '荒祠村，销号一百一十三个。'),
@@ -26,7 +24,6 @@ export default defineContent({
     quip('man_1a', 'xiaoman', after('m1_1'), '你的箱子我没打开过。打开了一下。'),
     quip('man_1b', 'xiaoman', A, '阿娘说数到一百。我数了好多个。'),
     quip('man_1c', 'xiaoman', A, '白芷姐姐量我三回，都说下次。'),
-    quip('man_1d', 'xiaoman', A, '我夜里不睡，数你的破烂。八件。'),
     quip('man_1t', 'xiaoman', by('talisman'), '你身上有纸味，跟阿娘一样。'),
     // 药方的下落、小满的事，说开以后一直有人提
     quip('bai_1r', 'baizhi', { flag: 'bz_returned' }, '药方钉在墙上，谁都看得见。'),

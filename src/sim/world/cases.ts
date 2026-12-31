@@ -31,7 +31,7 @@ export class Cases {
   leads(area: string): number { let n = 0; for (const k of DB.cases.values()) for (const c of k.clues) if (c.area === area && !this.has(k, c)) n++; return n; }
   /** 进区：旧档补账，摆好还没拾的线索。留存的现场里物件已在，只重新认领。 */
   enter(): void {
-    this.migrate(); this.objs = []; this.near = 0; const s = this.sim, here = s.map.def.id; if (s.map.def.kind === 'rift') return;
+    this.migrate(); this.objs = []; this.near = 0; const s = this.sim, here = s.map.def.id; if (s.map.def.kind === 'rift' || this.w.home.night) return; for (const k of DB.cases.values()) if (s.hero.seen['owe:' + k.id]) s.after(0.6, () => { if (s.hero.seen['owe:' + k.id]) this.pay(k); });
     for (const k of DB.cases.values()) for (const c of k.clues) {
       if (c.area !== here || !c.at) continue; const data = `c:${k.id}:${c.id}`; let o = s.objects.find((q) => q.data === data); if (this.has(k, c)) { if (o) removeObjects(s, [o]); continue; }
       if (!o) { const p = typeof c.at === 'object' ? s.map.grid.nearest(c.at.x, c.at.z, 0.6, 8) ?? c.at : this.w.q.spotsFor(c.at, 1, 'clue:' + c.id)[0]!, f = this.w.foothold(p.x, p.z) ?? p; o = addObject(s, { kind: 'custom', def: c.prop ?? 'quest_mark', x: f.x, z: f.z, radius: 0.7, label: c.label, data }); }
@@ -65,11 +65,15 @@ export class Cases {
   scripted(npc: string): string | null { for (const k of DB.cases.values()) { if (k.subject !== npc) continue; const st = this.view(k).state; if (st === 'ready') return 'ask:' + k.id; if (st === 'named') return k.dialogue; } return null; }
   /** 与当事人说开：结案给赏。 */
   told(dialogue: string): void {
-    const k = [...DB.cases.values()].find((x) => x.dialogue === dialogue), s = this.sim, P = s.player; if (!k || this.view(k).state !== 'named') return; s.hero.seen['done:' + k.id] = true;
-    const it = rollItem(s, s.hero.level, { legendary: k.reward.legendary }); s.hero.seen['leg:' + k.reward.legendary] = true; s.count('legendary'); spawnDrop(s, { kind: 'item', item: it, quality: it.quality, name: it.name }, P.x, P.z + 1);
-    s.bus.emit('notice', { text: `谜案「${k.name}」了结`, tone: 'epic' }); s.bus.emit('case:done', { case: k.id });
+    const k = [...DB.cases.values()].find((x) => x.dialogue === dialogue), s = this.sim, P = s.player; if (!k || this.view(k).state !== 'named') return; s.hero.seen['done:' + k.id] = true; for (const c of k.clues) s.hero.seen[`clue:${k.id}:${c.id}`] = true;
     if (k.id === 'c_extra') s.hero.seen['flag:named'] = true;
     if (k.id === 'c_paper') { s.hero.seen['flag:paper_told'] = s.hero.seen['flag:drizzle'] = true; s.bus.emit('story:beat', { id: 'xiaoman_rain', x: P.x, z: P.z }); }
+    /* 夜路上不报喜：赏记着，天亮再给 */ if (this.w.home.night) s.hero.seen['owe:' + k.id] = true; else this.pay(k);
+  }
+  private pay(k: CaseDef): void {
+    const s = this.sim, P = s.player; delete s.hero.seen['owe:' + k.id];
+    const it = rollItem(s, s.hero.level, { legendary: k.reward.legendary }); s.hero.seen['leg:' + k.reward.legendary] = true; s.count('legendary'); spawnDrop(s, { kind: 'item', item: it, quality: it.quality, name: it.name }, P.x, P.z + 1);
+    s.bus.emit('notice', { text: `谜案「${k.name}」了结`, tone: 'epic' }); s.bus.emit('case:done', { case: k.id });
   }
   /** 旧档：过了的关口补上线索，删掉的支线照发赏钱，已结的不再结。进区时跑，改过的不会再改。 */
   private migrate(): void {

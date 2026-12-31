@@ -4,7 +4,7 @@ import { air, key, pay } from '../../storykit';
 const WHY = '为什么只有我活着？';
 export default defineContent({
   quests: [
-    { id: 'm1_1', name: '下山', kind: 'main', act: 1, auto: true, next: 'm1_2', ask: WHY, desc: '全山死绝，只剩你一个。山下的栖霞镇还亮着灯。', rewards: { ...pay(5, 0.5, 20), item: 'rare' }, steps: [
+    { id: 'm1_1', name: '下山', kind: 'main', act: 1, auto: true, next: 'm1_2', ask: WHY, desc: '全山死绝，只剩你一个。', found: '灭门的是葛玄同。他碰你胸口的火，手烧成了灰。', rewards: { ...pay(5, 0.5, 20), item: 'rare' }, steps: [
       { kind: 'kill', target: 'any', area: 'qingming_road', count: 25, why: '凶手下山去了，追', text: '沿山道下山，击败25个敌人' },
       { kind: 'track', target: 'lantern_drop', area: 'qingming_road', count: 6, at: 'path', label: '兔子灯', prop: 'rabbit_lantern', why: '有孩子刚从这儿走过，还活着', text: '沿路拾起掉落的兔子灯', onStart: { dialogue: 'q11_track' } },
       { kind: 'talk', target: 'xiaoman', area: 'qingming_road', at: 'eave', dialogue: 'k1', why: '问问她，山下还有没有活人', text: '和亭檐下的小满说话' },
@@ -12,7 +12,7 @@ export default defineContent({
       { kind: 'kill', target: 'bandit_blade', area: 'qingming_road', count: 1, tier: 'miniboss', name: '大当家·过山响', voice: 'mb_bandit', at: 'end', why: '他带人堵着下山的路', text: '在山口击败过山响', waves: { spawn: 'bandit_blade:6', every: 20 } },
       { kind: 'talk', target: 'wumu', area: 'qixia_town', dialogue: 'k2', why: '小满说，无目什么都知道', text: '去栖霞镇，问无目是谁灭的门' },
     ] },
-    { id: 'm1_2', name: '荒祠村', kind: 'main', act: 1, requires: ['m1_1'], auto: true, next: 'm1_3', ask: WHY, desc: '去古墓要穿过荒祠村。那村子三个月没人应门。', rewards: { ...pay(11, 0.5, 25), item: 'rare' }, steps: [
+    { id: 'm1_2', name: '荒祠村', kind: 'main', act: 1, requires: ['m1_1'], auto: true, next: 'm1_3', ask: WHY, desc: '荒祠村三个月没人应门。', found: '全村死于药里的天金粉。方子是白芷开的，她不知情。', rewards: { ...pay(11, 0.5, 25), item: 'rare' }, steps: [
       { kind: 'interact', target: 'village_door', area: 'huangci_village', count: 3, at: 'door', label: '敲门', prop: 'village_door', why: '去古墓要过这村，村里也死绝了', text: '沿村道敲开三户的门', onDone: { dialogue: 'q12_door' }, beats: [
         { text: '桌上四只药碗，都喝干了。' }, { text: '墙上贴着药方，白芷开的，治疫病。' }, { text: '第三户有人应门。一张纸脸。', spawn: 'paper_doll:4' },
       ] },
@@ -21,7 +21,7 @@ export default defineContent({
       { kind: 'kill', target: 'paper_doll', area: 'huangci_village', count: 1, tier: 'miniboss', name: '纸扎匠·裘三', voice: 'mb_papermaker', at: 'end', why: '折纸人的住那儿，挡着去古墓的路', text: '去村尾纸坊，击败裘三' },
       { kind: 'choice', target: 'baizhi', area: 'qixia_town', dialogue: 'k3', why: '方子是她开的，天金粉哪儿来的？', text: '拿药方去问白芷' },
     ] },
-    { id: 'm1_3', name: '尸解', kind: 'main', act: 1, requires: ['m1_2'], auto: true, next: 'm2_1', ask: WHY, desc: '葛玄同躲回了镇魂古墓。他知道你胸口的火是什么。', rewards: { ...pay(17, 0.6, 40), item: 'legendary' }, steps: [
+    { id: 'm1_3', name: '尸解', kind: 'main', act: 1, requires: ['m1_2'], auto: true, next: 'm2_1', ask: WHY, desc: '葛玄同躲回了镇魂古墓。', found: '他屠山，是为找你胸口的火。篮子是沉水城编的。', rewards: { ...pay(17, 0.6, 40), item: 'legendary' }, steps: [
       { kind: 'reach', target: 'huangci_village', why: '葛玄同躲在墓里，找他问个明白', text: '去荒祠村，古墓在村子后头', onStart: { dialogue: 'q13_ouye' } },
       { kind: 'reach', target: 'zhenhun_tomb', why: '葛玄同躲在墓里，找他问个明白', text: '穿过荒祠村，进镇魂古墓' },
       { kind: 'kill', target: 'terracotta_guard', area: 'zhenhun_tomb', count: 12, why: '陶俑守着墓门，碎了门才开', text: '打碎墓里十二尊陶俑', onStart: { dialogue: 'q13_gate' } },
@@ -36,10 +36,10 @@ export default defineContent({
     key('k1', 'xiaoman', ['雨停了吗？我一滴都不能沾。', '>山上的人都死了。山下还有人吗？', '镇上有好多人。阿娘叫我在这儿等雨停。', '>雨早停了。来，手给我。'], [{ text: '伸手牵她' }]),
     key('k2', 'wumu', ['>是谁灭了我的门？', '葛玄同，背上生着残翅。十年前就该钉死在古墓里。', '>他碰我胸口的火，手烧成了灰。', '这火，谁给你的？'], [{ text: '让他摸一摸火', goto: 'k2_fire' }]),
     air('k2_fire', 'wumu', ['>我是师父从山门外捡的，装在篮子里。', '#他的手停在火上，一点没烧着。', '古墓在荒祠村后头。那村子也死绝了。']),
-    key('k3', 'baizhi', ['药是我开的，治疫病。一百一十三口，喝了都死了。', '>你知道天金会死人？', '我自己先喝了三天，没事。只是再也尝不出味道。', '那东西叫烬。都是凉的，只有你胸口这块是热的。'], [{ text: '药方还给你', goto: 'k3_ret', action: 'flag:bz_returned' }, { text: '药方交给韩十七', goto: 'k3_rep', action: 'flag:bz_reported' }]),
+    key('k3', 'baizhi', ['药是我开的，治疫病。一百一十三口，喝了都死了。', '>你知道天金会死人？', '我自己先喝了三天，没事。只是再也尝不出味道。', '那东西叫烬。都是凉的，只有你胸口这块是热的。'], [{ text: '药方还给你', goto: 'k3_ret', action: 'flag:bz_returned' }, { text: '药方交给捕快韩十七', goto: 'k3_rep', action: 'flag:bz_reported' }]),
     air('k3_ret', 'baizhi', ['好。我钉在墙上，天天看见。']),
     air('k3_rep', 'baizhi', ['该交。写下来，就不会越记越轻。']),
-    key('k4', 'boss_corpse_immortal', ['你胸口那簇火，我找了十年。', '>我是篮子里捡的。这火是谁放的？', '为找它，我杀光你一山的人。谁放的，我也不知道。', '我搜遍了山，原来有人把它放在篮子里。'], [{ text: '翻开他抱着的篮子' }], { onEnd: { scroll: 'scroll_corpse' } }),
+    key('k4', 'boss_corpse_immortal', ['你胸口那簇火，我找了十年。', '>我是篮子里捡的。这火是谁放的？', '为找它，我杀光你一山的人。路，还是别人带的。', '谁放的，我哪知道。原来它一直在篮子里。'], [{ text: '翻开他抱着的篮子' }], { onEnd: { scroll: 'scroll_corpse' } }),
     key('k5', 'weidu', ['这篮子是沉水城编的。城沉了三十年了。', '>有人用它装过一簇火。城里谁还记得？', '编篮子的女人还在底下。只是不像人了。', '水从竹海来。上船，我送你。'], [{ text: '收好篮子，上船' }]),
     // ── 边走边说 ──
     air('q11_track', 'narrator', ['#兔子灯，还亮着。耳朵上写着“小满”。']),
