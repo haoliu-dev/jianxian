@@ -74,4 +74,11 @@ describe('三派本命', () => {
     const go = (n: number): number => { const a = new Arena('monk', null, 10); for (let i = 0; i < n; i++) a.dummy(Math.sin(i) * 2, Math.cos(i) * 2); a.p.shield = 0; a.sim.innate.gauge = 100; a.run(0.1); return a.p.shield / a.p.maxLife; };
     expect(go(1)).toBeLessThan(go(2)); expect(go(4)).toBeGreaterThan(go(1) * 2); expect(go(9)).toBeCloseTo(go(6), 3);
   });
+  it('体修：从红圈里走开，金纹涨两格，金刚震带足护盾；原地不动、圈自己撤了、没罩到人都不给', () => {
+    const go = (mode: 'walk' | 'stay' | 'gone' | 'far'): [number, number] => {
+      const a = new Arena('monk', null, 10), t = a.dummy(0, 2); a.run(0.1); const g = a.sim.addTelegraph({ shape: { kind: 'circle', r: 2 }, x: mode === 'far' ? 9 : a.p.x, z: a.p.z, dir: 0, time: 1, src: t, skill: 'x', lethal: false, heavy: true, follow: false });
+      a.run(0.3); if (mode === 'walk') a.p.teleport(3, 0); if (mode === 'gone') { a.p.teleport(3, 0); g.dead = true; } a.run(0.9); const m = a.sim.innate.gauge; a.p.teleport(0, 0); a.p.shield = 0; a.sim.innate.gauge = 100; a.run(0.1); return [m, a.p.shield / a.p.maxLife];
+    };
+    const [m, s] = go('walk'); expect(m).toBeCloseTo(RECOIL.slipGain, 0); expect(s).toBeCloseTo(RECOIL.shield, 2); for (const k of ['stay', 'gone', 'far'] as const) expect(go(k)).toEqual([0, 0]);
+  });
 });

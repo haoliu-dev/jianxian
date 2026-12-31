@@ -4,6 +4,7 @@ import type { Sim } from './sim';
 import { guarded } from './autoguard';
 import { damage, mitigate, strike, type DmgInfo } from './combat';
 import { inShape, runEffects } from './effects';
+import type { Telegraph } from './projectiles';
 import { angDiff, dirOf, dx, dz, hyp } from '../core/math';
 
 /** 三派本命的全部数字。百分比都是气血上限的比例。 */
@@ -11,7 +12,7 @@ export const DRINK = { per: 0.01, low: 0.005, high: 0.015, stop: 2, core: 0.04, 
 /** 剑修·回锋：敌招 see 秒内要落到身上时闪开，keep 秒内下一次普攻或范围招多带一记重剑，倍率逐级加 up。慢放 gap 秒内只放一次 */
 export const RIPOSTE = { see: 0.7, keep: 2, coef: 4.6, up: 0.12, r: 3, gap: 3, slow: [0.35, 0.12] as const };
 export const HEX = { need: 3, take: 0.06, out: 0.08, burst: 4, cd: 4, show: 0.18, mast: 0.8 };
-export const RECOIL = { hurt: 10, per: 200, one: 30, rate: 40, melee: 7, cd: 2.5, r: 4.5, coef: 2.6, boss: 1, shield: 0.14, lone: 0, more: 0.04, rage: 20, calm: 4, fade: 12, mast: 0.6, wall: 0.3, solo: 0.27 };
+export const RECOIL = { hurt: 10, per: 200, one: 30, rate: 40, melee: 7, cd: 2.5, r: 4.5, coef: 2.6, boss: 1, shield: 0.14, lone: 0, more: 0.04, slip: 20, slipGain: 40, slipMove: 1, rage: 20, calm: 4, fade: 12, mast: 0.6, wall: 0.3, solo: 0.27 };
 
 /** 四种咒各占一位：灼烧、感电、迟缓、虚弱。减速的几种算同一种 */
 const CURSE: Record<string, number> = { burn: 1, shock: 2, chill: 4, slow: 4, freeze: 4, ta_mire: 4, ta_weak: 8 };
@@ -27,9 +28,9 @@ export class Innate {
   /** 剑修：上次看过的那记身法、下次能慢放的时刻 */
   private seen = 0; private slowAt = 0; /** 剑修：闪开的是谁的招，回锋先找他算账 */ foe = 0;
   /** 体修：反震攒到几分（满 100） */
-  gauge = 0; private rateLeft = RECOIL.rate; private readyAt = 0; private calmT = 0; private blocked = false;
+  gauge = 0; private rateLeft = RECOIL.rate; private readyAt = 0; private calmT = 0; private blocked = false; /** 体修：罩着他的红圈，与当时站的地方 */ private under = new Map<Telegraph, { x: number; z: number }>();
   constructor(private sim: Sim) {}
-  reset(): void { this.fuel = 0; this.idle = 9; this.shown = 0; this.gauge = 0; this.calmT = 0; this.slowAt = 0; }
+  reset(): void { this.fuel = 0; this.idle = 9; this.shown = 0; this.gauge = 0; this.calmT = 0; this.slowAt = 0; this.under.clear(); }
   /** 界面用：体修金纹亮了几格（0–5）。符修头顶的咒看 hexMask(敌人) */
   get marks(): number { return Math.min(5, Math.floor(this.gauge / 20)); }
   get mastery(): number { return this.sim.player.stats.get('mastery'); }
@@ -43,7 +44,7 @@ export class Innate {
       if ((this.idle += dt) > DRINK.stop) this.fuel = 0; else { const r = this.rate(p); this.fuel = Math.min(r, this.fuel + r * dt); }
       if (this.shown > 0 && (this.showT -= dt) <= 0) { s.bus.emit('heal', { target: p.id, amount: this.shown, x: p.x, z: p.z, source: 'drink' }); this.shown = 0; }
     } else if (s.hero.cls === 'monk') {
-      this.rateLeft = Math.min(RECOIL.rate, this.rateLeft + RECOIL.rate * dt);
+      this.slip(p); this.rateLeft = Math.min(RECOIL.rate, this.rateLeft + RECOIL.rate * dt);
       if (s.combatT > 0) this.calmT = 0; else if ((this.calmT += dt) > RECOIL.calm) this.gauge = Math.max(0, this.gauge - RECOIL.fade * dt);
       if (this.gauge >= 100 && s.time >= this.readyAt && !p.stunned) this.quake(p);
       const n = this.marks, cur = p.status('mo_marks'); if (n !== (cur?.stacks ?? 0)) { if (cur) s.removeStatus(p, 'mo_marks'); if (n) s.addStatus(p, p, 'mo_marks', 1e6, n); }
@@ -58,6 +59,13 @@ export class Innate {
     return s.actors.find((a) => { const q = a.action; if (a.good || a.dead || a.hidden || !q?.ms || q.ms.telegraph || q.released) return false; const left = ((q.def.timeline[0]?.at ?? 0) - q.t) / q.rate, d = hyp(x - a.x, z - a.z); return left < RIPOSTE.see && d < Math.min(4, q.ms.range[1]) + a.radius + R && (d < a.radius + R || Math.abs(angDiff(a.facing, dirOf(x - a.x, z - a.z))) < 1.2); })
       ?? s.telegraphs.find((t) => !t.src.good && !t.dead && t.time - t.t < RIPOSTE.see && inShape(t.shape, t.x + dx(t.dir) * t.forward, t.z + dz(t.dir) * t.forward, t.dir, x, z, R))?.src
       ?? s.projectiles.find((q) => { if (q.ctx.src.good || q.dead || q.def.lob || q.def.sky || q.speed <= 0) return false; const u = (x - q.x) * dx(q.dir) + (z - q.z) * dz(q.dir); return u > -0.5 && u < q.speed * RIPOSTE.see * 0.7 && Math.abs((x - q.x) * dz(q.dir) - (z - q.z) * dx(q.dir)) < R + q.radius; })?.ctx.src;
+  }
+  /** 体修·让招：红圈罩到过你，落下时人已挪到圈外，金纹涨两格，slip 秒内金刚震都带足护盾。原地没动、圈自己打空的不算 */
+  private slip(p: Actor): void {
+    const s = this.sim, inn = (g: Telegraph): boolean => inShape(g.shape, g.x, g.z, g.dir, p.x, p.z, p.radius) && !g.holes?.some((h) => hyp(h.x - p.x, h.z - p.z) < h.r);
+    for (const g of s.telegraphs) if (!g.src.good && !g.quiet && !this.under.has(g) && inn(g)) this.under.set(g, { x: p.x, z: p.z });
+    let ok = false; for (const [g, at] of this.under) if (g.dead) { this.under.delete(g); if (g.t >= g.time && !g.src.dead && !p.dead && !inn(g) && hyp(p.x - at.x, p.z - at.z) >= RECOIL.slipMove) ok = true; }
+    if (!ok) return; if ((p.status('mo_slip')?.t ?? 0) < RECOIL.slip - 1) s.bus.emit('fx', { id: 'mo_slip', x: p.x, z: p.z, y: 0, dir: p.facing, scale: 1, actor: p.id }); s.count('slip'); s.addStatus(p, p, 'mo_slip', RECOIL.slip); this.gain(RECOIL.slipGain);
   }
   private ready(p: Actor): void {
     const s = this.sim; s.addStatus(p, p, 'sw_riposte', RIPOSTE.keep); s.count('riposte_ready'); s.bus.emit('fx', { id: 'riposte_ready', x: p.x, z: p.z, y: 0, dir: p.facing, scale: 1, actor: p.id });
@@ -102,7 +110,7 @@ export class Innate {
     // 力道摊给震到的人：人越少，每个挨得越重，但总伤害始终是人多更高。二十级起逐级加，四十级封顶
     const n = Math.max(1, s.enemiesIn(p, p.x, p.z, RECOIL.r).length), solo = 1 + (RECOIL.solo * Math.min(20, Math.max(0, p.level - 20))) / Math.sqrt(n);
     const d: DamageSpec = { coef: RECOIL.coef * solo * (1 + RECOIL.mast * m) * (1 + (p.flags.vajraUp ?? 0)), element: 'holy', weight: 'heavy', knock: 3.2, boss: RECOIL.boss };
-    const l: Effect[] = [{ kind: 'fx', id: 'vajra', anchor: 'self', scale: RECOIL.r }, { kind: 'strike', anchor: 'self', shape: { kind: 'circle', r: RECOIL.r }, damage: d }, { kind: 'shield', pct: Math.min(RECOIL.shield, RECOIL.lone + RECOIL.more * (n - 1)) * (1 + RECOIL.wall * m), duration: 4 }, { kind: 'resource', amount: RECOIL.rage }, { kind: 'shake', strength: 0.35 }];
+    const l: Effect[] = [{ kind: 'fx', id: 'vajra', anchor: 'self', scale: RECOIL.r }, { kind: 'strike', anchor: 'self', shape: { kind: 'circle', r: RECOIL.r }, damage: d }, { kind: 'shield', pct: (p.status('mo_slip') ? RECOIL.shield : Math.min(RECOIL.shield, RECOIL.lone + RECOIL.more * (n - 1))) * (1 + RECOIL.wall * m), duration: 4 }, { kind: 'resource', amount: RECOIL.rage }, { kind: 'shake', strength: 0.35 }];
     runEffects(s, l, { src: p, skill: 'vajra', tags: ['melee'], x: p.x, z: p.z, dir: p.facing, aimX: p.x, aimZ: p.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } });
   }
 
