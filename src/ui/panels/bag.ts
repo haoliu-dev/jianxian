@@ -4,6 +4,7 @@ import { attrName } from '../../data/attrs';
 import { DB, need } from '../../data/registry';
 import { compareItem, equipBest, equipBestView, evaluate, upgradeScore } from '../../sim/itemeval';
 import { CODEX_SLOTS, endSalvage, getItem, salvage, salvageAll, salvagePlan, setCodex, temper, temperAll, temperAllView, temperCap, temperWhy, toggleLock, undoInfo, undoSalvage, type ItemRef } from '../../sim/crafting';
+import { codexRoom } from '../../sim/nudge';
 import { REALM_NAMES } from '../../sim/world_api';
 import type { Sim } from '../../sim/sim';
 import type { Ui, View } from '../core';
@@ -61,13 +62,13 @@ export function bagView(ui: Ui, sim: () => Sim, doll: () => string, msg: Msg): V
   /** 字多的卡先收紧一档，仍放不下再截短能力说明（按住详情看全） */
   const fit = (e: Element): void => { const L = [...e.querySelectorAll('.icard')], c = L[0]; /* 强化卡里还套着一张物品卡，里外都要量 */ for (const k of c ? ['tight', 't2'] : []) if (L.some((x) => x.scrollHeight > x.clientHeight + 1)) c!.classList.add(k); };
   const bagRef = (): ItemRef | null => { const r = sel.startsWith('bag:') ? parseRef(sel) : null; return r && getItem(sim(), r) ? r : null; };
-  const v: View = { id: 'bag', title: '行囊', kind: 'full', ribbon: true, first: '.grid .cell.has,.es .cell.has',
+  const v: View = { id: 'bag', title: '行囊', kind: 'full', ribbon: true, badge: () => CODEX_SLOTS.some((_, i) => codexRoom(sim(), i)), first: '.grid .cell.has,.es .cell.has',
     open() { more = false; pick = -1; hover = ''; sel = ''; xT = -1; sort(); sel = `bag:${order[0] ?? 0}`; last = null; ui.tip.dock = (ref) => { if (!ui.isOpen('bag')) return false; if (pick >= 0) return true; if (ui.input.device === 'pad' || document.body.dataset.keynav) { if (!ref) return true; sel = ref; hover = ''; } else { const n = ref ?? ''; if (n === hover) return true; hover = n; } redock(); return true; }; },
     render() {
       const s = sim(), H = h(); if (order.length !== H.bag.length) sort(); const p = salvagePlan(s); plan = { count: p.items.length, ember: p.ember }; un = undoInfo(s); const E = evaluate(s); const now = { d: E.damage, t: E.toughness, e: H.ember }; if (!last) Object.assign(shown, now); last = now;
       const R = DB.realms.get(String(H.realm)), n = H.bag.filter(Boolean).length;
       const eq = SLOTS.map((x) => `<div class="es e-${x}">${cell('equip:' + x, H.equip[x], s, { ghost: x, sel: false })}</div>`).join('');
-      const cx = CODEX_SLOTS.map((x, i) => { const id = H.codexActive[i]; return `<div class="cxc${id ? '' : ' em'}${pick === i ? ' sel' : ''}" data-ref="codex:${i}">${id ? legendaryIcon(id) : ''}<span><small>${x.name}</small><b>${id ? DB.legendaries.get(id)?.name : codex(i).length ? '可启用' : '空'}</b></span></div>`; }).join('');
+      const cx = CODEX_SLOTS.map((x, i) => { const id = H.codexActive[i]; return `<div class="cxc${id ? '' : ' em'}${pick === i ? ' sel' : ''}" data-ref="codex:${i}">${id ? legendaryIcon(id) : ''}<span><small>${x.name}</small><b>${id ? DB.legendaries.get(id)?.name : codex(i).length ? '可启用' : '空'}</b></span>${codexRoom(s, i) ? '<i class="bd"></i>' : ''}</div>`; }).join('');
       return `<div class="bagfull"><div class="doll"><div class="who"><h3>${H.name}</h3><p>${CLASS_NAME[H.cls]}　${R?.name ?? REALM_NAMES[H.realm] ?? ''}　${H.level} 级</p><div class="xb"><i style="width:${Math.min(100, (H.xp / xpNeed(H.level)) * 100)}%"></i></div><div class="pwr" data-ref="me"><div><small>伤害</small><b data-n="d">${big(shown.d)}</b></div><div><small>坚韧</small><b data-n="t">${big(shown.t)}</b></div></div></div><div class="fig">${doll()}</div>${eq}<div class="cxr"><h6>万宝录</h6>${cx}</div></div><div class="gridwrap"><div class="grid">${order.map((i) => cell('bag:' + i, H.bag[i], s)).join('')}</div>${n >= H.bag.length ? '<p class="cnt full">行囊满了，拆几件再走</p>' : ''}</div><div class="dock">${dock()}</div>${bar()}</div>`;
     },
     act: {

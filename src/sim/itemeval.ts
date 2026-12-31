@@ -78,13 +78,14 @@ export interface Compare {
 const WORTH = 0.05;
 /** 触发类能力折算不成面板，按件给固定估值：用得上的仙器能力一种一份，套装每激活一档一份。 */
 const LEG = 0.15, TIER = 0.2;
-const idle = (sim: Sim, id: string): boolean => { const n = DB.legendaries.get(id)?.needs; return !!n && !sim.hero.slots.some((s) => s?.skill === n); };
+/** 这件仙器认的招没装上，能力在睡 */
+export const dormantId = (sim: Sim, id: string): boolean => { const n = DB.legendaries.get(id)?.needs; return !!n && !sim.hero.slots.some((s) => s?.skill === n); };
 /** 仙器认的那一招没装上：说清楚是哪一招。 */
-export function dormant(sim: Sim, it: ItemInstance): string | null { return it.legendary && idle(sim, it.legendary) ? `你没在用「${need(DB.skills, need(DB.legendaries, it.legendary).needs!).name}」，这个能力发挥不出来` : null; }
+export function dormant(sim: Sim, it: ItemInstance): string | null { return it.legendary && dormantId(sim, it.legendary) ? `你没在用「${need(DB.skills, need(DB.legendaries, it.legendary).needs!).name}」，这个能力发挥不出来` : null; }
 type Worn = Partial<Record<SlotId, ItemInstance>>;
 /** 身上（含万宝录）用得上的能力与已激活的套装档，各值多少。 */
 function gifts(sim: Sim, equip: Worn): Map<string, number> {
-  const m = new Map<string, number>(), n = new Map<string, number>(); for (const it of Object.values(equip)) { if (it.legendary && !idle(sim, it.legendary)) m.set(it.legendary, LEG); if (it.set) n.set(it.set, (n.get(it.set) ?? 0) + 1); } for (const id of sim.hero.codexActive) if (id && !idle(sim, id)) m.set(id, LEG);
+  const m = new Map<string, number>(), n = new Map<string, number>(); for (const it of Object.values(equip)) { if (it.legendary && !dormantId(sim, it.legendary)) m.set(it.legendary, LEG); if (it.set) n.set(it.set, (n.get(it.set) ?? 0) + 1); } for (const id of sim.hero.codexActive) if (id && !dormantId(sim, id)) m.set(id, LEG);
   for (const [id, k] of n) for (const b of DB.sets.get(id)?.bonuses ?? []) if (k >= b.count) m.set(`${id}:${b.count}`, TIER); return m;
 }
 const total = (m: Map<string, number>): number => [...m.values()].reduce((a, b) => a + b, 0);

@@ -114,7 +114,7 @@ export function isUnlocked(sim: Sim, id: string): boolean { const d = DB.skills.
 /** 同一个键上的几招，按解锁先后（含未解锁的）。 */
 export const variantsOf = (sim: Sim, slot: number): SkillDef[] => [...DB.skills.values()].filter((d) => d.cls === sim.hero.cls && SLOT[d.category] === slot).sort((x, y) => x.unlock - y.unlock);
 /** 换用同键的另一招；它自会落到该在的键上。 */
-export function setVariant(sim: Sim, skill: string): void { if (!isUnlocked(sim, skill)) return; const h = sim.hero; h.slots[SLOT[need(DB.skills, skill).category]] = { skill, rune: h.runes[skill] ?? null }; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'skill' }); }
+export function setVariant(sim: Sim, skill: string): void { if (!isUnlocked(sim, skill)) return; const h = sim.hero, i = SLOT[need(DB.skills, skill).category], was = h.slots[i]?.skill; if (was) h.seen['use:' + was] = true; h.seen['use:' + skill] = true; h.slots[i] = { skill, rune: h.runes[skill] ?? null }; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'skill' }); }
 /** 读档后对齐五键：旧档六格随意摆放，每键留玩家装着的那招（多于一招取靠前的），没装则给最早学会的。 */
 export function fitSlots(h: Hero): void {
   const old = (h.slots as (Loadout | null)[]).filter((l): l is Loadout => !!l && DB.skills.has(l.skill));

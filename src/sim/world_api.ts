@@ -55,7 +55,7 @@ export interface WorldApi {
   heat(): number; drizzle(): boolean;
   /** 传送回城 / 从城里回到原处。 */
   recall(): Result;
-  rift(): RiftView; startRift(layer: number): Result;
+  rift(): RiftView; startRift(layer: number): Result; /** 放弃在走的这一局，进度作废 */ quitRift(): Result; /** 接着走这一局：渡口还在就回原处，否则从入口进 */ backToRift(): Result;
   /** 渊印：随时可换，渊内外都行。pickSeal 从 offer 里选一枚并立刻换上。 */
   seals(): SealView; pickSeal(id: string): Result; wearSeal(id: string): Result;
   /** 可挑战的下一境界；locked 为不可开始的原因。 */
@@ -86,6 +86,8 @@ export class BasicWorld implements WorldApi {
   recall(): Result { const t = [...DB.areas.values()].find((a) => a.kind === 'town'); if (!t) return no('回镇的路还没有通'); return this.travel(t.id); }
   rift(): RiftView { const best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: this.act() >= 4, best, maxLayer: Math.max(1, best + 1), fast: null, running: null }; }
   startRift(_layer: number): Result { return no('烬渊还没有打开'); }
+  quitRift(): Result { return no('没有在走的一局'); }
+  backToRift(): Result { return no('没有在走的一局'); }
   cases(): CaseView[] { return []; }
   accuse(_id: string, _option: string): Verdict { return { right: false, who: '', text: '', scroll: null }; }
   leads(_area: string): number { return 0; }

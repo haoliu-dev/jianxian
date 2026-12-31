@@ -3,6 +3,7 @@ import { DB, need } from '../../data/registry';
 import { MAX_LEVEL } from '../../data/curves';
 import { cooldownOf, costOf, isUnlocked, resourceInfo, setPassive, setRune, setVariant, skillDef, variantsOf } from '../../sim/hero';
 import { PARAGON_GROUPS, paragonPoints, resetParagon, spendParagon } from '../../sim/crafting';
+import { paragonIdle, passiveRoom } from '../../sim/nudge';
 import { passiveSlots, REALM_NAMES } from '../../sim/world_api';
 import type { Sim } from '../../sim/sim';
 import { btn, type Ui, type View } from '../core';
@@ -38,7 +39,7 @@ export function skillsView(ui: Ui, sim: () => Sim, msg: Msg): View {
     const h = s.hero, t = s.world.trial(); const l = REALM_NAMES.map((n, i) => { const r = DB.realms.get(String(i)); return { n, i, lv: r?.level ?? (i ? i * 10 : 1), d: r?.desc ?? (i ? '' : '入门。气在身，不在天。') }; });
     return `<div class="rlm"><div class="path" data-scroll="rl">${l.map((r) => `<div class="rn${r.i === h.realm ? ' cur' : r.i < h.realm ? ' past' : ''}"><i>${r.n[0]}</i><div><b>${r.n}</b><small>${r.lv} 级</small><p>${r.d}</p></div>${r.i < 4 ? `<em>第${cn(r.i + 1)}心法位</em>` : ''}</div>`).join('')}</div><div class="tri">${icon('ta_storm', '#a8c8ff')}${t ? `<h3>${t.realm.name}之劫</h3><p>劫云落雷九十秒，心魔化你的模样来问你。撑过去，境界便是你的；撑不过，改日再来，不伤分毫。</p><p class="ds">${t.realm.desc}</p>${btn('trial', '引动天劫<small>按住</small>', { c: 'red', hold: 800, dis: t.locked ?? t.bar })}${!t.locked && t.bar ? `<small class="why">${t.bar}</small>` : ''}` : '<h3>已至大乘</h3><p>天上已经没有天了。剩下的路叫道行，每一步都算数。</p>'}</div></div>`;
   }
-  const v: View = { id: 'skills', title: '功法', kind: 'full', ribbon: true, tab: 'skills', first: '.sc.on,.pc,.ps,.s3b,.slb', tabs: () => [{ id: 'skills', name: '招式' }, { id: 'passives', name: '心法' }, { id: 'realm', name: '境界', badge: !!sim().world.trial() && !sim().world.trial()!.locked }, ...(sim().world.rift().unlocked ? [{ id: 'seals', name: '渊印', badge: sim().world.seals().offer.length > 0 }] : [])],
+  const v: View = { id: 'skills', title: '功法', kind: 'full', ribbon: true, tab: 'skills', first: '.sc.on,.pc,.ps,.s3b,.slb', tabs: () => [{ id: 'skills', name: '招式' }, { id: 'passives', name: '心法', badge: passiveRoom(sim()) >= 0 }, { id: 'realm', name: '境界', badge: !!sim().world.trial() && !sim().world.trial()!.locked }, ...(sim().world.rift().unlocked ? [{ id: 'seals', name: '渊印', badge: sim().world.seals().offer.length > 0 }] : [])],
     render: () => { const s = sim(); return v.tab === 'passives' ? passives(s) : v.tab === 'realm' ? realms(s) : v.tab === 'seals' ? sealsHtml(s) : skills(s); },
     open() { sealsShown(); if (v.tab === 'seals' && !sim().world.rift().unlocked) v.tab = 'skills'; },
     act: { ...sealActs(ui, sim, msg),
@@ -55,7 +56,7 @@ export function skillsView(ui: Ui, sim: () => Sim, msg: Msg): View {
 }
 const GROUP: Record<ParagonDef['group'], [string, string]> = { offense: ['攻', '杀伐'], defense: ['守', '守御'], utility: ['行', '行走'], resource: ['养', '周天'] };
 export function paragonView(ui: Ui, sim: () => Sim): View {
-  return { id: 'paragon', title: '道行', kind: 'full', ribbon: true,
+  return { id: 'paragon', title: '道行', kind: 'full', ribbon: true, badge: () => paragonIdle(sim()) > 0,
     render() { const s = sim(), h = s.hero, open = h.level >= MAX_LEVEL || h.paragonLevel > 0, nd = 40000 * Math.pow(1.03, h.paragonLevel); return `<div class="dao"><div class="dtop"><h3>道行 <b>${num(h.paragonLevel)}</b> 重</h3>${open ? `<div class="xb"><i style="width:${Math.min(100, (h.paragonXp / nd) * 100)}%"></i></div><small>${num(h.paragonXp)} / ${num(nd)}</small>` : `<p>${MAX_LEVEL} 级后，经验不再长境界，改长道行。四系轮流得点，随时可以重新分配。</p>`}</div><div class="dcols">${PARAGON_GROUPS.map((g) => { const p = paragonPoints(s, g); return `<section class="dc g-${g}"><header><i>${GROUP[g][0]}</i><h4>${GROUP[g][1]}</h4><span class="${p.free ? 'free' : ''}">余 ${p.free} 点</span></header>${[...DB.paragon.values()].filter((x) => x.group === g).map((x) => { const n = h.paragon[x.id] ?? 0; return `<button class="dp${p.free && n < x.max ? '' : ' off'}" data-act="add:${x.id}" data-alt="add10:${x.id}"><b>${x.name}</b><span>${x.text.replace('{v}', fmtStat(x.stat, x.per * n, x.kind))}</span><em>${n}${x.max < 9999 ? `/${x.max}` : ''}</em><small>每点 ${fmtStat(x.stat, x.per, x.kind)}</small></button>`; }).join('')}<div class="rs">${btn('reset:' + g, '重置此系', { c: 'sm', dis: p.free === p.total ? '尚未投入' : null })}</div></section>`; }).join('')}</div></div>`; },
     act: { add: (id) => { const r = spendParagon(sim(), id); ui.snd(r.ok ? 'confirm' : 'error'); }, add10: (id) => { const r = spendParagon(sim(), id, 10); ui.snd(r.ok ? 'confirm' : 'error'); }, reset: (g) => { resetParagon(sim(), g as ParagonDef['group']); } }, hints: () => [['ok', '投入 1 点'], ['alt', '投入 10 点'], ['tab', '换面板'], ['back', '返回']] };
 }

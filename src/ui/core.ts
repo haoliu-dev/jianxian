@@ -17,7 +17,7 @@ export interface Tab { id: string; name: string; badge?: boolean | number }
 export interface View {
   id: string; title: string; kind: Kind; modal?: boolean;
   /** 参与顶部主页签（LB/RB 循环） */
-  ribbon?: boolean; icon?: string;
+  ribbon?: boolean; icon?: string; /** 主页签上的红点；不给就看各分页有没有红点 */ badge?(): boolean;
   cls?: string;
   tabs?(): Tab[]; tab?: string;
   render(): string; act?: Record<string, (arg: string, el: HTMLElement) => void | boolean>;
@@ -74,7 +74,7 @@ export class Ui {
   // ───── 绘制 ─────
   private draw(s: Surf): void {
     const v = s.v, keep = new Map<string, number>(); for (const e of s.el.querySelectorAll<HTMLElement>('[data-scroll]')) keep.set(e.dataset.scroll!, e.scrollTop); const plain = v.kind === 'screen' || v.kind === 'bottom' || v.cls?.includes('bare');
-    let h = ''; if (!plain) { const rib = v.ribbon ? [...this.views.values()].filter((x) => x.ribbon) : null; h += rib ? `<header class="rib">${glyph('tabL', 'padonly')}${rib.map((x) => `<button class="rt${x === v ? ' on' : ''}" data-act="@open:${x.id}"><span>${x.title}</span></button>`).join('')}${glyph('tabR', 'padonly')}</header>` : `<header><h2>${v.title}</h2></header>`; h += `<button class="x" data-act="@close:${v.id}" aria-label="关闭"></button>`; }
+    let h = ''; if (!plain) { const rib = v.ribbon ? [...this.views.values()].filter((x) => x.ribbon) : null; h += rib ? `<header class="rib">${glyph('tabL', 'padonly')}${rib.map((x) => `<button class="rt${x === v ? ' on' : ''}" data-act="@open:${x.id}"><span>${x.title}</span>${(x.badge ? x.badge() : x.tabs?.().some((q) => q.badge)) ? '<i class="bd"></i>' : ''}</button>`).join('')}${glyph('tabR', 'padonly')}</header>` : `<header><h2>${v.title}</h2></header>`; h += `<button class="x" data-act="@close:${v.id}" aria-label="关闭"></button>`; }
     const t = v.tabs?.(); if (t && t.length > 1) h += `<nav class="tabs">${glyph(v.ribbon ? 'subL' : 'tabL', 'padonly')}${t.map((x) => `<button class="tb${x.id === v.tab ? ' on' : ''}" data-act="@tab:${x.id}">${x.name}${x.badge ? `<i class="bd">${x.badge === true ? '' : x.badge}</i>` : ''}</button>`).join('')}${glyph(v.ribbon ? 'subR' : 'tabR', 'padonly')}</nav>`;
     s.el.innerHTML = plain ? v.render() : h + `<div class="body">${v.render()}</div>`; for (const e of s.el.querySelectorAll<HTMLElement>('[data-scroll]')) { const y = keep.get(e.dataset.scroll!); if (y) e.scrollTop = y; } v.after?.(s.el);
   }

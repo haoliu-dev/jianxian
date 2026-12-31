@@ -212,6 +212,13 @@ export class World extends BasicWorld {
 
   // ═════ 烬渊 ═════
   override rift(): RiftView { const r = this.rf.run, best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: this.act() >= 2, best, maxLayer: best + 1, fast: fastOf(best + 1), running: r && r.phase !== 'done' ? { layer: r.layer, progress: this.rf.progress, name: r.name, text: this.q.riftText('') } : null }; }
+  override backToRift(): Result {
+    const r = this.rf.run; if (!r || r.phase === 'done') return no('没有在走的一局'); return this.save.portal?.area === 'rift' && this.sim.map.def.kind === 'town' ? this.recall() : this.startRift(r.layer);
+  }
+  override quitRift(): Result {
+    const s = this.sim, r = this.rf.run; if (!r || r.phase === 'done') return no('没有在走的一局'); if (s.map.def.kind === 'rift') return no('先回到镇上');
+    this.rf.run = null; this.insts = this.insts.filter((i) => i.id !== 'rift'); if (this.save.portal?.area === 'rift') { this.save.portal = null; for (const o of s.objects) if (o.data === 'return') o.used = true; s.objects = s.objects.filter((o) => o.data !== 'return'); } return OK;
+  }
   override startRift(layer: number): Result { const s = this.sim; if (this.act() < 2) return no('先了结古墓里那位'); if (layer < 1 || layer > this.rift().maxLayer) return no('先通过上一层'); if (s.map.def.kind !== 'town') return no('要从镇上的祭坛下去'); this.save.portal = null; const r = this.rf.run && this.rf.run.phase !== 'done' && this.rf.run.layer === layer ? this.rf.run : this.rf.open(layer); DB.areas.set('rift', r.def); s.after(0, () => s.onExit?.('rift', 'start')); return OK; }
 
   // ═════ 触碰 ═════
