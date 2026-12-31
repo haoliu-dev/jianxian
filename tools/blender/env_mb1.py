@@ -3,6 +3,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); 
 from env_lib import *
 from env_town import BB
 from env_dungeon import IR
+from env_burnt import PLB, TIB, CH, ruinwall
 E_ = {}
 def env(f): E_[f.__name__] = f; return f
 CH_.update({'庚': 'v5,0,5,1.4 h1.6,1.5,9.2,1.5 p1.6,1.5,1.6,6,.5,9.6 h3,3.1,8,3.1 v8,3.1,8,6.3 h2.4,4.7,9.5,4.7 h3,6.3,8,6.3 v5.3,2.1,5.3,6.3 p5.3,6.3,4.6,8.2,2.2,9.8 d5.4,6.7,9.3,9.8', '甲': 'h2,1,8,1 v2,1,2,6 v8,1,8,6 h2,3.5,8,3.5 h2,6,8,6 v5,1,5,10', '子': 'h2,1,8,1 d8,1,5,3.4 p5,3.4,5,9.4,3.6,8.8 h.6,5.2,9.4,5.2', '丙': 'h.8,1,9.2,1 v1.6,3.2,1.6,10 h1.6,3.2,8.4,3.2 v8.4,3.2,8.4,9.8 p5,1,4.8,5,2.8,7.4 d5,4.8,7.2,7',
@@ -31,9 +32,10 @@ def frame():
     m = [bx((s * 1.02, 1.22, 0), (.085, 1.22, .12), DF, ax=1, dens=.8) for s in (-1, 1)] + [beam((0, 2.34, .01), (1.16, .10, .14), DF, dens=.8, n=4), bx((0, .06, .0), (.93, .06, .10), DF, ax=0, dens=.8), bx((0, 2.50, .06), (1.10, .025, .20), DF, rot('x', 8), dens=.7, ax=0)]
     m += [bx((x, 2.34, .16), (.05, .05, .03), DW, rot('z', 45), 1.) for x in (-.45, .45)] + [bx((0, .03, .30), (.62, .05, .19), S3, rot('y', 1.5), .8)]
     m += [strip((s * 1.02, 2.10, .165), 1.15, .15, SLIP, 1 if s > 0 else 2, wind=.012, n=5) for s in (-1, 1)]; return m
-def bay(d=.95):
-    """门斗：门后一截板壁带小顶。废屋没了墙，门单立着也不穿帮"""
-    return [bx((s * .985, 1.15, -d / 2 - .05), (.035, 1.15, d / 2), DF, ax=1, dens=.5) for s in (-1, 1)] + [bx((0, 1.12, -d - .04), (1.02, 1.12, .035), DF, ax=1, dens=.45), bx((0, 2.38, -d / 2 - .02), (1.12, .035, d / 2 + .12), DW, rot('x', -4), dens=.5, ax=0)]
+def bay():
+    """门斗：熏黑的土墙、残瓦单坡顶。废屋没了正墙，门得有东西靠；屋前那根檐檩正好架在坡顶底下"""
+    m = [k for s in (-1, 1) for k in ruinwall([-1.04, -.7, -.35, -.05], [2.86, 2.76, 2.64, 2.54], 0, .075, PLB, 1351 + s, rot('y', -90), (s * 1.03, 0, 0))] + ruinwall(np.linspace(-1.08, 1.08, 4), [2.84, 2.88, 2.80, 2.86], -1.05, .075, PLB, 1354)
+    Q = np.array([[(-1.34 + 2.68 * u + .03 * np.sin(v * 7), 3.02 - .50 * v - .05 * np.sin(u * 5 + 1) * v - .05 * np.sin(np.pi * u), -1.22 + (1.68 + .05 * np.sin(u * 11)) * v) for u in np.linspace(0, 1, 9)] for v in np.linspace(0, 1, 5)]); return m + [shell(Q, .07, TIB, CH, False, .85, .3, True, 55)]
 @env
 def village_door():
     out('village_door', frame() + grp(leaf(1), None, (.93, 0, .02)) + grp(leaf(-1), None, (-.93, 0, .02)) + bay(), 1024, .5, aodist=.35, use='荒祠村民居双扇门(关)，正面 +Z，贴屋正面立；无碰撞')
