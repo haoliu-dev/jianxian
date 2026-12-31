@@ -23,5 +23,7 @@ describe('旧存档换算', () => {
     for (const it of [...Object.values(h.equip), ...h.bag]) if (it) { expect(it.affixes.length, it.name).toBe(SUB_COUNT[it.quality]); const ids = it.affixes.map((a) => a.id); expect(new Set([it.main?.id, ...ids]).size, it.name).toBe(ids.length + 1); for (const a of [...(it.main ? [it.main] : []), ...it.affixes]) { expect(a.id in ATTRS, a.id).toBe(true); expect(a.value).toBeGreaterThan(0); expect(a.value).toBeLessThanOrEqual(a.max + 1e-9); expect(a.value).toBeGreaterThanOrEqual(a.min - 1e-9); } expect(Object.keys(it).filter((k) => /armor|implicits|sockets|reforge/.test(k))).toEqual([]); expect(need(DB.itemBases, it.base)).toBeTruthy(); }
     // 存一次再读：不再换算第二遍
     const d = serialize(s); expect(d.version).toBe(SAVE_VERSION); const t = open(d); expect(t.hero.equip).toEqual(h.equip); expect(t.hero.ember).toBe(h.ember); expect(evaluate(t).damage).toBeCloseTo(e.damage, 3);
+    // 强化等级原样读回，两位数、超过升级上限的也不动
+    d.hero.temper = { weapon: 37, head: 25 }; expect(open(d).hero.temper).toEqual({ weapon: 37, head: 25 });
   });
 });

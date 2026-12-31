@@ -36,6 +36,6 @@ export const EMBER: Record<ItemQuality, number> = { magic: 1, rare: 3, legendary
 // ───── 部位强化 ─────
 /** 每级主属性 +3%；每满 every 级，副属性再 +5% */
 export const TEMPER = { main: 0.03, sub: 0.05, every: 5 };
-/** 上限：随等级涨，烬渊每过一道守关再 +1 */
+/** 满级前的上限：随等级涨，烬渊每过一道守关再 +1 */
 export const temperCapAt = (lv: number, gates = 0): number => 5 + Math.floor(lv / 3) + gates;
 export const temperK = (n: number): { main: number; sub: number } => ({ main: 1 + n * TEMPER.main, sub: 1 + Math.floor(n / TEMPER.every) * TEMPER.sub });

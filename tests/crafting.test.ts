@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ATTRS, ATTR_IDS, MAINS, SUBS, span } from '../src/data/attrs';
 import { DB, need } from '../src/data/registry';
 import { CLASS_IDS, SLOTS, type ItemQuality, type ItemSlot, type SlotId } from '../src/data/types';
-import { LOOT, TEMPER } from '../src/data/loot_tables';
+import { LOOT, TEMPER, temperCapAt } from '../src/data/loot_tables';
 import * as C from '../src/sim/crafting';
 import { ANCIENT, SUB_COUNT, attrAt, rollItem } from '../src/sim/itemgen';
 import { compareItem, dormant, equipBest, equipBestView, evaluate, suitUp, withEquip } from '../src/sim/itemeval';
@@ -33,7 +33,7 @@ describe('物品生成', () => {
   it('上古：数值区间 ×1.3，特效取上半区间', () => { const s = rich(); for (const l of DB.legendaries.values()) { if (l.cls && l.cls !== 'sword') continue; const it = rollItem(s, 60, { legendary: l.id, ancientChance: 1 }); expect(it.ancient).toBe(true); for (const a of it.affixes) expect(a.max / span(a.id, false, 60)[1], a.id).toBeCloseTo(ANCIENT, 1); if (l.roll) expect(it.roll).toBeGreaterThanOrEqual((l.roll.min + l.roll.max) / 2 - (l.roll.step ?? 0.01)); } });
   it('怜悯：连续无橙青至上限必出，出后清零', () => { const s = rich(); s.hero.pity = LOOT.pity.cap; expect(['legendary', 'set']).toContain(rollQuality(s, 1)); expect(s.hero.pity).toBe(0); });
   it('堆到极限也不失控：满身上古满值、强化到顶，暴击率 ≤75%、冷却 ≤40%、移速 ≤35%', () => {
-    const s = rich('sword', 60); for (const p of DB.paragon.values()) s.hero.paragon[p.id] = p.max; for (const k of SLOTS) s.hero.temper[k] = C.temperCap(s);
+    const s = rich('sword', 60); for (const p of DB.paragon.values()) s.hero.paragon[p.id] = p.max; for (const k of SLOTS) s.hero.temper[k] = temperCapAt(60);
     for (const [id, stat, cap] of [['crit', 'critChance', 0.75], ['cdr', 'cooldown', 0.4], ['move', 'moveSpeed', 0.35]] as const) {
       s.hero.equip = {}; refreshHero(s); const base = s.player.stats.get(stat); for (const k of SLOTS) { const it = rollItem(s, 60, { quality: 'legendary', slot: part(k), ancientChance: 1 }), sl = part(k); delete it.legendary; const main = MAINS[sl].includes(id); if (main) it.main = attrAt(id, true, 60, 1, 1.18 * ANCIENT); else it.main = undefined; it.affixes = !main && SUBS[sl].includes(id) ? [attrAt(id, false, 60, 1, ANCIENT)] : []; s.hero.equip[k] = it; } refreshHero(s);
       const v = s.player.stats.get(stat); expect(v, id).toBeGreaterThan(base); expect(id === 'move' ? v / base - 1 : v, id).toBeLessThanOrEqual(cap); }
@@ -45,7 +45,7 @@ describe('行囊里的强化', () => {
     const s = rich('sword', 30); s.hero.temper = {}; put(s, 'rare', { slot: 'weapon' }); s.equipFromBag(0); s.hero.equip.weapon!.affixes = [attrAt('critdmg', false, 60, 0.5)]; refreshHero(s); const wd = s.player.stats.get('weaponDamage'), cd = s.player.stats.get('critDamage'), v = C.temperView(s, 'weapon'), e = s.hero.ember;
     expect(v.ember).toBeGreaterThan(0); expect(C.temper(s, 'weapon').ok).toBe(true); expect(e - s.hero.ember).toBe(v.ember); expect(s.player.stats.get('weaponDamage') / wd).toBeCloseTo(1 + TEMPER.main, 5); expect(s.player.stats.get('critDamage')).toBeCloseTo(cd, 9);
     for (let i = 0; i < 4; i++) C.temper(s, 'weapon'); expect(s.player.stats.get('critDamage') - cd).toBeCloseTo(s.hero.equip.weapon!.affixes[0]!.value * TEMPER.sub, 5);
-    s.hero.equip.weapon = { ...s.hero.equip.weapon!, uid: 9e6 }; refreshHero(s); expect(s.player.stats.get('weaponDamage') / wd).toBeCloseTo(1 + TEMPER.main * 5, 5); refuses(s, () => C.temper(s, 'belt')); s.hero.temper.weapon = C.temperCap(s); refuses(s, () => C.temper(s, 'weapon')); s.hero.temper = {}; s.hero.ember = 0; refuses(s, () => C.temper(s, 'weapon')); refuses(s, () => C.temperAll(s));
+    s.hero.equip.weapon = { ...s.hero.equip.weapon!, uid: 9e6 }; refreshHero(s); expect(s.player.stats.get('weaponDamage') / wd).toBeCloseTo(1 + TEMPER.main * 5, 5); refuses(s, () => C.temper(s, 'belt')); s.hero.temper = {}; s.hero.ember = 0; refuses(s, () => C.temper(s, 'weapon')); refuses(s, () => C.temperAll(s));
   });
   it('一键强化：预览说多少就花多少、涨多少，花到不够为止', () => {
     const s = rich('monk', 30); s.hero.ember = 900; for (const k of SLOTS) s.hero.equip[k] = rollItem(s, 30, { quality: 'rare', slot: part(k) }); refreshHero(s); const v = C.temperAllView(s), a = evaluate(s); expect(v.count).toBeGreaterThan(5); expect(v.damage + v.toughness).toBeGreaterThan(0); expect(v.ember).toBeLessThanOrEqual(900);
@@ -92,7 +92,7 @@ describe('换不换：一句结论', () => {
     expect([lo, hi, two].map((x) => compareItem(s, x)!.salvageable)).toEqual([true, false, false]); const n = s.hero.bag.length; for (let i = 0; i < n + 20; i++) stow(s, rollItem(s, 60, { quality: 'legendary' })); expect(s.hero.bag).toContain(hi); expect(s.hero.bag).toContain(two);
   });
   it('差一成以上不说“数值接近”', () => { let far = 0; const s = rich(); for (let i = 0; i < 400; i++) { if (i % 20 === 0) { for (const k of SLOTS) s.hero.equip[k] = rollItem(s, 60, { quality: i % 40 ? 'legendary' : 'set', slot: part(k) }); refreshHero(s); } const c = compareItem(s, rollItem(s, 56, { quality: 'legendary' }))!; if (c.verdict !== 'depends') continue; if (Math.max(Math.abs(c.damage), Math.abs(c.toughness)) > 0.1) { far++; expect(c.reason).not.toContain('数值接近'); } } expect(far).toBeGreaterThan(0); });
-  it('强化上限：烬渊每过一道守关 +1；满级到顶时说清楚怎么再涨', () => { const s = rich(), n = C.temperCap(s); s.hero.stats.rift_best = 24; expect(C.temperCap(s)).toBe(n + 4); s.hero.equip = { weapon: rollItem(s, 60, { quality: 'rare', slot: 'weapon' }) }; s.hero.temper.weapon = n + 4; expect(C.temperWhy(s)).toContain('再过一道守关，上限 +1'); });
+  it('强化上限：满级前随等级与守关涨，到顶时说清楚怎么再涨；满级后只看余烬，越往上越贵', () => { const s = rich('sword', 45), n = C.temperCap(s); s.hero.stats.rift_best = 24; expect(C.temperCap(s)).toBe(n + 4); s.hero.equip = { weapon: rollItem(s, 45, { quality: 'rare', slot: 'weapon' }) }; s.hero.temper.weapon = n + 4; expect(C.temper(s, 'weapon').ok).toBe(false); expect(C.temperWhy(s)).toContain('再过一道守关'); s.hero.level = 60; expect(C.temper(s, 'weapon').ok).toBe(true); expect(C.temperEmber(35) / C.temperEmber(25)).toBeGreaterThan(5); s.hero.ember = 3000; expect(C.temperAll(s).ok).toBe(true); expect(s.hero.ember).toBeLessThan(3000); });
 });
 
 describe('万宝录与道行', () => {
