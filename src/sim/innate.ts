@@ -28,7 +28,7 @@ export class Innate {
   /** 剑修：上次看过的那记身法、下次能慢放的时刻 */
   private seen = 0; private slowAt = 0; /** 剑修：闪开的是谁的招，回锋先找他算账 */ foe = 0;
   /** 体修：反震攒到几分（满 100） */
-  gauge = 0; private rateLeft = RECOIL.rate; private readyAt = 0; private calmT = 0; private blocked = false; /** 体修：罩着他的红圈，与当时站的地方 */ private under = new Map<Telegraph, { x: number; z: number }>();
+  gauge = 0; private rateLeft = RECOIL.rate; private readyAt = 0; private calmT = 0; private blocked = false; /** 体修：罩着他的红圈，与当时站的地方 */ private under = new Map<Telegraph, { x: number; z: number; own: number }>(); private lx = 0; private lz = 0;
   constructor(private sim: Sim) {}
   reset(): void { this.fuel = 0; this.idle = 9; this.shown = 0; this.gauge = 0; this.calmT = 0; this.slowAt = 0; this.under.clear(); }
   /** 界面用：体修金纹亮了几格（0–5）。符修头顶的咒看 hexMask(敌人) */
@@ -60,11 +60,12 @@ export class Innate {
       ?? s.telegraphs.find((t) => !t.src.good && !t.dead && t.time - t.t < RIPOSTE.see && inShape(t.shape, t.x + dx(t.dir) * t.forward, t.z + dz(t.dir) * t.forward, t.dir, x, z, R))?.src
       ?? s.projectiles.find((q) => { if (q.ctx.src.good || q.dead || q.def.lob || q.def.sky || q.speed <= 0) return false; const u = (x - q.x) * dx(q.dir) + (z - q.z) * dz(q.dir); return u > -0.5 && u < q.speed * RIPOSTE.see * 0.7 && Math.abs((x - q.x) * dz(q.dir) - (z - q.z) * dx(q.dir)) < R + q.radius; })?.ctx.src;
   }
-  /** 体修·让招：红圈罩到过你，落下时人已挪到圈外，金纹涨两格，slip 秒内金刚震都带足护盾。原地没动、圈自己打空的不算 */
+  /** 体修·让招：红圈罩到过你，落下时人已挪到圈外，金纹涨两格，slip 秒内金刚震都带足护盾。只认自己走开和身法（own），普攻冲近、出招前移、被推开、原地没动、圈自己打空都不算 */
   private slip(p: Actor): void {
     const s = this.sim, inn = (g: Telegraph): boolean => inShape(g.shape, g.x, g.z, g.dir, p.x, p.z, p.radius) && !g.holes?.some((h) => hyp(h.x - p.x, h.z - p.z) < h.r);
-    for (const g of s.telegraphs) if (!g.src.good && !g.quiet && !this.under.has(g) && inn(g)) this.under.set(g, { x: p.x, z: p.z });
-    let ok = false; for (const [g, at] of this.under) if (g.dead) { this.under.delete(g); if (g.t >= g.time && !g.src.dead && !p.dead && !inn(g) && hyp(p.x - at.x, p.z - at.z) >= RECOIL.slipMove) ok = true; }
+    const r = p.action, own = (!r || r.skill?.category === 'mobility') && Math.hypot(p.kx, p.kz) < 0.5 ? hyp(p.x - this.lx, p.z - this.lz) : 0; this.lx = p.x; this.lz = p.z; for (const a of this.under.values()) a.own += own;
+    for (const g of s.telegraphs) if (!g.src.good && !g.quiet && !this.under.has(g) && inn(g)) this.under.set(g, { x: p.x, z: p.z, own: 0 });
+    let ok = false; for (const [g, at] of this.under) if (g.dead) { this.under.delete(g); if (g.t >= g.time && !g.src.dead && !p.dead && !inn(g) && at.own >= RECOIL.slipMove && hyp(p.x - at.x, p.z - at.z) >= RECOIL.slipMove) ok = true; }
     if (!ok) return; if ((p.status('mo_slip')?.t ?? 0) < RECOIL.slip - 1) s.bus.emit('fx', { id: 'mo_slip', x: p.x, z: p.z, y: 0, dir: p.facing, scale: 1, actor: p.id }); s.count('slip'); s.addStatus(p, p, 'mo_slip', RECOIL.slip); this.gain(RECOIL.slipGain);
   }
   private ready(p: Actor): void {

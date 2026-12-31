@@ -81,4 +81,15 @@ describe('三派本命', () => {
     };
     const [m, s] = go('walk'); expect(m).toBeCloseTo(RECOIL.slipGain, 0); expect(s).toBeCloseTo(RECOIL.shield, 2); for (const k of ['stay', 'gone', 'far'] as const) expect(go(k)).toEqual([0, 0]);
   });
+  it('体修：让招只认自己走开和身法；普攻冲近、出招前移、被推出红圈都不算', () => {
+    const go = (mode: 'walk' | 'charge' | 'rush' | 'lunge' | 'push'): [boolean, number] => {
+      const a = new Arena('monk', null, 10), p = a.p, t = a.dummy(0, 5.5); a.run(0.1); const x = p.x, z = p.z; a.sim.addTelegraph({ shape: { kind: 'circle', r: 1 }, x, z, dir: 0, time: 0.6, src: t, skill: 'x', lethal: false, heavy: true, follow: false }); a.run(0.05);
+      const hit = (): void => { const it = emptyIntent(); it.assist = true; it.aimX = t.x; it.aimZ = t.z; it.held[0] = it.pressed[0] = true; a.sim.step(it); };
+      if (mode === 'walk') for (let i = 0; i < 30; i++) a.sim.step({ ...emptyIntent(), moveX: 1 }); if (mode === 'charge') a.cast('mo_charge', 8, 0); if (mode === 'push') p.kx = 30; if (mode === 'rush') for (let i = 0; i < 30; i++) hit();
+      if (mode === 'lunge') { startAction(a.sim, p, skillDef(a.sim, a.sim.hero.slots[0]!.skill).stages[0]!, { id: 'x', stage: 0, skill: skillDef(a.sim, a.sim.hero.slots[0]!.skill), aimX: x + 5, aimZ: z }); for (let i = 0; i < 8; i++) { a.run(1 / 60); expect(p.action).toBeTruthy(); p.x += 0.3; } }
+      const far = Math.hypot(p.x - x, p.z - z); a.run(0.7); return [!!p.status('mo_slip'), Math.max(far, Math.hypot(p.x - x, p.z - z))];
+    };
+    for (const m of ['walk', 'charge'] as const) expect(go(m)[0], m).toBe(true);
+    for (const m of ['rush', 'lunge', 'push'] as const) { const [got, d] = go(m); expect(d, m).toBeGreaterThan(1.5); expect(got, m).toBe(false); }
+  });
 });
