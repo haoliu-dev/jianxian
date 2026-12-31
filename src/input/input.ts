@@ -29,6 +29,8 @@ export class Input {
   aim = { x: 0, z: 0, hover: 0 }; /** 确认键的节奏：连按还是停过手 */ readonly tempo = new Tempo();
   /** 光标下可交互物，由 game 每帧写入 */
   object: Intent['interact'] = null;
+  /** 面板里判断长按：手柄某键或键盘某键此刻是否按着 */
+  holding(btn: number, ...codes: string[]): boolean { return !!this.padPrev[btn] || codes.some((c) => this.down.has(c)); }
   /** 界面占用输入时为真：角色不响应，方向/确认等转为界面动词 */
   blocked = false; onAction: (a: Action) => void = () => {}; onWheel: (d: number) => void = () => {}; onUi: (v: Verb) => void = () => {}; onScroll: (d: number) => void = () => {};
   /** 改键时独占下一次按键；返回后自动清除。null 表示取消(Esc)。 */

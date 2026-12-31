@@ -419,7 +419,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'ui:open': null,
   'voice': null,
   'bark': null,
-  'cinematic': null,
+  'cinematic': null, 'cinematic:line': null,
   'game:save': null,
   'notice': (e) => ({ info: 'ui_notice', good: 'ui_notice', bad: 'ui_notice_bad', epic: 'ui_notice_epic' })[e.tone],
 

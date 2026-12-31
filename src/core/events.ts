@@ -133,6 +133,8 @@ export interface EventMap {
   'bark': { x: number; z: number; text: string };
   /** 播放字幕演出（CinematicDef id）；UI 播完或被跳过后发 end。 */
   'cinematic': { id: string; phase: 'start' | 'end' };
+  /** 绘卷翻到第几幅；略过或放完的那一刻先发一次 index = -1 */
+  'cinematic:line': { id: string; index: number; art?: string };
   /** 谜案：拾得线索（n/total 为已得/共几条）；near 是胸口的火亮到头的那一下；named 指对了，绘卷随后就放；done 结案。 */
   'clue:found': { case: string; clue: string; text: string; art: string; n: number; total: number };
   'clue:near': { x: number; z: number };
