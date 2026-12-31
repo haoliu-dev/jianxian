@@ -4,6 +4,7 @@ import type { Sim } from '../sim/sim';
 import { need, DB } from '../data/registry';
 import { assets, type Model } from './assets';
 import { placeholderModel } from './placeholder';
+import { HeartFire } from './heartfire';
 import { FX_FRAG, GLSL_RIM_UNIFORMS } from './crowd';
 import { U } from './globals';
 import { GHOST, SUN, dressHero, toonFrame, toonify } from './toon';
@@ -21,7 +22,7 @@ interface Layer { actions: Map<string, THREE.AnimationAction>; cur: THREE.Animat
 export class HeroView {
   readonly root = new THREE.Group(); private tilt = new THREE.Group(); private model: Model | null = null; private mixer: THREE.AnimationMixer | null = null; private layers: [Layer, Layer] = [mk(), mk()]; private li = 0; private key = ''; private fade = 1; private fadeT = 0.1; private stepIdx = 0; private runT = 0;
   private fxU = { value: new THREE.Vector4(0, 0, 1, 0) }; private tint = { value: new THREE.Vector4(0, 0, 0, 0) }; private flash = 0; private lastFlash = 0; private weapon: THREE.Object3D | null = null; private weaponId = ''; private tip = new THREE.Vector3(); private base = new THREE.Vector3(); private wTip = new THREE.Vector3(0, 1.02, 0); private wBase = new THREE.Vector3(0, 0.14, 0); private lookKey = ''; private lean = 0; private cls = ''; private toon = false; private sun: THREE.Light | null = null; /** 每个部件实际存在的最高外观档 */ private tierMax: Record<string, number> = {};
-  readonly pos = new THREE.Vector3(); facing = 0; private dodgeSmoke = 0; private dip = 0; private rushId = 0; private markId = 0; private markK = 0; /** 法相天地：真的长高 */ private big = 1; ready: Promise<void> = Promise.resolve(); onStep: (x: number, z: number) => void = () => {};
+  readonly pos = new THREE.Vector3(); facing = 0; private dodgeSmoke = 0; private dip = 0; private rushId = 0; private markId = 0; private markK = 0; private readonly ember = new HeartFire(); /** 法相天地：真的长高 */ private big = 1; ready: Promise<void> = Promise.resolve(); onStep: (x: number, z: number) => void = () => {};
   constructor() { this.root.add(this.tilt); }
   setClass(cls: string): void { if (cls === this.cls) return; this.cls = cls; this.ready = this.load(cls); }
   private async load(cls: string): Promise<void> {
@@ -63,7 +64,7 @@ export class HeroView {
       if ((this.dodgeSmoke -= dt) < 0) { this.dodgeSmoke = 0.02; for (const [h, k] of [[1.2, 0.3], [0.8, -0.34], [0.35, 0.12]] as const) fx.emit({ tex: 'glow', x: x + sx * 0.8 + sz * k, y: y + h, z: z + sz * 0.8 - sx * k, spread: 0.08, dir: d + Math.PI, cone: 0.06, speed: [3, 5], size: [0.09, 0.15], stretch: 0.14, life: [0.18, 0.28], color: 0x4f8f92, add: 0, alpha: 0.6 }); } }
     // 当前目标脚下的淡圈，换人时轻轻收一下
     const T = sim.byId.get(sim.control.mark), M = T && !T.dead && !T.hidden && !T.good ? T : null; if ((M?.id ?? 0) !== this.markId) { this.markId = M?.id ?? 0; this.markK = 0; } if (M) { this.markK = Math.min(1, this.markK + dt * 6); const k = 1 - (1 - this.markK) ** 2; fx.footRing(M.px + (M.x - M.px) * al, M.pz + (M.z - M.pz) * al, Math.max(0.6, M.radius * 1.35) * (1.45 - 0.45 * k), 0xffe9b8, 0.5 * k); }
-    if (!a.dead) fx.footRing(x, z, 0.62, 0x86c4e8, 0.3); fx.shadow(x, z, 0.62, 0.5 / (1 + ay * 0.5)); this.root.visible = !a.hidden && !a.flags.swallowed;
+    if (!a.dead) fx.footRing(x, z, 0.62, 0x86c4e8, 0.3); fx.shadow(x, z, 0.62, 0.5 / (1 + ay * 0.5)); this.root.visible = !a.hidden && !a.flags.swallowed; if (this.root.visible && !a.dead) this.ember.draw(fx, sim, x, y, z, dt);
   }
 }
 const mk = (): Layer => ({ actions: new Map(), cur: null, loop: false, speed: 1 });
