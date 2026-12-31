@@ -462,7 +462,7 @@ def low_hair(S, a, B, f, r, yaw, layer='hair'):
     g = np.radians(yaw); g = np.array([np.sin(g), 0, np.cos(g)]); s_ = np.array([g[2], 0, -g[0]]); up = np.array([0, 1., 0]); top = V[:, 1].max(); U = V[V[:, 1] > top - .13]; b0, b1 = np.percentile(U @ g, [1, 99]); w0, w1 = np.percentile(U @ s_, [1, 99]); rb, rs, ru = (b1 - b0) / 2, (w1 - w0) / 2, (b1 - b0) / 2 * .98; C = g * (b0 + b1) / 2 + s_ * (w0 + w1) / 2 + up * (top - ru); print('[头]', V.shape, 'top', round(top, 3), 'rb rs', round(rb, 3), round(rs, 3), 'C', C.round(3), 'head', B('head').round(3), 'min', V[:, 1].min().round(3))
     on = lambda d, k=1.06: C + (g * d[0] * rb + s_ * d[1] * rs + up * d[2] * ru) * k; un = lambda d: d / np.linalg.norm(d); kd = un(np.array([-1., 0, -.42])); L = []
     for m_, t in enumerate(np.linspace(-1, 1, 41)):   # 发际：额上高、鬓边低、耳后更低
-        p = t * 2.45; el = np.interp(abs(p), [0, .7, 1.25, 1.6, 2.45], [.80, .66, .12, -.30, -.42]); d0 = np.array([np.cos(p) * np.cos(el), np.sin(p) * np.cos(el), np.sin(el)]); mid = un(d0 + kd + np.array([0, 0, .55 * max(0, np.cos(p))]))
+        p = t * 3.0; el = np.interp(abs(p), [0, .7, 1.25, 1.6, 2.45, 3.0], [.80, .66, .12, -.30, -.50, -.70]); d0 = np.array([np.cos(p) * np.cos(el), np.sin(p) * np.cos(el), np.sin(el)]); mid = un(d0 + kd + np.array([0, 0, .55 * max(0, np.cos(p))]))
         L.append([(*on(un((1 - q) ** 2 * d0 + 2 * q * (1 - q) * mid * 1.3 + q * q * kd), 1.02 + .07 * np.sin(np.pi * min(1, q * 1.3)) ** .5), (.011 + .011 * min(1, q * 4)) * (1 - .28 * (m_ % 2))) for q in np.linspace(0, 1, 22)])
     [S.mark(n, on(un(np.array([np.cos(q), np.sin(q), e + b * (q - .55)])), 1.)) for n, e, b in (('eye', -.60, .16), ('brow', -.20, .10)) for q in np.linspace(.42, 1.12, 7)]; K = on(kd, 1.16)
     S.beads(layer, 'cap', L, .06, .0035, 1); L = []
@@ -472,12 +472,34 @@ def low_hair(S, a, B, f, r, yaw, layer='hair'):
     for i in range(11):
         o = (i - 5) / 5; q = r * o; P = along([tuple(on(kd, 1.02)), tuple(K + q * .016), tuple(K - g * .02 - up * .07 + q * .026), tuple(C_ + up * .10 - f * .155 + q * .045), tuple(C_ - up * .07 - f * .170 + q * .058 + r * .010 * np.sin(i * 2.)), tuple(W_ + up * (.07 + .05 * (i * 7 % 4)) - f * .180 + q * .046 + r * .03 * np.sin(i * 1.7))], 50); L.append([(*c, .020 if t < .5 else .020 * (1 - ((t - .5) / .5) ** 1.5 * .88)) for t, c in zip(np.linspace(0, 1, 50), P)])
     S.beads(layer, 'tail', L, .05, .004, 1); S.beads('tie', 'tie', [[(*(K - up * .012 - g * .004 + (r * np.cos(t) + un(np.cross(r, up)) * np.sin(t)) * .034 + up * dy), .006) for t in np.linspace(0, 6.28, 20)] for dy in (-.006, .006)], .9, .003, 1)
+def coat(S, a, B, f, r):
+    """「你」的上衣：素色一整块料，交领、肩线、宽袖口。哪一派的衣裳都不是"""
+    for o in list(S.LAY['man']):
+        if o.name.split('.')[0] in ('shoulder_t2', 'bracer_t2'): S.LAY['man'].remove(o); o.hide_render = True
+    S.only(S.LAY['man'], drop=['spine', 'chest', 'neck', 'back', 'clav*', 'uparm*', 'foarm*', 'wrist*', 'slv*', 'sash*'])
+    up = np.array([0, 1., 0]); un = lambda d: d / np.linalg.norm(d); fl = lambda d: un(np.array([d[0], 0, d[2]])); sl, sr = B('uparm_l'), B('uparm_r'); s1 = fl(sl - sr); hw = np.linalg.norm(sl - sr) / 2; s0 = r if r @ s1 > 0 else -r; n = 72; T_ = np.linspace(0, 2 * np.pi, n, endpoint=False); H, C_, N = B('hips'), B('chest'), B('neck'); S0 = (sl + sr) / 2; print('[肩]', round(hw, 3), 'hips', H.round(3), 'spine', B('spine').round(3), 'chest', C_.round(3), 'neck', N.round(3), 'uparm', sl.round(3), 'foarm', B('foarm_l').round(3), 'hand', B('hand_l').round(3))
+    cen = along([tuple(H + up * .02), tuple(B('spine') + up * .02), tuple(C_), tuple(N - up * .01), tuple(N + up * .035)], 60); yy = cen[:, 1]; sh = S0[1]; ring = {}
+    def at(y, k, w_, d, grow=0.):
+        c = np.array([np.interp(y, yy, cen[:, i]) for i in range(3)]); u = np.clip((y - yy[0]) / (sh - yy[0]), 0, 1); s_ = fl(s0 * (1 - u) + s1 * u); g = np.cross(s_, up); g = g if g @ f > 0 else -g; c = c + g * .006; return c + s_ * (w_ + grow) * np.sin(k) + g * (d + grow) * np.cos(k)
+    y0 = yy[0]; W = hw + .030; PR = [(y0, .132, .108), (y0 + (sh - y0) * .22, .126, .104), (y0 + (sh - y0) * .50, .140, .116), (y0 + (sh - y0) * .76, .156, .122), (sh - .015, W * .98, .112), (sh + .030, W * .80, .094), (N[1] - .012, .078, .074), (N[1] + .030, .056, .060)]
+    yq = np.linspace(PR[0][0], PR[-1][0], 34); P_ = np.array(PR); wq, dq = np.interp(yq, P_[:, 0], P_[:, 1]), np.interp(yq, P_[:, 0], P_[:, 2]); vs = [tuple(at(y, k, w_ * (1 + .02 * np.sin(5 * k + 20 * y)), d * (1 + .03 * np.sin(4 * k - 14 * y)))) for y, w_, d in zip(yq, wq, dq) for k in T_]; S.mesh('coat', 'coat', vs, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(33) for j in range(n)], .30)
+    size = lambda y: (np.interp(y, yq, wq), np.interp(y, yq, dq))
+    for k_, S_ in (('l', sl), ('r', sr)):   # 袖子：肩上合身，往下渐宽，袖口垂一截
+        E_, W_ = B(f'foarm_{k_}'), B(f'hand_{k_}'); O = un(S_ - S0); P = along([tuple(S_ - O * .035 + up * .004), tuple(S_ + (E_ - S_) * .25 + O * .006), tuple(E_ + (E_ - (S_ + W_) / 2) * .10), tuple(W_ + (E_ - W_) * .16)], 30); vs = []; last = []
+        for i, c in enumerate(P):
+            u = i / 29; t = un(P[min(i + 1, 29)] - P[max(i - 1, 0)]); a_ = up - t * (up @ t); a_ = un(a_) if np.linalg.norm(a_) > .15 else un(-f + t * (f @ t)); b_ = np.cross(t, a_); R_ = np.interp(u, [0, .15, .5, .8, 1], [.062, .060, .056, .060, .070]); dr = .075 * max(0, (u - .5) / .5) ** 1.4; row = [c + b_ * R_ * np.cos(k) * (1 + .05 * np.sin(3 * k + 14 * u)) + a_ * (R_ * np.sin(k) if np.sin(k) > 0 else (R_ + dr) * np.sin(k)) * (1 + .04 * np.sin(2 * k + 19 * u)) for k in np.linspace(0, 2 * np.pi, 32, endpoint=False)]; vs += [tuple(q) for q in row]; last = row
+        S.mesh('coat', f'sl{k_}', vs, [(i * 32 + j, i * 32 + (j + 1) % 32, (i + 1) * 32 + (j + 1) % 32, (i + 1) * 32 + j) for i in range(29) for j in range(32)], .30, mods=[('SOLIDIFY', dict(thickness=.008))]); S.beads('edge', f'cuff{k_}', [[(*q, .010) for q in last + last[:1]]], .9, .004, 1)
+        S.beads('seam', f'seam{k_}', [[(*vs[4 * 32 + j], .0035) for j in list(range(32)) + [0]]], .05, .002, 0)   # 肩袖相接的一道缝
+    L = []   # 交领：颈后一圈，前头斜着交到腰侧
+    for d in (-1, 1):
+        L.append([(*at(y, d * k, *size(y), .008), .015) for k, y in zip(np.linspace(np.pi, .5, 26), np.linspace(N[1] + .022, N[1] - .012, 26))] + [(*at(y, d * k, *size(y), .006), .014) for k, y in zip(np.linspace(.5, -.75, 22), np.linspace(N[1] - .012, y0 + (sh - y0) * .34, 22))])
+    S.beads('edge', 'collar', L, .9, .005, 1); S.beads('edge', 'belt', [[(*at(y0 + .012 + dy, k, .132, .108, .006), .013) for k in np.linspace(0, 2 * np.pi, 60)] for dy in (0, .018, .036)], .75, .005, 1)
 def stool_end(S):
     """最后一幅：夜里的镇口，灯都亮着。还是那张凳子，这回坐的是你；一碗热面，有人喊，头回到一半。"""
     S.begin(sun=(46, 0, 62)); teahouse(S); S.LAY['table'] = [o for o in S.LAY['table'] if not o.name.startswith(('saucer', 'cup'))]; S.PT.pop('cup', None); a, B, f, r = seated(S); S.only(S.a_objs[a.name], drop=['lk_*'])
     for n, d in (('spine', 10), ('chest', 18), ('neck', 28), ('head', 48)): twist(S, a, n, d)   # 面在右边，喊声在左后：整个上身跟着拧过来
     low_hair(S, a, B, f, r, 262)
-    k = max('lr', key=lambda q: B(f'hand_{q}')[0]); S.grab(a, f'hand_{k}', (.50, .585, .44))
+    k = max('lr', key=lambda q: B(f'hand_{q}')[0]); S.grab(a, f'hand_{k}', (.50, .585, .44)); coat(S, a, B, f, r)
     c = (.76, .545, .40); S.lathe('bowl', 'bowl', [(q * .46, y * .46) for q, y in BOWL(.36, .28)], c, 56, .95); S.lathe('bowl', 'soup', [(0, .100), (.140, .100)], c, 40, .75)
     R = np.random.RandomState(5); L = []
     for i in range(16): t0, q = R.uniform(0, 6.28), R.uniform(.02, .10); L.append([(c[0] + q * np.cos(t) + .02 * np.sin(3 * t), c[1] + .106 + .008 * np.sin(4 * t + i), c[2] + q * np.sin(t), .0055) for t in np.linspace(t0, t0 + 3.6, 16)])
@@ -485,7 +507,7 @@ def stool_end(S):
     P = along([(-3.0, 1.92, -1.4), (-1.6, 1.70, -1.1), (.3, 1.66, -1.0), (2.0, 1.70, -1.0), (3.2, 1.92, -1.2)], 60); S.beads('cord', 'cord', [[(*p, .007) for p in P]], .1, .006, 1)
     for x in (-1.42, -.82, .62, 1.18, 1.72): i = int(np.argmin(np.abs(P[:, 0] - x))); lantern(S, 'lamp', (P[i][0], P[i][1] - .21, P[i][2]), .105, .05)
     [S.mark('far', p) for p in ((2.05, 2.75, -13.6), (5.0, 2.75, -13.2), (8.8, 1.5, -11.2), (-9.4, 1.6, -12.2))]; S.mark('me', B('chest'))
-    S.look((.30, 1.06, 3.55), (.29, .95, 0), 27.5); S.finish('stool', ['gate', 'tree', 'cord', 'lamp', 'floor', 'stool', 'table', 'man', 'face', 'hair', 'tie', 'bowl', 'noodle'], shadow_from={'floor': ['stool', 'table', 'man', 'bowl'], 'table': ['bowl', 'man']})
+    S.look((.30, 1.06, 3.55), (.29, .95, 0), 27.5); S.finish('stool', ['gate', 'tree', 'cord', 'lamp', 'floor', 'stool', 'table', 'man', 'coat', 'seam', 'edge', 'face', 'hair', 'tie', 'bowl', 'noodle'], shadow_from={'floor': ['stool', 'table', 'man', 'coat', 'bowl'], 'table': ['bowl', 'man', 'coat']})
 SHOTS['stool'] = stool_end
 def sheep(S, layer, x, y, z, ry, s=1., graze=False):
     """羊：一团卷毛、黑脸黑腿、弯角"""
@@ -627,13 +649,13 @@ def cradle(S):
     for v in (-.52, .52): S.slab('frame', f'h{v}', (1.45, 1.30 + v, -1.79), (.70, .06, .04), .35)
     S.slab('table', 'bed', (0, -.06, .1), (2.6, .06, 1.0), .35); S.slab('table', 'apron', (0, -.42, 1.02), (2.5, .30, .03), .15)
     n, rows, q, k = 336, 7, 6, .74; T_ = np.linspace(0, 2 * np.pi, n, endpoint=False); vs = []; H_ = .62; A = lambda x, y, z: (x * k, y * k, .12 + z * k)
-    rr = lambda t: .80 + .26 * t ** .7
+    rr = lambda t: .93 + .13 * t ** .7
     for i in range(rows * q + 1):
         t = i / (rows * q); b = np.sin((i / q % 1) * np.pi); j = min(i // q, rows - 1); r0 = rr(t)
         for a in T_: r = r0 + .024 * b * np.sin(21 * a + j * np.pi) + .010 * b; vs.append(A(r * 1.42 * np.sin(a), H_ * t, r * .92 * np.cos(a)))
     S.mesh('bk', 'wall', vs, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(rows * q) for j in range(n)], .55); rim = [(1.06 * 1.42 * np.sin(a), H_ + .01, 1.06 * .92 * np.cos(a)) for a in np.linspace(0, 2 * np.pi, 97)]
     S.beads('rim', 'rim', [[(*A(*p), .036) for p in rim]], .75, .009, 2); S.beads('rim', 'wrap', [[(*A(x + x / np.hypot(x, z) * .054 * np.cos(g), y + .054 * np.sin(g), z + z / np.hypot(x, z) * .054 * np.cos(g)), .008) for g in np.linspace(0, 6.28, 14)] for x, y, z in rim[::3]], .35, .006, 1)
-    for u, t in ((-.30, .93), (.30, .93), (.30, .07), (-.30, .07)): a = u; r = rr(t) + .035; S.mark('nine', A(r * 1.42 * np.sin(a), H_ * t, r * .92 * np.cos(a)))
+    for u, t in ((-.20, .84), (.20, .84), (.20, .20), (-.20, .20)): a = u; r = rr(t) + .035; S.mark('nine', A(r * 1.42 * np.sin(a), H_ * t, r * .92 * np.cos(a)))
     # 娃整个躺在篮里：头枕在左边，脸朝上朝着我们，小布盖到胸口
     N = np.array([.06, .76, .65]); N /= np.linalg.norm(N); U_ = np.array([-.42, .30, -.60]); U_ -= N * (U_ @ N); U_ /= np.linalg.norm(U_); R_ = np.cross(U_, N); hd = np.array(A(-.60, .50, .02)); r_ = .200; on = lambda a, b, c=1.: tuple(hd + r_ * (R_ * a + U_ * b + N * np.sqrt(max(0, 1 - a * a - b * b)) * c)); bl = lambda p, r: [(*p, r), (p[0] + .002, p[1], p[2], r)]
     S.beads('pillow', 'p', [[(*(hd - N * .13 - R_ * .16), .15), (*(hd - N * .13 + R_ * .16), .15)], [(*(hd - N * .15 + U_ * .10 - R_ * .1), .15), (*(hd - N * .15 + U_ * .10 + R_ * .1), .15)]], .85, .014, 5)
@@ -646,7 +668,7 @@ def cradle(S):
         S.mark('cheek', on(d * .60, -.28, 1.))
     for t in np.linspace(-1, 1, 5): S.mark('mouth', on(.10 * t, -.40 - .03 * (1 - t * t), 1.1))
     S.lathe('lampst', 'st', [(0, .02), (.13, .02), (.14, 0), (.05, .04), (.03, .34), (.045, .37), (.13, .40), (.16, .45), (.14, .45), (0, .41)], (-1.62, 0, .05), base=.3); S.mark('lamp', (-1.62, .55, .05))
-    S.look((-.02, 3.55, 4.10), (-.10, .24, .06), 24); S.finish('cradle', ['wall', 'win', 'frame', 'table', 'lampst', 'pillow', 'quilt', 'baby', 'hair', 'hand', 'bk', 'rim'], shadow_from={'table': ['bk', 'lampst']})
+    S.look((-.02, 3.35, 4.28), (-.10, .24, .06), 24); S.finish('cradle', ['wall', 'win', 'frame', 'table', 'lampst', 'pillow', 'quilt', 'baby', 'hair', 'hand', 'bk', 'rim'], shadow_from={'table': ['bk', 'lampst']})
 # ---------- 谜案三、四：雪地里的脚印 / 多出来的一个 ----------
 def sole(u, v):
     """靴底：u 横 v 纵(前为正)，里头为负。前掌、腰、后跟"""
