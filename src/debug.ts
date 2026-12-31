@@ -7,6 +7,9 @@ import { autoSlot, grantXp, refreshHero, setRune, setVariant } from './sim/hero'
 import { rollItem } from './sim/items';
 import { dropItem } from './sim/loot';
 import { DB } from './data/registry';
+import { behaviorTable } from './sim/behaviors';
+import { brainTable } from './sim/ai';
+import { generatorTable } from './world';
 
 /** window.__game：截图/烟测/平衡脚本的唯一入口（仅 dev 或 ?debug）。 */
 export function debugApi(g: Game) {
@@ -35,6 +38,8 @@ export function debugApi(g: Game) {
     /** 直接放第 slot 格技能，目标点相对主角 (dx,dz) */
     cast(slot: number, dx: number, dz: number) { const p = s().player, it = emptyIntent(); it.aimX = p.x + dx; it.aimZ = p.z + dz; it.pressed[slot] = it.held[slot] = true; it.stand = true; s().step(it); },
     bot(on = true) { g.bot = on ? new Bot() : null; }, panel(id: string, arg?: string) { g.hud.ui.open(id, arg); }, hud(on = true) { g.hud.root.style.display = on ? '' : 'none'; }, resetPerf() { g.perf.samples.length = 0; },
+    /** 各登记表里实际有的 id，供 tools/registry.mjs 核对正式构建有没有漏登记 */
+    registry() { const V = g.view.fx; return { 行为: [...behaviorTable().keys()], 大脑: [...brainTable().keys()], 地图: [...generatorTable()].filter(([, f]) => f).map(([k]) => k), 特效: [...V.recipes.keys()], 弹道: [...V.projectiles.keys()], 地面: [...V.zones.keys()], 附着: [...V.attach.keys()] }; },
     stats() {
       const P = g.perf, a = [...P.samples].sort((x, y) => x - y), q = (k: number) => +(a[Math.min(a.length - 1, Math.floor(a.length * k))] ?? 0).toFixed(1), I = g.view.gl.info, m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
       return { fps: P.fps, p50: q(0.5), p95: q(0.95), p99: q(0.99), max: q(1), cpuMs: +P.cpu.toFixed(2), simMs: +P.sim.toFixed(2), drawCalls: g.view.drawCalls, triangles: g.view.triangles, res: `${g.view.w}x${g.view.h}`, monsters: s().actors.filter((x) => !x.dead && !x.good).length, visible: g.view.monsters.visible, particles: g.view.fx.particleCount, programs: I.programs?.length ?? 0, textures: I.memory.textures, geometries: I.memory.geometries, heapMB: m ? Math.round(m.usedJSHeapSize / 1048576) : 0, level: s().hero.level, kills: s().hero.stats.kills, deaths: s().hero.stats.deaths, life: Math.round(s().player.life) };

@@ -10,9 +10,11 @@ import { squad } from './brains/special';
 /** 大脑只决定「想去哪/怎么站位」；选招、令牌、前摇由公共代码处理。返回期望速度比例。 */
 export type Brain = (b: BrainCtx) => void;
 export interface BrainCtx { sim: Sim; a: Actor; ai: AIState; t: Actor; dist: number; dt: number; range: number; /** 最短一招的距离：近战应贴到这里 */ near: number; /** 向目标移动(寻路) */ approach(k?: number): void; retreat(k?: number): void; strafe(k?: number): void; hold(): void; goto(x: number, z: number, k?: number): void }
-const mods = import.meta.glob<{ brains?: Record<string, Brain> }>('./brains/*.ts', { eager: true });
+/** 同 behaviors/index.ts：用到时才取，免得打包后拿到空的 */
+const mods = () => import.meta.glob<{ brains?: Record<string, Brain> }>('./brains/*.ts', { eager: true });
 let table: Map<string, Brain> | null = null;
-function brain(id: string): Brain { if (!table) { table = new Map(); for (const m of Object.values(mods)) for (const [k, f] of Object.entries(m.brains ?? {})) table.set(k, f); } const b = table.get(id); if (!b) throw new Error(`未注册 AI ${id}`); return b; }
+export function brainTable(): Map<string, Brain> { if (table) return table; const t = new Map<string, Brain>(); for (const m of Object.values(mods())) for (const [k, f] of Object.entries(m.brains ?? {})) t.set(k, f); return (table = t); }
+function brain(id: string): Brain { const b = brainTable().get(id); if (!b) throw new Error(`未注册 AI ${id}`); return b; }
 
 /** 一群里推个领头的：只有它会蓄势。一群至多一个，混编的群也一样；已有精英的群不推 */
 function crown(sim: Sim, a: Actor, lead: { min: number; name?: string }): void {

@@ -3,12 +3,13 @@ import type { AreaMap, Generator } from './map';
 export * from './map'; export * from './grid';
 
 /** src/world/generators/<id>.ts 默认导出 Generator，文件名即 layout.generator。 */
-const gens = import.meta.glob<{ default: Generator }>('./generators/*.ts', { eager: true });
-const table = new Map<string, Generator>();
-for (const [p, m] of Object.entries(gens)) table.set(p.replace(/^.*\/|\.ts$/g, ''), m.default);
+/** 用到时才取，免得打包后拿到空的 */
+const gens = () => import.meta.glob<{ default: Generator }>('./generators/*.ts', { eager: true });
+let table: Map<string, Generator> | null = null;
+export const generatorTable = (): Map<string, Generator> => (table ??= new Map(Object.entries(gens()).map(([p, m]) => [p.replace(/^.*\/|\.ts$/g, ''), m.default])));
 
 export function generateArea(def: AreaDef, seed: number): AreaMap {
-  const g = table.get(def.layout.generator); if (!g) throw new Error(`未知布局生成器 ${def.layout.generator}`);
+  const g = generatorTable().get(def.layout.generator); if (!g) throw new Error(`未知布局生成器 ${def.layout.generator}`);
   // 约五十张图里有一张会被杂物堵断主路：查出来就换个种子重排。同一存档种子永远得到同一张图
   let m!: AreaMap; for (let k = 0; k < 8; k++) { m = g(def, seed + k * 7919); sealPockets(m); if (sound(m)) break; } return m;
 }
