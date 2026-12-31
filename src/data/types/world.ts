@@ -121,6 +121,8 @@ export interface QuestStep {
   text: string;                     // 任务追踪文字
   /** 任务栏第一行的问题；缺省用任务的 ask。 */
   ask?: string;
+  /** 任务栏第二行：为什么做这一步，≤20 字。只说玩家此刻已经知道的事。 */
+  why?: string;
   /** event：做完一次不收尾，立刻指向下一次（终局的长期目标）。 */
   endless?: boolean;
   /** scroll：接着放的绘卷，看过不重放。 */

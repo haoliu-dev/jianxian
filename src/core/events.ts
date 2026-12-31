@@ -129,7 +129,7 @@ export interface EventMap {
   /** 字幕台词：Boss/小头目/心魔/事件旁白。time 缺省按字数算。 */
   'voice': { id: string; name: string; text: string; time?: number };
   /** NPC 闲话气泡（世界坐标）。 */
-  'bark': { x: number; z: number; text: string };
+  /** name：谁说的，写在话前头 */ 'bark': { x: number; z: number; text: string; name?: string };
   /** 播放字幕演出（CinematicDef id）；UI 播完或被跳过后发 end。 */
   'cinematic': { id: string; phase: 'start' | 'end' };
   /** 绘卷翻到第几幅；略过或放完的那一刻先发一次 index = -1 */

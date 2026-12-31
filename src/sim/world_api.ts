@@ -14,7 +14,7 @@ import { GIFTS, pickSeal, wearSeal } from './world/seals';
  *  - 台词/闲话/字幕：emit 'voice' / 'bark' / 'cinematic'(start)；字幕播完 UI 发 'cinematic'(end)。
  *  - 任务推进：写 hero.quests 并 emit 'quest:update'；事件走 'event:state'。HUD 追踪栏每帧读 quests()/event()。
  */
-export interface QuestView { def: QuestDef; step: number; /** 正在追问什么（追踪栏第一行），支线可能没有 */ ask?: string; text: string; progress: number; goal: number; done: boolean; timeLeft?: number; target?: { x: number; z: number } | null }
+export interface QuestView { def: QuestDef; step: number; /** 正在追问什么（追踪栏第一行），支线可能没有 */ ask?: string; /** 为什么要做这一步（第二行） */ why?: string; text: string; progress: number; goal: number; done: boolean; timeLeft?: number; target?: { x: number; z: number } | null }
 export interface EventView { id: string; name: string; text: string; progress: number; goal: number; timeLeft?: number }
 /**
  * 指路（GDD §14.2）。每个未了结的任务恰好一条，任何步骤都不缺。x,z 必在主角当前所在的区、且走得到；
@@ -62,7 +62,7 @@ export class BasicWorld implements WorldApi {
   private chatAt = new Map<string, number>(); protected trackId: string | null = null;
   constructor(protected sim: Sim) {}
   act(): number { const q = this.sim.hero.quests; return q.m3_3?.done ? 4 : q.m2_3?.done ? 3 : q.m1_3?.done ? 2 : 1; }
-  quests(): QuestView[] { const out: QuestView[] = []; for (const [id, s] of Object.entries(this.sim.hero.quests)) { const def = DB.quests.get(id); if (!def) continue; const st = def.steps[Math.min(s.step, def.steps.length - 1)]; out.push({ def, step: s.step, ...(st?.ask ?? def.ask ? { ask: (st?.ask ?? def.ask)! } : {}), text: st?.text ?? '', progress: s.progress, goal: st?.count ?? 1, done: s.done }); } return out; }
+  quests(): QuestView[] { const out: QuestView[] = []; for (const [id, s] of Object.entries(this.sim.hero.quests)) { const def = DB.quests.get(id); if (!def) continue; const st = def.steps[Math.min(s.step, def.steps.length - 1)]; out.push({ def, step: s.step, ...(st?.ask ?? def.ask ? { ask: (st?.ask ?? def.ask)! } : {}), ...(st?.why ? { why: st.why } : {}), text: st?.text ?? '', progress: s.progress, goal: st?.count ?? 1, done: s.done }); } return out; }
   guides(): Guide[] { return []; }
   tracked(): string | null { const l = this.quests().filter((q) => !q.done); return l.some((q) => q.def.id === this.trackId) ? this.trackId : (l.find((q) => q.def.kind === 'main') ?? l[0])?.def.id ?? null; }
   track(id: string): void { this.trackId = id; }
