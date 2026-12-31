@@ -39,7 +39,7 @@ export default defineContent({
     air('q21_bloom', 'narrator', ['#满山竹子开了花。开完就死。']),
     air('q22_tag', 'narrator', ['#鱼肚里有块船牌：四十一号。', '#老魏的船只载四十人。多的是谁？']),
     air('q22_lamp', 'aheng', ['劳驾，把这盏灯送到城心。', '你怀里那簇火，我见过。', '它走到哪，哪里就不敢冷。']),
-    air('q22_lamp_end', 'aheng', ['往下走，脚步轻些。他们觉浅。']),
+    air('q22_lamp_end', 'aheng', ['那瞎子点灯，总说一句：风不大。', '往下走，脚步轻些。他们觉浅。']),
     air('q23_cradle', 'narrator', ['#摇篮跟你的篮子，是一个编法。', '#九只，都在晃。']),
     air('q23_censer', 'narrator', ['#灯蛾贴满了墙。香一断就醒。']),
     air('q23_chase', 'narrator', ['#蛇女抱着襁褓跑。里头是活的。']),

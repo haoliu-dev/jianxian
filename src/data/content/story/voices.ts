@@ -27,7 +27,7 @@ export default defineContent({
     ] },
     { id: 'interlude_2', kind: 'interlude', lines: [
       { text: '他连夜往北走了。凳子空着，茶还是热的。', hold: 7, art: 'leave_1' },
-      { text: '同一夜，镇上多了一个人。', hold: 7, art: 'leave_2' },
+      { text: '当夜有人挨家敲门，四下。又坐了那张凳子。', hold: 7, art: 'leave_2' },
     ] },
     { id: 'ending_names', kind: 'ending', title: '还名', lines: [
       { text: '你把司命簿翻到第一页，开始念。', hold: 3 },

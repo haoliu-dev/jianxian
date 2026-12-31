@@ -170,6 +170,8 @@ export interface DialogueDef {
   priority?: number; once?: boolean;
   /** 关键对话：大立绘，至多 4 句、每句 24 字。choices 只有一项即「出手」（长按）。 */
   key?: boolean;
+  /** 半身像换一张：key_<npc>_<face>，缺图退回 key_<npc>。 */
+  face?: string;
   /** 边走边说：走字幕或头顶气泡，绝不开框；每句 18 字。 */
   air?: boolean;
   /** who：NPC id、Boss id、'hero'(主角) 或 'narrator'(旁白，无头像)。 */

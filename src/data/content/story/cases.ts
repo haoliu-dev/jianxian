@@ -28,7 +28,7 @@ export default defineContent({
   dialogues: [
     key('k8', 'weidu', ['我数到四十，回头看她。她说，你数你的。', '船动了，我以为她上来了。', '码头桩上多一道，刻得浅。不是我刻的。'], [{ text: '把船牌还给他', goto: 'k8_tag' }]),
     air('k8_tag', 'weidu', ['#他把船牌挂上船头。', '下回开船，载四十一个。']),
-    key('k7', 'xiaoman', ['我早知道了。手划破了，没流血。', '你别告诉他们，他们会难过。'], [{ text: '递给她一件油纸衣', goto: 'k7_rain' }]),
+    key('k7', 'xiaoman', ['我早知道了。手划破了，没流血。', '你别告诉他们，他们会难过。'], [{ text: '递给她一件油纸衣', goto: 'k7_rain' }], { face: 'paper' }),
     air('k7_rain', 'xiaoman', ['#她走到檐外，仰起脸。', '原来雨是凉的。']),
   ],
   cinematics: [
