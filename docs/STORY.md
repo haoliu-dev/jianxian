@@ -1,4 +1,5 @@
 # 《烬霄录》设定集与剧情契约
+> 呈现方式以 GDD §17 为准（2026-12-30）；本文的真相、人物、引擎契约仍有效。
 数据在 `src/data/content/story/`，写法辅助在 `src/data/storykit.ts`，校验在 `tests/story.test.ts`。
 
 ## 1. 真相（玩家到幕三才拼得全）
