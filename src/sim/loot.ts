@@ -8,7 +8,7 @@ import type { Actor } from './actor';
 import type { Sim } from './sim';
 import { mainK, rollItem } from './itemgen';
 import { refreshHero } from './hero';
-import { compareItem, equipBestView, isUpgrade, upgradeScore } from './itemeval';
+import { compareItem, isUpgrade, suitUp, upgradeScore } from './itemeval';
 import { fire } from './powers';
 import { EMBER, LOOT, PICKUP } from '../data/loot_tables';
 
@@ -75,7 +75,7 @@ function receive(sim: Sim, d: Drop): void {
   const h = sim.hero, P = sim.player; let upgrade = false, ember = 0, worn = false; const c = chains.get(sim), n = c && c.kind === d.kind && sim.time - c.at < PICKUP.chain ? c.n + 1 : 0; chains.set(sim, { kind: d.kind, n, at: sim.time });
   const bare = d.item ? emptyFor(sim, d.item) : null;
   if (d.item && bare) { if (stow(sim, d.item)) worn = sim.equipFromBag(h.bag.indexOf(d.item), bare); else ember = dissolve(sim, d.item); }
-  else if (d.item) { upgrade = isUpgrade(sim, d.item); const keep = upgrade || ORDER.indexOf(d.item.quality) >= ORDER.indexOf(keepQuality(sim)); if (!keep || !stow(sim, d.item)) ember = dissolve(sim, d.item); else if (d.item.set) upgrade ||= !!equipBestView(sim).set; }
+  else if (d.item) { upgrade = isUpgrade(sim, d.item); const keep = upgrade || ORDER.indexOf(d.item.quality) >= ORDER.indexOf(keepQuality(sim)); if (!keep || !stow(sim, d.item)) ember = dissolve(sim, d.item); else upgrade ||= suitUp(sim, d.item); }
   else if (d.kind === 'ember') h.ember += d.amount; else if (d.kind === 'orb') { sim.heal(P, P.maxLife * 0.12, 'orb'); fire(sim, P, 'pickupOrb'); }
   if (worn || upgrade) h.dry = 0;
   sim.bus.emit('drop:pickup', { id: d.id, kind: d.kind, quality: d.quality, amount: d.amount, name: d.name, x: P.x, z: P.z, chain: n, uid: d.item?.uid ?? 0, upgrade, ember, worn });

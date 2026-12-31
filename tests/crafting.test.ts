@@ -5,7 +5,7 @@ import { CLASS_IDS, SLOTS, type ItemQuality, type ItemSlot, type SlotId } from '
 import { LOOT, TEMPER } from '../src/data/loot_tables';
 import * as C from '../src/sim/crafting';
 import { ANCIENT, SUB_COUNT, attrAt, rollItem } from '../src/sim/itemgen';
-import { compareItem, dormant, equipBest, equipBestView, evaluate, withEquip } from '../src/sim/itemeval';
+import { compareItem, dormant, equipBest, equipBestView, evaluate, suitUp, withEquip } from '../src/sim/itemeval';
 import { emberOf, rollQuality, stow } from '../src/sim/loot';
 import { serialize } from '../src/sim/save';
 import { SLOT, refreshHero } from '../src/sim/hero';
@@ -82,7 +82,7 @@ describe('换不换：一句结论', () => {
   it('一键换上：预览与结果一致，换下的留在行囊', () => { const s = rich(); for (let i = 0; i < 30; i++) s.hero.bag[i] = rollItem(s, 60, { quality: 'rare' }); const n = s.hero.bag.filter(Boolean).length + Object.keys(s.hero.equip).length, a = evaluate(s), v = equipBestView(s); expect(equipBest(s)).toBe(v.count); expect(evaluate(s).damage / a.damage - 1).toBeCloseTo(v.damage, 6); expect(s.hero.bag.filter(Boolean).length + Object.keys(s.hero.equip).length).toBe(n); });
   it('单件换不上、凑齐更强：一键把整套穿上，说得出名字和涨幅；再按没有可换的', () => {
     const s = rich(), S = need(DB.sets, 'set_duanyue'); s.hero.slots[SLOT.primary] = { skill: 'sw_flow', rune: null }; s.hero.slots[SLOT.ultimate] = { skill: 'sw_focus', rune: null }; for (const k of SLOTS) s.hero.equip[k] = rollItem(s, 60, { quality: 'rare', slot: part(k), ancientChance: 0 }); for (const k of SLOTS) { const it = s.hero.equip[k]!; if (it.main) it.main.value = it.main.max * 1.25; } refreshHero(s);
-    S.pieces.forEach((p, i) => { s.hero.bag[i] = rollItem(s, 60, { setPiece: p.id, ancientChance: 0 }); }); const v = equipBestView(s), a = evaluate(s).damage; expect(v.set).toMatchObject({ name: S.name, count: 6 }); expect(v.damage).toBeGreaterThan(0.5); equipBest(s); expect(Object.values(s.hero.equip).filter((x) => x.set === S.id)).toHaveLength(6); expect(evaluate(s).damage / a - 1).toBeCloseTo(v.damage, 6); expect(equipBestView(s).count).toBe(0);
+    S.pieces.forEach((p, i) => { s.hero.bag[i] = rollItem(s, 60, { setPiece: p.id, ancientChance: 0 }); }); expect(suitUp(s, s.hero.bag[0]!)).toBe(true); const v = equipBestView(s), a = evaluate(s).damage; expect(v.set).toMatchObject({ name: S.name, count: 6 }); expect(v.damage).toBeGreaterThan(0.5); equipBest(s); expect(Object.values(s.hero.equip).filter((x) => x.set === S.id)).toHaveLength(6); expect(evaluate(s).damage / a - 1).toBeCloseTo(v.damage, 6); expect(equipBestView(s).count).toBe(0);
   });
   it('两套互有长短：换齐之后不会又推荐换回去', () => {
     for (let seed = 0; seed < 6; seed++) { const s = rich(), [A, B] = [...DB.sets.values()].filter((x) => x.cls === 'sword'); for (const k of SLOTS) s.hero.equip[k] = rollItem(s, 60, { quality: 'legendary', slot: part(k) }); refreshHero(s); [...A!.pieces, ...B!.pieces].forEach((p, i) => { s.hero.bag[i] = rollItem(s, 60, { setPiece: p.id }); }); for (let i = 20; i < 40; i++) s.hero.bag[i] = rollItem(s, 60, { quality: 'legendary' }); equipBest(s); expect(equipBest(s)).toBe(0); }

@@ -18,7 +18,7 @@ export interface Gift { layer: number; name: string; piece?: string; ancient?: b
 export function nextGift(sim: Sim): Gift {
   const h = sim.hero, layer = (Math.floor((h.stats.rift_best ?? 0) / 5) + 1) * 5; if (layer <= LEGENDS) return { layer, name: '仙器' };
   const own = [...h.bag, ...Object.values(h.equip), ...sim.drops.map((d) => d.item)], has = (id: string, ancient: boolean): Set<string | undefined> => new Set(own.flatMap((i) => (i?.set === id && (i.ancient || !ancient) ? [i.setPiece] : []))), on = (l?: string[]): boolean => !l || h.slots.some((s) => s && l.includes(s.skill));
-  const l = [...DB.sets.values()].filter((S) => S.cls === h.cls).map((S) => ({ S, fit: S.bonuses.filter((b) => on(b.needs)).length, n: has(S.id, false).size })).sort((a, b) => b.n - a.n || b.fit - a.fit);
+  const l = [...DB.sets.values()].filter((S) => S.cls === h.cls).map((S) => ({ S, fit: S.bonuses.filter((b) => on(b.needs)).length, n: has(S.id, false).size, worn: Object.values(h.equip).filter((i) => i.set === S.id).length })).sort((a, b) => b.n - a.n || b.worn - a.worn || b.fit - a.fit);
   for (const { S } of l) for (const ancient of [false, true]) { const got = has(S.id, ancient), p = S.pieces.find((x) => !got.has(x.id)), old = ancient ? '上古' : ''; if (p) return { layer, name: old + p.name, piece: p.id, ancient, set: { name: old + S.name, have: got.size, of: S.pieces.length } }; }
   return { layer, name: '仙器' };
 }

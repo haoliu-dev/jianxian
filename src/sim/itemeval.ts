@@ -138,7 +138,9 @@ const sizes = (l: Iterable<ItemInstance | null>, id: string): number => new Set(
 function climb(sim: Sim, set?: string): Picks {
   const l: Picks['l'] = [], v = withEquip(sim, {}), h = v.hero, put = (i: number, slot: SlotId): void => { const it = h.bag[i]!; l.push({ i, slot }); h.bag[i] = h.equip[slot] ?? null; h.equip[slot] = it; }; h.bag = [...sim.hero.bag];
   if (set) { h.bag.forEach((it, i) => { if (it?.set !== set) return; const slot = need(DB.itemBases, it.base).slot as SlotId, on = h.equip[slot]; if (!on || on.setPiece !== it.setPiece || finer(it, on)) put(i, slot); }); refreshHero(v); }
-  while (l.length < 40) { let i = -1, top = 0; h.bag.forEach((it, j) => { if (!it || !isUpgrade(v, it)) return; const s = Math.max(1e-6, upgradeScore(v, it)); if (s > top) { top = s; i = j; } }); if (i < 0) break; put(i, judge(v, h.bag[i]!).c.slot); refreshHero(v); } return { l, v, now: evaluate(v) };
+  // 一遍全看，从提升最大的往下逐件复核着换；差得远的后面几遍不再看，满包也只要几十毫秒
+  let at = h.bag.map((_, i) => i); for (let k = 0; k < 6; k++) { const r = at.flatMap((i) => (h.bag[i] && mine(v, h.bag[i]) ? [{ i, s: upgradeScore(v, h.bag[i]) }] : [])).sort((a, b) => b.s - a.s), n = l.length; at = r.filter((x) => x.s > -0.1).map((x) => x.i); for (const { i } of r) { const it = h.bag[i]!; if (upgradeScore(v, it) <= 0) { if (l.length > n) continue; break; } if (isUpgrade(v, it)) { put(i, judge(v, it).c.slot); refreshHero(v); } } if (l.length === n) break; }
+  return { l, v, now: evaluate(v) };
 }
 const plans = new WeakMap<Hero, { key: string; p: Picks }>();
 /** 一键换装的挑选：逐件比之外，再试每一套「能凑出的全穿上」，整身更强就整套换。 */
@@ -146,6 +148,11 @@ function picks(sim: Sim): Picks {
   const h = sim.hero, key = h.gearVer + ':' + h.bag.map((x) => (x ? x.uid : '')).join(), hit = plans.get(h); if (hit?.key === key) return hit.p; const from = book(sim).now, worth = (p: Picks): number => score(p.now, from) + total(gifts(sim, p.v.hero.equip));
   let best = climb(sim), top = worth(best) + WORTH; const worn = Object.values(h.equip); for (const S of DB.sets.values()) { if (S.cls !== h.cls || !h.bag.some((x) => x?.set === S.id) || sizes([...h.bag, ...worn], S.id) < 2) continue; const p = climb(sim, S.id), v = worth(p), count = sizes(Object.values(p.v.hero.equip) as ItemInstance[], S.id); if (v <= top) continue; top = v; best = count > sizes(worn, S.id) ? { ...p, set: { name: S.name, count } } : p; }
   plans.set(h, { key, p: best }); return best;
+}
+/** 刚捡到的这件能不能凑出更强的一套：把手上这套全穿上只估一次，战斗里随捡随算不卡手。 */
+export function suitUp(sim: Sim, it: ItemInstance): boolean {
+  if (!it.set) return false; const h = sim.hero, on: Worn = {}; for (const x of h.bag) if (x?.set === it.set) { const slot = need(DB.itemBases, x!.base).slot as SlotId, y = on[slot] ?? h.equip[slot]; if (!y || y.setPiece !== x!.setPiece || finer(x!, y)) on[slot] = x!; }
+  const equip = { ...h.equip, ...on }, b = book(sim); return sizes(Object.values(equip) as ItemInstance[], it.set) >= 2 && score(evaluate(withEquip(sim, on)), b.now) + total(gifts(sim, equip)) - total(b.own) > WORTH;
 }
 /** 一键换上会怎样：换几件，伤害坚韧涨多少；靠凑齐一套变强的，说出是哪一套、几件。 */
 export function equipBestView(sim: Sim): { count: number; damage: number; toughness: number; set?: { name: string; count: number } } { const { v, now, set } = picks(sim), a = book(sim).now, E = sim.hero.equip; return { count: Object.entries(v.hero.equip).filter(([k, it]) => E[k as SlotId] !== it).length, damage: now.damage / a.damage - 1, toughness: now.toughness / a.toughness - 1, ...(set ? { set } : {}) }; }
