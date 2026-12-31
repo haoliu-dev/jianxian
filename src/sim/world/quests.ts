@@ -7,11 +7,11 @@ import type { Actor } from '../actor';
 import type { Sim, WorldObject } from '../sim';
 import { grantXp } from '../hero';
 import { dropItem, spawnDrop } from '../loot';
-import { addObject, monsterOf, removeObjects, spawnUnit, spawnWave, walkTo } from './spawn';
+import { addObject, monsterOf, removeObjects, rouse, spawnUnit, spawnWave, walkTo } from './spawn';
 import type { Guide } from '../world_api';
 import type { World } from './world';
 
-interface Pt { x: number; z: number }
+interface Pt { x: number; z: number; dir?: number }
 /** 守一处：离开多远算出圈，出圈多少秒中断；清完一波喘多久。 */
 export const BOUND = 24, GRACE = 10; const BREATH = 1.5;
 const waveCount = (st: QuestStep): number => Math.max(3, Math.round((st.time! - 4) / (st.waves?.every ?? 12)));
@@ -30,6 +30,15 @@ export class Quests {
   accept(id: string): void {
     const h = this.sim.hero, q = DB.quests.get(id); if (!q || h.quests[id]) return; h.quests[id] = { step: 0, progress: 0, done: false }; this.emit(q, 'started'); this.begin(q);
   }
+  /** 头目倒了，话还没说完：说完、绘卷放完才算这一步了结，任务栏、光门、下一步都等着。读档回来，走到他倒下的地方再听一遍。 */
+  due: string | null = null;
+  private fell(id: string, si: number): string { return `fell:${id}:${si}`; }
+  /** 本区的首领已倒、只差听完。 */
+  fallen(): boolean { const h = this.sim.hero; return Object.entries(h.quests).some(([id, S]) => { const st = DB.quests.get(id)?.steps[S.step]; return !S.done && st?.kind === 'boss' && st.area === this.sim.map.def.id && !!h.seen[this.fell(id, S.step)]; }); }
+  private hear(q: QuestDef): void {
+    const S = this.state(q.id)!, d = q.steps[S.step]!.onDone, c = d?.scroll; if (d?.dialogue) this.w.tell(d.dialogue); else if (c && !this.sim.hero.seen['cine:' + c]) this.w.show(c, 3.2); else { this.advance(q); return; }
+    this.sim.hero.seen[this.fell(q.id, S.step)] = true; this.due = q.id;
+  }
   /** 自动任务：前置满足即接。 */
   auto(): void { for (const q of DB.quests.values()) if (q.auto && !this.state(q.id) && (q.requires ?? []).every((r) => this.done(r))) this.accept(q.id); }
   emit(q: QuestDef, state: 'started' | 'progress' | 'step' | 'done'): void { const s = this.state(q.id)!; const st = q.steps[Math.min(s.step, q.steps.length - 1)]; this.sim.bus.emit('quest:update', { quest: q.id, step: s.step, progress: s.progress, goal: st?.count ?? 1, state }); }
@@ -38,12 +47,12 @@ export class Quests {
   /** 已在账上的任务在本区就位。 */
   wake(id: string): void { const q = DB.quests.get(id); if (q && this.state(id) && !this.state(id)!.done) this.begin(q); }
   private begin(q: QuestDef): void {
-    const s = this.state(q.id)!; const step = q.steps[s.step]; if (!step || this.runs.get(q.id)?.si === s.step) return; const here = this.sim.map?.def.id; if (!here || this.sim.debug.noSpawn) return;
+    const s = this.state(q.id)!; const step = q.steps[s.step]; if (step?.kind === 'interact') s.progress = Math.min(s.progress, (step.count ?? 1) - 1); if (!step || this.runs.get(q.id)?.si === s.step) return; const here = this.sim.map?.def.id; if (!here || this.sim.debug.noSpawn) return;
     if (step.kind === 'reach') { if (step.target === here) this.sim.after(0, () => this.advance(q)); return; }
     if (step.area && step.area !== here || step.kind === 'event') return;
     const r: Run = { quest: q, si: s.step, step, objs: [], units: new Set(), spots: [], t: 0, waveT: 0, on: false, miss: 0, order: 0, tries: 0, home: { x: 0, z: 0 }, unit: null, nav: { path: null }, supplyT: 6, flee: 0, talked: false };
     this.runs.set(q.id, r); this.place(r);
-    if (step.onStart?.dialogue && !this.sim.hero.seen['step:' + q.id + s.step]) { this.sim.hero.seen['step:' + q.id + s.step] = true; if (!/^(defend)$/.test(step.kind)) this.w.say(step.onStart.dialogue); }
+    if (step.onStart?.dialogue && !this.sim.hero.seen['step:' + q.id + s.step]) { this.sim.hero.seen['step:' + q.id + s.step] = true; if (step.kind !== 'defend' && !(step.kind === 'survive' && step.prop && step.at)) this.w.say(step.onStart.dialogue); }
     if (step.onStart?.scroll && !this.sim.hero.seen['cine:' + step.onStart.scroll]) this.w.show(step.onStart.scroll);
     if (step.onStart?.spawn) spawnWave(this.sim, step.onStart.spawn, this.sim.player.x, this.sim.player.z);
   }
@@ -52,6 +61,8 @@ export class Quests {
   /** at → 具体坐标。同一地标的多个物体排成弧，朝向主路。 */
   spotsFor(at: QuestStep['at'], n: number, salt: string, track = false): Pt[] {
     const m = this.sim.map, g = m.grid, rng = new Rng(`${m.def.id}:${m.seed}:${salt}`), out: Pt[] = []; const near = (x: number, z: number, r = 0.9): Pt => g.nearest(x, z, r, 14) ?? { x, z };
+    if (at === 'eave') { const p = m.markersOf('landmark').flatMap((k) => m.props.filter((o) => o.def === 'vale_pavilion' && hyp(o.x - k.x, o.z - k.z) < 6)).sort((a, b) => Math.abs(this.alongSpine(a) - m.spine.length * 0.5) - Math.abs(this.alongSpine(b) - m.spine.length * 0.5))[0]; if (p) return [near(p.x, p.z + 0.7, 0.45)]; at = 'landmark'; }
+    if (at === 'door') { const l = this.doors(n); if (l.length === n) return l; at = 'path'; }
     if (at === 'path' || at === undefined && n > 3) { const sp = m.spine, [lo, hi] = track ? [0.06, 0.46] : [0.14, 0.86]; const near = (x: number, z: number): Pt => g.nearest(x, z, 1.9, 9) ?? g.nearest(x, z, 0.9, 14) ?? { x, z }; for (let i = 0; i < n; i++) { const p = sp[Math.floor(sp.length * (lo + ((hi - lo) * (i + 0.5)) / n))]!; const a = rng.range(0, 6.28); out.push(near(p.x + dx(a) * p.w * 0.4, p.z + dz(a) * p.w * 0.4)); } return out; }
     let marks = at === 'branch' ? rng.shuffle([...m.markersOf('branch')]) : at === 'start' ? m.markersOf('start') : at === 'end' ? m.markersOf('end') : m.markersOf('landmark'); if (at === 'branch' && n < marks.length) marks = marks.slice(0, n);
     if (!marks.length) { const p = m.spine[Math.floor(m.spine.length * (at === 'end' ? 0.94 : at === 'start' ? 0.06 : 0.55))]!; marks = [{ id: '', kind: 'landmark', x: p.x, z: p.z, dir: 0 }]; }
@@ -60,11 +71,25 @@ export class Quests {
     for (let i = 0; i < n; i++) { const k = marks[i % marks.length]!, j = Math.floor(i / marks.length); if (per === 1) { const a = rng.range(0, 6.28); out.push(near(k.x + dx(a) * 2.6, k.z + dz(a) * 2.6)); } else { const a = -1.2 + (2.4 * j) / Math.max(1, per - 1) + Math.PI; out.push(near(k.x + dx(a) * 4.6, k.z + dz(a) * 4.6)); } }
     return out;
   }
-  private object(r: Run, p: Pt, label: string, data = '', prop?: string): WorldObject { const o = addObject(this.sim, { kind: 'custom', def: prop ?? r.step.prop ?? 'quest_mark', x: p.x, z: p.z, label, data: `q:${r.quest.id}:${data}`, radius: 0.7 }); r.objs.push(o); return o; }
+  /** 主街旁的房子：从村口起每隔三十来步挑一栋，先挑门脸正对镜头的，背对的不要；返回门板的位置与朝向。 */
+  private doors(n: number): Pt[] {
+    const m = this.sim.map, sp = m.spine, L = [0]; for (let i = 1; i < sp.length; i++) L.push(L[i - 1]! + hyp(sp[i]!.x - sp[i - 1]!.x, sp[i]!.z - sp[i - 1]!.z)); type D = Pt & { L: number; bad: number };
+    const all = m.props.filter((p) => /^burnt_house/.test(p.def)).flatMap((p): D[] => { const f = p.rot, x = p.x + dx(f) * 2.45, z = p.z + dz(f) * 2.45, i = this.alongSpine({ x: p.x + dx(f) * 5, z: p.z + dz(f) * 5 }), k = sp[i]!, off = hyp(k.x - x, k.z - z), w = this.w.foothold(x, z, 3), hit = m.props.some((o) => { if (o === p) return false; const a = o.x - x, b = o.z - z, side = a * dz(f) - b * dx(f), fore = a * dx(f) + b * dz(f); return Math.abs(side) < 1.4 && fore > -1.3 && fore < 0.5; }); return off < 26 && dz(f) > -0.5 && w && hyp(w.x - x, w.z - z) < 2.5 ? [{ x, z, dir: f, L: L[i]!, bad: (dz(f) > 0.7 ? 0 : 1000) + (off < 8 ? 0 : 25) + (hit ? 120 : 0) + (w && hyp(w.x - x, w.z - z) < 2.1 ? 0 : 60) }] : []; }).sort((p, q) => p.L - q.L);
+    // 站得到门前两米半内(再远就敲不着)是死条件；先要门板朝着镜头，再求离主街近、每隔三十来米一户
+    let best: D[] = [], low = 1e9; const pick = (from: number, l: D[], cost: number): void => { if (cost >= low) return; if (l.length === n) { best = l; low = cost; return; } const was = l.at(-1); for (let i = from; i < all.length; i++) { const d = all[i]!, gap = d.L - (was?.L ?? -10); if (was && hyp(d.x - was.x, d.z - was.z) < 9) continue; pick(i + 1, [...l, d], cost + d.bad + Math.abs(gap - 33)); } }; pick(0, [], 0); return best;
+  }
+  private still: { key: string; at: (Pt & { r: number })[] } = { key: '', at: [] };
+  /** 有戏要演的地方：敲门、出殡没过去之前，跟前不出奇遇。 */
+  hushed(x: number, z: number): boolean {
+    const m = this.sim.map, live = [...DB.quests.values()].flatMap((q) => { const S = this.state(q.id); return S && !S.done ? q.steps.flatMap((st, si) => (si >= S.step && st.area === m.def.id && st.prop && (st.at === 'door' || (st.kind === 'survive' && st.at)) ? [{ q, st, si }] : [])) : []; }), key = `${m.def.id}:${m.seed}:${live.map((l) => l.q.id + l.si)}`;
+    if (key !== this.still.key) this.still = { key, at: live.flatMap(({ q, st, si }) => this.spotsFor(st.at, st.at === 'door' ? st.count ?? 1 : 1, q.id + si).map((p) => ({ ...p, r: st.at === 'door' ? 18 : 28 }))) };
+    return this.still.at.some((p) => hyp(p.x - x, p.z - z) < p.r);
+  }
+  private object(r: Run, p: Pt, label: string, data = '', prop?: string): WorldObject { const o = addObject(this.sim, { kind: 'custom', def: prop ?? r.step.prop ?? 'quest_mark', x: p.x, z: p.z, dir: p.dir ?? 0, label, data: `q:${r.quest.id}:${data}`, radius: 0.7 }); r.objs.push(o); return o; }
   private place(r: Run): void {
     const s = this.sim, st = r.step, q = r.quest, S = this.state(q.id)!, n = st.count ?? 1; const spot = (k: number): Pt[] => this.spotsFor(st.at, k, q.id + r.si, st.kind === 'track');
     switch (st.kind) {
-      case 'interact': { const l = spot(n); l.forEach((p, i) => { if (i >= S.progress || st.time) this.object(r, p, st.label ?? st.text, String(i)); }); if (st.time) S.progress = 0; break; }
+      case 'interact': { const l = spot(n); l.forEach((p, i) => { if (i >= S.progress || st.time) this.object(r, p, st.label ?? st.text, String(i)).used = st.at === 'door' && i > S.progress; }); if (st.time) S.progress = 0; break; }
       case 'track': { r.spots = this.trail(r, n - S.progress); r.spots.forEach((p, i) => { this.object(r, p, st.label ?? st.text, String(i)).life = i ? 0 : 1; }); r.objs.forEach((o, i) => { const k = r.spots[i + 1] ?? r.spots[i - 1], s = r.spots[i + 1] ? 1 : -1; if (k && hyp(k.x - o.x, k.z - o.z) > 0.1) o.dir = dirOf((k.x - o.x) * s, (k.z - o.z) * s); }); break; }
       case 'puzzle': { S.progress = 0; const names = st.order!, l = spot(names.length); const rng = new Rng(s.map.seed + q.id); let mix = names; for (let i = 0; i < 9 && mix.every((x, k) => x === names[k]); i++) mix = rng.shuffle([...names]); l.forEach((p, i) => this.object(r, p, `${st.label ?? ''}·${mix[i]}`, mix[i])); break; }
       case 'talk': case 'choice': { if (!s.actors.some((a) => a.kind === 'npc' && a.defId === st.target && !a.dead)) { const p = spot(1)[0]!; this.w.addNpc(st.target, p.x, p.z, 0); }
@@ -75,9 +100,15 @@ export class Quests {
         const b = s.map.marker('boss'); if (b) this.ambush(b);
         break; }
       case 'defend': { r.home = spot(1)[0]!; const o = this.object(r, r.home, st.label ?? st.text); o.radius = 1; this.ambush(r.home); break; }
+      case 'survive': if (st.prop && st.at) this.cortege(r, spot(1)[0]!); break;
       case 'escort': this.escortee(r); if (r.unit && st.waves?.every) this.ambush(r.unit); break;
       default: break;
     }
+  }
+  /** 停在路上的一队：物件居中，两排纸人分立抬杠两侧，谁也不动，等人走近。 */
+  private cortege(r: Run, p: Pt): void {
+    const s = this.sim, u = 0 /* 轿帘朝镜头，字才看得见 */, g = s.map.grid.nearest(p.x, p.z, 1.6, 8) ?? p; r.home = { x: g.x, z: g.z }; const o = this.object(r, { ...g, dir: u }, '', 'still'); o.radius = 0; o.used = true;
+    spawnWave(s, 'paper_doll:8', g.x, g.z, { r0: 1, r1: 3, idle: true }).forEach((a, i) => { const f = [3.1, 2, -2, -3.1][i >> 1]!, w = i % 2 ? 0.85 : -0.85, q = s.map.grid.nearest(g.x + dx(u) * f + dz(u) * w, g.z + dz(u) * f - dx(u) * w, 0.4, 3) ?? g; a.teleport(q.x, q.z); a.facing = a.pfacing = u; a.ai!.mode = 'ambush'; a.ai!.mem.ambushR = 0; a.ai!.homeX = q.x; a.ai!.homeZ = q.z; r.units.add(a.id); });
   }
   /** 去下一处的路上别空着：每隔二十来步，没怪的地方伏一队。 */
   private ambush(b: Pt): void {
@@ -110,9 +141,9 @@ export class Quests {
 
   // ═════ 推进 ═════
   progress(q: QuestDef, n = 1): void { const s = this.state(q.id)!, st = q.steps[s.step]!; s.progress += n; if (s.progress >= (st.order?.length ?? st.count ?? 1)) this.advance(q); else this.emit(q, 'progress'); }
-  advance(q: QuestDef): void {
-    const s = this.state(q.id)!; if (s.done) return; const st = q.steps[s.step]!, r = this.runs.get(q.id); if (r) this.clear(r); this.runs.delete(q.id); s.step++; s.progress = 0;
-    if (st.onDone?.dialogue) this.w.say(st.onDone.dialogue); if (st.onDone?.scroll && !this.sim.hero.seen['cine:' + st.onDone.scroll]) this.w.show(st.onDone.scroll, 3.2);
+  advance(q: QuestDef, told = false): void {
+    const s = this.state(q.id)!; if (s.done) return; const st = q.steps[s.step]!, r = this.runs.get(q.id); if (r) { this.clear(r); if (st.wreck) { addObject(this.sim, { kind: 'custom', def: st.wreck, ...r.home, radius: 0, used: true, label: '' }); this.sim.bus.emit('fx', { id: 'chest_appear', ...r.home, y: 0, dir: 0, scale: 1.6, actor: 0 }); } } this.runs.delete(q.id); s.step++; s.progress = 0;
+    if (!told) { if (st.onDone?.dialogue) this.w.say(st.onDone.dialogue); if (st.onDone?.scroll && !this.sim.hero.seen['cine:' + st.onDone.scroll]) this.w.show(st.onDone.scroll, 3.2); }
     if (s.step >= q.steps.length) { s.done = true; this.reward(q); this.emit(q, 'done'); this.sim.count('quest:' + q.id); this.w.questDone(q); this.auto(); } else { this.emit(q, 'step'); this.begin(q); const nx = q.steps[s.step]!, P = this.sim.player, m = this.sim.map; if (nx.area && nx.area !== m.def.id && DB.areas.get(nx.area)?.kind === 'town') { const g = m.grid.nearest(P.x + 2.6, P.z - 1.4, 1, 8) ?? P; this.w.homeGate(g.x, g.z); } } this.w.refreshGates(); this.w.maybeBoss();
   }
   private clear(r: Run): void {
@@ -130,13 +161,18 @@ export class Quests {
   // ═════ 事件入口 ═════
   /** 主角触碰任务物体。返回 true 表示已处理。 */
   use(o: WorldObject): boolean {
-    if (!o.data.startsWith('q:')) return false; const [, id = '', key = ''] = o.data.split(':'); const r = this.runs.get(id); if (!r) return true; const s = this.sim, st = r.step, S = this.state(id)!; if (key === 'follow') return true;
+    if (!o.data.startsWith('q:')) return false; const [, id = '', key = ''] = o.data.split(':'); const r = this.runs.get(id); if (!r) return true; const s = this.sim, st = r.step, S = this.state(id)!; if (key === 'follow' || key === 'still') return true;
     if (st.acts) { this.act(r, st.acts[Number(key)]!); return true; }
-    if (st.kind === 'interact') { o.used = true; if (st.time && !r.on) { r.on = true; r.t = 0; } s.bus.emit('sfx', { id: 'quest_touch', x: o.x, z: o.z }); this.progress(r.quest); const t = r.objs.some((k) => !k.used) && this.target(id); if (t) this.ambush(t); }
+    if (st.kind === 'interact') { o.used = true; if (st.time && !r.on) { r.on = true; r.t = 0; } s.bus.emit('sfx', { id: 'quest_touch', x: o.x, z: o.z }); this.beat(r, o, Number(key)); this.progress(r.quest); const t = r.objs.some((k) => !k.used) && this.target(id); if (t) this.ambush(t); }
     else if (st.kind === 'track') this.pick(r, r.objs.indexOf(o));
     else if (st.kind === 'puzzle') { if (key === st.order![S.progress]) { o.used = true; s.bus.emit('sfx', { id: 'quest_touch', x: o.x, z: o.z }); this.progress(r.quest); } else { for (const q of r.objs) q.used = false; S.progress = 0; if (st.fail) { s.bus.emit('voice', { id: 'narrator', name: '', text: st.fail.text }); if (st.fail.spawn) spawnWave(s, st.fail.spawn, o.x, o.z, { r0: 5, r1: 9 }); } this.emit(r.quest, 'progress'); } }
     else if (st.kind === 'defend' && !r.on) { const again = r.order > 0; r.on = true; r.miss = 0; r.waveT = BREATH; o.used = true; r.unit = spawnUnit(s, { id: st.target, name: st.label ?? '', x: o.x, z: o.z, hits: 90, radius: 0.9, fixed: true }); r.units.add(r.unit.id); if (st.onStart?.dialogue && !again) this.w.say(st.onStart.dialogue); this.emit(r.quest, 'progress'); }
     return true;
+  }
+  /** 敲开一户：门开、一句话，里头有东西就扑到跟前（先有半秒起手），再亮下一户。 */
+  private beat(r: Run, o: WorldObject, i: number): void {
+    const s = this.sim, b = r.step.beats?.[i], open = o.def + '_open'; if (DB.props.has(open)) o.def = open; if (b) { this.w.voice('narrator', '', b.text); if (b.spawn) spawnWave(s, b.spawn, o.x + dx(o.dir) * 1.6, o.z + dz(o.dir) * 1.6, { r0: 0.2, r1: 1.4 }); }
+    if (r.step.at !== 'door') return; const n = r.objs.find((k) => k.used && Number(k.data.split(':')[2]) === i + 1); if (n) n.used = false;
   }
   /** 当场做的抉择：做了就算，人走、怪来、余烬落袋，都在眼前。 */
   private act(r: Run, c: NonNullable<QuestStep['acts']>[number]): void {
@@ -156,7 +192,7 @@ export class Quests {
       if (st.kind === 'kill') { if (st.tier && st.target !== 'any' ? r.units.has(a.id) : (st.target === 'any' || a.defId === monsterOf(st.target)) && (!st.tier || a.tier === st.tier)) this.progress(q); }
       else if (st.kind === 'chase' && r.unit === a) this.progress(q);
       else if (st.kind === 'collect' && st.drop && (st.drop.from === 'any' || a.defId === monsterOf(st.drop.from))) { if (this.sim.rng.chance(st.drop.chance) || ++r.miss >= 3) { r.miss = 0; const S = this.state(q.id)!; this.sim.bus.emit('notice', { text: `${st.label ?? '物证'}　${Math.min(S.progress + 1, st.count ?? 1)} / ${st.count ?? 1}`, tone: 'good' }); this.sim.bus.emit('fx', { id: 'quest_pick', x: a.x, z: a.z, y: 0.6, dir: 0, scale: 1, actor: this.sim.player.id }); this.progress(q); } }
-      else if (st.kind === 'boss' && (a.boss || a.defId === monsterOf(st.target)) && a.pack === 80000) this.progress(q);
+      else if (st.kind === 'boss' && (a.boss || a.defId === monsterOf(st.target)) && a.pack === 80000) this.hear(q);
     }
   }
   /** 秘境通关等一次性事件。 */
@@ -171,7 +207,7 @@ export class Quests {
   heroDied(): void { for (const r of [...this.runs.values()]) if (r.on && /survive|defend|escort|chase/.test(r.step.kind)) this.fail(r); else if (r.on && r.step.time) this.fail(r); }
 
   // ═════ 每帧 ═════
-  tick(dt: number): void { if (this.busy) return; this.busy = true; try { for (const r of [...this.runs.values()]) this.one(r, dt); if (this.sim.tick % 15 === 0) this.fillRoad(); } finally { this.busy = false; } }
+  tick(dt: number): void { if (this.due && !this.w.telling) { const q = DB.quests.get(this.due)!, S = this.state(q.id)!; this.due = null; if (!S.done) { delete this.sim.hero.seen[this.fell(q.id, S.step)]; this.advance(q, true); } } if (this.busy) return; this.busy = true; try { for (const r of [...this.runs.values()]) this.one(r, dt); if (this.sim.tick % 15 === 0) this.fillRoad(); } finally { this.busy = false; } }
   private wave(r: Run, x: number, z: number, dt: number, cap = 26): void {
     const w = r.step.waves; if (!w || (r.waveT -= dt) > 0) return; r.waveT = w.every; const s = this.sim; if (s.enemiesIn(s.player, x, z, 20).length > cap) return; spawnWave(s, w.spawn, x, z);
   }
@@ -198,7 +234,7 @@ export class Quests {
   hold(): { x: number; z: number; r: number; left: number | null; label: string } | null { for (const r of this.runs.values()) if (r.step.kind === 'defend' && r.on) return { ...r.home, r: BOUND, left: r.miss > 0 ? Math.max(0, GRACE - r.miss) : null, label: r.step.label ?? '' }; return null; }
   /** 守一处的任务栏文字：第几波、出圈倒数、停了怎么接。 */
   holdText(id: string): string | null {
-    const r = this.runs.get(id), st = r?.step; if (r?.on && st?.kind === 'survive') return `${st.text}　第 ${Math.max(1, r.order)} / ${waveCount(st)} 波`; if (!r || st?.kind !== 'defend') return null; const l = st.label ?? '', N = waveCount(st); if (r.on && r.miss > 0) return `回到${l}旁的圈里，${Math.ceil(GRACE - r.miss - 0.01)} 秒后中断`;
+    const r = this.runs.get(id), st = r?.step; if (r?.on && st?.kind === 'survive') return `${st.hold ?? st.text}　第 ${Math.max(1, r.order)} / ${waveCount(st)} 波`; if (!r || st?.kind !== 'defend') return null; const l = st.label ?? '', N = waveCount(st); if (r.on && r.miss > 0) return `回到${l}旁的圈里，${Math.ceil(GRACE - r.miss - 0.01)} 秒后中断`;
     return r.on ? `守在${l}旁，别出圈　第 ${Math.max(1, r.order)} / ${N} 波` : r.order ? `回去再点一次${l}，接着守第 ${r.order} 波` : null;
   }
   private one(r: Run, dt: number): void {
@@ -206,6 +242,11 @@ export class Quests {
     switch (st.kind) {
       case 'track': for (let i = r.objs.length - 1; i >= 0; i--) if (d(r.objs[i]!) < 2.8) { this.pick(r, i); break; } break;
       case 'survive':
+        if (st.prop && st.at && !r.on) {
+          // 走到跟前，或先动了手：转过脸来，一拍之后才扑
+          const l = [...r.units].map((i) => s.byId.get(i)).filter((a): a is Actor => !!a); if (!r.talked) { if (d(r.home) > 6 && l.every((a) => !a.dead && a.life >= a.maxLife)) return; r.talked = true; r.t = 0; if (st.onStart?.dialogue) this.w.say(st.onStart.dialogue); for (const a of l) if (!a.dead) a.facing = dirOf(P.x - a.x, P.z - a.z); s.bus.emit('sfx', { id: 'gate_open', ...r.home }); s.cine = { ...r.home, until: s.time + 1.8, dist: 12 }; }
+          if ((r.t += dt) < 1.9) return; for (const a of l) if (!a.dead) rouse(s, a); r.on = true; r.t = 0; r.waveT = 6; this.emit(q, 'progress'); return;
+        }
         if (!r.on) { if ((r.t += dt) > (st.target === 'bamboo_bloom' ? 0.8 : 2.5)) { r.on = true; r.t = 0; r.waveT = 0; this.emit(q, 'progress'); } return; }
         r.t += dt; this.rush(r, P.x, P.z, dt, 34); if (r.t >= st.time!) this.progress(q); break;
       case 'defend': {
@@ -231,6 +272,7 @@ export class Quests {
         if (st.tier && st.target !== 'any') { const a = r.unit; if (a && !a.dead && a.ai?.mode !== 'idle' && d(a) < 26) { r.t += dt; if (st.waves) { if (!r.on) { r.on = true; r.waveT = st.waves.every * 0.6; } this.wave(r, a.x, a.z, dt, 14); } } else if (!a || a.dead) { if ((r.supplyT -= dt) < 0) { r.supplyT = 6; this.named(r, r.home, st.tier); } } break; }
         this.supply(r, st.target, dt); break;
       }
+      case 'boss': if (!this.due && this.fallen() && !this.w.telling) { const b = s.map.marker('boss'); if (b && d(b) < 10) this.hear(q); } break;
       case 'choice': if (st.acts && !r.talked && hyp(r.home.x - s.player.x, r.home.z - s.player.z) < 8) { r.talked = true; this.w.say(st.dialogue!); } break;
       case 'collect': this.supply(r, st.drop?.from ?? 'any', dt); break;
       default: break;
@@ -276,7 +318,7 @@ export class Quests {
     if (area !== here) { const o = this.w.exitTowards(area); return o ? { x: o.x, z: o.z, what: 'exit', id: o.id } : null; } const r = this.runs.get(id); const near = (l: { x: number; z: number; id: number }[]) => this.aimAt(id, l);
     if (st.acts && r?.objs.length) { const o = r.objs.reduce((a, b) => (hyp(a.x - s.player.x, a.z - s.player.z) <= hyp(b.x - s.player.x, b.z - s.player.z) ? a : b)); return { x: o.x, z: o.z, what: 'use', id: o.id }; }
     if (st.kind === 'talk' || st.kind === 'choice') { const o = s.objects.find((k) => k.kind === 'npc' && k.def === st.target); return o ? { x: o.x, z: o.z, what: 'talk', id: o.id } : null; } if (!r) return null;
-    if (st.kind === 'escort' && r.unit && r.on && r.unit.defId !== 'river_lamp') return { ...r.spots[0]!, what: 'go', id: 0 }; if (st.kind === 'escort' && r.unit) return { x: r.unit.x, z: r.unit.z, what: 'stay', id: 0 }; if (st.kind === 'defend' && r.on) return { ...r.home, what: 'stay', id: 0 }; if (st.kind === 'survive') return { x: P.x, z: P.z, what: 'stay', id: 0 };
+    if (st.kind === 'escort' && r.unit && r.on && r.unit.defId !== 'river_lamp') return { ...r.spots[0]!, what: 'go', id: 0 }; if (st.kind === 'escort' && r.unit) return { x: r.unit.x, z: r.unit.z, what: 'stay', id: 0 }; if (st.kind === 'defend' && r.on) return { ...r.home, what: 'stay', id: 0 }; if (st.kind === 'survive' && st.prop && st.at && !r.on) return { ...r.home, what: 'go', id: 0 }; if (st.kind === 'survive') return { x: P.x, z: P.z, what: 'stay', id: 0 };
     if (st.kind === 'track' && r.objs[0]) { const o = r.objs[0]; return { x: o.x, z: o.z, what: 'use', id: o.id }; }
     if (st.kind === 'puzzle') { const o = r.objs.find((k) => k.data.endsWith(':' + st.order![S.progress])); return o ? { x: o.x, z: o.z, what: 'use', id: o.id } : null; }
     if (r.objs.length) { const o = near(r.objs.filter((k) => !k.used)); if (o) return { x: o.x, z: o.z, what: 'use', id: o.id }; }
@@ -294,7 +336,7 @@ export class Quests {
     if (st.kind === 'event') { const o = rift ? s.objects.find((k) => k.data === 'rift') : null; if (o) { const near = at(o.x, o.z); return { kind: 'point', ...near, near, id: o.id, r: 0, what: 'use', area, label: o.label }; } }
     const t = this.target(q.id), r = this.runs.get(q.id), many = (st.kind === 'kill' || st.kind === 'collect') && !st.name;
     const foe = (d: string): string => (d === 'any' ? '妖怪' : DB.monsters.get(monsterOf(d))?.name ?? DB.bestiary.get(d)?.name ?? '敌人');
-    const label = st.kind === 'talk' || st.kind === 'choice' ? DB.npcs.get(st.target)?.name ?? st.label : st.kind === 'escort' ? (r?.on && r.unit?.defId !== 'river_lamp' ? '目的地' : DB.npcs.get(st.target)?.name ?? st.label) : st.kind === 'survive' ? '守在这里' : st.kind === 'collect' ? foe(st.drop?.from ?? 'any') : st.kind === 'puzzle' ? `${st.label ?? ''}·${st.order?.[prog] ?? ''}` : st.name ?? (st.kind === 'kill' || st.kind === 'boss' ? (st.tier === 'gold' ? '金名精英' : foe(st.target)) : st.label);
+    const label = st.kind === 'talk' || st.kind === 'choice' ? DB.npcs.get(st.target)?.name ?? st.label : st.kind === 'escort' ? (r?.on && r.unit?.defId !== 'river_lamp' ? '目的地' : DB.npcs.get(st.target)?.name ?? st.label) : st.kind === 'survive' ? (st.prop && st.at && !r?.on ? st.label : '守在这里') : st.kind === 'collect' ? foe(st.drop?.from ?? 'any') : st.kind === 'puzzle' ? `${st.label ?? ''}·${st.order?.[prog] ?? ''}` : st.name ?? (st.kind === 'kill' || st.kind === 'boss' ? (st.tier === 'gold' ? '金名精英' : foe(st.target)) : st.label);
     const hunt = st.kind === 'interact' && st.at === 'branch', kind: Guide['kind'] = many || st.kind === 'event' ? 'kill' : st.kind === 'talk' || st.kind === 'choice' ? 'npc' : st.kind === 'escort' ? 'escort' : st.kind === 'survive' || st.kind === 'defend' && r?.on ? 'hold' : hunt ? 'search' : st.kind === 'kill' || st.kind === 'boss' || st.kind === 'chase' ? 'boss' : 'point';
     if (t) { const near = at(t.x, t.z), a = (t.id * 2.4) % 6.28, c = hunt ? at(near.x + dx(a) * 4, near.z + dz(a) * 4) : near; return { kind, ...(hyp(c.x - near.x, c.z - near.z) < 8 && m.grid.clear(c.x, c.z, near.x, near.z, 0.4) ? c : near), near, id: t.id, r: hunt ? 9 : many ? 10 : t.what === 'stay' ? (st.kind === 'defend' ? BOUND : st.kind === 'survive' ? 12 : 0) : 0, what: st.kind === 'defend' && r?.on && r.miss > 0 ? 'go' : t.what, area, label: label ?? '目标' }; }
     // 没有现成的目标：有定点给定点，要杀的给前头路上会刷怪的一段

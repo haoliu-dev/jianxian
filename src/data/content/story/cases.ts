@@ -5,8 +5,8 @@ export default defineContent({
   cases: [
     { id: 'c_paper', act: 1, name: '小满为什么怕水', subject: 'xiaoman', blank: '小满是——',
       clues: [
-        { id: 'a', area: 'qingming_road', art: 'clue_paper_a', at: 'branch', prop: 'gate', label: '门框上的刻痕', text: '量身高的刻痕：三年，一寸没长。' },
-        { id: 'b', area: 'huangci_village', art: 'clue_paper_b', drop: 'mb_papermaker', label: '沈三娘的账', text: '沈三娘最后一件活：童女，点睛。' },
+        { id: 'a', area: 'qingming_road', art: 'clue_paper_a', at: 'branch', prop: 'village_door_open', label: '门框上的刻痕', text: '量身高的刻痕：三年，一寸没长。' },
+        { id: 'b', area: 'huangci_village', art: 'clue_paper_b', drop: 'mb_papermaker', label: '沈三娘的账', text: '沈三娘最后一笔：眼睛一双，不收钱。' },
         { id: 'c', area: 'qixia_town', art: 'clue_paper_c', at: { x: 2.4, z: -6.4 }, prop: 'jar', label: '一叠空碗', text: '每顿都给她盛，每顿都喂了狗。' },
       ],
       options: [
@@ -37,8 +37,8 @@ export default defineContent({
       { text: '水漫到码头，她替他又数了一遍。', hold: 7, art: 'tag_2' },
     ] },
     { id: 'case_paper', kind: 'interlude', lines: [
-      { text: '小满没了第七天，阿娘扎了一个她。', hold: 7, art: 'paper_1' },
-      { text: '有人来买这双眼睛，阿娘领他们进了山。', hold: 7, art: 'paper_2' },
+      { text: '小满没了第七天，沈三娘照着女儿扎了一个。', hold: 7, art: 'paper_1' },
+      { text: '眼睛是天金点的。葛玄同来取，阿娘引他进了山。', hold: 7, art: 'paper_2' },
     ] },
   ],
 });

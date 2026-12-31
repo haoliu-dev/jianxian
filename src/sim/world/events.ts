@@ -11,7 +11,7 @@ import { addObject, clearAway, monsterOf, removeObjects, spawnUnit, spawnWave, w
 import type { World } from './world';
 
 /** 一次随机事件的现场。脚本只写自己的规则；进出场、字幕、计时、奖励由 Events 统一处理。 */
-export interface Ev { def: WorldEventDef; x: number; z: number; state: 'wait' | 'offered' | 'on' | 'over'; t: number; waveT: number; prog: number; goal: number; objs: WorldObject[]; units: number[]; unit: Actor | null; m: Record<string, number>; nav: { path: { x: number; z: number }[] | null } }
+export interface Ev { def: WorldEventDef; x: number; z: number; state: 'wait' | 'offered' | 'on' | 'over'; t: number; waveT: number; prog: number; goal: number; objs: WorldObject[]; units: number[]; unit: Actor | null; m: Record<string, number>; nav: { path: { x: number; z: number }[] | null }; /** 跟前有戏要演，先收着 */ held?: boolean }
 interface C { pack: number; def(label: string): string; w: World; s: Sim; e: Ev; n(k: string, d?: number): number; str(k: string, d?: string): string; win(): void; lose(): void; wave(spec?: string, cap?: number): Actor[]; obj(def: string, label: string, dx: number, dz: number, data?: string): WorldObject; say(text: string): void }
 /** auto：走近多少米自动开始；缺省须触碰主物体。 */
 interface Script { auto?: number; setup(c: C): void; start?(c: C): void; tick?(c: C, dt: number): void; kill?(c: C, a: Actor): void; use?(c: C, o: WorldObject, key: string): void; over?(c: C, win: boolean): void }
@@ -40,7 +40,7 @@ const S: Record<string, Script> = {
       if (c.e.t > c.n('portalAt', 22)) { s.bus.emit('fx', { id: 'summon_end', x: a.x, z: a.z, y: 0, dir: 0, scale: 1, actor: a.id }); s.despawn(a); return leak(a) >= 100 ? emptied(c, a) : c.lose(); } // 口袋越跑越沉，越跑越慢
       if (hyp(a.x - P.x, a.z - P.z) > 15) { a.wantX = a.wantZ = 0; c.e.nav.path = null; return; } // 甩开太远就停下来回头张望，等你追
       c.e.m.f = (c.e.m.f ?? 3) - dt; if (a.stunned || a.rooted || a.staggerT > 0) return; if (c.e.m.f < 0) { a.wantX = a.wantZ = 0; if (c.e.m.f < -0.8) { c.e.m.f = s.rng.range(2, 3.4); c.e.nav.path = null; } return; }
-      if (!c.e.nav.path) { let b: { x: number; z: number } | null = null, bs = -1e9; for (let i = 0; i < 12; i++) { const u = dirOf(a.x - P.x, a.z - P.z) + s.rng.range(-1.6, 1.6), g = s.map.grid.nearest(a.x + dx(u) * 13, a.z + dz(u) * 13, 0.6, 4); if (!g) continue; const v = hyp(g.x - P.x, g.z - P.z); if (v > bs) { bs = v; b = g; } } c.e.nav.path = b ? s.map.grid.findPath(a.x, a.z, b.x, b.z, 0.4, 6000) : null; }
+      if (!c.e.nav.path) { let b: { x: number; z: number } | null = null, bs = -1e9; for (let i = 0; i < 12; i++) { const u = dirOf(a.x - P.x, a.z - P.z) + s.rng.range(-1.6, 1.6), g = s.map.grid.nearest(a.x + dx(u) * 13, a.z + dz(u) * 13, 0.6, 4); if (!g || c.w.q.hushed(g.x, g.z)) continue; const v = hyp(g.x - P.x, g.z - P.z); if (v > bs) { bs = v; b = g; } } c.e.nav.path = b ? s.map.grid.findPath(a.x, a.z, b.x, b.z, 0.4, 6000) : null; }
       const p = c.e.nav.path?.at(-1); if (p && walkTo(s, a, c.e.nav, p.x, p.z, a.stats.get('moveSpeed') * Math.max(0.55, 1 - c.e.t * 0.022) * (1 - a.slow), dt)) c.e.nav.path = null; },
     // 没打死也不白追：打掉几成血，就撒几成余烬
     over(c, win) { const a = c.e.unit; if (win || !a) return; const k = leak(a), n = Math.round(0.14 * k); if (n) dropEmber(c.s, c.s.hero.level, 0.08 * k, n, a.x, a.z, 0); c.s.bus.emit('notice', { text: k ? `小鬼跑了，口袋漏下 ${k}%` : '小鬼跑了，口袋没破', tone: k ? 'good' : 'info' }); },
@@ -59,7 +59,13 @@ export class Events {
     const pool = rng.shuffle([...DB.events.values()].filter((e) => (m.def.events ? m.def.events.includes(e.id) : !e.areas || e.areas.includes(m.def.id) || m.def.kind === 'rift') && S[e.script])); // 先专属后通用，保证不同区遇到的不一样
     pool.sort((a, b) => Number(!!b.areas) - Number(!!a.areas)); const own = pool.filter((e) => e.areas).slice(0, Math.ceil(marks.length * 0.6)), rest = pool.filter((e) => !own.includes(e)); marks.forEach((k, i) => { const d = i < own.length ? own[i] : rest[i - own.length]; if (d) this.put(d, k.x, k.z); });
   }
-  put(def: WorldEventDef, x: number, z: number): Ev { const e: Ev = { def, x, z, state: 'wait', t: 0, waveT: 0, prog: 0, goal: 1, objs: [], units: [], unit: null, m: {}, nav: { path: null } }; this.list.push(e); S[def.script]!.setup(this.ctx(e)); return e; }
+  put(def: WorldEventDef, x: number, z: number): Ev { const e: Ev = { def, x, z, state: 'wait', t: 0, waveT: 0, prog: 0, goal: 1, objs: [], units: [], unit: null, m: {}, nav: { path: null } }; this.list.push(e); if (!(e.held = this.w.q.hushed(x, z))) S[def.script]!.setup(this.ctx(e)); return e; }
+  /** 戏场里的奇遇先收走；戏过去了，等玩家走开再摆回来。 */
+  private hold(e: Ev, d: number): void {
+    const s = this.w.sim; if (this.w.q.hushed(e.x, e.z) === !!e.held) return;
+    if (e.held) { if (d > 18) { e.held = false; S[e.def.script]!.setup(this.ctx(e)); } return; }
+    e.held = true; e.state = 'wait'; removeObjects(s, e.objs); e.objs = []; for (const i of e.units) { const a = s.byId.get(i); if (a && !a.dead) s.despawn(a); } e.units = []; e.unit = null;
+  }
   private packs = new Map<Ev, number>();
   private ctx(e: Ev): C {
     const s = this.w.sim, P = e.def.params ?? {}; let pack = this.packs.get(e); if (!pack) this.packs.set(e, (pack = ++this.packN));
@@ -83,7 +89,7 @@ export class Events {
     const s = this.w.sim, P = s.player; if (P.dead) return;
     for (const e of this.list) {
       if (e.state === 'over') continue; const d = hyp(e.x - P.x, e.z - P.z), X = S[e.def.script]!;
-      if (e.state !== 'on') { if (e.state === 'wait' && d < 11) { e.state = 'offered'; this.line(e.def.lines?.offer); this.emit(e, 'offered'); } if (X.auto && d < X.auto && !this.current()) this.start(e); continue; }
+      if (e.state !== 'on') { this.hold(e, d); if (e.held) continue; if (e.state === 'wait' && d < 11) { e.state = 'offered'; this.line(e.def.lines?.offer); this.emit(e, 'offered'); } if (X.auto && d < X.auto && !this.current()) this.start(e); continue; }
       e.t += dt; const p = e.prog, c = this.ctx(e), every = Number(e.def.params?.every ?? 0); if (every && (e.waveT -= dt) <= 0) { e.waveT = every; if (e.m.waves === undefined || e.m.done! < e.m.waves) { c.wave(); if (e.m.waves !== undefined) e.m.done!++; } } // 清得快就来得快
       if (every && e.waveT > 0.9 && e.waveT < every - 1 && e.units.filter((i) => { const a = s.byId.get(i); return a && !a.dead && !a.good; }).length <= 1) { if (e.def.script === 'ev_defend') e.t += e.waveT - 0.9; e.waveT = 0.9; }
       X.tick?.(c, dt); if ((e.state as string) === 'on') { if (e.prog !== p) this.emit(e, 'progress'); if (hyp(e.x - P.x, e.z - P.z) > 45) this.end(e, false); }

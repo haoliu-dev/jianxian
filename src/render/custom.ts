@@ -11,7 +11,7 @@ import type { Fx } from './fx/system';
 interface Look { model?: string; /** 还没轮到时的模型 */ off?: string; /** 灯光: 高度、颜色 */ light?: [y: number, color: number]; /** 总把正脸朝向镜头 */ front?: boolean; /** 现画的痕迹，朝 dir 指向下一处 */ trace?: 'prints' | 'thread'; scale?: number; /** 未触碰时的符光颜色 */ mark?: number; fire?: [y: number, color: number, size: number]; rot?: number }
 /** 任务/事件物件外观。未列者按 PropDef 同名件画；两处都没有则只画地上的符印。 */
 const LOOK: Record<string, Look> = {
-  quest_mark: { mark: 0xffc46a }, rabbit_lantern: { model: 'rabbit_lantern', off: 'rabbit_lantern_off', scale: 1.25, mark: 0xffc46a, light: [2.4, 0xffc070], front: true }, red_thread: { model: 'bam_pair', scale: 0.5, mark: 0xff5a48, trace: 'thread' }, boot_prints: { mark: 0x9fe8ff, trace: 'prints' }, lantern: { model: 'act1_lantern', mark: 0xffc46a, fire: [2.1, 0xff8a3c, 0.8] }, village_bell: { model: 'burnt_bell', mark: 0xffc46a }, gate: { model: 'dun_lever', mark: 0x5fe0b0 },
+  quest_mark: { mark: 0xffc46a }, rabbit_lantern: { model: 'rabbit_lantern', off: 'rabbit_lantern_off', scale: 1.25, mark: 0xffc46a, light: [2.4, 0xffc070], front: true }, red_thread: { model: 'bam_pair', scale: 0.5, mark: 0xff5a48, trace: 'thread' }, boot_prints: { mark: 0x9fe8ff, trace: 'prints' }, lantern: { model: 'act1_lantern', mark: 0xffc46a, fire: [2.1, 0xff8a3c, 0.8] }, village_bell: { model: 'burnt_bell', mark: 0xffc46a }, gate: { model: 'dun_lever', mark: 0x5fe0b0 }, village_door: { mark: 0xffc46a },
   ev_incense: { model: 'act1_altar', mark: 0xffc46a, fire: [1.3, 0xffa040, 0.7] }, chest_cursed: { model: 'act1_chest', scale: 1.5, mark: 0xff4030 }, altar_blood: { model: 'act1_altar', scale: 1.1, mark: 0xd02018, fire: [1.35, 0xff2a18, 1.2] }, event_mark: { mark: 0xffc46a }, rift_altar: {}, fate_lamp: { fire: [2.3, 0xffa850, 0.8] },
 };
 /** 靴印：前掌一块、后跟一块，深蓝压进雪里，外头翻起一圈雪沿。脚尖朝 +Z。 */
@@ -59,7 +59,7 @@ export class Customs {
     for (const o of sim.objects) if (o.kind === 'waypoint') want.set('act1_waypoint', 4); else if (o.kind === 'custom') look(o.def);
     for (const h of sim.map.hazards) for (const m of h.kind === 'ice' ? ['snow_ice', 'snow_ice_crack', 'snow_ice_hole'] : ['sky_lift_fall']) want.set(m, 24); if (sim.world.traps.length) for (const m of ['dun_trap_plate', 'dun_trap_spikes']) want.set(m, 24);
     if (area.events?.length) for (const d of ['ev_incense', 'chest_cursed', 'altar_blood']) look(d); if (sim.map.markers.some((k) => k.kind === 'lamp')) for (const d of ['fate_lamp', 'fate_lamp_off', 'fate_chain_cut']) look(d); for (const g of area.gates ?? []) look(g.prop);
-    for (const q of DB.quests.values()) if (!sim.hero.quests[q.id]?.done) for (const s of q.steps) if (s.area === area.id && s.prop) look(s.prop);
+    for (const q of DB.quests.values()) if (!sim.hero.quests[q.id]?.done) for (const s of q.steps) if (s.area === area.id && s.prop) for (const d of [s.prop, s.prop + '_open', s.wreck ?? '']) look(d);
     await Promise.all([...want].map(([id, cap]) => this.pool(id, cap).ready));
   }
   update(sim: Sim, dt: number, fx: Fx): void {

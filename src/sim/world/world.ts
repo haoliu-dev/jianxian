@@ -58,7 +58,7 @@ export class World extends BasicWorld {
   seedOf(area: string): number { if (area === 'rift') return this.rf.run?.seed ?? 1; return (this.save.seeds[area] ??= this.sim.rng.int(1, 1e9)); }
   /** Sim.enterArea 开头：收起旧区，尝试取回新区。 */
   swap(id: string, seed: number): Instance | null {
-    const s = this.sim; this.persist(); this.chan = null; this.trapSrc = null; this.lines = [];
+    const s = this.sim; this.persist(); this.pend = null; this.gateQ = null; this.q.due = null; this.chan = null; this.trapSrc = null; this.lines = [];
     if (s.map) { this.insts = this.insts.filter((i) => i.id !== s.map.def.id); this.insts.push({ id: s.map.def.id, seed: s.areaSeed, map: s.map, flow: s.flow, actors: s.actors.filter((a) => a !== s.player && !(a.good && a.owner)), objects: s.objects, drops: s.drops, runs: this.q.runs, events: this.ev.list, gates: this.gates, traps: this.traps, boss: this.bossId, at: s.time }); }
     this.insts = this.insts.filter((i) => s.time - i.at < KEEP_SEC).slice(-KEEP); const k = this.insts.findIndex((i) => i.id === id && i.seed === seed); if (k < 0) return null; const i = this.insts.splice(k, 1)[0]!;
     for (const a of i.actors) if (a.ai && a.kind === 'monster' && !a.dead && a.ai.mode !== 'ambush') { a.ai.mode = 'idle'; a.ai.homeX = a.x; a.ai.homeZ = a.z; } return i;
@@ -81,7 +81,7 @@ export class World extends BasicWorld {
     if (kept) { this.q.runs = kept.runs; this.ev.list = kept.events; this.gates = kept.gates; this.traps = kept.traps; this.bossId = kept.boss; for (const [id, r] of [...kept.runs]) { const S = this.q.state(id); if (!S || S.done || S.step !== r.si) kept.runs.delete(id); } }
     else { this.q.runs = new Map(); this.ev.list = []; this.gates = []; this.bossId = 0; this.traps = m.markersOf('trap').map((k, i) => ({ x: k.x, z: k.z, dir: k.dir, kind: k.data === 'fire' ? 'fire' : 'spikes', phase: (i * 0.37) % 1, up: 0, hit: new Set() })); if (!s.debug.noSpawn) { this.townsfolk(); this.ev.populate(); this.exitObjects(); } }
     // 结局落幕，人已经站在镇上祭坛边：下一件事就在眼前
-    if (!this.hooked) { this.hooked = true; s.bus.on('actor:aggro', (e) => this.hail(e)); s.bus.on('cinematic', (e) => { const t = [...DB.areas.values()].find((a) => a.kind === 'town'); if (e.phase === 'end') this.cs.scrolled(e.id); if (e.phase === 'end' && e.id === 'interlude_2') this.settle(); if (e.phase === 'end' && e.id.startsWith('ending') && t && s.map.def.kind !== 'town') this.go(t.id, 'rift'); }); }
+    if (!this.hooked) { this.hooked = true; s.bus.on('actor:aggro', (e) => this.hail(e)); s.bus.on('cinematic', (e) => { const t = [...DB.areas.values()].find((a) => a.kind === 'town'); if (e.phase === 'end') { this.film = 0; this.cs.scrolled(e.id); } if (e.phase === 'end' && e.id === 'interlude_2') this.settle(); if (e.phase === 'end' && e.id.startsWith('ending') && t && s.map.def.kind !== 'town') this.go(t.id, 'rift'); }); }
     // 旧存档里步骤数变少了的任务，停在最后一步
     for (const [id, S] of Object.entries(s.hero.quests)) { const q = DB.quests.get(id); if (q && !S.done && S.step >= q.steps.length) { S.step = q.steps.length - 1; S.progress = 0; } }
     if (def.kind === 'town') s.hero.seen['flag:drizzle'] = !!s.hero.seen['flag:paper_told'] && s.rng.chance(0.25);
@@ -125,9 +125,15 @@ export class World extends BasicWorld {
   hush(): void { this.lines = []; this.lineT = 0; }
   /** 播一段对白：旁白与战斗中的无选项对白走字幕，其余请 UI 弹出。 */
   say(id: string): void {
-    const d = need(DB.dialogues, id); if (d.air) { this.speak(d); return; } if (d.key && this.sim.combatT > 0) { this.pend = { id, t: 2.4 }; return; } const cap = !d.choices && (d.npc === 'narrator' || this.sim.combatT > 0); if (!cap) { this.asking = id; this.sim.bus.emit('ui:open', { panel: 'dialogue', arg: id }); return; }
+    const d = need(DB.dialogues, id); if (d.air) { this.speak(d); return; } if (d.key && this.sim.combatT > 0) { this.tell(id); return; } const cap = !d.choices && (d.npc === 'narrator' || this.sim.combatT > 0); if (!cap) { this.asking = id; this.sim.bus.emit('ui:open', { panel: 'dialogue', arg: id }); return; }
     this.sim.hero.seen['dlg:' + id] = true; for (const l of d.lines) this.voice(l.who, l.who === 'hero' ? this.sim.hero.name : DB.npcs.get(l.who)?.name ?? '', l.text);
   }
+  /** 头目倒下后的话：先让他倒完。 */
+  tell(id: string): void { this.pend = { id, t: 2.4 }; }
+  /** 正有话要说、正在说、或绘卷还没放完。这段时间不推进、不出光门、不许走。 */
+  get telling(): boolean { return !!this.pend || !!this.asking || !!this.cue || this.film > 0; }
+  /** 绘卷正放着：放映时世界停着，界面放完发 end；没有界面时四秒自己落幕。 */
+  private film = 0; private gateQ: { x: number; z: number } | null = null;
   /** 关键对话等这一阵打完再开口：头目刚倒下，先让他倒完。 */
   private pend: { id: string; t: number } | null = null;
   /** 边走边说：逐句排队走字幕，不停手。 */
@@ -158,10 +164,10 @@ export class World extends BasicWorld {
 
   // ═════ 行路 ═════
   go(area: string, at?: string): void { const s = this.sim; s.after(0, () => s.onExit?.(area, at)); }
-  override travel(area: string): Result { const w = this.waypoints().find((x) => x.area === area); if (!w?.unlocked) return no('此处尚未踏足'); if (w.current) return no('你就在这里'); if (this.sim.combatT > 0 || this.sim.player.dead) return no('敌人在侧，不能传送'); this.go(area, 'waypoint'); return OK; }
+  override travel(area: string): Result { const w = this.waypoints().find((x) => x.area === area); if (!w?.unlocked) return no('此处尚未踏足'); if (w.current) return no('你就在这里'); if (this.telling) return no('先听他把话说完'); if (this.sim.combatT > 0 || this.sim.player.dead) return no('敌人在侧，不能传送'); this.go(area, 'waypoint'); return OK; }
   override recall(): Result {
     const s = this.sim, town = [...DB.areas.values()].find((a) => a.kind === 'town'); if (!town) return no('回镇的路还没有通'); if (s.player.dead) return no('先活过来'); if (s.map.def.id === town.id) { if (!this.save.portal) return no('没有可回的地方'); this.go(this.save.portal.area, 'return'); return OK; }
-    if (!s.hero.seen['area:' + town.id]) return no('还不认得回镇的路'); if (this.chan) return no('正在画符'); const P = s.player; s.control.reset(); if (this.steady()) this.channel(); else { this.chan = { t: 0, x: P.x, z: P.z, wait: RECALL_WAIT }; s.bus.emit('portal', { phase: 'wait', x: P.x, z: P.z }); } return OK;
+    if (!s.hero.seen['area:' + town.id]) return no('还不认得回镇的路'); if (this.chan) return no('正在画符'); if (this.telling) return no('先听他把话说完'); const P = s.player; s.control.reset(); if (this.steady()) this.channel(); else { this.chan = { t: 0, x: P.x, z: P.z, wait: RECALL_WAIT }; s.bus.emit('portal', { phase: 'wait', x: P.x, z: P.z }); } return OK;
   }
   private steady(): boolean { const P = this.sim.player; return !P.action && !P.dash && P.hitstop <= 0 && P.staggerT <= 0 && hyp(P.wantX, P.wantZ) < 0.1; }
   private channel(): void { const P = this.sim.player; this.chan = { t: 0, x: P.x, z: P.z, wait: 0 }; this.sim.bus.emit('portal', { phase: 'channel', x: P.x, z: P.z }); }
@@ -192,7 +198,7 @@ export class World extends BasicWorld {
   // ═════ 触碰 ═════
   interact(o: WorldObject): boolean {
     const s = this.sim; if (o.data === 'rift') { s.bus.emit('ui:open', { panel: 'rift' }); return true; } if (o.data === 'seat') { this.interactSeat(); return true; } if (o.def === 'sunk_bell' && !o.used) this.field.toll(o); if (o.kind === 'custom') return this.q.use(o) || this.cs.use(o) || this.ev.use(o); if (o.kind === 'waypoint') { this.unlock(); s.bus.emit('ui:open', { panel: 'waypoints' }); return true; }
-    if (o.kind === 'exit') { if (o.data === 'return') { if (this.save.portal) this.go(this.save.portal.area, 'return'); return true; } if (o.data === 'town') { this.save.portal = s.map.def.kind === 'rift' || this.bossId ? null : { area: s.map.def.id, x: o.x, z: o.z }; this.go([...DB.areas.values()].find((a) => a.kind === 'town')!.id, 'portal'); return true; } const e = s.map.def.exits.find((k) => k.to === o.data); if (e?.needQuest && !this.q.done(e.needQuest)) { const q = DB.quests.get(e.needQuest); s.bus.emit('notice', { text: q ? `先了结「${q.name}」` : '此路未通', tone: 'bad' }); return true; } this.go(o.data, e?.arrive); return true; }
+    if (o.kind === 'exit') { if (this.telling) { s.bus.emit('notice', { text: '先听他把话说完', tone: 'info' }); return true; } if (o.data === 'return') { if (this.save.portal) this.go(this.save.portal.area, 'return'); return true; } if (o.data === 'town') { this.save.portal = s.map.def.kind === 'rift' || this.bossId ? null : { area: s.map.def.id, x: o.x, z: o.z }; this.go([...DB.areas.values()].find((a) => a.kind === 'town')!.id, 'portal'); return true; } const e = s.map.def.exits.find((k) => k.to === o.data); if (e?.needQuest && !this.q.done(e.needQuest)) { const q = DB.quests.get(e.needQuest); s.bus.emit('notice', { text: q ? `先了结「${q.name}」` : '此路未通', tone: 'bad' }); return true; } this.go(o.data, e?.arrive); return true; }
     return false;
   }
   private unlock(): void { const s = this.sim, k = 'wp:' + s.map.def.id; if (s.hero.seen[k]) return; s.hero.seen[k] = true; if (s.map.def.kind !== 'town') { s.bus.emit('notice', { text: `渡石认得你了：${s.map.def.name}`, tone: 'good' }); s.bus.emit('sfx', { id: 'quest_touch', x: s.player.x, z: s.player.z }); } }
@@ -205,9 +211,9 @@ export class World extends BasicWorld {
       if (closed && !have) { const undo = new Map<number, number>(); s.map.grid.stampBox(k.x, k.z, k.dir, 2.1, 0.5, undo); this.gates.push({ quest: g.quest, step: g.step, undo, obj: addObject(s, { kind: 'custom', def: g.prop, x: k.x, z: k.z, dir: k.dir, radius: 0, used: true, label: '', data: 'g:' + g.hint }) }); }
       else if (!closed && have) { for (const [i, v] of have.undo) s.map.grid.sdf[i] = v; removeObjects(s, [have.obj]); this.gates = this.gates.filter((x) => x !== have); s.bus.emit('fx', { id: 'gate_open', x: k.x, z: k.z, y: 0, dir: k.dir, scale: 1, actor: 0 }); s.bus.emit('sfx', { id: 'gate_open', x: k.x, z: k.z }); s.bus.emit('shake', { strength: 0.3, duration: 0.6, x: k.x, z: k.z }); } }
   }
-  maybeBoss(): void { const d = this.sim.map?.def; if (!d?.boss || this.bossId || this.sim.debug.noSpawn) return; if (d.bossGate && !this.q.reached(d.bossGate.quest, d.bossGate.step)) return; this.spawnBoss(); }
+  maybeBoss(): void { const d = this.sim.map?.def; if (!d?.boss || this.bossId || this.sim.debug.noSpawn || this.q.fallen()) return; if (d.bossGate && !this.q.reached(d.bossGate.quest, d.bossGate.step)) return; this.spawnBoss(); }
   spawnBoss(): void {
-    const s = this.sim, d = s.map.def, k = s.map.marker('boss'); if (!d.boss || !k || this.bossId) return; const real = DB.monsters.has(d.boss); const a = s.spawnMonster(monsterOf(d.boss), k.x, k.z, { tier: real ? 'boss' : 'miniboss', affixes: real ? [] : s.rollAffixes(2, 'gold'), pack: 80000 }); if (!real) { a.name = DB.bestiary.get(d.boss)?.name ?? a.name; s.toughen(a, 2.5 / (a.def?.life ?? 1)); } this.bossId = a.id;
+    const s = this.sim, d = s.map.def, k = s.map.marker('boss'); if (!d.boss || !k || this.bossId || this.q.fallen()) return; const real = DB.monsters.has(d.boss); const a = s.spawnMonster(monsterOf(d.boss), k.x, k.z, { tier: real ? 'boss' : 'miniboss', affixes: real ? [] : s.rollAffixes(2, 'gold'), pack: 80000 }); if (!real) { a.name = DB.bestiary.get(d.boss)?.name ?? a.name; s.toughen(a, 2.5 / (a.def?.life ?? 1)); } this.bossId = a.id;
   }
 
   // ═════ Sim 钩子 ═════
@@ -220,7 +226,7 @@ export class World extends BasicWorld {
     for (const o of s.objects) { if (o.kind !== 'checkpoint' || hyp(o.x - P.x, o.z - P.z) > 4.5) continue; if (!o.used) s.interact(o.id); else s.checkpoint = { x: o.x, z: o.z + 1.5 }; }
     const big = s.actors.find((a) => !a.dead && !a.good && (a.boss || a.elite) && a.id !== this.foeMark && a.ai?.mode !== 'idle' && hyp(a.x - P.x, a.z - P.z) < 18); if (big) { this.foeMark = big.id; s.checkpoint = { ...this.calm }; }
   }
-  homeGate(x: number, z: number): void { const s = this.sim, k = s.map.def.kind; if (k === 'town' || k === 'rift' || s.objects.some((o) => o.data === 'town' && !o.used)) return;
+  homeGate(x: number, z: number): void { const s = this.sim, k = s.map.def.kind; if (k === 'town' || k === 'rift' || s.objects.some((o) => o.data === 'town' && !o.used)) return; if (this.telling) { this.gateQ = { x, z }; return; }
     // 别和宝箱叠在一处
     for (let i = 0; i < 12 && s.objects.some((o) => o.kind !== 'breakable' && hyp(o.x - x, o.z - z) < 3); i++) { const q = s.map.grid.nearest(x + Math.sin(i * 2.4) * (2 + i * 0.5), z + Math.cos(i * 2.4) * (2 + i * 0.5), 0.9, 3); if (q) { x = q.x; z = q.z; } }
     addObject(s, { kind: 'exit', def: 'portal', x, z, radius: 1, label: '回 栖霞镇', data: 'town' }); s.bus.emit('sfx', { id: 'quest_touch', x, z }); }
@@ -231,7 +237,8 @@ export class World extends BasicWorld {
   /** 等着上演的字幕。最后一战先让它炸开、东西落袋，再落幕。 */
   private cue: { id: string; t: number } | null = null; private hooked = false;
   tick(dt: number): void {
-    if (this.cue && (this.cue.t -= dt) <= 0) { const id = this.cue.id; this.cue = null; this.sim.bus.emit('cinematic', { id, phase: 'start' }); }
+    if (this.cue && (this.cue.t -= dt) <= 0) { const id = this.cue.id; this.cue = null; this.film = 4; this.sim.bus.emit('cinematic', { id, phase: 'start' }); } else if (this.film > 0) this.film -= dt;
+    if (this.gateQ && !this.telling) { const g = this.gateQ; this.gateQ = null; this.homeGate(g.x, g.z); }
     if (this.pend && (this.pend.t -= dt) <= 0 && !this.sim.player.dead && (this.sim.combatT <= 0 || this.pend.t < -6)) { const id = this.pend.id; this.pend = null; this.asking = id; this.sim.bus.emit('ui:open', { panel: 'dialogue', arg: id }); }
     const s = this.sim, P = s.player; if ((this.lineT -= dt) <= 0 && this.lines.length) { const l = this.lines.shift()!; const T = l.time ?? 1.5 + l.text.length * 0.1; this.lineT = T; s.bus.emit('voice', { ...l, text: l.text.replace(/^#/, ''), time: T }); }
     if (s.debug.noSpawn || !this.fog) return; if (s.tick % 10 === 0) { this.rescue(); this.fog.reveal(P.x, P.z); const w = s.map.marker('waypoint'); if (w && hyp(w.x - P.x, w.z - P.z) < 5) this.unlock(); }

@@ -132,7 +132,11 @@ export interface QuestStep {
   /** talk/choice：播放此对白，整条对白链结束即完成本步。 */
   dialogue?: string;
   /** 任务物体的交互名、外观(PropDef id 建议，缺失用占位体)与摆放位置。 */
-  label?: string; prop?: string; at?: 'start' | 'path' | 'branch' | 'landmark' | 'end';
+  label?: string; prop?: string; /** eave：山道中段观景亭的檐下；door：主街旁沿路依次几栋房子的门前，一次只亮一户 */ at?: 'start' | 'path' | 'branch' | 'landmark' | 'end' | 'door' | 'eave';
+  /** interact：第 i 处触碰后当场的一句与从那里扑出来的怪。 */
+  beats?: { text: string; spawn?: SpawnSpec }[];
+  /** survive 且给了 prop：物件停在 at，两排人守着不动；走近才开打，打完留下 wreck。hold 是开打后的任务文字。 */
+  wreck?: string; hold?: string;
   /** kill：指定阶级与显示名（小头目）；voice 为 VoiceDef id。 */
   tier?: 'gold' | 'miniboss'; name?: string; voice?: string;
   /** collect：掉落来源怪物(或 'any')与几率。 */
@@ -233,6 +237,8 @@ export interface VoiceDef {
   phases?: Record<number, string[]>;
   /** 战斗中随机，间隔 ≥12 秒。 */
   taunts?: string[];
+  /** 小头目：第一次报名号时停几秒，镜头给他。 */
+  pause?: number;
   /** 主角倒下 / 自己倒下。 */
   win?: string[]; end?: string[];
 }

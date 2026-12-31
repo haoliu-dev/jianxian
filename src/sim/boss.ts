@@ -18,7 +18,7 @@ export function say(sim: Sim, a: Actor, lines: readonly string[] | undefined, de
 /** 小头目：有台词、有节奏，无封场。首次被惊动时报名号。 */
 export function tickMiniboss(sim: Sim, a: Actor): void {
   const m = a.ai!.mem, g = a.mini; if (a.dead) return; if (a.ai!.mode === 'idle' || a.ai!.mode === 'ambush') { if (g && a.life >= a.maxLife && (g.phase || g.signAt || g.signed)) { g.phase = g.signAt = g.bank = 0; g.signed = false; m.phase = 0; delete m.pressed; sim.removeStatus(a, 'mb_fury'); } return; } const v = voiceOf(a);
-  if (!m.met) { m.met = 1; const l = v?.introByClass?.[sim.hero.cls]; m.taunt = sim.time + say(sim, a, l ?? v?.intro, 0.2) + 10; sim.addStatus(a, a, 'mb_presence'); return; }
+  if (!m.met) { m.met = 1; if (v?.pause) { a.spawnT = a.invuln = v.pause; a.facing = Math.atan2(sim.player.x - a.x, sim.player.z - a.z); sim.cine = { x: a.x, z: a.z, until: sim.time + v.pause, dist: 9 }; } const l = v?.introByClass?.[sim.hero.cls]; m.taunt = sim.time + say(sim, a, l ?? v?.intro, 0.2) + 10; sim.addStatus(a, a, 'mb_presence'); return; }
   if (v?.taunts && sim.time > (m.taunt ?? 0)) { m.taunt = sim.time + sim.rng.range(14, 22); say(sim, a, [sim.rng.pick(v.taunts)]); }
   const pend = !!g && !g.signed; if (g) press(sim, a, g, a.def!.glow ?? 0xff6a30, g.phase === 1);
   if (!m.phase && a.life <= a.maxLife * 0.5 + 1 && !(g && (pend || !g.signed))) { m.phase = 1; m.heat = 0; if (g) { g.phase = 1; g.signAt = 0; g.signed = false; const i = a.def!.skills.findIndex((s) => s.id === signOf(g)?.id); if (i >= 0) a.ai!.cds[i] = Math.min(a.ai!.cds[i]!, 3); } sim.addStatus(a, a, 'mb_fury'); sim.bus.emit('fx', { id: 'shout', x: a.x, z: a.z, y: 0, dir: 0, scale: 5, actor: a.id, params: { color: 0xff6a30 } }); }

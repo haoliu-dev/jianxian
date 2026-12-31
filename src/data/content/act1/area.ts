@@ -11,7 +11,7 @@ export default defineContent({
       weather: 'none', weatherIntensity: 0, wetness: 0.12, wind: 0.8, grass: { density: 1.5, color: 0x44702a, color2: 0x7c9c44, height: 0.42, main: true }, edge: 'vale', relief: 0.4, backdrop: 'mountains',
       sky: { top: 0x5c9ee0, horizon: 0xe4f0f4, glow: 0xffe4b8, intensity: 0.38 }, cloud: 0.55, shafts: { color: 0xffecc8, strength: 0.04 }, lampK: 0.18, propGain: 1.35, leaf: { color: 0x5f8a34, mix: 0.6 },
     },
-    layout: { generator: 'mountain_path', size: [146, 184], params: { turns: 4, width: 6.4, road: 0.2, clearings: 4, branches: 3, gate: 'gate', landmark: 'vale_pavilion,shrine_ruin,well', lantern: 'lantern' } },
+    layout: { generator: 'mountain_path', size: [146, 184], params: { turns: 4, width: 6.4, road: 0.2, clearings: 4, branches: 3, gate: 'gate', landmark: 'well,vale_pavilion,shrine_ruin', lantern: 'lantern' } },
     props: [
       { prop: 'vale_pine', density: 1.6, where: 'outside', scale: [0.8, 1.4], minGap: 0.8 }, { prop: 'vale_pine', density: 2.6, where: 'edge', scale: [0.75, 1.1], minGap: 1 }, { prop: 'vale_maple', density: 1.6, where: 'edge', scale: [0.8, 1.05], minGap: 1 }, { prop: 'vale_ginkgo_b', density: 1.6, where: 'edge', scale: [0.8, 1.1], minGap: 1 }, { prop: 'vale_ginkgo', density: 0.6, where: 'edge', scale: [0.8, 1], minGap: 1.5 },
       { prop: 'vale_rock', density: 1, where: 'edge', scale: [0.55, 1] }, { prop: 'vale_rock', density: 0.3, where: 'field', scale: [0.3, 0.5] }, { prop: 'vale_bush', density: 2.4, where: 'edge', cluster: 2 }, { prop: 'vale_flowers', density: 3, where: 'field', cluster: 6, scale: [1, 1.7] }, { prop: 'vale_grass', density: 3.6, where: 'field', cluster: 5 }, { prop: 'vale_crystal', density: 0.1, where: 'edge', scale: [0.6, 1] },
