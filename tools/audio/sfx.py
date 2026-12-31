@@ -153,6 +153,7 @@ S('sword_charge', 'sword', 2, -23, lambda r, i: M((suck(r, .75, 180, 3800), 0, .
 S('sword_burst', 'sword', 3, -13, lambda r, i: rev(M((crack(r, 500, 9000, .06), 0, .9), (thump(r, 44, 4, .7, .7, 3), 0, 1), (shing(r, .8, 2100), .01, .7), (grains(r, .4, 30, 800, 5000, .008), .05, .4)), 'hall', .25, .6))
 S('sword_ult_rise', 'sword', 1, -17, lambda r, i: rev(M((whoosh(r, .8, 250, 5200, 3000, 1.8, .7), 0, 1), (shing(r, 1., 2400), .2, .5), (choir([62, 69, 74], .6, .9, .3, .6, 'a').mean(0), .1, 2)), 'hall', .3, .6))
 S('sword_ult_impact', 'sword', 2, -9.5, lambda r, i: rev(M((crack(r, 200, 8000, .12), 0, 1), (boom(1, 3, i), 0, 1.1), (thump(r, 36, 5, 1.1, .8, 3.5), 0, 1), (gong('da', 1, i, 3), 0, .4), (blade(r, 700, 2.2), .02, .5), (grains(r, .9, 90, 250, 4000, .012), .06, .5), (thunder(r, 2.2, .4), .1, .4)), 'hall', .35, 1.4))
+S('drink', 'sword', 2, -20, lambda r, i: M((suck(r, .2, 350, 2600), 0, .8), (thump(r, 78, 1.8, .16, .5), .19, .8), (jade(r, [1175, 1319][i], .35), .19, .5)))  # 饮血：短吸一口，落定
 S('sword_intent', 'sword', 2, -24, lambda r, i: M(*[(blade(r, 2000 * 1.26 ** j, .8), .05 * j, .5) for j in range(3)], (suck(r, .15), 0, .2)))
 
 # ============ 符修 ============
@@ -166,6 +167,7 @@ S('thunder_cast', 'talisman', 3, -25, lambda r, i: M((zap(r, .4, 70, 70) * np.li
 S('chain_thunder', 'talisman', 4, -15, lambda r, i: rev(M((bolt(r, 1.6), 0, 1), (bolt(r), .09, .6), (bolt(r), .19, .45), (thunder(r, 1.4, .6), .02, .6)), 'hall', .2, .5))
 S('frost_burst', 'talisman', 3, -17, lambda r, i: rev(M((icy(r, .9, 40, 1500, 9000), 0, .9), (whoosh(r, .5, 700, 5500, 2500, 1.6, .15), 0, .8), (thump(r, 60, 3, .4), 0, .9), (crack(r, 1500, 8000, .05), 0, .6)), 'hall', .25, .5))
 S('frost_cast', 'talisman', 3, -26, lambda r, i: M((grains(r, .35, 40, 3000, 9000, .003), 0, .6), (suck(r, .3, 900, 6000), 0, .6), (icy(r, .3, 6), .1, .4)))
+S('hex_burst', 'talisman', 3, -13, lambda r, i: M(*[(jade(r, f, .3), .012 * j, .8) for j, f in enumerate((1175, 1480, 1760))], (dong(r, 52, .4, 3., 1.1, .8), .03, 1.2), (flame(r, .45, 420, 50, .015), .03, .7), (crack(r, 350, 4500, .04), .03, .6)))  # 三枚齐鸣即炸：三音和弦=凑齐了
 S('blink', 'talisman', 3, -21, lambda r, i: M((suck(r, .12, 500, 5000), 0, .6), (whoosh(r, .35, 1800, 500, 200, 1.6, .1, 1), .11, .9), (thump(r, 80, 3, .2), .11, .7), (paper(r, .3, 40), .1, .5)))
 S('blink_blast', 'talisman', 3, -17, lambda r, i: M((flame(r, .6, 420, 50, .02), 0, .9), (thump(r, 50, 3.5, .5), 0, 1), (paper(r, .4, 30), .03, .4), (crack(r, 400, 5000, .05), 0, .7)))
 S('seal_fall', 'talisman', 2, -21, lambda r, i: M((whoosh(r, .6, 2500, 900, 300, 1.4, .8, 1.2), 0, 1), (stonegrind(r, .5, 160), 0, .4)))
@@ -195,6 +197,7 @@ S('dragon_grab', 'monk', 3, -19, lambda r, i: M((suck(r, .35, 200, 2200), 0, .8)
 S('giant_on', 'monk', 1, -10, lambda r, i: rev(M((suck(r, .6, 80, 3000), 0, .7), (boom(1, 3.2), .6, 1), (zhong(38, 1, 4), .6, .7), (zhong(50, 1, 4), .6, .6), (gong('tam', 1, 3, 4.5), .6, .6), (choir([38, 45, 50, 57], 1.8, 1, .15, 1.5, 'o', 'a').mean(0), .6, 3), (shout(r, .8, 130), .6, .4)), 'hall', .4, 1.8))
 S('giant_off', 'monk', 1, -20, lambda r, i: rev(M((zhong(45, .8, 2.5), 0, .7), (whoosh(r, .9, 2500, 700, 200, 1.6, .1, 1), 0, .7)), 'hall', .35, .6))
 S('giant_step', 'monk', 3, -20, lambda r, i: M((thump(r, 40, 2, .4, .3), 0, 1), (grains(r, .25, 18, 250, 1500, .01), .01, .4)))
+S('vajra', 'monk', 2, -12.5, lambda r, i: M((dong(r, 44, .5, 3.4, 1.1, 1, 2.6), 0, 1), (zhong(41 + i, 1, 1.7), 0, 1.), (zhong(53 + i, .7, 1.3), .004, .4), (clang(r, 210, .5), 0, .35)))  # 大钟一撞，尾音 1.7 秒
 S('rage_full', 'monk', 1, -21, lambda r, i: M((shout(r, .5, 120), 0, .7), (thump(r, 50, 2, .4), 0, .9), (flame(r, .7, 300, 20), 0, .5)))
 
 # ============ 世界 ============
@@ -206,6 +209,7 @@ S('break_jar', 'world', 5, -24, lambda r, i: M((crack(r, 900, 6000, .03), 0, .9)
 S('break_wood', 'world', 4, -23, lambda r, i: M((surf['wood'](r), 0, .8), (surf['wood'](r), .04, .7), (grains(r, .35, 24, 500, 3000, .009), .02, .8), (thump(r, 90, 1.5, .16), 0, .7)))
 S('break_stone', 'world', 4, -21, lambda r, i: M((surf['stone'](r), 0, .9), (grains(r, .6, 45, 300, 2600, .012), .02, .9), (thump(r, 65, 2, .28), 0, .8)))
 S('break_paper', 'world', 3, -28, lambda r, i: M((paper(r, .3), 0, 1), (crack(r, 1500, 7000, .015), .03, .5), (creak(r, .15, 700), .02, .3)))
+S('knock_four', 'world', 1, -21, lambda r, i: M(*[(M((norm(modes([188, 402, 655, 1130], [1, .7, .4, .18], [.10, .07, .045, .025], .3, rng(41), glide=lambda t: 1 + .08 * np.exp(-t / .006))), 0, 1), (crack(rng(42), 500, 3200, .006), 0, .35)), .62 * j, 1) for j in range(4)]))  # 木门四下：等距等重、不加混响，要数得清(谜案四伏笔)
 S('door', 'world', 2, -20, lambda r, i: rev(M((creak(r, .9, 120), 0, .6), (stonegrind(r, 1.1, 160), .1, .7), (thump(r, 55, 1.5, .5), 1.15, 1)), 'cave', .3))
 S('portal_channel', 'world', 2, -25, lambda r, i: M((suck(r, 1.6, 150, 2600), 0, .7), (norm(modes([hz(50), hz(57), hz(62)], [1, .7, .5], [9, 9, 9], 1.7, r)) * np.linspace(0, 1, n(1.7), dtype=f32), 0, .5)))
 S('portal_open', 'world', 1, -18, lambda r, i: rev(M((whoosh(r, 1., 300, 3000, 600, 2, .3), 0, .8), (thump(r, 48, 2.5, .7), .1, .9), (zhong(62, .7, 2.5), .12, .5), (zhong(69, .7, 2.5), .2, .4)), 'hall', .4))
@@ -452,7 +456,7 @@ amb('dusk', 20, lambda r, d: layers(d, wind(r, d, 300) * .5 + bed(r, d, 170, 1.5
 amb('void', 20, lambda r, d: layers(d, bed(r, d, 90, 1., .5) * .7 + wind(r, d, 500, .5, .9) * .4, lambda L: sprinkle(r, L, 7, lambda r: bowl(int(r.choice([50, 57, 60, 62])), .5, 5), .3), lambda L: sprinkle(r, L, 60, lambda r: grains(r, .15, 4, 2000, 7000, .003), .10)))
 
 # ============ 渲染 ============
-TUNED = re.compile('hit_edge|wx_(borrow|decree|ember|seal)|ink_|nine_open|nine_hush|lamp_kindle|lift_warn|weasel_thanks|land_|pick_|equip_jade|step_|mob_summon|giant_on')
+TUNED = re.compile('hit_edge|hex_burst|knock_four|wx_(borrow|decree|ember|seal)|ink_|nine_open|nine_hush|lamp_kindle|lift_warn|weasel_thanks|land_|pick_|equip_jade|step_|mob_summon|giant_on')
 def vary(x, r, i):
     """同一音效的变体拉开差异：变速(音高+时长) + 随机倾斜 EQ；有音高的音效除外"""
     q = [1, .925, 1.075, .965, 1.035][i % 5]; x = np.interp(np.arange(int(len(x) / q)) * q, np.arange(len(x)), x).astype(f32); t = [0, .22, -.2, -.3, .28][i % 5] * r.uniform(.8, 1.2)

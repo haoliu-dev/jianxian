@@ -12,7 +12,7 @@ export interface Cue {
   /** 播放速率（音高）。 */
   rate?: number;
   delay?: number;
-  /** 先收住这个 id 正在响或排着队的声音。 */ stops?: string;
+  /** 先收住这个 id 正在响或排着队的声音；id 为空串时只收声不出声。 */ stops?: string;
   x?: number; z?: number;
 }
 export type CueIn = string | Cue | null | undefined | false;
@@ -124,6 +124,7 @@ export const FX: Rules = [
   [/^toad_gape/, 'toad_gape'], [/^toad_tongue/, 'toad_tongue'], [/^toad_gulp/, 'toad_gulp'], [/^toad_spit/, 'toad_burst_out'], [/^coin_drop/, 'coin_drop'], [/^crab_spin/, 'crab_roll'], [/^crab_knock/, 'crab_knock'], [/^koi_splash/, 'koi_splash'], [/^wine_drink/, 'wine_gulp'], [/^lantern_blast/, 'lantern_burst'],
   // 九婴：歌停=齐噬倒计时，干咬=落下，上行钟=该冲上去
   [/^neck_sever/, 'neck_sever'], [/^neck_sear/, 'neck_sear'], [/^nine_breath/, 'nine_fire_breath'], [/^head_rise/, 'neck_regrow'], [/^nine_hush/, 'nine_hush'], [/^nine_bite/, 'nine_devour'], [/^(nine_safe|nine_sew|koi_scales|moth_|heavy_tell)/, null],
+  [/^drink$/, 'drink'], [/^hex_burst/, 'hex_burst'], [/^vajra$/, 'vajra'],
   [/^cast_break/, 'cast_break'], [/^poise_break/, 'poise_break'], [/^bowl$/, 'body_bowl'], [/^brace_ring/, 'affix_vortex'], [/^brace_blast/, 'hit_massive'], [/^brace_/, null],
   [/^wx_seal_fall/, 'wx_seal_fall'], [/^wx_seal_back/, 'wx_seal_back'], [/^wx_mask_break/, 'wx_mask_break'], [/^wx_ember_burst/, 'wx_ember_burst'], [/^wx_lamp/, 'wx_ember'], [/^wx_seal_burst/, 'mob_explode'], [/^wx_/, null],
   [/^ink_mark/, 'ink_mark'], [/^ink_trip/, 'ink_trip'], [/^mirror_backfire/, 'mirror_backfire'], [/^(ink_verdict|mirror_gaze|mirror_split)/, null],
@@ -225,6 +226,10 @@ export const META: readonly (readonly [RegExp, Meta])[] = [
   [/^poise_break_boss/, { pri: 10, max: 1, gap: 0.4, jit: 0, ref: 60, rev: 0.15, duck: [-14, 1.4], punch: -18, hold: 0.35 }],
   [/^poise_break/, { pri: 9, max: 2, gap: 0.15, jit: 0.02, ref: 40, rev: 0.12, duck: [-8, 0.6], punch: -14, hold: 0.18 }],
   [/^cast_break/, { pri: 8, max: 2, gap: 0.11, jit: 0.04, ref: 28, rev: 0.12, duck: [-6, 0.25], punch: -10, hold: 0.16 }],
+  [/^knock_four/, { pri: 9, max: 1, gap: 0, jit: 0, ref: 60, rev: 0, duck: [-6, 2.4], ui: true }],
+  [/^drink$/, { pri: 6, max: 1, gap: 0.6, jit: 0.03, ref: 30, rev: 0.08 }],
+  [/^hex_burst/, { pri: 8, max: 2, gap: 0.12, jit: 0.03, ref: 34, rev: 0.12, duck: [-5, 0.35], punch: -8, hold: 0.16 }],
+  [/^vajra$/, { pri: 9, max: 1, gap: 0.3, jit: 0.01, ref: 40, rev: 0.18, duck: [-7, 0.6], punch: -11, hold: 0.25 }],
   [/^body_bowl/, { pri: 6, max: 2, gap: 0.09, jit: 0.08, ref: 18, rev: 0.1 }],
   [/^hit_(light|medium)/, { pri: 6, max: 3, gap: 0.04, jit: 0.06, ref: 18, rev: 0.08 }],
   [/^neck_/, { pri: 9, max: 2, gap: 0.15, jit: 0.02, ref: 40, rev: 0.15, duck: [-5, 0.6], punch: -8 }],
@@ -360,6 +365,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
     if (q && e.id === 'wx_seal_fall') { const T = Number(e.params?.['time'] ?? 1.1); return [{ ...q, delay: Math.max(0, T - 1.1) }, { ...q, id: 'wx_seal_land', delay: T }]; }
     if (q && e.id === 'wx_seal_back') return [q, { ...q, id: 'wx_seal_slam', delay: Number(e.params?.['time'] ?? 0.4) }];
     if (q && e.id === 'wx_lamp') { q.delay = Math.max(0, Number(e.params?.['time'] ?? 3.1) - 1.6); q.gain = 1.7; }          // 余烬：最后 1.6 秒吸气，与落下对齐
+    if (e.id === 'drink' && (e.scale ?? 1) < 1.4) return null;                                                // 普攻回血太密，不出声
     if (q && e.id === 'egg_stir') q.gain = 0.4 + 0.8 * Math.min(1, e.scale ?? 1);
     return q;
   },
@@ -419,7 +425,8 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'ui:open': null,
   'voice': null,
   'bark': null,
-  'cinematic': null, 'cinematic:line': null,
+  'cinematic': (e) => (e.phase === 'end' ? { id: '', stops: 'knock_four' } : null),
+  'cinematic:line': (e) => (e.art === 'leave_2' ? { id: 'knock_four', delay: 0.5, stops: 'knock_four' } : { id: '', stops: 'knock_four' }),
   'game:save': null,
   'notice': (e) => ({ info: 'ui_notice', good: 'ui_notice', bad: 'ui_notice_bad', epic: 'ui_notice_epic' })[e.tone],
 

@@ -90,6 +90,8 @@ export class AudioEngine {
 
   /** 播放一个 cue；返回是否真的发声。 */
   play(c: Cue): boolean {
+    if (c.stops) for (const v of this.voices.filter((v) => v.id === c.stops)) this.kill(v, this.ctx.currentTime);
+    if (!c.id) return false;
     const e = this.manifest.audio[c.id];
     if (!e?.clips || !e.pack) { if (!this.stats.unknown.has(c.id)) { this.stats.unknown.add(c.id); console.warn(`[audio] 未知音效 ${c.id}`); } return false; }
     if (this.ctx.state !== 'running') return false;
@@ -107,7 +109,7 @@ export class AudioEngine {
     if (gain < 0.02) return false;
     // 同音限流
     if (!c.delay) { const last = this.lastAt.get(c.id); if (last !== undefined && now - last < m.gap) { this.stats.dropped++; return false; } this.lastAt.set(c.id, now); }
-    this.reap(now); if (c.stops) for (const v of this.voices.filter((v) => v.id === c.stops)) this.kill(v, now);
+    this.reap(now);
     let same = 0, oldest: Voice | null = null, weakest: Voice | null = null;
     for (const v of this.voices) {
       if (v.id === c.id) { same++; if (!oldest || v.t0 < oldest.t0) oldest = v; }

@@ -36,6 +36,7 @@ const CASES: Partial<Record<EventName, AnyEv[]>> = {
   'area:enter': [{ first: true }], 'object:interact': [{ kind: 'door', def: '' }, { kind: 'stele', def: '' }], 'object:break': [{ surface: 'wood', def: '' }, { surface: 'paper', def: '' }, { surface: 'flesh', def: 'egg' }, { surface: 'stone', def: 'jar' }, { surface: 'stone', def: 'grave' }], 'chest:open': ['common', 'rich', 'cursed', 'boss'].map((tier) => ({ tier })), 'shrine:use': [{}], 'checkpoint': [{}],
   'event:state': ['offered', 'started', 'success', 'failed'].map((state) => ({ state })), 'quest:update': ['started', 'done'].map((state) => ({ state })), 'dialogue:start': [{}], 'dialogue:line': [{ index: 1 }], 'dialogue:end': [{}], 'lore:read': [{}], 'clue:found': [{}],
   'boss:start': V.filter((d) => d.startsWith('boss_')).map((def) => ({ def })), 'boss:phase': [{ def: 'boss_corpse_immortal' }], 'boss:end': [{ def: 'boss_corpse_immortal', victory: true }], 'portal': ['channel', 'open', 'cancel', 'arrive'].map((phase) => ({ phase })), 'thunder': [{ delay: 1, intensity: 1 }, { delay: 0, intensity: 0.2 }], 'notice': ['info', 'good', 'bad', 'epic'].map((tone) => ({ tone })),
+  'cinematic:line': [{ art: 'leave_2' }],
   'ui:sound': ['hover', 'click', 'confirm', 'back', 'open', 'close', 'tab', 'error', 'equip', 'coin', 'stamp'].map((id) => ({ id })), 'ui:panel': [{ open: true }, { open: false }],
 };
 const fire = (n: EventName, e: AnyEv, c = ctx): string[] => cuesFor(n, { ...pos, dot: false, ...e } as unknown as EventMap[typeof n], c).map((q) => q.id);
@@ -43,7 +44,7 @@ const fire = (n: EventName, e: AnyEv, c = ctx): string[] => cuesFor(n, { ...pos,
 describe('音效映射', () => {
   it('每个有规则的事件都有用例，且所有分支指向存在的音效', () => {
     for (const n of Object.keys(EVENTS) as EventName[]) {
-      if (!EVENTS[n]) continue;
+      if (!EVENTS[n] || n === 'cinematic') continue;   // cinematic 只收声不出声
       const cases = CASES[n]; expect(cases, `事件 ${n} 缺少用例`).toBeTruthy();
       const ids = new Set(cases!.flatMap((e) => ['sword', 'talisman', 'monk'].flatMap((cls) => [...fire(n, e, { ...ctx, cls }), ...fire(n, e, { ...ctx, cls, trial: true })])));
       expect(ids.size, `事件 ${n} 没有任何声音`).toBeGreaterThan(0);
@@ -83,6 +84,15 @@ describe('音效映射', () => {
   it('幕三六怪各有嗓音，重招起手各有其声', () => {
     const m = { snow_ape: 'ape_leap', heaven_remnant: 'remnant_thrust', mirror_spirit: 'mirror_copy', fallen_immortal: 'fallen_blink', heaven_colossus: 'colossus_hammer', crane_swordsman: 'crane_draw' };
     for (const [def, skill] of Object.entries(m)) { expect(voiceOf(def)).toBe(def); expect(fire('skill:cast', { kind: 'monster', actorDef: def, skill, stage: 0, rate: 1 })).toContain(skill); }
+  });
+  it('绘卷敲门四下：字幕一收，敲门声跟着收', () => {
+    const c = (phase: string) => cuesFor('cinematic', { id: 'interlude_2', phase } as unknown as EventMap['cinematic'], { ...ctx } as Parameters<typeof cuesFor>[2]);
+    expect(c('start')).toEqual([]); expect(c('end')).toEqual([{ id: '', stops: 'knock_four' }]); const l = (art?: string) => cuesFor('cinematic:line', { id: 'interlude_2', index: 0, art } as unknown as EventMap['cinematic:line'], { ...ctx } as Parameters<typeof cuesFor>[2]);
+    expect(l('leave_2')).toMatchObject([{ id: 'knock_four', delay: 0.5 }]); for (const art of ['leave_1', undefined]) expect(l(art)).toEqual([{ id: '', stops: 'knock_four' }]); expect(has('knock_four')).toBe(true); expect(metaOf('knock_four').rev).toBe(0);
+  });
+  it('三派本命：普攻饮血不出声，大口饮血、引爆、金刚震各有其声', () => {
+    const f = (id: string, scale: number): string[] => fire('fx', { id, scale }); expect(f('drink', 0.6)).toEqual([]); expect(f('drink', 1.4)).toEqual(['drink']); expect(f('hex_burst', 1.2)).toEqual(['hex_burst']); expect(f('vajra', 4)).toEqual(['vajra']);
+    for (const id of ['drink', 'hex_burst', 'vajra']) expect(has(id), id).toBe(true);
   });
   it('点灯一盏比一盏高', () => {
     const c = { ...ctx } as Parameters<typeof cuesFor>[2];
