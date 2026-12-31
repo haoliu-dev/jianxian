@@ -13,7 +13,7 @@ export default defineContent({
   passives: [
     ...set('sword', [
       ['heart', '剑心通明', '暴击率提高 5%；暴击时回复 2 点剑意。', 'crit', { mods: [{ stat: 'critChance', value: 0.05 }], triggers: [{ on: 'crit', icd: 0.15, do: [{ kind: 'resource', amount: 2 }] }] }],
-      ['swallow', '身轻如燕', '施展身法后 2.5 秒内，移动速度提高 20%，伤害提高 14%。', 'speed', { triggers: [{ on: 'dodge', do: [{ kind: 'status', to: 'self', id: 'sw_swift' }] }] }],
+      ['swallow', '身轻如燕', '回锋的伤害提高 50%；施展身法后 2.5 秒内，移动速度提高 20%。', 'speed', { flags: { riposteUp: 0.5 }, triggers: [{ on: 'dodge', do: [{ kind: 'status', to: 'self', id: 'sw_swift' }] }] }],
       ['ward', '剑气护体', '剑意越满受到的伤害越低，剑意满时降低 15%。', 'shield', { dynamic: [{ per: 'resource', max: 1, mod: { stat: 'damageReduction', value: 0.15 } }] }],
       ['vanguard', '破军', '对气血高于 80% 的敌人伤害提高 25%。', 'sword', { mods: [{ stat: 'dmgVsHealthy', value: 0.25 }] }],
       ['flight', '御剑术', '飞剑伤害提高 20%，投射物多穿透 1 名敌人。', 'swords', { mods: [{ stat: 'tag:flyingSword', value: 0.2 }, { stat: 'pierce', value: 1 }] }],
@@ -40,7 +40,7 @@ export default defineContent({
       ['substitute', '替劫符', '受到致命伤害时不死，回复 30% 气血并震开 5 米内敌人。冷却 90 秒。', 'heart', { flags: { cheatDeath: 90, cheatHeal: 0.3 } }],
       ['heaven', '天机', '每施放 5 次范围攻击，最后一次会自行再放一遍，威力 100%。', 'ta_chain', { triggers: [{ on: 'cast', if: { tag: 'core' }, count: 5, do: [{ kind: 'call', fn: 'it_echo', args: { mult: 1, wait: 0.25 } }] }] }],
     ]),
-    { id: 'monk_innate', cls: 'monk', name: '反震', desc: '挨打得血怒、攒金纹，近战命中也攒一点；五格攒满自动震开四周并得护盾，震到的人越少，每个挨得越重。血怒越高受伤越少。近战打你的人自受反震力；亲手开护身顶住重招，金纹当场攒满。', icon: 'fist', unlock: 0, power: { triggers: [{ on: 'hurt', do: [{ kind: 'call', fn: 'mo_rage', args: { per: 1, flat: 1, max: 25 } }] }], dynamic: [{ per: 'resource', max: 1, mod: { stat: 'damageReduction', value: 0.15 } }] } },
+    { id: 'monk_innate', cls: 'monk', name: '反震', desc: '挨打得血怒、攒金纹，近战命中也攒一点；五格攒满自动震开四周：震到的人越少，每个挨得越重；越多，护盾越厚，只震到一个便没有护盾。血怒越高受伤越少。近战打你的人自受反震力；亲手开护身顶住重招，金纹当场攒满。', icon: 'fist', unlock: 0, power: { triggers: [{ on: 'hurt', do: [{ kind: 'call', fn: 'mo_rage', args: { per: 1, flat: 1, max: 25 } }] }], dynamic: [{ per: 'resource', max: 1, mod: { stat: 'damageReduction', value: 0.15 } }] } },
     ...set('monk', [
       ['bronze', '铜筋铁骨', '护甲提高 20%，气血上限提高 8%。', 'shield', { mods: [{ stat: 'armor', kind: 'inc', value: 0.2 }, { stat: 'maxLife', kind: 'inc', value: 0.08 }] }],
       ['feast', '以战养战', '近战命中攒金纹快一倍。', 'blood', { flags: { feast: 1 } }],
@@ -57,7 +57,7 @@ export default defineContent({
     ]),
   ],
   statuses: [
-    buff('sw_swift', '身轻如燕', '移动速度提高 20%，伤害提高 14%', 2.5, { mods: [{ stat: 'moveSpeed', kind: 'inc', value: 0.2 }, { stat: 'damage', value: 0.14 }] }, 'speed'),
+    buff('sw_swift', '身轻如燕', '移动速度提高 20%', 2.5, { mods: [{ stat: 'moveSpeed', kind: 'inc', value: 0.2 }] }, 'speed'),
     buff('ta_veil', '符影', '伤害提高 15%', 3, { mods: [{ stat: 'damage', value: 0.15 }] }, 'speed'),
     buff('ta_zeal', '相生', '伤害提高 15%', 4, { mods: [{ stat: 'damage', value: 0.15 }] }, 'lotus'),
   ],

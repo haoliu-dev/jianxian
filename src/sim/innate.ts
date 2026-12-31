@@ -3,12 +3,15 @@ import type { Actor, Ctx } from './actor';
 import type { Sim } from './sim';
 import { guarded } from './autoguard';
 import { damage, mitigate, strike, type DmgInfo } from './combat';
-import { runEffects } from './effects';
+import { inShape, runEffects } from './effects';
+import { angDiff, dirOf, dx, dz, hyp } from '../core/math';
 
 /** 三派本命的全部数字。百分比都是气血上限的比例。 */
 export const DRINK = { per: 0.01, low: 0.005, high: 0.015, stop: 2, core: 0.04, ult: 0.1, gap: 0.6, edge: 0.4 };
+/** 剑修·回锋：敌招 see 秒内要落到身上时闪开，keep 秒内下一次普攻或范围招多带一记重剑，倍率逐级加 up。慢放 gap 秒内只放一次 */
+export const RIPOSTE = { see: 0.7, keep: 2, coef: 4.6, up: 0.12, r: 3, gap: 3, slow: [0.35, 0.12] as const };
 export const HEX = { need: 3, take: 0.06, out: 0.08, burst: 4, cd: 4, show: 0.18, mast: 0.8 };
-export const RECOIL = { hurt: 10, per: 200, one: 30, rate: 40, melee: 7, cd: 2.5, r: 4.5, coef: 2.6, boss: 1, shield: 0.14, rage: 20, calm: 4, fade: 12, mast: 0.6, wall: 0.3, solo: 0.27 };
+export const RECOIL = { hurt: 10, per: 200, one: 30, rate: 40, melee: 7, cd: 2.5, r: 4.5, coef: 2.6, boss: 1, shield: 0.14, lone: 0, more: 0.04, rage: 20, calm: 4, fade: 12, mast: 0.6, wall: 0.3, solo: 0.27 };
 
 /** 四种咒各占一位：灼烧、感电、迟缓、虚弱。减速的几种算同一种 */
 const CURSE: Record<string, number> = { burn: 1, shock: 2, chill: 4, slow: 4, freeze: 4, ta_mire: 4, ta_weak: 8 };
@@ -21,10 +24,12 @@ export function countHex(a: Actor): void { a.hex = a.hexK > 0 ? bits(hexMask(a))
 export class Innate {
   /** 剑修：还能回多少（每秒按上限添，停手清零） */
   private fuel = 0; private idle = 9; private bigAt = -9; private shown = 0; private showT = 0; private threadAt = -9;
+  /** 剑修：上次看过的那记身法、下次能慢放的时刻 */
+  private seen = 0; private slowAt = 0;
   /** 体修：反震攒到几分（满 100） */
   gauge = 0; private rateLeft = RECOIL.rate; private readyAt = 0; private calmT = 0; private blocked = false;
   constructor(private sim: Sim) {}
-  reset(): void { this.fuel = 0; this.idle = 9; this.shown = 0; this.gauge = 0; this.calmT = 0; }
+  reset(): void { this.fuel = 0; this.idle = 9; this.shown = 0; this.gauge = 0; this.calmT = 0; this.slowAt = 0; }
   /** 界面用：体修金纹亮了几格（0–5）。符修头顶的咒看 hexMask(敌人) */
   get marks(): number { return Math.min(5, Math.floor(this.gauge / 20)); }
   get mastery(): number { return this.sim.player.stats.get('mastery'); }
@@ -34,6 +39,7 @@ export class Innate {
   tick(p: Actor, dt: number): void {
     const s = this.sim;
     if (s.hero.cls === 'sword') {
+      const r0 = p.action; if (r0 && r0.uid !== this.seen) { this.seen = r0.uid; if (r0.skill?.category === 'mobility' && this.sharp(r0.ctx.x, r0.ctx.z, p.radius)) this.ready(p); }
       if ((this.idle += dt) > DRINK.stop) this.fuel = 0; else { const r = this.rate(p); this.fuel = Math.min(r, this.fuel + r * dt); }
       if (this.shown > 0 && (this.showT -= dt) <= 0) { s.bus.emit('heal', { target: p.id, amount: this.shown, x: p.x, z: p.z, source: 'drink' }); this.shown = 0; }
     } else if (s.hero.cls === 'monk') {
@@ -46,6 +52,23 @@ export class Innate {
   /** 剑修每秒最多回几成：越残越多 */
   private rate(p: Actor): number { const k = p.life / p.maxLife; return (DRINK.low + (DRINK.high - DRINK.low) * (1 - k)) * (1 + this.mastery / 2) * (p.flags.drink && k < 0.5 ? 1.5 : 1); }
 
+  /** 站在 (x,z) 不动，马上要挨一下吗：看将落的招、贴身的抬手（最普通的劈抓连预警都没有）、飞来的箭矢 */
+  private sharp(x: number, z: number, rad: number): boolean {
+    const s = this.sim, R = rad + 0.35;
+    return s.actors.some((a) => { const q = a.action; if (a.good || a.dead || a.hidden || !q?.ms || q.ms.telegraph || q.released) return false; const left = ((q.def.timeline[0]?.at ?? 0) - q.t) / q.rate, d = hyp(x - a.x, z - a.z); return left < RIPOSTE.see && d < Math.min(4, q.ms.range[1]) + a.radius + R && (d < a.radius + R || Math.abs(angDiff(a.facing, dirOf(x - a.x, z - a.z))) < 1.2); })
+      || s.telegraphs.some((t) => !t.src.good && !t.dead && t.time - t.t < RIPOSTE.see && inShape(t.shape, t.x + dx(t.dir) * t.forward, t.z + dz(t.dir) * t.forward, t.dir, x, z, R))
+      || s.projectiles.some((q) => { if (q.ctx.src.good || q.dead || q.def.lob || q.def.sky || q.speed <= 0) return false; const u = (x - q.x) * dx(q.dir) + (z - q.z) * dz(q.dir); return u > -0.5 && u < q.speed * RIPOSTE.see * 0.7 && Math.abs((x - q.x) * dz(q.dir) - (z - q.z) * dx(q.dir)) < R + q.radius; });
+  }
+  private ready(p: Actor): void {
+    const s = this.sim; s.addStatus(p, p, 'sw_riposte', RIPOSTE.keep); s.count('riposte_ready'); s.bus.emit('fx', { id: 'riposte_ready', x: p.x, z: p.z, y: 0, dir: p.facing, scale: 1, actor: p.id });
+    if (s.time >= this.slowAt && s.timeScale === 1) { this.slowAt = s.time + RIPOSTE.gap; s.slowmo(...RIPOSTE.slow); }
+  }
+  /** 回锋那一剑：落在被打中的敌人身上，隔着剑气也够得着 */
+  private riposte(p: Actor, t: Actor): void {
+    const s = this.sim, d = hyp(t.x - p.x, t.z - p.z) > 0.1 ? dirOf(t.x - p.x, t.z - p.z) : p.facing; s.removeStatus(p, 'sw_riposte'); s.count('riposte');
+    runEffects(s, [{ kind: 'fx', id: 'riposte', scale: RIPOSTE.r }, { kind: 'strike', shape: { kind: 'circle', r: RIPOSTE.r }, damage: { coef: (RIPOSTE.coef + RIPOSTE.up * p.level) * (1 + (p.flags.riposteUp ?? 0)), element: 'physical', weight: 'heavy', knock: 1.4 } }, { kind: 'shake', strength: 0.35 }], { src: p, skill: 'riposte', tags: ['melee', 'core'], x: t.x, z: t.z, dir: d, aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } });
+  }
+
   /** 剑修专精也磨利花剑意的招和绝技 */
   edge(tags: readonly string[]): number { return this.sim.hero.cls === 'sword' && (tags.includes('core') || tags.includes('ultimate')) ? 1 + DRINK.edge * this.mastery : 1; }
 
@@ -54,6 +77,7 @@ export class Innate {
     const s = this.sim, p = s.player; if (c.src !== p || c.depth > 0) return;
     if (s.hero.cls === 'monk') { if (combo === 0 && c.tags.includes('melee')) this.gain(RECOIL.melee * (p.flags.feast ? 2 : 1)); return; }
     if (s.hero.cls !== 'sword') return;
+    if (combo === 0 && !c.zone && (c.tags.includes('primary') || c.tags.includes('core')) && p.status('sw_riposte')) this.riposte(p, t);
     const big = c.tags.includes('ultimate') ? DRINK.ult : c.tags.includes('core') ? DRINK.core : 0; if (this.idle > DRINK.stop) this.fuel = 0; this.idle = 0;
     if (big) { // 花了剑意或势的招，一次出手回一口，打中几个都一样
       const g = c.gained as Ctx['gained'] & { drunk?: boolean }; if (g.drunk || c.zone || s.time - this.bigAt < DRINK.gap) return; g.drunk = true; this.bigAt = s.time;
@@ -78,7 +102,7 @@ export class Innate {
     // 力道摊给震到的人：人越少，每个挨得越重，但总伤害始终是人多更高。二十级起逐级加，四十级封顶
     const n = Math.max(1, s.enemiesIn(p, p.x, p.z, RECOIL.r).length), solo = 1 + (RECOIL.solo * Math.min(20, Math.max(0, p.level - 20))) / Math.sqrt(n);
     const d: DamageSpec = { coef: RECOIL.coef * solo * (1 + RECOIL.mast * m) * (1 + (p.flags.vajraUp ?? 0)), element: 'holy', weight: 'heavy', knock: 3.2, boss: RECOIL.boss };
-    const l: Effect[] = [{ kind: 'fx', id: 'vajra', anchor: 'self', scale: RECOIL.r }, { kind: 'strike', anchor: 'self', shape: { kind: 'circle', r: RECOIL.r }, damage: d }, { kind: 'shield', pct: RECOIL.shield * (1 + RECOIL.wall * m), duration: 4 }, { kind: 'resource', amount: RECOIL.rage }, { kind: 'shake', strength: 0.35 }];
+    const l: Effect[] = [{ kind: 'fx', id: 'vajra', anchor: 'self', scale: RECOIL.r }, { kind: 'strike', anchor: 'self', shape: { kind: 'circle', r: RECOIL.r }, damage: d }, { kind: 'shield', pct: Math.min(RECOIL.shield, RECOIL.lone + RECOIL.more * (n - 1)) * (1 + RECOIL.wall * m), duration: 4 }, { kind: 'resource', amount: RECOIL.rage }, { kind: 'shake', strength: 0.35 }];
     runEffects(s, l, { src: p, skill: 'vajra', tags: ['melee'], x: p.x, z: p.z, dir: p.facing, aimX: p.x, aimZ: p.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } });
   }
 

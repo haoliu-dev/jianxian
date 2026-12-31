@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Arena } from './helpers/arena';
-import { DRINK, hexMask, HEX, RECOIL } from '../src/sim/innate';
+import { DRINK, hexMask, HEX, RECOIL, RIPOSTE } from '../src/sim/innate';
 import { damage } from '../src/sim/combat';
+import { startAction } from '../src/sim/actions';
 import type { DmgInfo } from '../src/sim/combat';
 
 const blow = (weight: DmgInfo['weight']): DmgInfo => ({ skill: 'x', crit: false, element: 'physical', weight, dir: 0, x: 0, z: 0, dot: false, blocked: false, combo: 0, byPlayer: false, depth: 0 });
@@ -26,10 +27,31 @@ describe('三派本命', () => {
   it('符修：别派的灼烧不算咒', () => { const a = new Arena('sword', null, 10), t = a.dummy(0, 3); a.sim.addStatus(a.p, t, 'burn'); expect(t.hex).toBe(0); });
   it('体修：挨打攒满自动震开，围得再多每秒也有上限', () => {
     const a = new Arena('monk', null, 10), m = a.dummy(0, 2); for (let i = 0; i < 20; i++) damage(a.sim, m, a.p, a.p.maxLife * 0.01, blow('light'), 0); expect(a.sim.innate.gauge).toBeLessThanOrEqual(RECOIL.rate + 1); expect(a.sim.innate.gauge).toBeGreaterThan(20);
-    a.sim.innate.gauge = 100; a.run(0.2); expect(a.by('vajra').length).toBe(1); expect(a.p.shield).toBeGreaterThan(0); expect(a.sim.innate.gauge).toBeLessThan(20);
+    a.sim.innate.gauge = 100; a.run(0.2); expect(a.by('vajra').length).toBe(1); expect(a.sim.innate.gauge).toBeLessThan(20);
   });
   it('体修：亲手开护身顶住重招当场攒满，自动那层不算，一次护身只算一回', () => {
     const go = (auto: boolean): number => { const a = new Arena('monk', null, 10), m = a.dummy(0, 8); a.sim.innate.pressed(); a.sim.addStatus(a.p, a.p, 'mo_iron'); a.sim.ward.auto = auto; damage(a.sim, m, a.p, 5, blow('heavy'), 0); return a.sim.innate.gauge; };
     expect(go(false)).toBe(100); expect(go(true)).toBeLessThan(40);
+  });
+  const foul = (a: Arena, time: number, quiet = true): void => { const m = a.dummy(0, 3); a.sim.telegraphs.push({ id: 9e5, shape: { kind: 'circle', r: 2 }, x: a.p.x, z: a.p.z, dir: 0, t: 0, time, src: m, skill: 'x', lethal: false, quiet, follow: false, forward: 0, dead: false }); };
+  it('剑修·回锋：小怪轻击将落时闪开也算，接一剑多一记重剑，只一记', () => {
+    const a = new Arena('sword', null, 10); foul(a, 0.4); a.cast('sw_dash', 0, 6); expect(a.p.status('sw_riposte')).toBeTruthy(); expect(a.by('riposte').length).toBe(0);
+    a.p.teleport(a.ox, a.oz); a.cast('sw_flow', 0, 3, { wait: 0.4 }); expect(a.by('riposte').length).toBe(1); expect(a.p.status('sw_riposte')).toBeUndefined(); a.cast('sw_flow', 0, 3, { wait: 0.4 }); expect(a.by('riposte').length).toBe(1);
+  });
+  it('剑修·回锋：没人出手、离落下还早，闪了也只是闪；过时就灭；别派没有', () => {
+    const go = (cls: 'sword' | 'monk', skill: string, t: number | null): Arena => { const a = new Arena(cls, null, 10); if (t !== null) foul(a, t); a.cast(skill, 0, 6); return a; };
+    expect(go('sword', 'sw_dash', null).p.status('sw_riposte')).toBeUndefined(); expect(go('sword', 'sw_dash', RIPOSTE.see + 0.5).p.status('sw_riposte')).toBeUndefined(); expect(go('monk', 'mo_charge', 0.4).p.status('sw_riposte')).toBeUndefined();
+    const a = go('sword', 'sw_dash', 0.4); a.run(RIPOSTE.keep); expect(a.p.status('sw_riposte')).toBeUndefined();
+  });
+  it('剑修·回锋：连着闪准，三秒内只慢放一次', () => {
+    const a = new Arena('sword', null, 10); let n = 0; a.bus.on('slowmo', () => { n++; }); for (let i = 0; i < 2; i++) { foul(a, 0.4); a.sim.reduceCooldown('dodge', 0, 0, true); a.run(0.1); a.sim.tickSlow(1); a.cast('sw_dash', 0, 6); } expect(n).toBe(1);
+  });
+  it('剑修·回锋：山贼最普通的一刀没有预警，抬手时闪开也算；背对着不算', () => {
+    const go = (back: boolean): boolean => { const a = new Arena('sword', null, 10), m = a.sim.spawnMonster('bandit_blade', a.p.x, a.p.z + 1.4, { level: 10 }); m.spawnT = 0; m.hidden = false; const ms = m.def!.skills.find((k) => k.id === 'bandit_chop')!; m.facing = back ? 0 : Math.PI; startAction(a.sim, m, ms.action, { id: ms.id, ms, aimX: a.p.x, aimZ: a.p.z + (back ? 3 : 0), target: a.p }); if (back) m.action!.target = 0; a.cast('sw_dash', 6, 0); return !!a.p.status('sw_riposte'); };
+    expect(go(false)).toBe(true); expect(go(true)).toBe(false);
+  });
+  it('体修：金刚震的护盾按震到的人数给', () => {
+    const go = (n: number): number => { const a = new Arena('monk', null, 10); for (let i = 0; i < n; i++) a.dummy(Math.sin(i) * 2, Math.cos(i) * 2); a.p.shield = 0; a.sim.innate.gauge = 100; a.run(0.1); return a.p.shield / a.p.maxLife; };
+    expect(go(1)).toBeLessThan(go(2)); expect(go(4)).toBeGreaterThan(go(1) * 2); expect(go(9)).toBeCloseTo(go(6), 3);
   });
 });

@@ -27,6 +27,15 @@ export const fx: FxModule = {
         });
       }
     },
+    /** 闪准了：身上一声剑鸣似的十字金光，一圈薄环 */
+    riposte_ready(f, e) { const y = f.groundY(e.x, e.z); f.shader('ring', { x: e.x, z: e.z, scale: 2.2, life: 0.28, color: 0xffd46a, color2: 0xfffbe8, bright: 1.6, params: [0.14, 0.9, 0, 0] }); f.linger(0.26, (k) => { const H = U.uHero.value, a = 1 - k; f.sprite('flare', H.x, H.y + 0.5, H.z, 0.9 + 0.9 * k, 0xffe9a8, a, 2.2, 0.8, 0.5); }); f.light(e.x, y + 1.4, e.z, 0xffd070, 30, 5, 0.22); },
+    /** 回锋：一弯金白大剑弧斜劈过敌人，一线剑光透体，碎金四溅 */
+    riposte(f, e) {
+      const sx = Math.sin(e.dir), sz = Math.cos(e.dir), x = e.x - sx * 1.7, z = e.z - sz * 1.7, y = f.groundY(e.x, e.z);
+      for (const [t, r, l, c] of [[0.75, 3.9, 0.34, 0xffb937], [-0.55, 3.3, 0.26, 0xffe9ad]] as const) f.shader('slash', { x, y: 1.15, z, dir: e.dir, scale: r, life: l, color: c, color2: 0xffffff, bright: 0.95, tilt: t, params: [2.7, 0.34, t > 0 ? 0 : 1, 1.3] });
+      f.shader('beam', { x, y: 1.1, z, dir: e.dir, scale: 5, life: 0.24, color: 0xffc040, color2: 0xfffdf2, params: [0.16, 0, 0, 0], bright: 1.3 });
+      f.emit({ tex: 'flare', x: e.x, y: y + 1.2, z: e.z, size: [1.7, 1.7], life: [0.13, 0.13], color: 0xfff0c0, bright: 2.2, fadeIn: 0 }); f.emit({ tex: 'spark', n: 22, x: e.x, y: y + 1.1, z: e.z, dir: e.dir, cone: 1.5, speed: [5, 13], up: [0, 5], gravity: 12, size: [0.03, 0.06], life: [0.2, 0.5], color: 0xffd060, color2: 0xffffff, bright: 3, stretch: 0.03 }); f.light(e.x, y + 1.3, e.z, 0xffcc66, 55, 7, 0.2);
+    },
     /** 三枚齐了、将炸未炸的一瞬：头顶一闪 */
     hex_full(f, e) { const a = f.actor(e.actor), y = f.groundY(e.x, e.z) + (a?.height ?? 1.8) + 0.5; f.linger(0.18, (k) => f.sprite('flare', a?.x ?? e.x, y, a?.z ?? e.z, 0.5 + k * 0.5, 0xffd890, 0.8, 1.8, 1, 0)); },
     /** 咒满引爆：三枚符收到头顶正中，一炸；半径不过 1.2 米，不和敌人的圈抢眼 */

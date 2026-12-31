@@ -127,12 +127,13 @@ export default defineContent({
     { id: 'sw_tread', name: '踏云', desc: '受到的伤害降低 10%', kind: 'buff', duration: 0.7, power: { mods: [{ stat: 'damageReduction', value: 0.1 }] }, icon: 'flow', hidden: true },
     { id: 'sw_needle', name: '悬针', desc: '满 5 柄齐爆', kind: 'debuff', duration: 8, maxStacks: 5, stacking: 'stack', fx: 'needles' },
     { id: 'sw_heart', name: '同心', desc: '受到的御剑刺伤害逐层提高 8%', kind: 'debuff', duration: 4, maxStacks: 5, stacking: 'stack', fx: 'heart_mark' },
+    { id: 'sw_riposte', name: '回锋', desc: '下一次普攻或范围招命中，多斩一记重剑', kind: 'buff', duration: 2, icon: 'flow' },
     { id: 'sw_trace', name: '无痕', desc: '暴击率提高 15%', kind: 'buff', duration: 2, power: { mods: [{ stat: 'critChance', value: 0.15 }] }, icon: 'dash', fx: 'trace' },
     { id: 'sw_sheathed', name: '藏锋', desc: '受到的伤害降低 40%，不能被控制', kind: 'buff', duration: 1.25, power: { mods: [{ stat: 'damageReduction', value: 0.4 }, { stat: 'ccReduction', value: 1 }] }, icon: 'focus', fx: 'sheathed' },
     { id: 'sw_sheath', name: '归鞘', desc: '涨势加快 60%', kind: 'buff', duration: 6, power: { mods: [{ stat: 'momentumGain', value: 0.6 }] }, icon: 'heaven', fx: 'buff_blue' },
     { id: 'sw_exile', name: '谪仙', desc: '范围攻击不耗剑意', kind: 'buff', duration: 6, power: { skills: [{ skill: '*', apply: (s) => { if (s.tags.includes('core')) s.cost = 0; } }] }, icon: 'heaven', fx: 'exile' },
   ],
   passives: [
-    { id: 'sword_innate', cls: 'sword', name: '饮血', desc: '斩敌回 10 点剑意；命中便回血，伤得越重回得越多，停手两秒就断。范围招命中另回 4% 气血，绝技回 10%，气血低于一半时翻倍。', icon: 'blood', unlock: 0, power: {} },
+    { id: 'sword_innate', cls: 'sword', name: '饮血', desc: '斩敌回 10 点剑意；命中便回血，伤得越重回得越多，停手两秒就断。范围招命中另回 4% 气血，绝技回 10%，气血低于一半时翻倍。回锋：敌招将落时闪开，剑身亮起，2 秒内接普攻或范围招，多斩一记重剑。', icon: 'blood', unlock: 0, power: {} },
   ],
 });
