@@ -52,7 +52,9 @@ export const eliteLife = (tier: Tier, lv: number) => tier === 'blue' || tier ===
 
 /** 秘境层数：唯一的难度。主线恒为 1 层；层数同时抬高挑战与奖励，没有上限。 */
 export interface Diff { layer: number; life: number; damage: number; loot: number; xp: number; gold: number; legendary: number }
-export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1); return { layer, life: 1.16 ** n, damage: 1.065 ** n, loot: Math.min(1.6, 1 + n * 0.03), xp: 1.07 ** n, gold: 1.07 ** n, legendary: 1 + n * 0.15 }; };
+/** 十六层以前又厚又重地涨；往后气血慢慢长，伤害涨得更快：深层的墙是挨不起，不是磨不动。 */
+const STEEP = 15, DEEP = { life: 1.07, damage: 1.1 };
+export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1), a = Math.min(n, STEEP), b = n - a; return { layer, life: 1.16 ** a * DEEP.life ** b, damage: 1.065 ** a * DEEP.damage ** b, loot: Math.min(1.6, 1 + n * 0.03), xp: 1.07 ** n, gold: 1.07 ** n, legendary: 1 + n * 0.15 }; };
 
 /** 打死大家伙的慢放：k 倍速，持续 t 真实秒 */
 export const SLOW = { gold: { k: 0.25, t: 0.3 }, miniboss: { k: 0.2, t: 0.45 } } as const;
