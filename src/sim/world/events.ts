@@ -53,11 +53,13 @@ export class Events {
   constructor(private w: World) {}
   static scripts(): string[] { return Object.keys(S); }
   current(): Ev | null { return this.list.find((e) => e.state === 'on') ?? null; }
+  /** 上一张图摆过的，这张图不摆：宁可少一处，也不连着见同一桩 */
+  private last: string[] = [];
   /** 每次新生成一区时投放；同区不重复。 */
   populate(): void {
     this.list = []; const s = this.w.sim, m = s.map, marks = m.markersOf('event'); if (!marks.length || s.debug.noSpawn) return; const rng = new Rng(`ev:${m.def.id}:${m.seed}:${s.hero.stats.events ?? 0}`);
-    const pool = rng.shuffle([...DB.events.values()].filter((e) => (m.def.events ? m.def.events.includes(e.id) : !e.areas || e.areas.includes(m.def.id) || m.def.kind === 'rift') && S[e.script])); // 先专属后通用，保证不同区遇到的不一样
-    pool.sort((a, b) => Number(!!b.areas) - Number(!!a.areas)); const own = pool.filter((e) => e.areas).slice(0, Math.ceil(marks.length * 0.6)), rest = pool.filter((e) => !own.includes(e)); marks.forEach((k, i) => { const d = i < own.length ? own[i] : rest[i - own.length]; if (d) this.put(d, k.x, k.z); });
+    const pool = rng.shuffle([...DB.events.values()].filter((e) => (m.def.events ? m.def.events.includes(e.id) : !e.areas || e.areas.includes(m.def.id) || m.def.kind === 'rift') && S[e.script] && !this.last.includes(e.id))); // 先专属后通用，保证不同区遇到的不一样
+    pool.sort((a, b) => Number(!!b.areas) - Number(!!a.areas)); const own = pool.filter((e) => e.areas).slice(0, Math.ceil(marks.length * 0.6)), rest = pool.filter((e) => !own.includes(e)); marks.forEach((k, i) => { const d = i < own.length ? own[i] : rest[i - own.length]; if (d) this.put(d, k.x, k.z); }); this.last = this.list.map((e) => e.def.id);
   }
   put(def: WorldEventDef, x: number, z: number): Ev { const e: Ev = { def, x, z, state: 'wait', t: 0, waveT: 0, prog: 0, goal: 1, objs: [], units: [], unit: null, m: {}, nav: { path: null } }; this.list.push(e); if (!(e.held = this.w.q.hushed(x, z))) S[def.script]!.setup(this.ctx(e)); return e; }
   /** 戏场里的奇遇先收走；戏过去了，等玩家走开再摆回来。 */

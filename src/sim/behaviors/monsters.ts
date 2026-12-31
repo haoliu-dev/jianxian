@@ -10,8 +10,9 @@ import type { Actor } from '../actor';
 import type { Sim } from '../sim';
 import type { Behavior } from './index';
 import { guarded } from '../autoguard';
+import { airtime, chatter, hush } from '../chatter';
 
-/** 怪物喊话（头顶气泡）。同一句式全场隔一阵才说一次，免得吵。 */
+/** 怪物喊话（头顶气泡）。谁能开口、多久能重说，由 chatter.ts 管。 */
 export const BARK: Record<string, string[]> = {
   paper_shield: ['替我挡一挡。纸的，不疼。', '还有几张，都站起来。'],
   gang_rally: ['弟兄们，肥羊！', '并肩子上！', '大哥看着呢，都卖点力！'],
@@ -41,7 +42,11 @@ export const BARK: Record<string, string[]> = {
   weasel_spurn: ['三百年道行！你赔！', '不说就不说，打人做什么！'],
 };
 const said = new WeakMap<Sim, Map<string, number>>();
-export function bark(sim: Sim, a: Actor, key: string, gap = 9): void { let m = said.get(sim); if (!m) said.set(sim, (m = new Map())); if ((m.get(key) ?? -99) + gap > sim.time) return; m.set(key, sim.time); sim.bus.emit('bark', { x: a.x, z: a.z, text: sim.rng.pick(BARK[key]!) }); }
+/** 小头目数拍子、报杀招的那几句是节奏提示，照旧每次都喊；到了烬渊人人都守一句只说一次的规矩。 */
+export function bark(sim: Sim, a: Actor, key: string, gap = 9): void {
+  if (!(a.boss || a.mini) || sim.map.def.kind === 'rift') { chatter(sim, a.x, a.z, BARK[key]!); return; }
+  let m = said.get(sim); if (!m) said.set(sim, (m = new Map())); if ((m.get(key) ?? -99) + gap > sim.time) return; m.set(key, sim.time); const text = sim.rng.pick(BARK[key]!); hush(sim, sim.time + airtime(text)); sim.bus.emit('bark', { x: a.x, z: a.z, text });
+}
 /** 从 (x,z) 朝 u 走到不撞墙的最远处，至多 d */
 function reach(sim: Sim, x: number, z: number, u: number, d: number): { x: number; z: number } { let k = 0; while (k < d && sim.map.grid.dist(x + dx(u) * (k + 0.4), z + dz(u) * (k + 0.4)) > 0.35) k += 0.4; return { x: x + dx(u) * k, z: z + dz(u) * k }; }
 const puff = (sim: Sim, id: string, a: Actor, scale = 1): void => sim.bus.emit('fx', { id, x: a.x, z: a.z, y: 0, dir: a.facing, scale, actor: a.id });

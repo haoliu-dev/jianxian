@@ -12,6 +12,7 @@ import { BasicWorld, type CaseView, type EventView, type Guide, type QuestView, 
 import type { Sim, WorldObject } from '../sim';
 import { Cases } from './cases';
 import { Events, type Ev } from './events';
+import { chatter } from '../chatter';
 import { Fog } from './fog';
 import { Home, nightOf } from './home';
 import { Quests, type Run } from './quests';
@@ -275,7 +276,7 @@ export class World extends BasicWorld {
   }
   /** 刚被发现、还没交手时，一群里喊一句；二十秒内不喊第二句。 */
   private hailT = -99;
-  private hail(e: EventMap['actor:aggro']): void { const s = this.sim, l = HAIL[e.def]; if (!l || s.combatT > 0 || s.time - this.hailT < 20) return; this.hailT = s.time; s.bus.emit('bark', { x: e.x, z: e.z, text: l[s.tick % l.length]! }); }
+  private hail(e: EventMap['actor:aggro']): void { const s = this.sim, l = HAIL[e.def]; if (!l || s.combatT > 0 || s.time - this.hailT < 20) return; if (chatter(s, e.x, e.z, l)) this.hailT = s.time; }
   private interactSeat(): void { this.voice('narrator', '', '茶还是热的。灯没带走。'); }
   /** 路牌：打它跟前走过就亮一句，不用停下来读。 */
   private signs(): void { const s = this.sim, P = s.player; if (!this.home.night && !s.hero.seen['flag:seat']) { const o = s.objects.find((q) => q.data === 'seat'); if (o && hyp(o.x - P.x, o.z - P.z) < 5) { s.hero.seen['flag:seat'] = true; this.interactSeat(); } } for (const o of s.objects) { if (o.kind !== 'lore' || hyp(o.x - P.x, o.z - P.z) > 3.5) continue; const l = DB.lore.get(o.data); if (!l?.sign || s.hero.seen['lore:' + l.id]) continue; s.hero.seen['lore:' + l.id] = true; this.voice('narrator', '', l.text); } }

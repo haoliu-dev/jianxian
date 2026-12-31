@@ -10,16 +10,17 @@ import { removePowers, setPower } from './powers';
 import { dropFor } from './loot';
 import { damage, floorOf, signOf } from './combat';
 import { castSign } from './ai/boss_choose';
+import { fresh, hush, renew } from './chatter';
 
 const quiet = (a: Actor): boolean => !!a.boss?.def.quiet;
 const voiceOf = (a: Actor): VoiceDef | undefined => quiet(a) ? undefined : DB.voices.get(a.def!.id) ?? DB.voices.get(a.defId);
 /** 逐句说台词，按字数排队。 */
-export function say(sim: Sim, a: Actor, lines: readonly string[] | undefined, delay = 0): number { const v = voiceOf(a); let t = delay; for (const text of lines ?? []) { const T = 1.1 + text.length * 0.13; sim.after(t, () => sim.bus.emit('voice', { id: v?.id ?? a.defId, name: v?.name ?? a.name, text, time: T })); t += T + 0.15; } return t; }
+export function say(sim: Sim, a: Actor, lines: readonly string[] | undefined, delay = 0): number { const v = voiceOf(a); let t = delay; for (const text of lines ?? []) { const T = 1.1 + text.length * 0.13; sim.after(t, () => sim.bus.emit('voice', { id: v?.id ?? a.defId, name: v?.name ?? a.name, text, time: T })); t += T + 0.15; } if (t > delay) hush(sim, sim.time + t); return t; }
 /** 小头目：有台词、有节奏，无封场。首次被惊动时报名号。 */
 export function tickMiniboss(sim: Sim, a: Actor): void {
   const m = a.ai!.mem, g = a.mini; if (a.dead) return; if (a.ai!.mode === 'idle' || a.ai!.mode === 'ambush') { if (g && a.life >= a.maxLife && (g.phase || g.signAt || g.signed)) { g.phase = g.signAt = g.bank = 0; g.signed = false; m.phase = 0; delete m.pressed; sim.removeStatus(a, 'mb_fury'); } return; } const v = voiceOf(a);
   if (!m.met) { m.met = 1; if (v?.pause) { a.spawnT = a.invuln = v.pause; a.facing = Math.atan2(sim.player.x - a.x, sim.player.z - a.z); sim.cine = { x: a.x, z: a.z, until: sim.time + v.pause, dist: 9 }; } const l = v?.introByClass?.[sim.hero.cls]; m.taunt = sim.time + say(sim, a, Object.entries(v?.introByFlag ?? {}).find(([k]) => sim.hero.seen['flag:' + k])?.[1] ?? l ?? v?.intro, 0.2) + 10; sim.addStatus(a, a, 'mb_presence'); return; }
-  if (v?.taunts && sim.time > (m.taunt ?? 0)) { m.taunt = sim.time + sim.rng.range(14, 22); say(sim, a, [sim.rng.pick(v.taunts)]); }
+  if (v?.taunts && sim.time > (m.taunt ?? 0)) { m.taunt = sim.time + sim.rng.range(14, 22); say(sim, a, fresh(sim, a, v.taunts)); }
   const pend = !!g && !g.signed; if (g) press(sim, a, g, a.def!.glow ?? 0xff6a30, g.phase === 1);
   if (!m.phase && a.life <= a.maxLife * 0.5 + 1 && !(g && (pend || !g.signed))) { m.phase = 1; m.heat = 0; if (g) { g.phase = 1; g.signAt = 0; g.signed = false; const i = a.def!.skills.findIndex((s) => s.id === signOf(g)?.id); if (i >= 0) a.ai!.cds[i] = Math.min(a.ai!.cds[i]!, 3); } sim.addStatus(a, a, 'mb_fury'); sim.bus.emit('fx', { id: 'shout', x: a.x, z: a.z, y: 0, dir: 0, scale: 5, actor: a.id, params: { color: 0xff6a30 } }); }
 }
@@ -27,7 +28,7 @@ export function tickMiniboss(sim: Sim, a: Actor): void {
 export function tickBoss(sim: Sim, a: Actor, dt: number): void {
   const b = a.boss!, m = a.ai!.mem, D = b.def, P = sim.player; if (a.dead) return; const ctx = (): Ctx => makeCtx(a, a.defId, [], a.facing, P.x, P.z, P); const v = voiceOf(a);
   if (!b.started) {
-    if (a.ai!.mode === 'idle' || a.ai!.mode === 'ambush') return; b.started = true; const again = !!m.tries; m.tries = (m.tries ?? 0) + 1; m.t0 = sim.time; m.rage = 0; m.heat = 0; m.homeX = a.ai!.homeX; m.homeZ = a.ai!.homeZ;
+    if (a.ai!.mode === 'idle' || a.ai!.mode === 'ambush') return; b.started = true; const again = !!m.tries; renew(a); m.tries = (m.tries ?? 0) + 1; m.t0 = sim.time; m.rage = 0; m.heat = 0; m.homeX = a.ai!.homeX; m.homeZ = a.ai!.homeZ;
     const T = again ? 1 : D.intro.time; a.spawnT = T; a.invuln = T; a.facing = Math.atan2(P.x - a.x, P.z - a.z); sim.bus.emit('boss:start', { actor: a.id, def: a.defId, name: D.name, title: D.title });
     if (!again) { if (!D.quiet) sim.cine = { x: a.x, z: a.z, until: sim.time + T, dist: 11.5 }; sim.bus.emit('fx', { id: 'boss_intro', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id, params: { color: D.glow ?? 0xff7a2a } }); m.taunt = sim.time + say(sim, a, v?.introByClass?.[sim.hero.cls] ?? v?.intro, 0.5) + 12; }
     const R = m.R ?? D.arenaR ?? 15; sim.spawnZone({ kind: 'zone', visual: 'arena_ring', shape: { kind: 'circle', r: R }, duration: 1e6, interval: 0, tag: 'arena' }, { ...ctx(), x: m.homeX, z: m.homeZ });
@@ -47,7 +48,7 @@ export function tickBoss(sim: Sim, a: Actor, dt: number): void {
     if (next.pin) { m.gap = sim.time + next.pin.time + 1; pinDown(sim, a, b, next.pin); } sim.bus.emit('boss:phase', { actor: a.id, def: a.defId, phase: b.phase }); sim.slowmo(0.3, 0.5); if (!next.pin) morph(sim, a, b, ctx());
     m.taunt = sim.time + say(sim, a, v?.phases?.[b.phase], 0.3) + 14; return;
   }
-  if (v?.taunts && sim.time > (m.taunt ?? 0) && !P.dead) { m.taunt = sim.time + sim.rng.range(15, 24); say(sim, a, [sim.rng.pick(v.taunts)]); }
+  if (v?.taunts && sim.time > (m.taunt ?? 0) && !P.dead) { m.taunt = sim.time + sim.rng.range(15, 24); say(sim, a, fresh(sim, a, v.taunts)); }
   const over = sim.time - m.t0! - (D.enrage ?? 240); if (over > (m.rage ?? 0) * 10) { m.rage = (m.rage ?? 0) + 1; sim.addStatus(a, a, 'boss_enrage'); if (m.rage === 1) sim.bus.emit('notice', { text: `${D.name} 狂暴了`, tone: 'bad' }); }
 }
 type BossState = NonNullable<Actor['boss']>;
