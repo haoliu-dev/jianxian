@@ -133,6 +133,12 @@ export interface EventMap {
   'bark': { x: number; z: number; text: string };
   /** 播放字幕演出（CinematicDef id）；UI 播完或被跳过后发 end。 */
   'cinematic': { id: string; phase: 'start' | 'end' };
+  /** 谜案：拾得线索（n/total 为已得/共几条）；near 是胸口的火亮到头的那一下；named 指对了，绘卷随后就放；done 结案。 */
+  'clue:found': { case: string; clue: string; text: string; art: string; n: number; total: number };
+  'clue:near': { x: number; z: number };
+  'case:named': { case: string }; 'case:done': { case: string };
+  /** 剧情里要画面配合的一刻。xiaoman_rain：镇上下一场晴天小雨。 */
+  'story:beat': { id: 'xiaoman_rain'; x: number; z: number };
   'game:save': { slot: number; ok: boolean };
   'notice': { text: string; tone: 'info' | 'good' | 'bad' | 'epic' };
 

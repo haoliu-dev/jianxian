@@ -36,13 +36,34 @@
 暗线：幕三镇上多出一个「你」（无相化身）。它敲门四下、鞋是干的、手印是凉的。它只是想知道自己是谁。
 
 ## 5. 主线与结局
+**幕一（已按 GDD §17 重写；幕二幕三待铺）**：主问题“为什么只有我活着？”，葛玄同倒下后换成“谁把火放进篮子？”（`QuestDef.ask`，单步可用 `QuestStep.ask` 盖过）。
+| 场 | 位置 | 得到什么 → 新疑问 | 出手 |
+|---|---|---|---|
+| 卷1 `opening` | 新档 | 灭门的人碰我的火，手烧着了 → 为什么只有我活着 | 直接能动 |
+| K1 小满 `k1` | m1_1#2 | 山下有活人，她在等娘 → 她怎么怕水怕成这样 | 牵她的手 |
+| K2 无目 `k2` | m1_1#5 | 是葛玄同；我是篮子里捡的 → 无目碰这火怎么不烧 | 让他摸火 |
+| K3 白芷 `k3` | m1_2#4 | 村子死于她药里的烬，与我胸口的火同物 → 为什么我的是热的 | 药方还她／交韩十七 |
+| K4 葛玄同 `k4` | m1_3#5 之后 | 他杀人是为找这火，但不知是谁放的 → 谁放的 | 翻开篮子 |
+| 卷2 `scroll_corpse` | K4 之后 | 篮底“沉水”；他学蝉成仙的来历 | |
+| K5 魏渡 `k5` | m1_3#6 | 篮子出自沉水城 → 幕二 | 上船 |
+| 谜案一 `c_paper` | 全幕 | 小满是纸扎的（K7 `k7`） | 递油纸衣 |
+任务编号与步数不改（封门、首领门、旧档都认“第几步”），只换内容。
 幕一 下山 → 荒祠旧方 → 尸解；幕二 红线 → 四十一号 → 九只摇篮；幕三 口令 → 交班 → 还亮着么 → 没烧净的（开放烬渊）。
-抉择与回响：药方（bz_returned / bz_burned / bz_reported）→ 幕二白芷对白；阿生（asheng_saved / asheng_dead）→ 幕三白芷对白，生还则阿生住进镇里。
+抉择与回响：药方（bz_returned / bz_reported；旧档的 bz_burned 按还给她算）→ 白芷的闲话与幕二对白；阿生（asheng_saved / asheng_dead）→ 幕三白芷对白，生还则阿生住进镇里。
 结局只有一个：还名 ending_names（原三选一只差一段字幕，且续火、戴冠与战后继续游玩矛盾，已合并）。最后一战打完留 5 秒看它炸开、东西落袋，再播字幕；落幕直接站在镇上祭坛边，任务栏指向烬渊下一层（m3_4 → m3_5，后者是不收尾的长期目标）。
 
 ## 6. 引擎契约
 **当前幕**：m1_3 完成→2，m2_3 完成→3，m3_3 完成→4。
 **标记**：`hero.seen['flag:<id>']`，同时计入 `stats['flag:<id>']=1`。对白看过记 `seen['dlg:<id>']`，`when.seen` 查它。
+**四层呈现的字段**
+- 关键对话 `key: true`：至多 4 句、每句 24 字；`choices` 一项即“出手”（长按），两项以上为抉择。战斗中触发的等打完再开口。`onEnd.scroll` 说完接绘卷。
+- 边走边说 `air: true`：绝不开框，每句 18 字。任务步骤与 goto 到的走字幕，逐句排队；`quip()` 写的闲话走头顶气泡，人走过或搭话时冒出来。
+- 绘卷：CinematicDef 每行一幅，`art` 对应 `public/assets/scroll/<art>.webp`，缺图则黑底显字；看过记 `seen['cine:<id>']`。
+- 谜案 `CaseDef`（`src/sim/world/cases.ts`）：线索摆在野外（at）或由小头目必掉（drop=步骤的 voice）；离 14 米起胸口的火变亮（`world.heat()`），4 米发 `clue:near`，2.8 米自动拾起发 `clue:found`。三条齐后 `world.accuse()` 指认，或去问当事人；指对放 scroll，再与当事人说 dialogue 即结案给仙器。`world.leads(area)` 为该区未得条数，地图只标“此地还有一条”。进度记 `seen['clue:案:条'] / ['case:案'] / ['done:案']`。
+- 路牌：`LoreDef.sign`，走过时亮一句。
+- 小雨：结案时发 `story:beat xiaoman_rain`；此后每次进镇掷一次，`world.drizzle()` 为真时画面下雨、小满说“今天下雨”。
+- 旧档：删掉的支线进区时折成余烬并记完成；s_coat 按进度折成线索，做完的算结案不再发奖。
+
 **对白挑选**：NPC 上可用的 story（未看过）按 priority 取最高，没有则轮播 chat；scripted 只由步骤或 goto 触发。`onEnd.startQuest` 接支线。
 **步骤**（失败后本步重来，任务不会失败）
 | kind | 完成条件 |
@@ -59,10 +80,10 @@
 | boss / event | boss:end 胜利 / rift 通关 |
 
 `waves.spawn`、`fail.spawn`、`spawn:` 动作格式为 `怪物id:数量,…`；事件参数另可用 any（本区怪组）、blue、gold（本区精英）。
-**字幕**：opening 新角色；interlude_1/2 在 m1_3/m2_3 完成时；ending_names 在 m3_3 完成 5 秒后。
+**字幕**：opening 新角色；scroll_corpse 接在 k4 之后；interlude_2 在 m2_3 完成时；ending_names 在 m3_3 完成 5 秒后。
 **台词 voices**：Boss 用自身 id（introByClass 优先于 intro，phases 键同 boss:phase），小头目用步骤的 voice。天劫 trial_<等级>：intro 起、win 失败、end 成功；心魔 heart_<职业>。
 **NPC**：xiaoman 可复用 paper_doll 缩小。asheng 仅在 asheng_saved 且幕≥3 时在镇上。last_guard 用 heaven_remnant。
-**残碑**：按 `lore.area` 投放，区域作者把对应 id 填进 `AreaDef.lore`。zh_1、cs_1、dt_1、tg_2 是谜底，须放在谜题之前的主路上。
+**残碑**：按 `lore.area` 投放，区域作者把对应 id 填进 `AreaDef.lore`。cs_1、dt_1、tg_2 是谜底，须放在谜题之前的主路上。
 
 ### 事件脚本 params（先只启用这四种，不合格的不加）
 | script | 参数 |

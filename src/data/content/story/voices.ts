@@ -3,18 +3,16 @@ import { defineContent } from '../../types';
 export default defineContent({
   cinematics: [
     { id: 'opening', kind: 'opening', lines: [
-      { text: '三百年前，天庭塌了。一夜之间，没有响动。', hold: 2.6 },
-      { text: '烧剩的仙宫落进人间，人们管它叫「烬」。', hold: 2.4 },
-      { text: '碰过它的草木禽兽、旧衣旧镜，后来都成了精。', hold: 2.6 },
-      { text: '昨夜你被罚在后山洗剑，三百一十柄。', hold: 2.4, cls: 'sword' }, { text: '天亮时洗完了。没有人来取。', hold: 2.6, cls: 'sword' },
-      { text: '师父嫌朱砂掺了土，打发你下山退货。', hold: 2.4, cls: 'talisman' }, { text: '你带着好朱砂回来，山门里没有人应。', hold: 2.6, cls: 'talisman' },
-      { text: '你在寺里烧火，名册上没有你。', hold: 2.4, cls: 'monk' }, { text: '来的人照着名册杀。九十六口，一个不差。', hold: 2.6, cls: 'monk' },
-      { text: '雨停了，天很好。你胸口那块烬，还是热的。', hold: 2.8 },
+      { text: '三百年前，天上的灯一夜烧光。', hold: 7, art: 'open_1' },
+      { text: '昨夜，有人上青冥山，一个活口没留。', hold: 7, art: 'open_2' },
+      { text: '轮到你的时候，他的手烧着了。', hold: 7, art: 'open_3' },
+      { text: '全山死绝。为什么只有你活着？', hold: 7, art: 'open_4' },
     ] },
-    { id: 'interlude_1', kind: 'interlude', lines: [
-      { text: '葛玄同散了，地上剩下几层空壳，一层比一层薄。', hold: 3 },
-      { text: '墓底有个新挖的洞，朝下。他一直以为自己在往上钻。', hold: 3 },
-      { text: '洞里有水声。三十年前走丢的那条河，原来在这里。', hold: 3 },
+    { id: 'scroll_corpse', kind: 'interlude', lines: [
+      { text: '篮底编着两个字：沉水。', hold: 6, art: 'corpse_1' },
+      { text: '从前有个少年，看蝉脱壳，就能飞上天。', hold: 7, art: 'corpse_2' },
+      { text: '他脱了九层，一层比一层不像人。', hold: 7, art: 'corpse_3' },
+      { text: '天门没开。他想，缺的是那簇火。', hold: 7, art: 'corpse_4' },
     ] },
     { id: 'interlude_2', kind: 'interlude', lines: [
       { text: '九块烬摆在桌上，都凉透了。无目摸完，把手藏进袖子里。', hold: 3.2 },
@@ -34,10 +32,10 @@ export default defineContent({
   ],
   voices: [
     { id: 'boss_corpse_immortal', name: '尸解仙·葛玄同',
-      intro: ['名录点来点去，总少一个。', '原来在这儿。站好，我送你上去。'],
-      introByClass: { sword: ['凌霄剑宗，三百一十人，实到三百零九。', '你迟了。'], talisman: ['太乙门，二百零四人，缺一。说是下山退朱砂去了。', '退成了么？'], monk: ['金刚寺九十六人，齐了。', '……你是谁？你不在册上。'] },
+      intro: ['你来了。省得我再上一趟山。', '把火给我。'],
+      introByClass: { sword: ['洗剑池边，你的火咬了我一口。', '这回我换了只手。'], talisman: ['山道上，你的火咬了我一口。', '我蜕了一层，不怕烫了。'], monk: ['灶膛里，你的火咬了我一口。', '新壳结实。再来。'] },
       phases: { 1: ['又蜕了一层。轻多了。', '你先跟旧的那个聊着。'], 2: ['翅膀破了些，不碍事。', '蝉只叫一个夏天。我叫了十年，上头怎么就听不见？'] },
-      taunts: ['别动。壳要脱得整，才好看。', '你师父也说了这句。', '有根骨。可惜，热了些。', '哪个是我？都是我。'], win: ['勾了。下一位。'], end: ['天门……还关着么？', '……早说啊。'] },
+      taunts: ['别动。壳要脱得整，才好看。', '你师父到死都说，不知道火在哪。', '热。真热。就是它。', '哪个是我？都是我。'], win: ['火，归我了。'], end: ['慢着……让我再看一眼……'] },
     { id: 'boss_nine_infant', name: '九婴蛊母·阿蘅',
       intro: ['嘘。', '他们刚睡着。'],
       phases: { 1: ['老三醒了。老五也醒了。', '你高兴了？'], 2: ['老七也醒了。', '你听，都饿了。'], 3: ['九个都醒了。', '都醒了，就都得喂。'] },

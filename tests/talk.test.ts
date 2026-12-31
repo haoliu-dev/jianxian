@@ -18,7 +18,7 @@ describe('镇民的铺子只开在镇上', () => {
   it('带铺子的有这三位', () => { expect(keepers.sort()).toEqual(['ouyecan', 'weidu', 'wumu']); });
   it('镇上：话听完就开铺', () => { const s = make('qixia_town'); for (const k of keepers) { expect(hear(s, k), k).toBeLessThan(40); expect(reply(s, k), k).toEqual({ open: serviceOf(DB.npcs.get(k)!) }); } });
   it('镇外：听完话再按多少次都不开铺，只重复他的最后一句', () => {
-    for (const area of ['qingming_road', 'siming_hall']) { const s = make(area); for (const k of keepers) { hear(s, k); expect(shopOf(s, k)).toBeNull(); expect(s.world.hasNews(k)).toBe(false); s.hero.seen['dlg:q13_wumu'] = s.hero.seen['dlg:q13_ouye'] = s.hero.seen['dlg:q21_wei'] = true; const w = lastWord(s, k); expect(w, k).toBeTruthy(); for (let i = 0; i < 5; i++) expect(reply(s, k), `${area} ${k}`).toEqual({ again: w }); } }
+    for (const area of ['qingming_road', 'siming_hall']) { const s = make(area); for (const k of keepers) { hear(s, k); expect(shopOf(s, k)).toBeNull(); expect(s.world.hasNews(k)).toBe(false); s.hero.seen['dlg:k2'] = s.hero.seen['dlg:q13_ouye'] = s.hero.seen['dlg:k5'] = true; const w = lastWord(s, k); expect(w, k).toBeTruthy(); for (let i = 0; i < 5; i++) expect(reply(s, k), `${area} ${k}`).toEqual({ again: w }); } }
   });
   it('终战门口：选完话再按，无目重复方才那句', () => {
     const s = make('siming_hall'), Q = DB.quests.get('m3_3')!, step = Q.steps.findIndex((x) => x.dialogue === 'q33_wumu1'); s.hero.quests = { m3_3: { step, progress: 0, done: false } }; const first = reply(s, 'wumu'); expect(first && 'say' in first && first.say.id).toBe('q33_wumu1');
@@ -41,7 +41,7 @@ describe('一路按 A 跳话，不进烬渊', () => {
   };
   const at = (quest: string, npc: string): Sim['hero']['quests'] => { const all = ['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3'], Q: Sim['hero']['quests'] = {}; for (const q of all.slice(0, all.indexOf(quest))) Q[q] = { step: DB.quests.get(q)!.steps.length, progress: 0, done: true }; const S = DB.quests.get(quest)!.steps; Q[quest] = { step: S.map((x, i) => (x.kind === 'talk' && x.target === npc ? i : -1)).filter((i) => i >= 0).at(-1)!, progress: 0, done: false }; return Q; };
   const gaps = [130, 300, 850];
-  for (const gap of gaps) for (const [quest, film] of [['m1_3', 'interlude_1'], ['m2_3', 'interlude_2']] as const) it(`${quest} 收尾，每 ${gap} 毫秒按一下：过场放完，人还在镇里`, () => {
+  for (const gap of gaps) for (const [quest, film] of [['m2_3', 'interlude_2']] as const) it(`${quest} 收尾，每 ${gap} 毫秒按一下：过场放完，人还在镇里`, () => {
     const r = player(at(quest, 'wumu'), 'wumu'); r.mash(gap, 200); const l = r.log.join(' '); expect(r.s.hero.quests[quest]!.done).toBe(true); expect(l).toContain(`${film}:start`); expect(l).toContain(`${film}:end`); expect(l).not.toContain('确认:'); expect(l).not.toContain('开:rift'); expect(r.s.map.def.id).toBe('qixia_town'); expect(r.s.world.rift().running).toBeNull();
     for (let i = 0; i < 400 && !r.log.includes('确认:rift'); i++) { r.pass(1200); r.tap(); } expect(r.log).toContain('确认:rift');
   });

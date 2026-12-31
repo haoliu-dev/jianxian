@@ -1,4 +1,4 @@
-import type { DialogueDef, NpcDef, QuestDef, RealmDef } from '../data/types';
+import type { CaseDef, DialogueDef, NpcDef, QuestDef, RealmDef } from '../data/types';
 import { DB } from '../data/registry';
 import type { Result } from './crafting';
 import type { Sim } from './sim';
@@ -14,7 +14,7 @@ import { GIFTS, pickSeal, wearSeal } from './world/seals';
  *  - 台词/闲话/字幕：emit 'voice' / 'bark' / 'cinematic'(start)；字幕播完 UI 发 'cinematic'(end)。
  *  - 任务推进：写 hero.quests 并 emit 'quest:update'；事件走 'event:state'。HUD 追踪栏每帧读 quests()/event()。
  */
-export interface QuestView { def: QuestDef; step: number; text: string; progress: number; goal: number; done: boolean; timeLeft?: number; target?: { x: number; z: number } | null }
+export interface QuestView { def: QuestDef; step: number; /** 正在追问什么（追踪栏第一行），支线可能没有 */ ask?: string; text: string; progress: number; goal: number; done: boolean; timeLeft?: number; target?: { x: number; z: number } | null }
 export interface EventView { id: string; name: string; text: string; progress: number; goal: number; timeLeft?: number }
 /**
  * 指路（GDD §14.2）。每个未了结的任务恰好一条，任何步骤都不缺。x,z 必在主角当前所在的区、且走得到；
@@ -23,6 +23,10 @@ export interface EventView { id: string; name: string; text: string; progress: n
  * near 是最近一个未完成项的准确位置（清怪=最近那只，搜寻=最近那处）；id 是它的物体或角色 id，没有则 0。next 是跨区时下一跳的区。
  */
 export interface Guide { quest: string; tone: 'main' | 'side' | 'turnin'; tracked: boolean; kind: 'point' | 'npc' | 'search' | 'kill' | 'boss' | 'escort' | 'hold' | 'exit'; x: number; z: number; r: number; near: { x: number; z: number }; id: number; what: 'use' | 'kill' | 'talk' | 'go' | 'stay' | 'exit'; area: string; next?: { area: string; name: string }; label: string }
+/** 谜案。found 为已得线索 id；ready=三条齐了可以指认，named=指对了还没与当事人说开，closed=结案。 */
+export interface CaseView { def: CaseDef; found: string[]; state: 'open' | 'ready' | 'named' | 'closed' }
+/** 指认的结果。指错：who 说一句 text。指对：scroll 是随即开演的绘卷，先收掉案卷板。 */
+export interface Verdict { right: boolean; who: string; text: string; scroll: string | null }
 export interface Waypoint { area: string; name: string; subtitle: string; act: number; unlocked: boolean; current: boolean }
 export interface RiftView { unlocked: boolean; best: number; maxLayer: number; /** 最深可入那层打得快能多下几层：sec 秒内有份，最多开 max 层；null 是跳不了 */ fast: { sec: number; max: number } | null; running: { layer: number; progress: number; timeLeft?: number; name: string; /** 此刻该做什么 */ text?: string } | null }
 /** 渊印：def 见 src/data/seals.ts；offer 非空表示有三选一没选；gate 是往下最近的一道关（left=0 即下一层就是）。 */
@@ -40,6 +44,10 @@ export interface WorldApi {
   /** 一段对白结束。choice 为所选下标(无选项 -1)；返回要接着播的对白 id。 */
   finishDialogue(d: DialogueDef, choice: number): string | null;
   waypoints(): Waypoint[]; travel(area: string): Result;
+  /** 找到过线索的谜案；leads 为该区还没找到的线索数（地图边标「此地还有一条」，不标点）。 */
+  cases(): CaseView[]; accuse(id: string, option: string): Verdict; leads(area: string): number;
+  /** 胸口的火 0..1，越近线索越亮；drizzle 为镇上此刻下着小雨。 */
+  heat(): number; drizzle(): boolean;
   /** 传送回城 / 从城里回到原处。 */
   recall(): Result;
   rift(): RiftView; startRift(layer: number): Result;
@@ -54,7 +62,7 @@ export class BasicWorld implements WorldApi {
   private chatAt = new Map<string, number>(); protected trackId: string | null = null;
   constructor(protected sim: Sim) {}
   act(): number { const q = this.sim.hero.quests; return q.m3_3?.done ? 4 : q.m2_3?.done ? 3 : q.m1_3?.done ? 2 : 1; }
-  quests(): QuestView[] { const out: QuestView[] = []; for (const [id, s] of Object.entries(this.sim.hero.quests)) { const def = DB.quests.get(id); if (!def) continue; const st = def.steps[Math.min(s.step, def.steps.length - 1)]; out.push({ def, step: s.step, text: st?.text ?? '', progress: s.progress, goal: st?.count ?? 1, done: s.done }); } return out; }
+  quests(): QuestView[] { const out: QuestView[] = []; for (const [id, s] of Object.entries(this.sim.hero.quests)) { const def = DB.quests.get(id); if (!def) continue; const st = def.steps[Math.min(s.step, def.steps.length - 1)]; out.push({ def, step: s.step, ...(st?.ask ?? def.ask ? { ask: (st?.ask ?? def.ask)! } : {}), text: st?.text ?? '', progress: s.progress, goal: st?.count ?? 1, done: s.done }); } return out; }
   guides(): Guide[] { return []; }
   tracked(): string | null { const l = this.quests().filter((q) => !q.done); return l.some((q) => q.def.id === this.trackId) ? this.trackId : (l.find((q) => q.def.kind === 'main') ?? l[0])?.def.id ?? null; }
   track(id: string): void { this.trackId = id; }
@@ -70,6 +78,11 @@ export class BasicWorld implements WorldApi {
   recall(): Result { const t = [...DB.areas.values()].find((a) => a.kind === 'town'); if (!t) return no('回镇的路还没有通'); return this.travel(t.id); }
   rift(): RiftView { const best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: this.act() >= 4, best, maxLayer: Math.max(1, best + 1), fast: null, running: null }; }
   startRift(_layer: number): Result { return no('烬渊还没有打开'); }
+  cases(): CaseView[] { return []; }
+  accuse(_id: string, _option: string): Verdict { return { right: false, who: '', text: '', scroll: null }; }
+  leads(_area: string): number { return 0; }
+  heat(): number { return 0; }
+  drizzle(): boolean { return false; }
   seals(): SealView { const S = this.sim.hero.seals, best = this.sim.hero.stats.rift_best ?? 0, next = best + 1, layer = Math.ceil(next / 5) * 5; return { list: SEALS.map((def) => ({ def, owned: S.own.includes(def.id), on: S.on[def.slot] === def.id })), offer: S.offer.map((id) => SEAL.get(id)!), owed: S.owed ?? 0, gone: !!S.gone, gate: { layer, name: guardOf(layer)?.name ?? '', left: layer - next, gift: GIFTS.includes(layer) } }; }
   pickSeal(id: string): Result { return pickSeal(this.sim, id); }
   wearSeal(id: string): Result { return wearSeal(this.sim, id); }

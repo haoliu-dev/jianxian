@@ -19,6 +19,6 @@ for (const [act, cn, cls] of [[2, '第二幕', 'talisman'], [3, '第三幕', 'mo
 }, 120_000);
 
 it('从不点地的手柄玩家，箭头也认得挡脚的石碑和箱子', () => {
-  clock(2); const s = new Sim(new EventBus(), 'mk0'); s.newHero('sword'); s.enterArea('zhenhun_tomb', 901751697); const g = s.map.grid, o = s.objects.find((q) => q.kind === 'lore')!; expect(g.solid).toBeNull();
-  for (let i = 0; i < 60; i++) { s.time += 1 / 60; way(s); } expect(g.solid && g.solid[g.cz(o.z) * g.cols + g.cx(o.x)], '石碑处').toBeLessThan(0);
+  clock(2); const s = new Sim(new EventBus(), 'mk0'); s.newHero('sword'); s.enterArea('zhenhun_tomb', 901751697); const g = s.map.grid, o = s.objects.find((q) => (q.kind === 'lore' || q.kind === 'chest') && q.radius > 0)!; expect(g.solid).toBeNull();
+  for (let i = 0; i < 60; i++) { s.time += 1 / 60; way(s); } expect(g.solid && g.solid[g.cz(o.z) * g.cols + g.cx(o.x)], '挡脚处').toBeLessThan(0);
 });

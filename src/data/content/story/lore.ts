@@ -1,25 +1,12 @@
 import { defineContent } from '../../types';
 /**
- * 残碑、遗书、手札。拼起来是六条线：沈三娘与小满、阿生的瓦房、葛玄同的日录、阿蘅与九婴、值灯的人、司命簿。
- * qm_1..qm_4 在 act1/area.ts。
+ * 残碑、遗书、手札。幕一只剩两块路牌（qm_1 在 act1/area.ts），其余并进了绘卷与谜案；幕二幕三的待并。
  */
 export default defineContent({
   lore: [
     // 栖霞镇 / 青冥山道
-    { id: 'qx_1', kind: 'stele', area: 'qixia_town', title: '镇口石', text: '栖霞镇。来者请报姓名。\n走的时候也报一声，免得人等。' },
-    { id: 'qm_5', kind: 'letter', area: 'qingming_road', title: '沈三娘手札·三', text: '天金点睛的事传出去了，有人来买她的眼睛。我说在山上，领他们上山。\n小满，你在檐下等雨停，兔子灯别打湿了。雨停了我没回来，会有别人来的。' },
-    // 荒祠村
-    { id: 'hc_1', kind: 'letter', area: 'huangci_village', title: '里正的收药簿', text: '收栖霞白芷施药一百五十一服。村中一百二十一口，余三十服，暂存我家。\n又：我娘嫌苦，我替她都喝了。' },
-    { id: 'hc_2', kind: 'letter', area: 'huangci_village', title: '没有寄出的信', text: '阿生，上一封信收到了，请先生念了三遍。金子别要了，瓦房也别盖了。天冷，你把它搁下，人回来。\n（信封上不知该写哪里，空着。）' },
-    { id: 'hc_3', kind: 'stele', area: 'huangci_village', title: '祠堂功德碑', text: '捐钱者列名于后。\n（名字全没了。不是磨的，是一笔一笔舔掉的，石面上还留着舌头的宽窄。）' },
-    { id: 'hc_4', kind: 'letter', area: 'huangci_village', title: '沈三娘手札·一', text: '小满没了，第七天。我给人扎了二十年童女，今天给自己扎一个。\n别处都像。眼睛先空着。' },
-    // 镇魂古墓
-    { id: 'zh_1', kind: 'stele', area: 'zhenhun_tomb', title: '墓门刻石', text: '入此墓者，请把一生倒着走一遍：先死，次病，次老，末生。\n走错一步，从头再来。' },
-    { id: 'zh_2', kind: 'letter', area: 'zhenhun_tomb', title: '蝉蜕日录·一', text: '七月初一，断食。初七，沐浴。十五，背上裂开一道缝，出来了。一切如仪。\n十六，无人来接。想是路远。' },
-    { id: 'zh_3', kind: 'letter', area: 'zhenhun_tomb', title: '蝉蜕日录·二', text: '蜕下的那层壳自己坐起来，说它才是葛玄同。我把它的嘴缝上了。\n第二层学乖了，没有说话，只是看着我。' },
-    { id: 'zh_4', kind: 'letter', area: 'zhenhun_tomb', title: '蝉蜕日录·三', text: '翅膀生出来了，天门还不开。想是只我一人，不值得开。\n我拟了一份名录，把山上有根骨的都写上，一个个送去。送得多了，总有人出来看看。' },
+    { id: 'qx_1', kind: 'stele', sign: true, area: 'qixia_town', title: '镇口石', text: '来者报姓名。走时也报，免得人等。' },
     // 血竹海
-    { id: 'xz_1', kind: 'letter', area: 'xuezhu_sea', title: '沈三娘手札·二', text: '天金磨粉，点睛。她眨眼了。\n她问我脸上是什么，我说是雨。她便问，雨是不是都这样咸。' },
     { id: 'xz_2', kind: 'stele', area: 'xuezhu_sea', title: '竹海界碑', text: '此山竹本青，自河改道，转红。\n采笋者慎：笋亦红，味极鲜。食之三日，人亦鲜。' },
     { id: 'xz_3', kind: 'letter', area: 'xuezhu_sea', title: '巫蛊师的价目', text: '活人，换汤一碗。死人，换汤半碗。\n自己走着来的，加一块姜。' },
     { id: 'xz_4', kind: 'letter', area: 'xuezhu_sea', title: '系红线的人', text: '哥，我三十步系一根，你顺着线来。\n哥，线不够了，我拆了袖子。\n哥，我听见你在前头叫我。你怎么走到我前头去了。' },

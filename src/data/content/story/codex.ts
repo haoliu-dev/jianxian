@@ -2,10 +2,10 @@ import { defineContent } from '../../types';
 /** 区域文案与图鉴（名单见 GDD §12）。 */
 export default defineContent({
   areaTexts: [
-    { id: 'qixia_town', name: '栖霞镇', subtitle: '在籍四十三口 · 银杏正黄', first: '银杏落了满街。有人在镇口登记死活。' },
-    { id: 'qingming_road', name: '青冥山道', subtitle: '雨霁 · 茶田 · 无主之坟', first: '雨停了。山里的茶，该采第二道了。' },
-    { id: 'huangci_village', name: '荒祠村', subtitle: '一百二十一口 · 三月无炊', first: '火烧云落在屋顶上。家家的灶是凉的。' },
-    { id: 'zhenhun_tomb', name: '镇魂古墓', subtitle: '九钉封棺 · 短了一枚', first: '壁画上的金还亮着。有人天天来擦。' },
+    { id: 'qixia_town', name: '栖霞镇', subtitle: '在籍四十三口 · 银杏正黄' },
+    { id: 'qingming_road', name: '青冥山道', subtitle: '雨霁 · 茶田 · 无主之坟' },
+    { id: 'huangci_village', name: '荒祠村', subtitle: '一百二十一口 · 三月无炊' },
+    { id: 'zhenhun_tomb', name: '镇魂古墓', subtitle: '九钉封棺 · 短了一枚' },
     { id: 'xuezhu_sea', name: '血竹海', subtitle: '碧竹十里 · 红的还在长', first: '日头正好，竹影是绿的。再往里，是红的。' },
     { id: 'chenshui_city', name: '沉水幽都', subtitle: '沉了三十年 · 莲灯未灭', first: '月亮照到底。水底下还有一层屋顶。' },
     { id: 'gumu_nest', name: '蛊母巢', subtitle: '九只摇篮 · 一个娘', first: '里头在唱歌，唱得很好。' },

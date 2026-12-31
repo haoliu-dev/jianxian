@@ -119,6 +119,8 @@ export interface QuestStep {
   area?: string;
   count?: number; time?: number;
   text: string;                     // 任务追踪文字
+  /** 任务栏第一行的问题；缺省用任务的 ask。 */
+  ask?: string;
   /** event：做完一次不收尾，立刻指向下一次（终局的长期目标）。 */
   endless?: boolean;
   onStart?: { dialogue?: string; spawn?: SpawnSpec }; onDone?: { dialogue?: string };
@@ -140,6 +142,8 @@ export interface QuestStep {
 export interface QuestDef {
   id: string; name: string; kind: 'main' | 'side'; act: 1 | 2 | 3;
   desc: string;
+  /** 这一段玩家在追问什么（任务栏第一行）。 */
+  ask?: string;
   steps: QuestStep[];
   requires?: string[];
   auto?: boolean;                   // 前置满足自动接取
@@ -161,13 +165,32 @@ export interface DialogueDef {
   /** story 主动说一次；chat 闲谈，看完可循环；scripted 只由任务步骤或 goto 触发，不参与自动挑选。缺省 story。 */
   kind?: 'story' | 'chat' | 'scripted';
   priority?: number; once?: boolean;
+  /** 关键对话：大立绘，至多 4 句、每句 24 字。choices 只有一项即「出手」（长按）。 */
+  key?: boolean;
+  /** 边走边说：走字幕或头顶气泡，绝不开框；每句 18 字。 */
+  air?: boolean;
   /** who：NPC id、Boss id、'hero'(主角) 或 'narrator'(旁白，无头像)。 */
   lines: { who: string; text: string }[];
   /** action：'flag:<id>' 立标记；'spawn:<SpawnSpec>' 刷怪。goto 为后续对白。 */
   choices?: { text: string; goto?: string; action?: string }[];
-  onEnd?: { startQuest?: string; advance?: string; open?: string };
+  /** scroll：说完接着放的绘卷。 */
+  onEnd?: { startQuest?: string; advance?: string; open?: string; scroll?: string };
 }
-export interface LoreDef { id: string; title: string; text: string; area?: string; kind: 'stele' | 'letter' | 'talk' }
+/** 谜案的一条线索。at 摆在野外何处（或镇上坐标），靠近自动拾起；drop 为某小头目（步骤的 voice）倒下必得。art 见 assets/scroll/。 */
+export interface ClueDef { id: string; area: string; art: string; text: string; label: string; at?: QuestStep['at'] | { x: number; z: number }; prop?: string; drop?: string }
+/** 谜案：三条线索找齐，由玩家在案卷板上指认。规则见 docs/STORY.md §6。 */
+export interface CaseDef {
+  id: string; act: 1 | 2 | 3;
+  /** 问题；subject 是当事人；blank 是指认的半句话。 */
+  name: string; subject: string; blank: string;
+  clues: ClueDef[];
+  /** reply：指错时当事人的一句。who/art：选项配的头像或小图。 */
+  options: { id: string; text: string; reply?: string; who?: string; art?: string }[]; answer: string;
+  /** 指对后的小绘卷与关键对话。 */
+  scroll: string; dialogue: string;
+  reward: { legendary: string };
+}
+export interface LoreDef { id: string; title: string; text: string; area?: string; kind: 'stele' | 'letter' | 'talk'; /** 路牌：走过时亮一句，不弹框 */ sign?: boolean }
 
 export interface WorldEventDef {
   id: string; name: string; desc: string;
@@ -186,7 +209,8 @@ export interface WorldEventDef {
 export interface CinematicDef {
   id: string; kind: 'opening' | 'interlude' | 'ending';
   /** 触发：area/任务完成由引擎按 id 约定播放，见 docs/STORY.md。 */
-  lines: { text: string; hold: number; cls?: import('./common').ClassId }[];
+  /** 一行一幅；art 为 assets/scroll/<art>.webp，缺图则黑底显字。 */
+  lines: { text: string; hold: number; art?: string; cls?: import('./common').ClassId }[];
   /** 结局标题。 */
   title?: string;
 }
@@ -203,7 +227,7 @@ export interface VoiceDef {
   win?: string[]; end?: string[];
 }
 /** 区域文案。id = AreaDef.id；first 为首次进入时的一句。 */
-export interface AreaTextDef { id: string; name: string; subtitle: string; first: string }
+export interface AreaTextDef { id: string; name: string; subtitle: string; first?: string }
 export interface TipDef { id: string; text: string; kind: 'play' | 'lore' }
 /** 图鉴。id = 怪物 id。hint 为首杀后可见的应对提示。 */
 export interface BestiaryDef { id: string; name: string; act: 1 | 2 | 3; title: string; text: string; hint: string }

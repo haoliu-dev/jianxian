@@ -24,8 +24,8 @@ describe('任务指路', () => {
   for (const q of DB.quests.values()) it(`${q.id} 每一步都有走得到的去处`, () => {
     const bad: string[] = [];
     q.steps.forEach((st, i) => {
-      const area = st.kind === 'event' ? 'qixia_town' : st.kind === 'reach' ? 'huangci_village' : st.area!;
-      for (let k = 0; k < SEEDS; k++) for (const from of k ? [area] : area !== 'qixia_town' ? [area, 'qixia_town'] : [area, 'gumu_nest', 'duantian_ridge']) {
+      const area = st.kind === 'event' ? 'qixia_town' : st.kind === 'reach' ? (st.target === 'zhenhun_tomb' ? 'huangci_village' : 'qixia_town') : st.area!;
+      for (let k = 0; k < SEEDS; k++) for (const from of k ? [area] : area !== 'qixia_town' ? [area, 'qixia_town'] : [area, 'gumu_nest', 'duantian_ridge'].filter((x) => st.kind !== 'reach' || x !== st.target)) {
         const s = start(`g${k}`, from, q.id, i), w = `${q.id}#${i} ${st.kind}@${from} 种子${k}`; for (let n = 0; n < 3; n++) s.step(emptyIntent()); if (s.hero.quests[q.id]!.step !== i) { bad.push(w + ' 自己跳了步'); continue; }
         const l = s.world.guides(); if (l.length !== 1) { bad.push(`${w} 有 ${l.length} 条`); continue; } const g = l[0]!; if (from !== area && !g.next?.name) bad.push(w + ' 没有下一跳'); if ((st.kind === 'talk' || st.kind === 'choice') && g.kind !== (from === area ? 'npc' : 'exit')) bad.push(w + ' 没指到人'); if (g.kind === 'search' && !g.r) bad.push(w + ' 搜寻没有圈'); const walk = flood(s); if (!walk(g.near.x, g.near.z)) bad.push(w + ' 准确位置走不到'); if (!g.label) bad.push(w + ' 没名字');
         if (from !== area && g.what !== 'exit') bad.push(`${w} 没指出口`); if (g.what === 'exit' && !s.objects.some((o) => (o.kind === 'exit' || o.kind === 'waypoint') && Math.hypot(o.x - g.x, o.z - g.z) < 6)) bad.push(w + ' 出口落空');

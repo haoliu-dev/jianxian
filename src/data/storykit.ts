@@ -17,5 +17,11 @@ export const chat = (id: string, npc: string, when: DialogueDef['when'], lines: 
 /** 只由任务或 goto 触发。 */
 export const scene = (id: string, npc: string, lines: string[], x: Extra = {}): DialogueDef => ({ id, npc, kind: 'scripted', lines: say(npc, lines), ...x });
 
+/** 边走边说：任务里的一两句，走字幕；quip 是镇民的一句，走头顶气泡。 */
+export const air = (id: string, npc: string, lines: string[]): DialogueDef => scene(id, npc, lines, { air: true });
+export const quip = (id: string, npc: string, when: DialogueDef['when'], line: string): DialogueDef => ({ ...chat(id, npc, when, [line]), air: true });
+/** 关键对话。choices 一项 = 出手，两项 = 抉择。 */
+export const key = (id: string, npc: string, lines: string[], choices: NonNullable<DialogueDef['choices']>, x: Extra = {}): DialogueDef => scene(id, npc, lines, { key: true, choices, ...x });
+
 /** 主线奖励：该级升级所需的 f 倍经验、n 份基准灵石。 */
 export const pay = (lv: number, f: number, n: number) => ({ xp: Math.round(xpNeed(lv) * f), gold: Math.round(goldDrop(lv) * n) });

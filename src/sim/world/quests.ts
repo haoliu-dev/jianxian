@@ -178,7 +178,7 @@ export class Quests {
   }
   /** 竹花开时：竹子冒出来挡在你和竹妖之间，砍倒便砸它们一片。竹王在远处骂。 */
   private bloom(r: Run, got: readonly Actor[]): void {
-    const s = this.sim, P = s.player, used: number[] = []; for (const a of got) { const u = dirOf(a.x - P.x, a.z - P.z); if (used.length > 1) break; if (used.some((v) => Math.cos(v - u) > 0.4)) continue; if (this.w.field.grow(P.x + dx(u) * 4.4, P.z + dz(u) * 4.4, u)) used.push(u); }
+    const s = this.sim, P = s.player, used: number[] = []; for (const a of got) { const u = dirOf(a.x - P.x, a.z - P.z); if (used.length > 1) break; if (used.some((v) => Math.cos(v - u) > 0.4)) continue; /* 正对着那一处长不出来，就往两旁、远近挪一挪 */ const v = [0, 0.35, -0.35, 0.7, -0.7].flatMap((k) => [4.4, 3.6, 5.2].map((d) => [u + k, d] as const)).find(([k, d]) => this.w.field.grow(P.x + dx(k) * d, P.z + dz(k) * d, k)); if (v) used.push(v[0]); }
     if (r.order === 1) s.bus.emit('notice', { text: '朝妖怪那边砍竹子，倒下去砸一片', tone: 'good' }); const t = ({ 1: '刚冒头的你也砍？那都是我孙子。', 3: '你拿我孙子，砸我孙子？', 6: '别得意。竹海尽头，我等着你。' } as Record<number, string>)[r.order]; if (t) s.bus.emit('voice', { id: 'mb_bamboo', name: '竹王·千节', text: t });
   }
   /** 出圈太久：钟停了，守过的几波照算，回来再敲便接着守。 */

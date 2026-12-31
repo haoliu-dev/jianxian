@@ -17,7 +17,7 @@ export default defineContent({
       { prop: 'vale_rock', density: 1, where: 'edge', scale: [0.55, 1] }, { prop: 'vale_rock', density: 0.3, where: 'field', scale: [0.3, 0.5] }, { prop: 'vale_bush', density: 2.4, where: 'edge', cluster: 2 }, { prop: 'vale_flowers', density: 3, where: 'field', cluster: 6, scale: [1, 1.7] }, { prop: 'vale_grass', density: 3.6, where: 'field', cluster: 5 }, { prop: 'vale_crystal', density: 0.1, where: 'edge', scale: [0.6, 1] },
       { prop: 'grave', density: 0.08, where: 'field', cluster: 3, minGap: 0.8 }, { prop: 'jar', density: 0.28, where: 'field', cluster: 4 }, { prop: 'crate', density: 0.14, where: 'field', cluster: 3 }, { prop: 'paper_money', density: 0.2, where: 'path', cluster: 4 },
     ],
-    packs: packsOf('qingming_road'), density: 5.2, elites: { blue: 3, gold: 1 }, chests: 4, shrines: 2, events: ['ev_sealed', 'ev_altar', 'ev_vigil', 'ev_thief'], eventCount: 2, lore: ['qm_1', 'qm_2', 'qm_3', 'qm_4', 'qm_5'], music: 'act1_field', ambience: 'bamboo_morning',
+    packs: packsOf('qingming_road'), density: 5.2, elites: { blue: 3, gold: 1 }, chests: 4, shrines: 2, events: ['ev_sealed', 'ev_altar', 'ev_vigil', 'ev_thief'], eventCount: 2, lore: ['qm_1'], music: 'act1_field', ambience: 'bamboo_morning',
     exits: [{ to: 'qixia_town', at: 'end', label: '往 栖霞镇', arrive: 'gate_s' }], waypoint: true,
   }],
   props: [
@@ -29,9 +29,6 @@ export default defineContent({
     { id: 'shrine_ruin', model: 'act1_shrine', fallback: 'small_shrine', radius: 1.3, light: { color: 0xff6a2a, intensity: 18, radius: 8, y: 1.2, flicker: 0.35 } }, { id: 'well', model: 'act1_well', fallback: 'well', radius: 1 }, { id: 'cart', model: 'act1_cart', fallback: 'cart', radius: 1.1 },
   ],
   lore: [
-    { id: 'qm_1', kind: 'stele', area: 'qingming_road', title: '残碑·山门', text: '「凌霄剑宗，山下弟子止步。」\n下面有人用炭添了一行：「山上弟子，也止步罢。」' },
-    { id: 'qm_2', kind: 'letter', area: 'qingming_road', title: '油布包着的信', text: '阿娘，天上掉下来的那块金子，我捡着了。它是热的，一直热，夜里还会说话。等卖了它，就回家盖瓦房。' },
-    { id: 'qm_3', kind: 'stele', area: 'qingming_road', title: '路祭文', text: '此处葬三十七人。原是三十六，夜里自己多了一个。' },
-    { id: 'qm_4', kind: 'letter', area: 'qingming_road', title: '纸扎铺的账', text: '童男二、童女二、纸马一，银货两讫。\n又：客人来退货，说送去的是四个，回来的是六个。' },
+    { id: 'qm_1', kind: 'stele', sign: true, area: 'qingming_road', title: '残碑·山门', text: '山下弟子止步。山上弟子，也止步罢。' },
   ],
 });

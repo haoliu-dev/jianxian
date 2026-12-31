@@ -407,7 +407,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'dialogue:start': () => 'ui_talk_open',
   'dialogue:line': (e) => (e.index > 0 ? 'ui_talk' : null),
   'dialogue:end': () => 'ui_close',
-  'lore:read': () => 'ui_lore',
+  'lore:read': () => 'ui_lore', 'clue:found': () => 'ui_lore', 'clue:near': null, 'case:named': null, 'case:done': null, 'story:beat': null,
   'boss:start': (e, c) => (c.form = 0, ['boss_start', { id: voiceOf(e.def) + '_aggro', delay: 1.1 }]),
   'boss:phase': (e, c) => (c.form = e.phase, ['boss_phase', { id: voiceOf(e.def) + '_aggro', delay: 0.6, rate: pitchOf(e.def, e.phase) }]),
   'boss:end': (e) => (e.victory ? ['boss_end', { id: voiceOf(e.def) + '_death', delay: 0.05 }] : null),

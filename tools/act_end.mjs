@@ -12,7 +12,7 @@ try {
   const setup = async (q) => { await ev(`for(const k of Object.keys(G.sim.hero.seen))if(/^(dlg|cine):/.test(k))delete G.sim.hero.seen[k];for(const k of Object.keys(G.sim.hero.quests))delete G.sim.hero.quests[k];await G.go('qixia_town','${q}')`); await sleep(2.5); await clean(); };
   const hit = async (how, ms) => { const t = Date.now(); if (how === '键盘' && (await ev('return G.game.hud.ui.any'))) await g.page.keyboard.press('Enter', { delay: 40 }); else if (how === '键盘') await g.page.keyboard.press('KeyE', { delay: 40 }); else await tap(0, 0.05, 0); await sleep(Math.max(0.01, (ms - (Date.now() - t)) / 1000)); };
   if (process.argv[2] !== 'ally') for (const ms of [130, 300, 850]) {
-    for (const [quest, film] of [['m1_3', 'interlude_1'], ['m2_3', 'interlude_2']]) { // 两幕收尾：没听过的闲话都留着
+    for (const [quest, film] of [['m2_3', 'interlude_2']]) { // 两幕收尾：没听过的闲话都留着
       const k = await ev(`let k=-1;G.DB.quests.get("${quest}").steps.forEach((s,i)=>{if(s.kind==="talk"&&s.target==="wumu")k=i});return k`); await setup(`${quest}:${k}`); await near('wumu'); await sleep(1.2); await ev('L.length=0;OKS=0');
       const T = Date.now(); let end = 0; while (Date.now() - T < 150000) { await hit('手柄', ms); if (!end && (await ev('return L')).includes(film + ':end')) end = Date.now(); if (end && Date.now() - end > 20000) break; }
       const l = await ev('return L'), s = await at(); console.log(quest, ms, l.join(' '), JSON.stringify(s)); ok(l.includes(film + ':start') && l.includes(film + ':end'), `${quest} ${ms}ms 过场放完`); ok(!s.rift && s.area === 'qixia_town' && !l.includes('rift') && !s.hit, `${quest} ${ms}ms 过场后又连按 20 秒，没开烬渊，人在镇里`); await g.shot(`.tmp/shots/ae_${quest}_${ms}.jpg`); await clean();
