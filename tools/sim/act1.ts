@@ -16,7 +16,7 @@ import { fight, type Mode } from './duelist';
  */
 const CLS: ClassId[] = ['sword', 'talisman', 'monk'], CN = { five: '五键', walk: '只普攻·走位', stand: '只普攻·站桩' } as const, MODES: Mode[] = ['five', 'walk', 'stand'];
 /** 头目门口：任务走到这一步就存下主角 */
-const DOORS: [string, string, number][] = [['mb_papermaker', 'm1_2', 3], ['boss_corpse_immortal', 'm1_3', 5], ['mb_bamboo', 'm2_1', 4], ['mb_liu', 'm2_2', 3], ['boss_nine_infant', 'm2_3', 3], ['boss_wuxiang', 'm3_3', 4]];
+const DOORS: [string, string, number][] = [['mb_papermaker', 'm1_2', 2], ['boss_corpse_immortal', 'm1_3', 5], ['mb_bamboo', 'm2_1', 4], ['mb_liu', 'm2_2', 3], ['boss_nine_infant', 'm2_3', 3], ['boss_wuxiang', 'm3_3', 4]];
 export interface Row { cls: ClassId; seed: number; lv: Record<string, number>; hero: Record<string, SaveData>; min: Record<string, number>; k2: number; k10: number; d10: number; d: number; ttk: Record<string, number>; end: number }
 function story(cls: ClassId, seed: number, mode: Mode, max: number, till = 'boss_corpse_immortal'): Row {
   const s = new Sim(new EventBus(), `a1-${seed}`), bot = new StoryBot(), r: Row = { cls, seed, lv: {}, hero: {}, min: {}, k2: 0, k10: 0, d10: 0, d: 0, ttk: {}, end: 0 }; bot.useSkills = bot.dodge = mode === 'five'; bot.walk = mode === 'walk'; s.newHero(cls); let exit: [string, string | undefined] | null = null, done = false; const hit = new Map<number, number>();

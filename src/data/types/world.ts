@@ -137,9 +137,11 @@ export interface QuestStep {
   label?: string; prop?: string; /** eave：山道中段观景亭的檐下；door：主街旁沿路依次几栋房子的门前，一次只亮一户；seat：镇上无目那张凳子跟前 */ at?: 'start' | 'path' | 'branch' | 'landmark' | 'end' | 'door' | 'eave' | 'seat';
   /** interact：第 i 处触碰后当场的一句与从那里扑出来的怪。 */
   beats?: { text: string; spawn?: SpawnSpec }[];
-  /** survive 且给了 prop：物件停在 at，两排人守着不动；走近才开打，打完留下 wreck。hold 是开打后的任务文字。 */
+  /** interact 的末一处扑出怪来：放倒才算完，这时任务文字换成 hold。
+   *  survive 且给了 prop：物件停在 at，两排人守着不动；走近才开打，打完留下 wreck。hold 是开打后的任务文字。 */
   wreck?: string; hold?: string;
-  /** kill：指定阶级与显示名（小头目）；voice 为 VoiceDef id。 */
+  /** kill 给了 at 而没有 tier：count 个 target 堵在那一处，只算他们。
+   *  kill：指定阶级与显示名（小头目）；voice 为 VoiceDef id。 */
   tier?: 'gold' | 'miniboss'; name?: string; voice?: string;
   /** collect：掉落来源怪物(或 'any')与几率。 */
   drop?: { from: string; chance: number };

@@ -61,12 +61,12 @@ describe('评审 A：不空跑', () => {
     const sim = make('qingming_road'), P = sim.player; sim.debug.noSpawn = false; const e = sim.world.ev.put(DB.events.get('ev_thief')!, P.x, P.z); run(sim, 20); expect(e.state).toBe('on'); expect(Math.hypot(e.unit!.x - P.x, e.unit!.z - P.z)).toBeLessThan(18);
   });
   const bell = () => {
-    const bus = new EventBus(), sim = new Sim(bus, 9); sim.newHero('sword'); sim.hero.quests = { m1_1: { step: 9, progress: 0, done: true }, m1_2: { step: 2, progress: 0, done: false } } as never; sim.enterArea('huangci_village', 9); sim.debug.god = true; const r = () => sim.world.q.runs.get('m1_2')!, o = r().objs[0]!; sim.player.x = o.x + 1.5; sim.player.z = o.z; sim.interact(o.id);
+    const bus = new EventBus(), sim = new Sim(bus, 9); sim.newHero('sword'); sim.hero.quests = { m1_1: { step: 9, progress: 0, done: true }, m1_2: { step: 1, progress: 0, done: false } } as never; sim.enterArea('huangci_village', 9); sim.debug.god = true; const r = () => sim.world.q.runs.get('m1_2')!, o = r().objs[0]!; sim.player.x = o.x + 1.5; sim.player.z = o.z; sim.interact(o.id);
     const text = () => sim.world.quests().find((q) => q.def.id === 'm1_2')!.text, sweep = () => { for (const a of sim.actors) if (r()?.units.has(a.id) && !a.good && !a.dead) { a.life = 0.01; a.dead = true; a.deadT = 0; } }; return { sim, bus, r, o, text, sweep };
   };
   it('守钟：清完就来下一波，没怪的间隔不超过 3 秒，村里没醒的妖怪不算数', () => {
     const { sim, r, o, sweep } = bell(), idle = Array.from({ length: 6 }, (_, i) => { const g = sim.map.grid.nearest(o.x + 15 * Math.sin(i), o.z + 15 * Math.cos(i), 0.5, 8)!, a = sim.spawnMonster('paper_doll', g.x, g.z, {}); a.ai = null; return a; });
-    let t = 0, elite = 0, gap = 0, worst = 0; while (sim.hero.quests.m1_2!.step === 2 && t < 80) { run(sim, 0.25); t += 0.25; const live = sim.actors.filter((a) => r()?.units.has(a.id) && !a.good && !a.dead); if (live.length) gap = 0; else worst = Math.max(worst, (gap += 0.25)); elite += live.filter((a) => a.elite).length; sweep(); }
+    let t = 0, elite = 0, gap = 0, worst = 0; while (sim.hero.quests.m1_2!.step === 1 && t < 80) { run(sim, 0.25); t += 0.25; const live = sim.actors.filter((a) => r()?.units.has(a.id) && !a.good && !a.dead); if (live.length) gap = 0; else worst = Math.max(worst, (gap += 0.25)); elite += live.filter((a) => a.elite).length; sweep(); }
     expect(t).toBeLessThan(30); expect(worst).toBeLessThanOrEqual(3); expect(elite).toBeGreaterThan(0); expect(idle.every((a) => !a.dead)).toBe(true);
   });
   it('守钟：出圈倒数，回来就继续；拖过了头再敲一次，守过的几波照算', () => {
@@ -74,7 +74,7 @@ describe('评审 A：不空跑', () => {
     expect(sim.world.hold()!.left).toBeNull(); far(); run(sim, 4); const t0 = r().t; expect(sim.world.hold()!.left).toBeCloseTo(6, 0); expect(text()).toContain('秒后中断'); expect(sim.world.guides().find((k) => k.quest === 'm1_2')!.what).toBe('go');
     run(sim, 3); expect(r().t).toBe(t0); expect(r().order).toBe(3); back(); run(sim, 0.1); expect(sim.world.hold()!.left).toBeNull(); expect(r().order).toBe(3); expect(text()).toContain('第 3 / 6 波');
     far(); run(sim, 11); expect(sim.world.hold()).toBeNull(); expect(r().on).toBe(false); expect(text()).toContain('第 3 波'); expect(sim.world.guides().find((k) => k.quest === 'm1_2')!.what).toBe('use');
-    back(); sim.interact(r().objs[0]!.id); run(sim, 0.1); expect(sim.world.hold()).not.toBeNull(); expect(r().order).toBe(3); let t = 0; while (sim.hero.quests.m1_2!.step === 2 && t < 40) { run(sim, 0.25); t += 0.25; sweep(); } expect(sim.hero.quests.m1_2!.step).toBe(3);
+    back(); sim.interact(r().objs[0]!.id); run(sim, 0.1); expect(sim.world.hold()).not.toBeNull(); expect(r().order).toBe(3); let t = 0; while (sim.hero.quests.m1_2!.step === 1 && t < 40) { run(sim, 0.25); t += 0.25; sweep(); } expect(sim.hero.quests.m1_2!.step).toBe(2);
   });
   it('搬财小鬼：进度是漏了几成；漏空算成，没漏空也不报未成', () => {
     const go = (left: number) => { const sim = make('qingming_road'), P = sim.player, seen: string[] = []; sim.debug.noSpawn = false; sim.bus.on('event:state', (e) => seen.push(e.state)); const e = sim.world.ev.put(DB.events.get('ev_thief')!, P.x, P.z); run(sim, 1); e.unit!.life = e.unit!.maxLife * left; run(sim, 0.1); return { sim, seen, v: sim.world.event()! }; };

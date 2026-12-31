@@ -5,18 +5,17 @@ const WHY = '为什么只有我活着？';
 export default defineContent({
   quests: [
     { id: 'm1_1', name: '下山', kind: 'main', act: 1, auto: true, next: 'm1_2', ask: WHY, desc: '全山死绝，只剩你一个。', found: '灭门的是葛玄同。他碰你胸口的火，手烧成了灰。', rewards: { ...pay(5, 0.5, 20), item: 'rare' }, steps: [
-      { kind: 'kill', target: 'any', area: 'qingming_road', count: 25, why: '凶手下山去了，追', text: '沿山道下山，击败25个敌人' },
-      { kind: 'track', target: 'lantern_drop', area: 'qingming_road', count: 6, at: 'path', label: '兔子灯', prop: 'rabbit_lantern', why: '有孩子刚从这儿走过，还活着', text: '沿路拾起掉落的兔子灯', onStart: { dialogue: 'q11_track' } },
+      { kind: 'kill', target: 'bandit_blade', area: 'qingming_road', count: 8, at: 'path', why: '凶手下山去了，追', text: '放倒前头拦路的一伙山贼' },
+      { kind: 'track', target: 'lantern_drop', area: 'qingming_road', count: 3, at: 'path', label: '兔子灯', prop: 'rabbit_lantern', why: '有孩子刚从这儿走过，还活着', text: '沿路拾起掉落的兔子灯', onStart: { dialogue: 'q11_track' } },
       { kind: 'talk', target: 'xiaoman', area: 'qingming_road', at: 'eave', dialogue: 'k1', why: '问问她，山下还有没有活人', text: '和亭檐下的小满说话' },
       { kind: 'escort', target: 'xiaoman', area: 'qingming_road', at: 'end', why: '镇上有人，能打听凶手', text: '带小满走到山口', waves: { spawn: 'bandit_blade:5,weasel_spirit:2', every: 18 }, fail: { text: '小满躲水珠，退回檐下等你了。' }, onDone: { dialogue: 'q11_arrive' } },
       { kind: 'kill', target: 'bandit_blade', area: 'qingming_road', count: 1, tier: 'miniboss', name: '大当家·过山响', voice: 'mb_bandit', at: 'end', why: '他带人堵着下山的路', text: '在山口击败过山响', waves: { spawn: 'bandit_blade:6', every: 20 } },
       { kind: 'talk', target: 'wumu', area: 'qixia_town', dialogue: 'k2', why: '小满说，无目什么都知道', text: '去栖霞镇，问无目是谁灭的门' },
     ] },
     { id: 'm1_2', name: '荒祠村', kind: 'main', act: 1, requires: ['m1_1'], auto: true, next: 'm1_3', ask: WHY, desc: '荒祠村三个月没人应门。', found: '全村死于药里的天金粉。方子是白芷开的，她不知情。', rewards: { ...pay(11, 0.5, 25), item: 'rare' }, steps: [
-      { kind: 'interact', target: 'village_door', area: 'huangci_village', count: 3, at: 'door', label: '敲门', prop: 'village_door', why: '去古墓要过这村，村里也死绝了', text: '沿村道敲开三户的门', onDone: { dialogue: 'q12_door' }, beats: [
+      { kind: 'interact', target: 'village_door', area: 'huangci_village', count: 3, at: 'door', label: '敲门', prop: 'village_door', why: '去古墓要过这村，村里也死绝了', text: '沿村道敲开三户的门', hold: '放倒纸人，看它们身上的字', onDone: { dialogue: 'q12_door' }, beats: [
         { text: '桌上四只药碗，都喝干了。' }, { text: '墙上贴着药方，白芷开的，治疫病。' }, { text: '第三户有人应门。一张纸脸。', spawn: 'paper_doll:4' },
       ] },
-      { kind: 'collect', target: 'prescription', area: 'huangci_village', count: 5, label: '药方', drop: { from: 'paper_doll', chance: 0.34 }, why: '喝了药的都死了，看方子里有什么', text: '在荒祠村击败纸扎人，收回药方', onDone: { dialogue: 'q12_rx' } },
       { kind: 'defend', target: 'village_bell', area: 'huangci_village', time: 75, at: 'landmark', label: '村钟', prop: 'village_bell', why: '钟声引开纸人，剩下的活人才逃得掉', text: '到村中敲响村钟，守住它', waves: { spawn: 'paper_doll:8,lantern_spirit:2', every: 12 }, onStart: { dialogue: 'q12_bell' }, onDone: { dialogue: 'q12_bell_end' }, fail: { text: '钟哑了。哑婆闩上门，等你再来。' } },
       { kind: 'kill', target: 'paper_doll', area: 'huangci_village', count: 1, tier: 'miniboss', name: '纸扎匠·裘三', voice: 'mb_papermaker', at: 'end', why: '折纸人的住那儿，挡着去古墓的路', text: '去村尾纸坊，击败裘三' },
       { kind: 'choice', target: 'baizhi', area: 'qixia_town', dialogue: 'k3', why: '方子是她开的，天金粉哪儿来的？', text: '拿药方去问白芷' },
@@ -44,8 +43,7 @@ export default defineContent({
     // ── 边走边说 ──
     air('q11_track', 'narrator', ['#兔子灯，还亮着。耳朵上写着“小满”。']),
     air('q11_arrive', 'xiaoman', ['到啦！一滴都没沾上。', '你要问事，就问无目，他什么都知道。']),
-    air('q12_door', 'narrator', ['#纸人身上折的，全是药方。']),
-    air('q12_rx', 'narrator', ['#五张药方，落款都是栖霞白芷。', '#末一味：天金粉。你胸口的火跳了跳。']),
+    air('q12_door', 'narrator', ['#纸人身上折的，全是白芷的药方。', '#末一味：天金粉。喝了的都死了。', '#你胸口的火跳了跳。']),
     air('q12_bell', 'yapo', ['#哑婆比划：钟响，纸人都来，活人好走。']),
     air('q12_bell_end', 'yapo', ['#哑婆领着七个人，从后门走了。']),
     air('q13_ouye', 'ouyecan', ['葛玄同是九枚钉钉住的。钉是我打的。', '丢了一枚，他才爬出来。', '找着它，还能再钉他一回。']),

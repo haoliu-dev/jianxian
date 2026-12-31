@@ -82,7 +82,7 @@ export class Cases {
     const coat = Q.s_coat; if (coat && !seen['done:c_paper']) { if (coat.done && !seen['old:coat']) { got('a', 'b', 'c'); seen['case:c_paper'] = seen['done:c_paper'] = seen['flag:paper_told'] = true; } else if (!coat.done) { seen['old:coat'] = true; got('b'); if (coat.step > 0) got('a', 'c'); } }
     const wei = Q.s_wei; if (wei && !seen['done:c_tag'] && !seen['old:wei']) { if (wei.done) { tag('a', 'b', 'c'); seen['case:c_tag'] = seen['done:c_tag'] = true; } else { seen['old:wei'] = true; tag('b'); if (wei.step > 0) tag('a', 'c'); } }
     for (const [id, n] of Object.entries(RETIRED)) { const q = Q[id]; if (!q || q.done) continue; q.done = true; const e = Math.round(n * (1 + h.level / 12)); if (e) { h.ember += e; s.bus.emit('notice', { text: `旧差事了结　余烬 +${e}`, tone: 'good' }); } }
-    if (this.w.q.reached('m1_2', 4)) got('b'); if (this.w.q.reached('m1_3', 6)) seen['flag:basket'] = true; if (this.w.q.reached('m2_2', 2)) seen['open:c_tag'] = true; if (this.w.q.reached('m2_2', 4)) tag('b');
+    if (this.w.q.reached('m1_2', 3)) got('b'); if (this.w.q.reached('m1_3', 6)) seen['flag:basket'] = true; if (this.w.q.reached('m2_2', 2)) seen['open:c_tag'] = true; if (this.w.q.reached('m2_2', 4)) tag('b');
     if (Q.s_sixteen?.done) seen['clue:c_lu:c'] = true; if (this.w.q.reached('m3_1', 1)) seen['open:c_extra'] = true; if (this.w.q.reached('m3_2', 4)) seen['clue:c_extra:c'] = true;
     // 名字早还过的老档：那一夜不必补走
     if (Q.m3_4 && !Q.m3_home) Q.m3_home = { step: DB.quests.get('m3_home')!.steps.length, progress: 0, done: true };

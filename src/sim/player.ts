@@ -177,6 +177,6 @@ export class PlayerControl {
     const p = this.pending; if (!p) return; if (p.kind === 'near') { this.pending = null; const o = sim.interactPos(p.id); if (o && hyp(o.x - a.x, o.z - a.z) - o.r < 3) sim.interact(p.id); return; }
     // 被别的东西挡住、寸步难行时，够得着就算到了
     this.stuckT = hyp(a.x - this.lastX, a.z - this.lastZ) < 0.01 ? this.stuckT + 1 : 0; this.lastX = a.x; this.lastZ = a.z;
-    const o = sim.interactPos(p.id); if (!o) { this.pending = null; return; } if (hyp(o.x - a.x, o.z - a.z) < o.r + (this.stuckT > 12 ? 2.6 : 1.1)) { this.pending = null; this.path = []; this.mode = 'none'; a.facing = dirOf(o.x - a.x, o.z - a.z); sim.interact(p.id); } else if (!this.path.length) { this.goTo(sim, a, o.x, o.z); const e = this.path.at(-1); if (!e || hyp(e.x - a.x, e.z - a.z) < 0.4) { this.pending = null; this.path = []; if (hyp(o.x - a.x, o.z - a.z) < o.r + 2.6) sim.interact(p.id); } }
+    const o = sim.interactPos(p.id); if (!o) { this.pending = null; return; } if (hyp(o.x - a.x, o.z - a.z) < o.r + (this.stuckT > 12 ? 2.6 : 1.1)) { this.pending = null; this.path = []; this.mode = 'none'; a.facing = dirOf(o.x - a.x, o.z - a.z); sim.interact(p.id); } else if (!this.path.length) { /* 门、箱子嵌在墙里：走到它跟前站得住的那一点 */ const f = sim.world.foothold(o.x, o.z, 4) ?? o; this.goTo(sim, a, f.x, f.z); const e = this.path.at(-1); if (!e || hyp(e.x - a.x, e.z - a.z) < 0.4) { this.pending = null; this.path = []; if (hyp(o.x - a.x, o.z - a.z) < o.r + 2.6) sim.interact(p.id); } }
   }
 }

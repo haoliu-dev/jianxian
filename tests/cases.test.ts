@@ -10,6 +10,7 @@ const make = (area: string, quests: Sim['hero']['quests'] = done('m1_1'), /** �
   const s = new Sim(new EventBus(), 'case'), log: string[] = []; s.newHero('sword'); s.debug.god = true; s.hero.quests = quests; s.bus.on('clue:found', (e) => log.push(`${e.clue}:${e.n}`)); s.bus.on('clue:near', () => log.push('near')); s.bus.on('cinematic', (e) => { log.push(`${e.id}:${e.phase}`); if (e.phase === 'start' && !slow) s.bus.emit('cinematic', { id: e.id, phase: 'end' }); }); s.bus.on('story:beat', (e) => log.push(e.id)); s.bus.on('ui:open', (e) => log.push(`${e.panel}:${e.arg ?? ''}`)); s.enterArea(area);
   return { s, log, run: (n) => { for (let i = 0; i < n; i++) s.step(emptyIntent()); } };
 };
+const fell = (s: Sim, a: Sim['actors'][number]): void => { a.life = 0; a.dead = true; s.world.onKill(a); };
 const clue = (s: Sim) => s.objects.find((o) => o.data.startsWith('c:'));
 const all = (s: Sim): void => { for (const c of ['a', 'b', 'c']) s.hero.seen['clue:c_paper:' + c] = true; };
 const legs = (s: Sim): number => s.drops.filter((d) => d.item?.legendary === 'leg_buwen').length + s.hero.bag.filter((i) => i?.legendary === 'leg_buwen').length;
@@ -23,7 +24,7 @@ describe('谜案：胸口的火与线索', () => {
   });
   it('十张图上，野外与镇上的线索都走得到', () => { for (let k = 0; k < 10; k++) for (const area of ['qingming_road', 'qixia_town']) { const s = new Sim(new EventBus(), 'c' + k); s.newHero('sword'); s.hero.quests = done('m1_1'); s.enterArea(area); const o = clue(s)!; expect(o, area + k).toBeTruthy(); expect(s.world.reachable(o.x, o.z), `${area} ${k}`).toBe(true); } });
   it('裘三倒下必得一条', () => {
-    const { s, log, run } = make('huangci_village', { ...done('m1_1'), m1_2: { step: 3, progress: 0, done: false } }); expect(s.world.leads('huangci_village')).toBe(1); const b = s.world.q.runs.get('m1_2')!.unit!; expect(b).toBeTruthy(); s.world.onKill(b); run(1); expect(log).toContain('b:1'); expect(s.hero.quests.m1_2!.step).toBe(4);
+    const { s, log, run } = make('huangci_village', { ...done('m1_1'), m1_2: { step: 2, progress: 0, done: false } }); expect(s.world.leads('huangci_village')).toBe(1); const b = s.world.q.runs.get('m1_2')!.unit!; expect(b).toBeTruthy(); s.world.onKill(b); run(1); expect(log).toContain('b:1'); expect(s.hero.quests.m1_2!.step).toBe(3);
   });
 });
 describe('谜案：指认与结案', () => {
@@ -64,7 +65,7 @@ describe('头目倒下以后：先听完，再走', () => {
 });
 describe('任务栏不抢话', () => {
   /** 该到这一步才知道的词：早于此步的任务栏、任务名、提示里都不许出现。 */
-  const FIRST: [string, string][] = [['沉水', 'm1_3#6'], ['篮', 'm1_3#6'], ['魏渡', 'm1_3#6'], ['药方', 'm1_2#1'], ['白芷', 'm1_2#1'], ['裘三', 'm1_2#3'], ['葛玄同', 'm1_3#0'], ['天金', 'm1_2#2'], ['第九枚', 'm1_3#0'], ['四十一', 'm2_2#1'], ['瞎子', 'm2_3#4'], ['摇篮', 'm2_3#0'], ['纸扎的', 'x'], ['全灭', 'm3_1#4'], ['为什么烧', 'm3_2#1'], ['空甲', 'm3_2#3'], ['簿上', 'm3_3#0'], ['心火', 'm3_3#4']];
+  const FIRST: [string, string][] = [['沉水', 'm1_3#6'], ['篮', 'm1_3#6'], ['魏渡', 'm1_3#6'], ['药方', 'm1_2#1'], ['白芷', 'm1_2#1'], ['裘三', 'm1_2#2'], ['葛玄同', 'm1_3#0'], ['天金', 'm1_2#1'], ['第九枚', 'm1_3#0'], ['四十一', 'm2_2#1'], ['瞎子', 'm2_3#4'], ['摇篮', 'm2_3#0'], ['纸扎的', 'x'], ['全灭', 'm3_1#4'], ['为什么烧', 'm3_2#1'], ['空甲', 'm3_2#3'], ['簿上', 'm3_3#0'], ['心火', 'm3_3#4']];
   it('对话里才揭开的事，任务栏不先说；每一步都有一句为什么', () => {
     const rows = [...DB.quests.values()].filter((q) => q.kind === 'main').map((q) => q.id).flatMap((id) => { const q = DB.quests.get(id)!; return q.steps.map((st, i) => ({ at: `${id}#${i}`, st, text: [i ? '' : q.name, st.ask ?? q.ask, st.why, st.text, st.label].join('｜') })); });
     for (const r of rows) { expect(r.st.why, r.at).toBeTruthy(); expect(r.st.why!.length, r.at).toBeLessThanOrEqual(20); }
@@ -79,11 +80,18 @@ describe('敲门与出殡', () => {
         expect(s.map.props.some((p) => /^burnt_house/.test(p.def) && Math.hypot(p.x - o.x, p.z - o.z) < 2.6)).toBe(true); expect(doors.filter((d) => !d.used)).toEqual([o]); const g = s.world.guides().find((q) => q.quest === 'm1_2')!; expect(g.id).toBe(o.id); s.player.teleport(g.near.x, g.near.z); expect(s.atHand()?.id, `种子 ${k} 第 ${i + 1} 户：站到标记处就能敲`).toBe(o.id); expect(Math.cos(o.dir), `种子 ${k} 第 ${i + 1} 户朝镜头`).toBeGreaterThan(0.7); if (i) expect(Math.hypot(o.x - doors[i - 1]!.x, o.z - doors[i - 1]!.z)).toBeGreaterThan(8);
         const f = s.world.foothold(o.x, o.z, 4)!; s.player.teleport(f.x, f.z); const was = new Set(s.actors); s.interact(o.id); if (i === 2) { const out = s.actors.filter((a) => a.defId === 'paper_doll' && !was.has(a) && Math.hypot(a.x - o.x, a.z - o.z) < 5); expect(out.length).toBeGreaterThan(1); for (const a of out) if (!a.hidden) expect(a.spawnT).toBeGreaterThanOrEqual(0.5); } for (let n = 0; n < 240; n++) s.step(emptyIntent());
       }
-      for (const t of ['四只药碗', '白芷开的', '一张纸脸']) expect(said.join()).toContain(t); expect(s.hero.quests.m1_2!.step).toBe(1);
+      for (const t of ['四只药碗', '白芷开的', '一张纸脸']) expect(said.join()).toContain(t); expect(s.hero.quests.m1_2!, '门里扑出来的还没放倒').toMatchObject({ step: 0, progress: 2 }); expect(s.world.quests().find((q) => q.def.id === 'm1_2')!.text).toContain('看它们身上的字');
+      for (let n = 0; n < 9; n++) { const g = s.world.guides().find((q) => q.quest === 'm1_2')!; if (s.hero.quests.m1_2!.step) break; expect(g.what).toBe('kill'); expect(s.byId.get(g.id)!.defId).toBe('paper_doll'); fell(s, s.byId.get(g.id)!); s.step(emptyIntent()); } expect(s.hero.quests.m1_2!.step).toBe(1); for (let n = 0; n < 900; n++) s.step(emptyIntent()); expect(said.join()).toContain('天金粉'); expect(s.objects.filter((o) => /^village_door/.test(o.def) && o.used), '敲开的门还在').toHaveLength(3);
     }
   });
   it('多少张地图都一样：三扇门板全朝着镜头，站到跟前都敲得着', () => {
-    for (let k = 0; k < 60; k++) { const s = new Sim(new EventBus(), 'v' + k); s.newHero('sword'); s.hero.quests = { ...done('m1_1'), m1_2: { step: 0, progress: 0, done: false } }; s.enterArea('huangci_village'); const l = s.objects.filter((o) => o.def === 'village_door'); expect(l, `种子 ${k}`).toHaveLength(3); for (const o of l) { expect(Math.cos(o.dir), `种子 ${k}`).toBeGreaterThan(0.7); for (const q of l) q.used = q !== o; const f = s.world.foothold(o.x, o.z, 4)!; s.player.teleport(f.x, f.z); expect(s.atHand()?.id, `种子 ${k} 站到门前敲得着`).toBe(o.id); } }
+    for (let k = 0; k < 60; k++) { const s = new Sim(new EventBus(), 'v' + k); s.newHero('sword'); s.hero.quests = { ...done('m1_1'), m1_2: { step: 0, progress: 0, done: false } }; s.enterArea('huangci_village'); const l = s.objects.filter((o) => o.def === 'village_door'); expect(l, `种子 ${k}`).toHaveLength(3); for (const o of l) { expect(s.objects.some((b) => b.kind === 'breakable' && Math.hypot(b.x - o.x, b.z - o.z) < 2.4), `种子 ${k} 门前没有木箱`).toBe(false); expect(Math.cos(o.dir), `种子 ${k}`).toBeGreaterThan(0.7); for (const q of l) q.used = q !== o; const f = s.world.foothold(o.x, o.z, 4)!; s.player.teleport(f.x, f.z); expect(s.atHand()?.id, `种子 ${k} 站到门前敲得着`).toBe(o.id); } }
+  });
+  it('离门三四步远点一下，自己走过去敲开', () => {
+    let n = 0; for (let k = 0; k < 8; k++) for (let i = 0; i < 12; i++) {
+      const s = new Sim(new EventBus(), 'far' + k); s.newHero('sword'); s.debug.god = s.debug.freezeAI = true; s.hero.quests = { ...done('m1_1'), m1_2: { step: 0, progress: 0, done: false } }; s.enterArea('huangci_village'); const o = s.objects.find((q) => q.def === 'village_door' && !q.used)!, x = o.x + Math.sin(i * 0.52) * 3.7, z = o.z + Math.cos(i * 0.52) * 3.7; if (!s.world.reachable(x, z) || s.map.grid.dist(x, z) < 0.45) continue;
+      n++; s.player.teleport(x, z); s.step({ ...emptyIntent(), interact: { kind: 'object', id: o.id } }); for (let q = 0; q < 300 && !o.used; q++) s.step(emptyIntent()); expect(o.used, `种子 ${k} 方向 ${i}`).toBe(true);
+    } expect(n).toBeGreaterThan(20);
   });
   it('敲门、出殡没过去之前，跟前不出奇遇；过去了，走开再回来就有', () => {
     let kept = 0;
@@ -96,6 +104,15 @@ describe('敲门与出殡', () => {
   });
   it('小满真站在亭檐底下，灯笼一路铺到亭边', () => {
     for (let k = 0; k < 12; k++) { const s = new Sim(new EventBus(), 'eave' + k); s.newHero('sword'); s.hero.quests = { m1_1: { step: 2, progress: 0, done: false } }; s.enterArea('qingming_road'); const x = s.objects.find((o) => o.def === 'xiaoman')!, d = Math.min(...s.map.props.filter((p) => p.def === 'vale_pavilion').map((p) => Math.hypot(p.x - x.x, p.z - x.z))); expect(d, `种子 ${k}`).toBeLessThan(1.6); expect(s.world.foothold(x.x, x.z, 2), `种子 ${k}`).toBeTruthy(); }
+  });
+  it('拦路的一伙：八个山贼堵在前头一处，只算他们；放倒就去追兔子灯', () => {
+    for (let k = 0; k < 8; k++) {
+      const { s, run } = make('qingming_road', { m1_1: { step: 0, progress: 18, done: false } }); expect(s.hero.quests.m1_1!.progress, '旧档数过头的剩一个').toBe(7); s.hero.quests = { m1_1: { step: 0, progress: 0, done: false } }; s.world.forget(); s.debug.freezeAI = true; s.enterArea('qingming_road', k + 1); const r = s.world.q.runs.get('m1_1')!, l = [...r.units].map((i) => s.byId.get(i)!); expect(l).toHaveLength(8); for (const a of l) { expect(a.defId).toBe('bandit_blade'); expect(Math.hypot(a.x - r.home.x, a.z - r.home.z)).toBeLessThan(8); }
+      const other = s.actors.find((a) => a.kind === 'monster' && !r.units.has(a.id))!; fell(s, other); run(1); expect(s.hero.quests.m1_1!.progress).toBe(0); const g = s.world.guides()[0]!; expect(r.units.has(g.id)).toBe(true); for (const a of l) fell(s, a); run(1); expect(s.hero.quests.m1_1!.step).toBe(1); expect(s.objects.filter((o) => o.def === 'rabbit_lantern')).toHaveLength(3);
+    }
+  });
+  it('少了一步的旧档：正在收药方的去守钟，后头几步各退一格，走完的不动', () => {
+    for (const [was, now] of [[0, 0], [1, 1], [2, 1], [3, 2], [4, 3]] as const) { const a = new Sim(new EventBus(), 'v2'); a.newHero('sword'); a.hero.quests = { ...done('m1_1'), m1_2: { step: was, progress: was === 1 ? 3 : 0, done: false } }; const d = JSON.parse(JSON.stringify(serialize(a))) as ReturnType<typeof serialize>; d.version = 2; const b = new Sim(new EventBus(), 'v2'); deserialize(b, d); expect(b.hero.quests.m1_2).toEqual({ step: now, progress: 0, done: false }); const c = new Sim(new EventBus(), 'v3'); deserialize(c, JSON.parse(JSON.stringify(serialize(b)))); expect(c.hero.quests.m1_2!.step).toBe(now); }
   });
   it('旧档敲过三户的，剩最后一户', () => { const { s } = make('huangci_village', { ...done('m1_1'), m1_2: { step: 0, progress: 3, done: false } }); expect(s.world.q.runs.get('m1_2')!.objs.filter((o) => !o.used)).toHaveLength(1); });
   it('纸轿：走近才动，一拍之后开打；打完轿子散架，黄鼠狼从那儿跑', () => {
@@ -146,7 +163,7 @@ describe('旧存档接得上', () => {
     const q = done('m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3'), a = load({ ...q, s_toad: { step: 0, progress: 3, done: false }, s_wei: { step: 2, progress: 0, done: true } }); expect(a.hero.ember).toBeGreaterThan(0); expect(a.world.cases().find((c) => c.def.id === 'c_tag')!.state).toBe('closed'); expect(a.actors.some((x) => x.defId === 'xiaoman')).toBe(true); expect(a.world.dialogueFor('xiaoman')!.id).toBe('q31_gone');
     const b = load({ ...q, s_wei: { step: 1, progress: 0, done: false } }); expect(b.world.cases().find((c) => c.def.id === 'c_tag')!.state).toBe('ready'); const c = load({ ...q, s_wei: { step: 0, progress: 0, done: false } }); expect(c.world.cases().find((x) => x.def.id === 'c_tag')!.found).toEqual(['b']);
   });
-  it('停在幕一每一步都接得上：该找的人都在', () => { for (const [q, i, who] of [['m1_1', 5, 'wumu'], ['m1_2', 4, 'baizhi'], ['m1_3', 6, 'weidu']] as const) { const s = load({ ...done(...['m1_1', 'm1_2', 'm1_3'].slice(0, ['m1_1', 'm1_2', 'm1_3'].indexOf(q))), [q]: { step: i, progress: 0, done: false } }); expect(s.actors.some((a) => a.defId === who), who).toBe(true); expect(s.world.dialogueFor(who)?.key, who).toBe(true); } });
+  it('停在幕一每一步都接得上：该找的人都在', () => { for (const [q, i, who] of [['m1_1', 5, 'wumu'], ['m1_2', 3, 'baizhi'], ['m1_3', 6, 'weidu']] as const) { const s = load({ ...done(...['m1_1', 'm1_2', 'm1_3'].slice(0, ['m1_1', 'm1_2', 'm1_3'].indexOf(q))), [q]: { step: i, progress: 0, done: false } }); expect(s.actors.some((a) => a.defId === who), who).toBe(true); expect(s.world.dialogueFor(who)?.key, who).toBe(true); } });
   it('过了幕一的补上篮子；当年把药方烧了的按还给她算', () => { const s = load(done('m1_1', 'm1_2', 'm1_3'), { 'flag:bz_burned': true }); expect(s.hero.seen['flag:basket']).toBe(true); expect(s.hero.seen['flag:bz_returned']).toBe(true); });
 });
 

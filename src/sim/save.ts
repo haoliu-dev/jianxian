@@ -6,13 +6,13 @@ import type { Sim } from './sim';
 import { setUid } from './items';
 import { migrate } from './legacy';
 
-/** 2：装备并成九种属性（旧档由 legacy.ts 换算） */
-export const SAVE_VERSION = 2;
+/** 2：装备并成九种属性（旧档由 legacy.ts 换算）；3：荒祠村的药方并进敲门，少一步 */
+export const SAVE_VERSION = 3;
 export interface SaveData { version: number; savedAt: number; hero: Record<string, unknown>; areaSeed: number }
 /** 纯 JSON。只存主角长期状态；区域内容由种子重生成。 */
 export function serialize(sim: Sim): SaveData { sim.world.persist(); const h = sim.hero as unknown as Record<string, unknown>; const hero: Record<string, unknown> = {}; for (const k of HERO_SAVE_KEYS) hero[k] = h[k]; return { version: SAVE_VERSION, savedAt: Date.now(), hero: JSON.parse(JSON.stringify(hero)) as Record<string, unknown>, areaSeed: sim.areaSeed }; }
 export function deserialize(sim: Sim, d: SaveData): void {
-  if (d.version > SAVE_VERSION) throw new Error('存档来自更新的版本'); const h = new Hero(); const t = h as unknown as Record<string, unknown>; for (const k of HERO_SAVE_KEYS) if (d.hero[k] !== undefined) t[k] = d.hero[k]; scrub(h); fitSlots(h); sim.hero = h; if (d.version < 2) migrate(sim, d.hero); sim.world.forget(); let m = 0; for (const i of [...h.bag, ...Object.values(h.equip)]) if (i && i.uid > m) m = i.uid; setUid(m + 1);
+  if (d.version > SAVE_VERSION) throw new Error('存档来自更新的版本'); const h = new Hero(); const t = h as unknown as Record<string, unknown>; for (const k of HERO_SAVE_KEYS) if (d.hero[k] !== undefined) t[k] = d.hero[k]; scrub(h); fitSlots(h); sim.hero = h; if (d.version < 2) migrate(sim, d.hero); const V = h.quests.m1_2; if (d.version < 3 && V && !V.done && V.step) { if (V.step === 1) V.progress = 0; else V.step--; } sim.world.forget(); let m = 0; for (const i of [...h.bag, ...Object.values(h.equip)]) if (i && i.uid > m) m = i.uid; setUid(m + 1);
 }
 /** 已删除的仙器、道行、渊印不得让游戏崩溃：认不出底材的物品去掉，认不出能力的只留数值。 */
 function scrub(h: Hero): void {

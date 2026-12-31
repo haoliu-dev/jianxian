@@ -38,14 +38,14 @@ export function markRun(seed: string, old = false, limit = 300, cls: ClassId = '
   for (;;) {
     s.step(b.next(s)); b.look(s, 1 / 60); if (go.to) { const [a, p] = go.to; go.to = null; s.enterArea(a, undefined, p); b.look(s, 0.1, true); } log?.(s, b);
     const id = s.hero.quests.m1_2?.done ? 'm1_2' : s.hero.quests.m1_1?.done ? 'm1_2' : 'm1_1', S = s.hero.quests[id], k = S ? `${id}#${S.step}` : key; if (k !== key) { if (key) out.steps.push({ id: key, t: s.time - t0 }); key = k; t0 = s.time; prog = 0; }
-    if (k === 'm1_2#0' && S!.progress !== prog) { prog = S!.progress; out.doors.push(s.time - t0); } if (k === 'm1_2#4') { out.end = 'ok'; break; } if (s.time - t0 > limit) { out.end = `${k} 卡住`; break; }
+    if (k === 'm1_2#0' && S!.progress !== prog) { prog = S!.progress; out.doors.push(s.time - t0); } if (k === 'm1_2#3') { out.end = 'ok'; break; } if (s.time - t0 > limit) { out.end = `${k} 卡住`; break; }
   }
   out.stuck = b.jam; out.flips = b.flips; out.t = s.time; return out;
 }
 
 export type ActNo = 1 | 2 | 3;
 /** 各幕的起止：第一幕接在裘三倒下之后，走到尸解了结；二、三幕从头到尾。 */
-const ACT: Record<ActNo, { from: (q: Sim['hero']['quests']) => boolean; end: string }> = { 1: { from: (q) => (q.m1_2?.step ?? 0) >= 4, end: 'm1_3' }, 2: { from: (q) => !!q.m2_1, end: 'm2_3' }, 3: { from: (q) => !!q.m3_1, end: 'm3_3' } };
+const ACT: Record<ActNo, { from: (q: Sim['hero']['quests']) => boolean; end: string }> = { 1: { from: (q) => (q.m1_2?.step ?? 0) >= 3, end: 'm1_3' }, 2: { from: (q) => !!q.m2_1, end: 'm2_3' }, 3: { from: (q) => !!q.m3_1, end: 'm3_3' } };
 /** 主线机器人从新档走到各幕开头，存下来的真存档。 */
 export function actSaves(cls: ClassId, seed: string, acts: readonly ActNo[]): Partial<Record<ActNo, SaveData>> {
   const s = new Sim(new EventBus(), seed), b = new StoryBot(), out: Partial<Record<ActNo, SaveData>> = {}, go: { to: [string, string | undefined] | null } = { to: null }; s.newHero(cls); s.debug.god = true; s.onExit = (a, p) => { go.to = [a, p]; }; s.enterArea('qingming_road');

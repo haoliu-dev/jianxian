@@ -80,7 +80,7 @@ describe('任务指路', () => {
 
   it('灯笼从脚下排到小满跟前：下一盏总在前头不远，走近自动拾起', () => {
     for (let k = 0; k < SEEDS; k++) {
-      const s = start(`l${k}`, 'qingming_road', 'm1_1', 1), n = DB.quests.get('m1_1')!.steps[1]!.count!; let px = s.player.x, pz = s.player.z;
+      const s = start(`l${k}`, 'qingming_road', 'm1_1', 0), b = s.world.q.runs.get('m1_1')!.home; s.player.teleport(b.x, b.z); /* 放倒那伙山贼，人就站在他们堵路的地方 */ s.world.q.advance(DB.quests.get('m1_1')!); const n = DB.quests.get('m1_1')!.steps[1]!.count!; let px = s.player.x, pz = s.player.z;
       for (let i = 0; i < n; i++) { const g = s.world.guides()[0]!; expect(g.what).toBe('use'); expect(Math.hypot(g.x - px, g.z - pz)).toBeLessThan(26); const on = s.objects.filter((o) => o.data.startsWith('q:m1_1')); expect(on.length).toBe(n - i); expect(on.filter((o) => o.life > 0).length).toBe(1); s.player.teleport(px = g.x, pz = g.z); s.world.q.tick(1 / 60); }
       expect(s.hero.quests.m1_1!.step).toBe(2); const m = s.world.guides()[0]!; expect(m.what).toBe('talk'); expect(Math.hypot(m.x - px, m.z - pz)).toBeLessThan(12);
     }
