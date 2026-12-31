@@ -167,7 +167,8 @@ S('thunder_cast', 'talisman', 3, -25, lambda r, i: M((zap(r, .4, 70, 70) * np.li
 S('chain_thunder', 'talisman', 4, -15, lambda r, i: rev(M((bolt(r, 1.6), 0, 1), (bolt(r), .09, .6), (bolt(r), .19, .45), (thunder(r, 1.4, .6), .02, .6)), 'hall', .2, .5))
 S('frost_burst', 'talisman', 3, -17, lambda r, i: rev(M((icy(r, .9, 40, 1500, 9000), 0, .9), (whoosh(r, .5, 700, 5500, 2500, 1.6, .15), 0, .8), (thump(r, 60, 3, .4), 0, .9), (crack(r, 1500, 8000, .05), 0, .6)), 'hall', .25, .5))
 S('frost_cast', 'talisman', 3, -26, lambda r, i: M((grains(r, .35, 40, 3000, 9000, .003), 0, .6), (suck(r, .3, 900, 6000), 0, .6), (icy(r, .3, 6), .1, .4)))
-S('hex_burst', 'talisman', 3, -13, lambda r, i: M(*[(jade(r, f, .3), .012 * j, .8) for j, f in enumerate((1175, 1480, 1760))], (dong(r, 52, .4, 3., 1.1, .8), .03, 1.2), (flame(r, .45, 420, 50, .015), .03, .7), (crack(r, 350, 4500, .04), .03, .6)))  # 三枚齐鸣即炸：三音和弦=凑齐了
+S('hex_full', 'talisman', 1, -17, lambda r, i: M(*[(jade(r, f, .32), .035 * j, .8) for j, f in enumerate((1175, 1480, 1760))]))  # 三枚齐鸣=凑齐了，0.18 秒后炸
+S('hex_burst', 'talisman', 3, -13, lambda r, i: M((dong(r, 52, .4, 3., 1.1, .8), 0, 1.2), (flame(r, .45, 420, 50, .015), 0, .7), (crack(r, 350, 4500, .04), 0, .6)))
 S('blink', 'talisman', 3, -21, lambda r, i: M((suck(r, .12, 500, 5000), 0, .6), (whoosh(r, .35, 1800, 500, 200, 1.6, .1, 1), .11, .9), (thump(r, 80, 3, .2), .11, .7), (paper(r, .3, 40), .1, .5)))
 S('blink_blast', 'talisman', 3, -17, lambda r, i: M((flame(r, .6, 420, 50, .02), 0, .9), (thump(r, 50, 3.5, .5), 0, 1), (paper(r, .4, 30), .03, .4), (crack(r, 400, 5000, .05), 0, .7)))
 S('seal_fall', 'talisman', 2, -21, lambda r, i: M((whoosh(r, .6, 2500, 900, 300, 1.4, .8, 1.2), 0, 1), (stonegrind(r, .5, 160), 0, .4)))
@@ -456,7 +457,7 @@ amb('dusk', 20, lambda r, d: layers(d, wind(r, d, 300) * .5 + bed(r, d, 170, 1.5
 amb('void', 20, lambda r, d: layers(d, bed(r, d, 90, 1., .5) * .7 + wind(r, d, 500, .5, .9) * .4, lambda L: sprinkle(r, L, 7, lambda r: bowl(int(r.choice([50, 57, 60, 62])), .5, 5), .3), lambda L: sprinkle(r, L, 60, lambda r: grains(r, .15, 4, 2000, 7000, .003), .10)))
 
 # ============ 渲染 ============
-TUNED = re.compile('hit_edge|hex_burst|knock_four|wx_(borrow|decree|ember|seal)|ink_|nine_open|nine_hush|lamp_kindle|lift_warn|weasel_thanks|land_|pick_|equip_jade|step_|mob_summon|giant_on')
+TUNED = re.compile('hit_edge|hex_|knock_four|wx_(borrow|decree|ember|seal)|ink_|nine_open|nine_hush|lamp_kindle|lift_warn|weasel_thanks|land_|pick_|equip_jade|step_|mob_summon|giant_on')
 def vary(x, r, i):
     """同一音效的变体拉开差异：变速(音高+时长) + 随机倾斜 EQ；有音高的音效除外"""
     q = [1, .925, 1.075, .965, 1.035][i % 5]; x = np.interp(np.arange(int(len(x) / q)) * q, np.arange(len(x)), x).astype(f32); t = [0, .22, -.2, -.3, .28][i % 5] * r.uniform(.8, 1.2)

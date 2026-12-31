@@ -13083,126 +13083,6 @@
    "loop": false,
    "gain": 1
   },
-  "fu_flick": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "fire_shot": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "fire_hit": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "bolt": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "thunder_cast": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "chain_thunder": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "frost_burst": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "frost_cast": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "hex_burst": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "blink": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "blink_blast": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "seal_fall": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "seal_impact": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "firerain_cast": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "meteor_hit": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "doll_summon": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "doll_attack": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "doll_poof": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "storm_cast": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
-  "storm_strike": {
-   "file": "audio/sfx/talisman.m4a",
-   "bus": "sfx",
-   "loop": false,
-   "gain": 1
-  },
   "chest_common": {
    "file": "audio/sfx/world.m4a",
    "bus": "sfx",
@@ -13463,6 +13343,132 @@
   },
   "lamp_kindle": {
    "file": "audio/sfx/world.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "fu_flick": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "fire_shot": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "fire_hit": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "bolt": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "thunder_cast": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "chain_thunder": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "frost_burst": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "frost_cast": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "hex_full": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "hex_burst": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "blink": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "blink_blast": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "seal_fall": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "seal_impact": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "firerain_cast": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "meteor_hit": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "doll_summon": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "doll_attack": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "doll_poof": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "storm_cast": {
+   "file": "audio/sfx/talisman.m4a",
+   "bus": "sfx",
+   "loop": false,
+   "gain": 1
+  },
+  "storm_strike": {
+   "file": "audio/sfx/talisman.m4a",
    "bus": "sfx",
    "loop": false,
    "gain": 1

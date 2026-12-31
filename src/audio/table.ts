@@ -124,7 +124,7 @@ export const FX: Rules = [
   [/^toad_gape/, 'toad_gape'], [/^toad_tongue/, 'toad_tongue'], [/^toad_gulp/, 'toad_gulp'], [/^toad_spit/, 'toad_burst_out'], [/^coin_drop/, 'coin_drop'], [/^crab_spin/, 'crab_roll'], [/^crab_knock/, 'crab_knock'], [/^koi_splash/, 'koi_splash'], [/^wine_drink/, 'wine_gulp'], [/^lantern_blast/, 'lantern_burst'],
   // 九婴：歌停=齐噬倒计时，干咬=落下，上行钟=该冲上去
   [/^neck_sever/, 'neck_sever'], [/^neck_sear/, 'neck_sear'], [/^nine_breath/, 'nine_fire_breath'], [/^head_rise/, 'neck_regrow'], [/^nine_hush/, 'nine_hush'], [/^nine_bite/, 'nine_devour'], [/^(nine_safe|nine_sew|koi_scales|moth_|heavy_tell)/, null],
-  [/^drink$/, 'drink'], [/^hex_burst/, 'hex_burst'], [/^vajra$/, 'vajra'],
+  [/^drink$/, 'drink'], [/^hex_full/, 'hex_full'], [/^hex_burst/, 'hex_burst'], [/^vajra$/, 'vajra'],
   [/^cast_break/, 'cast_break'], [/^poise_break/, 'poise_break'], [/^bowl$/, 'body_bowl'], [/^brace_ring/, 'affix_vortex'], [/^brace_blast/, 'hit_massive'], [/^brace_/, null],
   [/^wx_seal_fall/, 'wx_seal_fall'], [/^wx_seal_back/, 'wx_seal_back'], [/^wx_mask_break/, 'wx_mask_break'], [/^wx_ember_burst/, 'wx_ember_burst'], [/^wx_lamp/, 'wx_ember'], [/^wx_seal_burst/, 'mob_explode'], [/^wx_/, null],
   [/^ink_mark/, 'ink_mark'], [/^ink_trip/, 'ink_trip'], [/^mirror_backfire/, 'mirror_backfire'], [/^(ink_verdict|mirror_gaze|mirror_split)/, null],
@@ -228,6 +228,7 @@ export const META: readonly (readonly [RegExp, Meta])[] = [
   [/^cast_break/, { pri: 8, max: 2, gap: 0.11, jit: 0.04, ref: 28, rev: 0.12, duck: [-6, 0.25], punch: -10, hold: 0.16 }],
   [/^knock_four/, { pri: 9, max: 1, gap: 0, jit: 0, ref: 60, rev: 0, duck: [-6, 2.4], ui: true }],
   [/^drink$/, { pri: 6, max: 1, gap: 0.6, jit: 0.03, ref: 30, rev: 0.08 }],
+  [/^hex_full/, { pri: 8, max: 2, gap: 0.1, jit: 0, ref: 34, rev: 0.1, punch: -5, hold: 0.18 }],
   [/^hex_burst/, { pri: 8, max: 2, gap: 0.12, jit: 0.03, ref: 34, rev: 0.12, duck: [-5, 0.35], punch: -8, hold: 0.16 }],
   [/^vajra$/, { pri: 9, max: 1, gap: 0.3, jit: 0.01, ref: 40, rev: 0.18, duck: [-7, 0.6], punch: -11, hold: 0.25 }],
   [/^body_bowl/, { pri: 6, max: 2, gap: 0.09, jit: 0.08, ref: 18, rev: 0.1 }],

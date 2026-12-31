@@ -91,8 +91,8 @@ describe('音效映射', () => {
     expect(l('leave_2')).toMatchObject([{ id: 'knock_four', delay: 0.5 }]); for (const art of ['leave_1', undefined]) expect(l(art)).toEqual([{ id: '', stops: 'knock_four' }]); expect(has('knock_four')).toBe(true); expect(metaOf('knock_four').rev).toBe(0);
   });
   it('三派本命：普攻饮血不出声，大口饮血、引爆、金刚震各有其声', () => {
-    const f = (id: string, scale: number): string[] => fire('fx', { id, scale }); expect(f('drink', 0.6)).toEqual([]); expect(f('drink', 1.4)).toEqual(['drink']); expect(f('hex_burst', 1.2)).toEqual(['hex_burst']); expect(f('vajra', 4)).toEqual(['vajra']);
-    for (const id of ['drink', 'hex_burst', 'vajra']) expect(has(id), id).toBe(true);
+    const f = (id: string, scale: number): string[] => fire('fx', { id, scale }); expect(f('drink', 0.6)).toEqual([]); expect(f('drink', 1.4)).toEqual(['drink']); expect(f('hex_full', 1)).toEqual(['hex_full']); expect(f('hex_burst', 1.2)).toEqual(['hex_burst']); expect(f('vajra', 4)).toEqual(['vajra']);
+    for (const id of ['drink', 'hex_full', 'hex_burst', 'vajra']) expect(has(id), id).toBe(true);
   });
   it('点灯一盏比一盏高', () => {
     const c = { ...ctx } as Parameters<typeof cuesFor>[2];
