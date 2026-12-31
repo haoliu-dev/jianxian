@@ -24,7 +24,7 @@ export interface EventView { id: string; name: string; text: string; progress: n
  */
 export interface Guide { quest: string; tone: 'main' | 'side' | 'turnin'; tracked: boolean; kind: 'point' | 'npc' | 'search' | 'kill' | 'boss' | 'escort' | 'hold' | 'exit'; x: number; z: number; r: number; near: { x: number; z: number }; id: number; what: 'use' | 'kill' | 'talk' | 'go' | 'stay' | 'exit'; area: string; next?: { area: string; name: string }; label: string }
 export interface Waypoint { area: string; name: string; subtitle: string; act: number; unlocked: boolean; current: boolean }
-export interface RiftView { unlocked: boolean; best: number; maxLayer: number; running: { layer: number; progress: number; timeLeft?: number; name: string; /** 此刻该做什么 */ text?: string } | null }
+export interface RiftView { unlocked: boolean; best: number; maxLayer: number; /** 最深可入那层打得快能多下几层：sec 秒内有份，最多开 max 层；null 是跳不了 */ fast: { sec: number; max: number } | null; running: { layer: number; progress: number; timeLeft?: number; name: string; /** 此刻该做什么 */ text?: string } | null }
 /** 渊印：def 见 src/data/seals.ts；offer 非空表示有三选一没选；gate 是往下最近的一道关（left=0 即下一层就是）。 */
 export interface SealView { list: { def: SealDef; owned: boolean; on: boolean }[]; offer: SealDef[]; owed: number; gone: boolean; gate: { layer: number; name: string; left: number; gift: boolean } }
 export interface WorldApi {
@@ -68,7 +68,7 @@ export class BasicWorld implements WorldApi {
   waypoints(): Waypoint[] { return [...DB.areaTexts.values()].map((t) => { const a = DB.areas.get(t.id); return { area: t.id, name: t.name, subtitle: t.subtitle, act: a?.act ?? actOf(t.id), unlocked: !!a && (a.kind === 'town' || !!this.sim.hero.seen['area:' + t.id]), current: this.sim.map?.def.id === t.id }; }); }
   travel(area: string): Result { if (!this.waypoints().find((w) => w.area === area)?.unlocked) return no('此处尚未踏足'); if (this.sim.combatT > 0) return no('敌人在侧，不能传送'); if (!this.sim.onExit) return no('渡口无人'); this.sim.onExit(area); return { ok: true }; }
   recall(): Result { const t = [...DB.areas.values()].find((a) => a.kind === 'town'); if (!t) return no('回镇的路还没有通'); return this.travel(t.id); }
-  rift(): RiftView { const best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: this.act() >= 4, best, maxLayer: Math.max(1, best + 1), running: null }; }
+  rift(): RiftView { const best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: this.act() >= 4, best, maxLayer: Math.max(1, best + 1), fast: null, running: null }; }
   startRift(_layer: number): Result { return no('烬渊还没有打开'); }
   seals(): SealView { const S = this.sim.hero.seals, best = this.sim.hero.stats.rift_best ?? 0, next = best + 1, layer = Math.ceil(next / 5) * 5; return { list: SEALS.map((def) => ({ def, owned: S.own.includes(def.id), on: S.on[def.slot] === def.id })), offer: S.offer.map((id) => SEAL.get(id)!), owed: S.owed ?? 0, gone: !!S.gone, gate: { layer, name: guardOf(layer)?.name ?? '', left: layer - next, gift: GIFTS.includes(layer) } }; }
   pickSeal(id: string): Result { return pickSeal(this.sim, id); }

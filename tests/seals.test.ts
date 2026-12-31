@@ -67,6 +67,6 @@ describe('三选一与守关', () => {
     const g = s.world.seals().gate; expect(g).toMatchObject({ layer: 5, left: 0, gift: true }); expect(g.name.length).toBeGreaterThan(1); s.hero.seals.own = ['liuhen']; wearSeal(s, 'liuhen'); expect(s.player.powers.has('seal:liuhen')).toBe(false); expect(s.world.startRift(5).ok).toBe(true);
     const seen: string[] = [], legs: string[] = []; s.bus.on('seal:offer', (e) => seen.push(...e.seals)); s.bus.on('drop:spawn', (e) => { if (e.quality === 'legendary') legs.push('x'); }); const bot = new StoryBot(); bot.wantRift = true;
     const run = (sec: number, f = () => emptyIntent()): void => { for (let i = 0; i < sec / DT; i++) { s.step(f()); if (exit) { const [a, p] = exit; exit = null; s.enterArea(a, undefined, p); } } }; run(1); expect(s.map.def.id).toBe('rift'); expect(s.player.powers.has('seal:liuhen')).toBe(true); s.world.rf.run!.kills = 149;
-    for (let k = 0; k < 60 && s.hero.seals.offer.length === 0; k++) run(5, () => bot.next(s)); run(3); expect(seen).toHaveLength(3); expect(seen).not.toContain('liuhen'); expect(legs.length).toBeGreaterThan(0); expect(s.hero.stats.rift_best).toBe(5); expect(GIFTS).toContain(5);
+    for (let k = 0; k < 60 && s.hero.seals.offer.length === 0; k++) run(5, () => bot.next(s)); run(3); expect(seen).toHaveLength(3); expect(seen).not.toContain('liuhen'); expect(legs.length).toBeGreaterThan(0); expect(s.hero.stats.rift_best).toBe(9); /* 秒倒，直下到第十层门口 */ expect(GIFTS).toContain(5);
   }, 60000);
 });

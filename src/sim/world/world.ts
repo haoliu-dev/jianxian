@@ -13,7 +13,7 @@ import type { Sim, WorldObject } from '../sim';
 import { Events, type Ev } from './events';
 import { Fog } from './fog';
 import { Quests, type Run } from './quests';
-import { Rift } from './rift';
+import { Rift, fastOf } from './rift';
 import { Field, spill } from './field';
 import { addObject, monsterOf, removeObjects, spawnUnit, spawnWave, walkTo } from './spawn';
 
@@ -163,7 +163,7 @@ export class World extends BasicWorld {
   }
 
   // ═════ 烬渊 ═════
-  override rift(): RiftView { const r = this.rf.run, best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: this.act() >= 2, best, maxLayer: best + 1, running: r && r.phase !== 'done' ? { layer: r.layer, progress: this.rf.progress, name: r.name, text: this.q.riftText('') } : null }; }
+  override rift(): RiftView { const r = this.rf.run, best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: this.act() >= 2, best, maxLayer: best + 1, fast: fastOf(best + 1), running: r && r.phase !== 'done' ? { layer: r.layer, progress: this.rf.progress, name: r.name, text: this.q.riftText('') } : null }; }
   override startRift(layer: number): Result { const s = this.sim; if (this.act() < 2) return no('先了结古墓里那位'); if (layer < 1 || layer > this.rift().maxLayer) return no('先通过上一层'); if (s.map.def.kind !== 'town') return no('要从镇上的祭坛下去'); this.save.portal = null; const r = this.rf.run && this.rf.run.phase !== 'done' && this.rf.run.layer === layer ? this.rf.run : this.rf.open(layer); DB.areas.set('rift', r.def); s.after(0, () => s.onExit?.('rift', 'start')); return OK; }
 
   // ═════ 触碰 ═════
