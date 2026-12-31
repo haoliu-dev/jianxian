@@ -25,7 +25,7 @@ export class Innate {
   /** 剑修：还能回多少（每秒按上限添，停手清零） */
   private fuel = 0; private idle = 9; private bigAt = -9; private shown = 0; private showT = 0; private threadAt = -9;
   /** 剑修：上次看过的那记身法、下次能慢放的时刻 */
-  private seen = 0; private slowAt = 0;
+  private seen = 0; private slowAt = 0; /** 剑修：闪开的是谁的招，回锋先找他算账 */ foe = 0;
   /** 体修：反震攒到几分（满 100） */
   gauge = 0; private rateLeft = RECOIL.rate; private readyAt = 0; private calmT = 0; private blocked = false;
   constructor(private sim: Sim) {}
@@ -39,7 +39,7 @@ export class Innate {
   tick(p: Actor, dt: number): void {
     const s = this.sim;
     if (s.hero.cls === 'sword') {
-      const r0 = p.action; if (r0 && r0.uid !== this.seen) { this.seen = r0.uid; if (r0.skill?.category === 'mobility' && this.sharp(r0.ctx.x, r0.ctx.z, p.radius)) this.ready(p); }
+      const r0 = p.action; if (r0 && r0.uid !== this.seen) { this.seen = r0.uid; if (r0.skill?.category === 'mobility' && (this.foe = this.sharp(r0.ctx.x, r0.ctx.z, p.radius)?.id ?? 0)) this.ready(p); }
       if ((this.idle += dt) > DRINK.stop) this.fuel = 0; else { const r = this.rate(p); this.fuel = Math.min(r, this.fuel + r * dt); }
       if (this.shown > 0 && (this.showT -= dt) <= 0) { s.bus.emit('heal', { target: p.id, amount: this.shown, x: p.x, z: p.z, source: 'drink' }); this.shown = 0; }
     } else if (s.hero.cls === 'monk') {
@@ -52,12 +52,12 @@ export class Innate {
   /** 剑修每秒最多回几成：越残越多 */
   private rate(p: Actor): number { const k = p.life / p.maxLife; return (DRINK.low + (DRINK.high - DRINK.low) * (1 - k)) * (1 + this.mastery / 2) * (p.flags.drink && k < 0.5 ? 1.5 : 1); }
 
-  /** 站在 (x,z) 不动，马上要挨一下吗：看将落的招、贴身的抬手（最普通的劈抓连预警都没有）、飞来的箭矢 */
-  private sharp(x: number, z: number, rad: number): boolean {
+  /** 站在 (x,z) 不动，马上要挨谁一下：看将落的招、贴身的抬手（最普通的劈抓连预警都没有）、飞来的箭矢 */
+  private sharp(x: number, z: number, rad: number): Actor | undefined {
     const s = this.sim, R = rad + 0.35;
-    return s.actors.some((a) => { const q = a.action; if (a.good || a.dead || a.hidden || !q?.ms || q.ms.telegraph || q.released) return false; const left = ((q.def.timeline[0]?.at ?? 0) - q.t) / q.rate, d = hyp(x - a.x, z - a.z); return left < RIPOSTE.see && d < Math.min(4, q.ms.range[1]) + a.radius + R && (d < a.radius + R || Math.abs(angDiff(a.facing, dirOf(x - a.x, z - a.z))) < 1.2); })
-      || s.telegraphs.some((t) => !t.src.good && !t.dead && t.time - t.t < RIPOSTE.see && inShape(t.shape, t.x + dx(t.dir) * t.forward, t.z + dz(t.dir) * t.forward, t.dir, x, z, R))
-      || s.projectiles.some((q) => { if (q.ctx.src.good || q.dead || q.def.lob || q.def.sky || q.speed <= 0) return false; const u = (x - q.x) * dx(q.dir) + (z - q.z) * dz(q.dir); return u > -0.5 && u < q.speed * RIPOSTE.see * 0.7 && Math.abs((x - q.x) * dz(q.dir) - (z - q.z) * dx(q.dir)) < R + q.radius; });
+    return s.actors.find((a) => { const q = a.action; if (a.good || a.dead || a.hidden || !q?.ms || q.ms.telegraph || q.released) return false; const left = ((q.def.timeline[0]?.at ?? 0) - q.t) / q.rate, d = hyp(x - a.x, z - a.z); return left < RIPOSTE.see && d < Math.min(4, q.ms.range[1]) + a.radius + R && (d < a.radius + R || Math.abs(angDiff(a.facing, dirOf(x - a.x, z - a.z))) < 1.2); })
+      ?? s.telegraphs.find((t) => !t.src.good && !t.dead && t.time - t.t < RIPOSTE.see && inShape(t.shape, t.x + dx(t.dir) * t.forward, t.z + dz(t.dir) * t.forward, t.dir, x, z, R))?.src
+      ?? s.projectiles.find((q) => { if (q.ctx.src.good || q.dead || q.def.lob || q.def.sky || q.speed <= 0) return false; const u = (x - q.x) * dx(q.dir) + (z - q.z) * dz(q.dir); return u > -0.5 && u < q.speed * RIPOSTE.see * 0.7 && Math.abs((x - q.x) * dz(q.dir) - (z - q.z) * dx(q.dir)) < R + q.radius; })?.ctx.src;
   }
   private ready(p: Actor): void {
     const s = this.sim; s.addStatus(p, p, 'sw_riposte', RIPOSTE.keep); s.count('riposte_ready'); s.bus.emit('fx', { id: 'riposte_ready', x: p.x, z: p.z, y: 0, dir: p.facing, scale: 1, actor: p.id });
@@ -77,7 +77,7 @@ export class Innate {
     const s = this.sim, p = s.player; if (c.src !== p || c.depth > 0) return;
     if (s.hero.cls === 'monk') { if (combo === 0 && c.tags.includes('melee')) this.gain(RECOIL.melee * (p.flags.feast ? 2 : 1)); return; }
     if (s.hero.cls !== 'sword') return;
-    if (combo === 0 && !c.zone && (c.tags.includes('primary') || c.tags.includes('core')) && p.status('sw_riposte')) this.riposte(p, t);
+    if (combo === 0 && !c.zone && (c.tags.includes('primary') || c.tags.includes('core')) && p.status('sw_riposte')) { const m = c.target; this.riposte(p, m && !m.dead && !m.good && !m.status('nine_guard') && hyp(m.x - t.x, m.z - t.z) < RIPOSTE.r + m.radius ? m : t); } // 剑气先擦到别的怪，重剑仍落在认准的那个身上
     const big = c.tags.includes('ultimate') ? DRINK.ult : c.tags.includes('core') ? DRINK.core : 0; if (this.idle > DRINK.stop) this.fuel = 0; this.idle = 0;
     if (big) { // 花了剑意或势的招，一次出手回一口，打中几个都一样
       const g = c.gained as Ctx['gained'] & { drunk?: boolean }; if (g.drunk || c.zone || s.time - this.bigAt < DRINK.gap) return; g.drunk = true; this.bigAt = s.time;

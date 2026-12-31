@@ -8,7 +8,7 @@ import { finish } from './actions';
 import { cdOf } from './hero';
 
 /** 自动锁敌(GDD 15.2)：玩家指的 > 正在打的 > 最强的；近战够不着就短冲过去。只选目标、只挪人，不碰伤害。 */
-export const RUSH = { /** 离对方身子这么远以内才冲 */ range: 6, speed: 26, /** 冲到这么近就出手 */ gap: 1.1, max: 0.3 };
+export const RUSH = { /** 离对方身子这么远以内才冲 */ range: 6, /** 回锋那一剑冲得更远：闪出去了也够得回来 */ sure: 8, speed: 26, /** 冲到这么近就出手 */ gap: 1.1, max: 0.3 };
 /** 摇杆推着时只在这个夹角里找；冲近收得更窄，免得把人往旁边拽 */
 const STEER = 1.15, STEER_RUSH = 0.8, /** 右摇杆指着时 */ POINT = 0.7, /** 远程「已经朝着」 */ FACE = 0.6, RAD = 0.42;
 
@@ -38,8 +38,8 @@ export function burning(sim: Sim, x: number, z: number, ahead = false): boolean 
   for (const k of sim.zones) if (!k.ctx.src.good && k.def.damage && k.life > 0 && inShape(k.def.shape, k.x, k.z, k.dir, x, z, RAD, k.size)) return true; return false;
 }
 /** 冲得过去：不隔墙、不顶箱子、不踩坠台、不进红圈。已经站在圈里的，不许往更深处冲，可以冲出来。 */
-export function canRush(sim: Sim, a: Actor, t: Actor): boolean {
-  const L = hyp(t.x - a.x, t.z - a.z), go = L - t.radius - RUSH.gap; if (go > RUSH.range || a.rooted || t.y > 2.2) return false; if (go <= 0) return true; sim.refreshSolids(); const g = sim.map.grid, ux = (t.x - a.x) / L, uz = (t.z - a.z) / L, X = a.x + ux * go, Z = a.z + uz * go;
+export function canRush(sim: Sim, a: Actor, t: Actor, range = RUSH.range): boolean {
+  const L = hyp(t.x - a.x, t.z - a.z), go = L - t.radius - RUSH.gap; if (go > range || a.rooted || t.y > 2.2) return false; if (go <= 0) return true; sim.refreshSolids(); const g = sim.map.grid, ux = (t.x - a.x) / L, uz = (t.z - a.z) / L, X = a.x + ux * go, Z = a.z + uz * go;
   if (!g.clear(a.x, a.z, X, Z, a.radius * 0.9) || !g.open(a.x, a.z, X, Z) || burning(sim, X, Z, true)) return false; const inside = burning(sim, a.x, a.z);
   for (let s = 0.5; s < go; s += 0.5) { const x = a.x + ux * s, z = a.z + uz * s; if (g.risk?.[g.cz(z) * g.cols + g.cx(x)] || (!inside && burning(sim, x, z, true))) return false; } return true;
 }
@@ -66,15 +66,21 @@ export function pick(sim: Sim, a: Actor, d: SkillDef, w: Want): Actor | undefine
   const f = l.filter((t) => off(t) < FACE && rank(sim, t) >= 1); return best(f.length ? f : l, strong);
 }
 
+/** 回锋亮着时这一剑找谁：玩家认准的 > 刚才出招打你的 > 最近的。打得动头目本体就不打它身上长的东西；本体有头护着，仍先打头。 */
+export function pickRiposte(sim: Sim, a: Actor, d: SkillDef, locked: number, foe: number): Actor | undefined {
+  const near = melee(d), ok = (t: Actor | undefined): t is Actor => !!t && !t.dead && !t.hidden && !t.good && rank(sim, t) >= 1 && t.ai?.mode !== 'ambush' && sees(sim, a, t) && (near ? gapTo(a, t) < reach(d) || canRush(sim, a, t, RUSH.sure) : gapTo(a, t) < Math.min(d.range, 13));
+  const t = [locked, foe].map((id) => sim.byId.get(id)).find(ok) ?? sim.enemiesIn(a, a.x, a.z, RUSH.sure + 4).filter(ok).sort((p, q) => gapTo(a, p) - gapTo(a, q))[0]; const own = t?.owner ? sim.byId.get(t.owner) : undefined; return own?.boss && ok(own) ? own : t;
+}
+
 /** 冲近：招式的时间轴先停着，人贴过去再动手。撞上别的怪就地先打它，绝不推开一群穿过去。 */
-export function startRush(sim: Sim, a: Actor, r: ActionRun, t: Actor): void { if (!r.skill || gapTo(a, t) < reach(r.skill) || !canRush(sim, a, t)) return; r.rush = { t: 0, x: a.x, z: a.z, inside: burning(sim, a.x, a.z), cost: 0, cd: false }; }
+export function startRush(sim: Sim, a: Actor, r: ActionRun, t: Actor, sure = false): void { if (!r.skill || gapTo(a, t) < reach(r.skill) || !canRush(sim, a, t, sure ? RUSH.sure : RUSH.range)) return; r.rush = { t: 0, sure, x: a.x, z: a.z, inside: burning(sim, a.x, a.z), cost: 0, cd: false }; }
 /** 冲到半路作罢：当场站住，走位和身法还给玩家；没打出去的招，灵力和冷却照退 */
 export function dropRush(sim: Sim, a: Actor, r: ActionRun): void { const q = r.rush; if (!q) return; r.rush = null; if (q.cost) sim.addResource(a, q.cost); if (q.cd) { const c = cdOf(sim, r.id); c.charges = Math.min(c.max, c.charges + 1); if (c.charges >= c.max) c.t = 0; } finish(sim, a, true); }
 /** 原地出手时，招式自带的那一小步也别把人送进红圈；玩家自己往里推就由他。 */
 export function holdLunge(sim: Sim, a: Actor, r: ActionRun, pushed: boolean): void { const L = r.def.lunge; if (!L || pushed || burning(sim, a.x, a.z)) return; for (const k of [0.5, 1]) if (burning(sim, a.x + dx(r.ctx.dir) * L.dist * k, a.z + dz(r.ctx.dir) * L.dist * k, true)) { r.stopped = true; return; } }
 /** 推进一 tick；返回 true 表示还在路上 */
 export function tickRush(sim: Sim, a: Actor, r: ActionRun, dt: number): boolean {
-  const q = r.rush; if (!q) return false; const end = (): boolean => { r.rush = null; r.ctx.x = a.x; r.ctx.z = a.z; return false; }; const t = sim.byId.get(r.target); if (!t || t.dead || t.hidden || a.rooted || (q.t += dt) > RUSH.max) return end();
+  const q = r.rush; if (!q) return false; const end = (): boolean => { r.rush = null; r.ctx.x = a.x; r.ctx.z = a.z; return false; }; const t = sim.byId.get(r.target); if (!t || t.dead || t.hidden || a.rooted || (q.t += dt) > (q.sure ? 0.4 : RUSH.max)) return end();
   const L = hyp(t.x - a.x, t.z - a.z), left = L - t.radius - RUSH.gap; r.aimX = t.x; r.aimZ = t.z; const u = dirOf(t.x - a.x, t.z - a.z); a.facing = r.ctx.dir = u; if (left <= 0) return end();
   // 半路上脚下、落点或前头亮起红圈：立刻站住，这一招作罢，走位和身法当场还给玩家
   const lit = (k: number): boolean => burning(sim, a.x + dx(u) * k, a.z + dz(u) * k, true); let stop = lit(left); if (!q.inside) for (let k = 0; k < left && !stop; k += 0.5) stop = lit(k); if (stop) { dropRush(sim, a, r); return true; }

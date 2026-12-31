@@ -3,6 +3,9 @@ import { Arena } from './helpers/arena';
 import { DRINK, hexMask, HEX, RECOIL, RIPOSTE } from '../src/sim/innate';
 import { damage } from '../src/sim/combat';
 import { startAction } from '../src/sim/actions';
+import { pickRiposte } from '../src/sim/aim';
+import { skillDef } from '../src/sim/hero';
+import { emptyIntent } from '../src/sim/player';
 import type { DmgInfo } from '../src/sim/combat';
 
 const blow = (weight: DmgInfo['weight']): DmgInfo => ({ skill: 'x', crit: false, element: 'physical', weight, dir: 0, x: 0, z: 0, dot: false, blocked: false, combo: 0, byPlayer: false, depth: 0 });
@@ -49,6 +52,23 @@ describe('三派本命', () => {
   it('剑修·回锋：山贼最普通的一刀没有预警，抬手时闪开也算；背对着不算', () => {
     const go = (back: boolean): boolean => { const a = new Arena('sword', null, 10), m = a.sim.spawnMonster('bandit_blade', a.p.x, a.p.z + 1.4, { level: 10 }); m.spawnT = 0; m.hidden = false; const ms = m.def!.skills.find((k) => k.id === 'bandit_chop')!; m.facing = back ? 0 : Math.PI; startAction(a.sim, m, ms.action, { id: ms.id, ms, aimX: a.p.x, aimZ: a.p.z + (back ? 3 : 0), target: a.p }); if (back) m.action!.target = 0; a.cast('sw_dash', 6, 0); return !!a.p.status('sw_riposte'); };
     expect(go(false)).toBe(true); expect(go(true)).toBe(false);
+  });
+  describe('剑修·回锋自动找人', () => {
+    const lit = (foe = 0): Arena => { const a = new Arena('sword', null, 10); a.sim.addStatus(a.p, a.p, 'sw_riposte', 2); a.sim.innate.foe = foe; return a; };
+    /** 手柄：推着 mx,mz 按普攻 */
+    const press = (a: Arena, mx: number, mz: number): void => { for (let i = 0; i < 40; i++) { const it = emptyIntent(); it.assist = true; it.moveX = mx; it.moveZ = mz; it.aimX = a.p.x + mx; it.aimZ = a.p.z + mz; it.pressed[0] = i === 0; a.sim.step(it); } };
+    it('推着反方向也贴回去打中；没亮时照旧不硬拽', () => {
+      const a = lit(), t = a.dummy(0, 6.5); press(a, 0, -1); expect(a.by('riposte').some((h) => h.target === t.id)).toBe(true);
+      const b = new Arena('sword', null, 10), u = b.dummy(0, 6.5); press(b, 0, -1); expect(b.hits.some((h) => h.target === u.id)).toBe(false);
+    });
+    it('先找刚才打你的，再找最近的', () => {
+      const a = lit(), near = a.dummy(0, 2.5), foe = a.dummy(0, -4.5); a.sim.innate.foe = foe.id; press(a, 0, 1); expect(a.by('riposte').some((h) => h.target === foe.id)).toBe(true);
+      const b = lit(), n2 = b.dummy(0, 2.5); b.dummy(0, -4.5); press(b, 0, -1); expect(b.by('riposte').some((h) => h.target === n2.id)).toBe(true); expect(near.dead).toBe(false);
+    });
+    it('头目本体先于身上长的头；本体有头护着时才打头', () => {
+      const go = (guard: boolean): number => { const a = lit(), boss = a.dummy(0, 5), head = a.dummy(0, 3.6); boss.boss = {} as never; head.owner = boss.id; if (guard) a.sim.addStatus(boss, boss, 'nine_guard', 9); const d = skillDef(a.sim, 'sw_flow'), t = pickRiposte(a.sim, a.p, d, 0, head.id); return t === boss ? 1 : t === head ? 2 : 0; };
+      expect(go(false)).toBe(1); expect(go(true)).toBe(2);
+    });
   });
   it('体修：金刚震的护盾按震到的人数给', () => {
     const go = (n: number): number => { const a = new Arena('monk', null, 10); for (let i = 0; i < n; i++) a.dummy(Math.sin(i) * 2, Math.cos(i) * 2); a.p.shield = 0; a.sim.innate.gauge = 100; a.run(0.1); return a.p.shield / a.p.maxLife; };
