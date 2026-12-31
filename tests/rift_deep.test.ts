@@ -5,6 +5,7 @@ import { DB } from '../src/data/registry';
 import { makeCtx } from '../src/sim/actions';
 import { cushion, strike } from '../src/sim/combat';
 import { behaviors } from '../src/sim/behaviors/items';
+import { castMonster } from '../src/sim/ai';
 import { Sim } from '../src/sim/sim';
 
 const rift = (layer: number): Sim => { const s = new Sim(new EventBus(), 'deep'); s.newHero('monk'); s.hero.level = 60; s.debug.freezeAI = true; s.hero.seen['area:qingming_road'] = true; const w = s.world as unknown as { rf: { open(l: number): { seed: number } } }; s.enterArea('rift', w.rf.open(layer).seed); for (const m of [...s.actors]) if (m.kind === 'monster') s.despawn(m); return s; };
@@ -17,6 +18,15 @@ describe('烬渊越深越险，不越厚', () => {
     for (const k of [0.2, 1, 3, 9]) for (const h of [true, false]) expect(cushion(k, h, 40)).toBeLessThanOrEqual(0.9);
     expect(cushion(0.25, false, 40)).toBe(0.25); expect(cushion(1, false, 40)).toBeLessThan(cushion(1, true, 40) - 0.15); expect(cushion(6, true, 60)).toBeGreaterThan(1);
     const s = rift(40), p = s.player, m = s.spawnMonster('snow_ape', p.x + 2, p.z, { tier: 'gold' }); p.life = p.maxLife; strike(s, makeCtx(m, 'x', [], 0, p.x, p.z, p), p, { coef: 60, element: 'physical', weight: 'massive', unavoidable: true }); expect(p.dead).toBe(false); expect(p.life).toBeLessThan(p.maxLife * 0.35);
+  });
+  it('没亮过圈、线的轻击，再深也只掉四成；亮过的照样疼', () => {
+    expect(cushion(9, false, 40, false)).toBe(0.4); expect(cushion(9, false, 80, false)).toBe(0.4); expect(cushion(0.2, false, 40, false)).toBe(0.2); expect(cushion(9, true, 40, false)).toBe(0.9); expect(cushion(9, false, 40)).toBeGreaterThan(0.8);
+    const s = rift(40), p = s.player, m = s.spawnMonster('snow_ape', p.x + 2, p.z, { tier: 'gold' });
+    const hit = (shown?: boolean): number => { p.life = p.maxLife; p.shield = p.invuln = 0; p.stats.setBase('dodgeChance', 0); strike(s, { ...makeCtx(m, 'x', [], 0, p.x, p.z, p), shown }, p, { coef: 60, element: 'physical', weight: 'medium', unavoidable: true }); return 1 - p.life / p.maxLife; };
+    expect(hit()).toBeLessThanOrEqual(0.401); expect(hit(true)).toBeGreaterThan(0.5);
+    // 真出招：同一只怪同一招，当精英会画圈，当小怪不画
+    const fire = (tier: 'gold' | 'trash'): boolean | undefined => { const plain = (d: { skills: { telegraph?: { heavy?: boolean; lethal?: boolean } }[] }): number => d.skills.findIndex((q) => q.telegraph && !q.telegraph.heavy && !q.telegraph.lethal), d = [...DB.monsters.values()].find((o) => o.act > 0 && o.role !== 'boss' && plain(o) >= 0)!, a = s.spawnMonster(d.id, p.x + 2, p.z, { tier }), k = d.skills[plain(d)]!; castMonster(s, a, k, p); const r = a.action?.ctx.shown; s.despawn(a); return r; };
+    expect(fire('gold')).toBe(true); expect(fire('trash')).toBe(false);
   });
   it('厚皮的胎子当了精英也只厚一截，守渊者几乎一样厚', () => {
     const s = rift(25), P = s.player, L = ['heaven_colossus', 'snow_ape', 'lamp_moth', 'gold_toad', 'crab_general', 'fallen_immortal', 'mushroom_spirit', 'stone_guardian'].filter((k) => DB.monsters.has(k)); expect(L.length).toBeGreaterThan(5);

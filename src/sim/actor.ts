@@ -25,6 +25,8 @@ export interface Ctx {
   amount?: number | undefined;
   /** 留在地上的余伤（火场、毒雾），不是迎面一击 */
   zone?: true | undefined;
+  /** 这一下落地前，地上亮过圈或线，看得见也躲得开 */
+  shown?: boolean | undefined;
 }
 
 export interface ActionRun {

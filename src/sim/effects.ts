@@ -145,7 +145,7 @@ const EXEC: Exec = {
   random(sim, e, c) { const o = sim.rng.shuffle([...e.options]).slice(0, e.pick ?? 1); for (const l of o) runEffects(sim, l, c); },
   telegraph(sim, e, c) {
     const p = anchorPos(c, e.anchor, e.forward); let x = p.x, z = p.z; if (e.lead && c.target) { x += c.target.vx * e.lead; z += c.target.vz * e.lead; } const dir = c.dir + (e.turn ?? 0) * DEG;
-    const g = sim.addTelegraph({ shape: e.shape, x, z, dir, time: e.time, src: c.src, skill: c.skill, lethal: e.lethal ?? false, heavy: e.heavy ?? false, follow: false }); const cc = at(c, x, z, { dir, aimX: x, aimZ: z }); sim.after(e.time, () => { if (g.dead && g.t < e.time - 0.05) return; /* 圈被撤了(转阶段/斩首)就不许再落招 */ if (!c.src.dead || c.force) runEffects(sim, e.do, cc); });
+    const g = sim.addTelegraph({ shape: e.shape, x, z, dir, time: e.time, src: c.src, skill: c.skill, lethal: e.lethal ?? false, heavy: e.heavy ?? false, follow: false }); const cc = at(c, x, z, { dir, aimX: x, aimZ: z, shown: !g.quiet }); sim.after(e.time, () => { if (g.dead && g.t < e.time - 0.05) return; /* 圈被撤了(转阶段/斩首)就不许再落招 */ if (!c.src.dead || c.force) runEffects(sim, e.do, cc); });
   },
   corpses(sim, e, c) {
     const list = sim.corpsesIn(c.x, c.z, e.radius).slice(0, e.max);

@@ -64,7 +64,7 @@ export const behaviors: Record<string, Behavior> = {
   /** 抡着兵刃转：一圈红跟着他亮到停手，每转一下烧亮一次，圈多大就打多大；圈灭即停。斧光收在圈里，别盖住圈边 */
   whirl(sim, c, a) {
     const s = c.src, r = Number(a.r), n = Number(a.n), gap = Number(a.gap), g = sim.addTelegraph({ shape: circle(r), x: s.x, z: s.z, dir: s.facing, time: gap + 0.1, src: s, skill: c.skill, lethal: false, follow: true });
-    const beat = (i: number): void => { if (s.dead || g.dead) return; g.t = 0; if (i === n - 1) g.dead = true; runEffects(sim, [{ kind: 'strike', shape: circle(r), damage: dmg(Number(a.coef), 'physical', { knock: Number(a.knock) }) }, { kind: 'fx', id: 'claw_arc', scale: r * 0.68, params: { angle: 340, color: 0xffd0a0 } }], { ...c, x: s.x, z: s.z, dir: s.facing }); };
+    const beat = (i: number): void => { if (s.dead || g.dead) return; g.t = 0; if (i === n - 1) g.dead = true; runEffects(sim, [{ kind: 'strike', shape: circle(r), damage: dmg(Number(a.coef), 'physical', { knock: Number(a.knock) }) }, { kind: 'fx', id: 'claw_arc', scale: r * 0.68, params: { angle: 340, color: 0xffd0a0 } }], { ...c, x: s.x, z: s.z, dir: s.facing, shown: !g.quiet }); };
     beat(0); for (let i = 1; i < n; i++) sim.after(gap * i, () => beat(i));
   },
   /** 自尽（自爆前摇走完） */
@@ -80,7 +80,7 @@ export const behaviors: Record<string, Behavior> = {
       runEffects(sim, [{ kind: 'fx', id: 'brace_blast', scale: r, params: { el, ...EL[el] } }, { kind: 'shake', strength: 0.6 }], c);
       if (!p.dead && p.invuln <= 0 && hyp(p.x - s.x, p.z - s.z) < r + p.radius) { const u = dirOf(p.x - s.x, p.z - s.z); damage(sim, s, p, p.life * 0.3, { skill: c.skill, crit: false, element: el, weight: 'massive', dir: u, x: p.x, z: p.z, dot: false, blocked: false, combo: 0, byPlayer: false, depth: 0 }, 0); push(p, dx(u), dz(u), 2.6); } return;
     }
-    runEffects(sim, [{ kind: 'fx', id: 'brace_blast', scale: r, params: { el, ...EL[el] } }, { kind: 'strike', shape: circle(r), damage: { ...dmg(coef, el, { knock: held ? 0 : 2.6 }), weight: held ? 'medium' : 'massive' } }, { kind: 'shake', strength: 0.6 }], c); if (held && !p.dead) sim.bus.emit('fx', { id: 'ward_open', x: p.x, z: p.z, y: 0, dir: 0, scale: 3, actor: p.id });
+    runEffects(sim, [{ kind: 'fx', id: 'brace_blast', scale: r, params: { el, ...EL[el] } }, { kind: 'strike', shape: circle(r), damage: { ...dmg(coef, el, { knock: held ? 0 : 2.6 }), weight: held ? 'medium' : 'massive' } }, { kind: 'shake', strength: 0.6 }], { ...c, shown: true }); if (held && !p.dead) sim.bus.emit('fx', { id: 'ward_open', x: p.x, z: p.z, y: 0, dir: 0, scale: 3, actor: p.id });
   },
   /** 头一回见蓄势：一句话说清怎么破 */
   brace_tip(sim) {
