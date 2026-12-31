@@ -102,6 +102,8 @@ export interface BossDef extends MonsterDef {
     power?: PowerDef;
     /** 转阶段无敌秒与动画。 */
     transition?: { time: number; anim: ActionDef['anim']; line?: string };
+    /** 进这一阶段先被钉住几秒：不动不出招、场上清空、可以打；掉血至多 cap(占总血量)。钉完才走 transition 与 onEnter */
+    pin?: { time: number; cap: number; status: string; fx: string; notice: string };
     /** 这一阶段的招牌招：没出过就到了血线，会当场逼出来；逼招期间的伤害记账，转阶段后一并发作。after = 起手落地后再过几秒算出完 */
     sign?: { id: string; after?: number };
   }[];

@@ -70,7 +70,7 @@ export class Actor {
   tier: Tier = 'trash'; level = 1; /** 出生时指定了等级，不随主角缩放 */ fixedLevel = false; /** 个体气血倍率，随等级重算时保留 */ lifeK = 1; affixes: string[] = []; pack = 0;
   owner: ActorId = 0; expire = Infinity; surface: Surface = 'flesh'; form = '';
   ai: AIState | null = null;
-  boss: { def: BossDef; phase: number; trans: number; started: boolean; /** 招牌招何时算出完(0=还没出)、是否已出完、逼招期间记下的伤害 */ signAt: number; signed: boolean; bank: number } | null = null;
+  boss: { def: BossDef; phase: number; trans: number; started: boolean; /** 被钉住还剩几秒，这几秒里最低掉到几成血 */ pin?: number; pinFloor?: number; /** 招牌招何时算出完(0=还没出)、是否已出完、逼招期间记下的伤害 */ signAt: number; signed: boolean; bank: number } | null = null;
   /** 小头目的两段招牌招：账目与首领同一本，只是没有封场和转阶段 */
   mini: { def: { phases: { at: number; sign?: { id: string; after?: number } }[] }; phase: number; signAt: number; signed: boolean; bank: number } | null = null;
   /** 命中闪白请求计数，render 比较变化 */

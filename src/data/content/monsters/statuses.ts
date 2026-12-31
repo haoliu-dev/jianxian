@@ -23,6 +23,7 @@ export default defineContent({
     { id: 'umbrella', name: '合伞', desc: '缩在伞里，几乎打不动；伞开时喷一蓬孢子', kind: 'buff', duration: 1.5, power: { mods: [{ stat: 'damageReduction', value: 0.85 }] }, fx: 'umbrella' },
     { id: 'husk', name: '空壳', desc: '里头没有人。打碎它，真身受创', kind: 'buff', duration: 1e6, fx: 'husk', tint: 0xc08a3a, hidden: true },
     { id: 'husk_bond', name: '壳在人在', desc: '旧壳替他挡着，受到的伤害降低 80%。先打碎壳', kind: 'buff', duration: 1e6, power: { mods: [{ stat: 'damageReduction', value: 0.8 }], triggers: [{ on: 'interval', every: 0.5, do: [call('husk_bond_check')] }] }, fx: 'mob_shield' },
+    { id: 'ge_nailed', name: '钉住', desc: '第九枚钉穿肩而过，动弹不得', kind: 'debuff', duration: 3.6, power: { flags: { pinned: 1 } }, tint: 0xc99a48 },
     { id: 'cicada_wings', name: '残翼', desc: '背生蝉翼，来去如风', kind: 'buff', duration: 1e6, power: { flags: { fly: 1 }, mods: [{ stat: 'moveSpeed', kind: 'inc', value: 0.35 }] }, fx: 'cicada_wings', hidden: true },
     // ── 小头目 / 首领 ──
     { id: 'mb_presence', name: '气焰', desc: '小头目', kind: 'buff', duration: 1e6, fx: 'mb_presence', hidden: true },

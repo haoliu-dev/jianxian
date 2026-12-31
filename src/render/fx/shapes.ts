@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** 特效用的实体小件：受光感直接烘进顶点色，由 InstancePool 实例化，每种一次 draw call。 */
-export type FxShape = 'paper' | 'spike' | 'seal' | 'coin' | 'arm' | 'bamboo' | 'neck' | 'cup';
+export type FxShape = 'paper' | 'spike' | 'seal' | 'coin' | 'arm' | 'bamboo' | 'neck' | 'cup' | 'nail';
 type V = [number, number, number];
 class B {
   p: number[] = []; c: number[] = [];
@@ -37,4 +37,6 @@ function bamboo(): B { const b = new B(), n = 9; for (let i = 0; i < n; i++) { c
 function neck(): B { const b = new B(); for (let i = 0; i < 4; i++) { const z = i / 4; tube(b, 8, z, z + 0.2, 0.3, 0.33, 0xffffff); tube(b, 8, z + 0.2, z + 0.25, 0.33, 0.3, 0xb8b0b0); } return b; }
 /** 白玉酒盏：高足敞口，里头一汪琥珀酒 */
 function cup(): B { const b = new B(), n = 12, P: [number, number][] = [[0, 0.2], [0.04, 0.17], [0.09, 0.055], [0.2, 0.05], [0.26, 0.14], [0.4, 0.29], [0.52, 0.34]], q = (r: number, y: number, i: number): V => [Math.sin((i / n) * 6.283) * r, y, Math.cos((i / n) * 6.283) * r]; for (let i = 0; i < n; i++) { const k = 0.62 + 0.42 * Math.max(0, Math.sin(((i + 0.5) / n) * 6.283 + 0.8)); for (let j = 1; j < P.length; j++) { const [y0, r0] = P[j - 1]!, [y1, r1] = P[j]!; b.quad(q(r0, y0, i), q(r0, y0, i + 1), q(r1, y1, i + 1), q(r1, y1, i), j === P.length - 1 ? 0xe0b050 : 0xeef4e8, k); } const u = P[6]!; b.quad(q(u[1] * 0.93, u[0], i), q(u[1] * 0.93, u[0], i + 1), q(0.2, 0.38, i + 1), q(0.2, 0.38, i), 0xf4f8ee, 0.8 + 0.3 * Math.sin((i / n) * 6.283 + 3)); b.tri([0, 0.38, 0], q(0.2, 0.38, i), q(0.2, 0.38, i + 1), i % 2 ? 0xe07818 : 0xc85a10, 1); } return b; }
-export const SHAPES: Record<FxShape, () => THREE.BufferGeometry> = { paper: () => paper().done(), spike: () => spike().done(), seal: () => seal().done(), coin: () => coin().done(), arm: () => arm().done(), bamboo: () => bamboo().done(), neck: () => neck().done(), cup: () => cup().done() };
+/** 镇魂钉：四棱青铜长钉，尖朝 +Z、长 1，方帽在后 */
+function nail(): B { const b = new B(), q = (z: number, w: number): V[] => [[-w, -w, z], [w, -w, z], [w, w, z], [-w, w, z]]; const box = (z0: number, z1: number, w0: number, w1: number, c: number): void => { const p = q(z0, w0), o = q(z1, w1); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; b.quad(p[i]!, p[j]!, o[j]!, o[i]!, c, [0.5, 0.8, 1.2, 0.95][i]!); } b.quad(p[3]!, p[2]!, p[1]!, p[0]!, c, 1.1); b.quad(o[0]!, o[1]!, o[2]!, o[3]!, c, 0.6); }; box(-1, -0.97, 0.04, 0.054, 0x4a3a20); box(-0.97, -0.94, 0.054, 0.034, 0x5a4826); box(-0.94, -0.25, 0.03, 0.026, 0x3a3630); box(-0.7, -0.6, 0.034, 0.033, 0x7a1a10); box(-0.25, 0, 0.026, 0.003, 0x6c685e); return b; }
+export const SHAPES: Record<FxShape, () => THREE.BufferGeometry> = { paper: () => paper().done(), spike: () => spike().done(), seal: () => seal().done(), coin: () => coin().done(), arm: () => arm().done(), bamboo: () => bamboo().done(), neck: () => neck().done(), cup: () => cup().done(), nail: () => nail().done() };

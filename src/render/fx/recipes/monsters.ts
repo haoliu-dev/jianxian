@@ -59,6 +59,17 @@ export const fx: FxModule = {
     cocoon_drop(f, e) { const y = f.groundY(e.x, e.z); f.shader('burst', { x: e.x, z: e.z, scale: 3.4, life: 0.6, color: 0xa06a20, color2: 0xffe8b0, bright: 1.3, params: [0.7, 3, 0, 0] }); f.decal('crack', e.x, e.z, 2.6, 0x040303, 0.9, 10); husks(f, e.x, y + 0.6, e.z, 26, 6); f.linger(0.5, (k) => { const h = k < 0.16 ? 1 - k / 0.16 : 0; for (let i = 0; i < 5; i++) f.sprite('ink', e.x, y + 0.35 + i * 0.42 + h * 5, e.z, (0.75 - Math.abs(i - 2) * 0.16) * (1 - k * 0.5), 0x7a4a18, 0.95 * (1 - k), 1, 0); f.sprite('glow', e.x, y + 1.1 + h * 5, e.z, 1.2, 0xffb040, 0.5 * (1 - k), 1.6); }); rocks(f, e.x, y, e.z, 12, 2); },
     /** 蜕壳：背后裂开一道金光，碎壳纷飞 */
     shed_husk(f, e) { const y = f.groundY(e.x, e.z); f.shader('column', { x: e.x, z: e.z, scale: 1.2, life: 1.1, color: 0xe0a040, color2: 0xfff8e0, bright: 2, params: [6, 0.15, 0, 0] }); husks(f, e.x, y + 1.4, e.z, 34, 7); f.light(e.x, y + 2, e.z, 0xffc060, 120, 14, 0.7); },
+    /** 第九枚钉：斜着从天落下，钉穿右肩，一直留到他挣脱。光只在落下那一瞬，不糊住脸和字幕 */
+    ge_nail(f, e) {
+      const a = f.actor(e.actor), T = n(e, 'time', 3.6), D = 0.3 / T, s = e.scale, ox = -Math.cos(e.dir), oz = Math.sin(e.dir), P = 0.9, co = Math.cos(P), si = Math.sin(P), L = 2.5 * s; let hit = false;
+      f.linger(T, (k) => {
+        if (!a || a.dead || (k > D && !a.flags.pinned)) return; const q = Math.min(1, k / D), far = (1 - q) * 12, t = 1 - Math.min(1, Math.max(0, (k * T - 0.3) / 0.35)), sway = q < 1 ? 0 : Math.sin(f.time * 60) * 0.05 * t;
+        // 尖端在肩窝里，钉身朝外上方斜出去
+        const x = a.x + ox * (0.16 * s + far * co), y = f.groundY(a.x, a.z) + a.height * 0.62 + far * si, z = a.z + oz * (0.16 * s + far * co);
+        f.solid('nail', x, y, z, P + sway, e.dir + Math.PI / 2, 0.78, L, 0xffffff, 1.15); if (q < 1) f.sprite('flare', x, y, z, 1.2, 0xffe0a0, 0.9, 1.8);
+        if (q >= 1 && !hit) { hit = true; f.shader('ring', { x: a.x, z: a.z, scale: 3, life: 0.35, color: 0xe0b050, color2: 0xfff0c8, bright: 1.4, params: [0.16, 0.6, 0, 0] }); f.decal('crack', a.x, a.z, 2.2, 0x040303, 0.9, 8); sparks(f, x, y, z, 16, 0xffd890, 5, 3); husks(f, x, y, z, 12, 5); dust(f, a.x, f.groundY(a.x, a.z), a.z, 8, 1.4); f.light(a.x, y, a.z, 0xffd080, 70, 9, 0.3); }
+      });
+    },
     husk_backlash(f, e) { const y = f.groundY(e.x, e.z), tx = n(e, 'tx', e.x), tz = n(e, 'tz', e.z); f.linger(0.6, (k) => thread(f, tx, f.groundY(tx, tz) + 1.2, tz, e.x, y + 1.6, e.z, 0xffc050, 0.16 * (1 - k), 1 - k)); husks(f, e.x, y + 1.6, e.z, 18, 6); f.shader('ring', { x: e.x, z: e.z, scale: 4, life: 0.5, color: 0xe09a30, color2: 0xffffff, bright: 1.6, params: [0.2, 0.7, 0, 0] }); f.light(e.x, y + 2, e.z, 0xffc060, 90, 12, 0.5); },
     wing_gust(f, e) { const L = n(e, 'len', 15); f.shader('beam', { x: e.x, y: 1.1, z: e.z, dir: e.dir, scale: L, life: 0.4, color: 0xc09040, color2: 0xfff4d0, bright: 1, params: [0.16, 0, 0, 0] }); along(e, L, 1.1, (x, z) => { const y = f.groundY(x, z); dust(f, x, y, z, 2, 1.1, 0x4a4438); if (Math.random() < 0.6) husks(f, x, y + 1, z, 1, 3); }); },
     // ── 精英 ──

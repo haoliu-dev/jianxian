@@ -36,6 +36,7 @@ export function tickBoss(sim: Sim, a: Actor, dt: number): void {
   // 主角还魂：重置
   if (a.ai!.mode === 'idle') { reset(sim, a); say(sim, a, v?.win ? [sim.rng.pick(v.win)] : undefined); sim.bus.emit('boss:end', { def: a.defId, victory: false }); return; }
   const R = m.R ?? D.arenaR ?? 15; for (const o of [P, a]) { const x = o.x - m.homeX!, z = o.z - m.homeZ!, L = hyp(x, z), lim = R - o.radius; if (L > lim) { if (L > R + 12 && o === P) continue; o.x = m.homeX! + (x / L) * lim; o.z = m.homeZ! + (z / L) * lim; o.kx = o.kz = 0; } }
+  if (b.pin) { a.vx = a.vz = 0; if ((b.pin -= dt) > 0) return; b.pin = 0; sim.removeStatus(a, D.phases[b.phase]!.pin!.status); morph(sim, a, b, ctx()); return; }
   if (b.trans > 0) { b.trans -= dt; a.invuln = Math.max(a.invuln, 0.05); return; }
   if (a.spawnT > 0) return; if (D.arena && !P.dead) behavior(D.arena)(sim, ctx(), { dt, phase: b.phase });
   const next = D.phases[b.phase + 1], sign = signOf(b);
@@ -43,12 +44,25 @@ export function tickBoss(sim: Sim, a: Actor, dt: number): void {
   if (next && a.life <= next.at * a.maxLife + 1 && (!sign || b.signed)) {
     b.signed = false; b.signAt = 0; b.phase++; const si = a.def!.skills.findIndex((s) => s.id === next.sign?.id); if (si >= 0) a.ai!.cds[si] = Math.min(a.ai!.cds[si]!, (next.transition?.time ?? 0) + 4);
     m.heat = 0; m.last = -1; m.chain = 0; sim.cancelAction(a, true); sim.removeStatus(a, 'winded'); for (const g of sim.telegraphs) if (g.src === a) g.dead = true;
-    const T = next.transition; b.trans = T?.time ?? 0; if (T) { a.spawnT = T.time; m.transAnim = 1; } m.gap = sim.time + (T?.time ?? 0) + 0.6; if (next.power) setPower(a, 'phase:' + b.phase, next.power);
-    sim.bus.emit('boss:phase', { actor: a.id, def: a.defId, phase: b.phase }); sim.slowmo(0.3, 0.5); sim.bus.emit('fx', { id: 'boss_phase', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id, params: { color: D.glow ?? 0xff7a2a, time: T?.time ?? 1 } }); runEffects(sim, [{ kind: 'shake', strength: 0.8, duration: 0.8 }, { kind: 'knock', shape: { kind: 'circle', r: 5 }, dist: 4, dir: 'away' }], ctx());
-    m.taunt = sim.time + say(sim, a, v?.phases?.[b.phase], 0.3) + 14; if (next.onEnter) runEffects(sim, next.onEnter, ctx()); return;
+    if (next.pin) { m.gap = sim.time + next.pin.time + 1; pinDown(sim, a, b, next.pin); } sim.bus.emit('boss:phase', { actor: a.id, def: a.defId, phase: b.phase }); sim.slowmo(0.3, 0.5); if (!next.pin) morph(sim, a, b, ctx());
+    m.taunt = sim.time + say(sim, a, v?.phases?.[b.phase], 0.3) + 14; return;
   }
   if (v?.taunts && sim.time > (m.taunt ?? 0) && !P.dead) { m.taunt = sim.time + sim.rng.range(15, 24); say(sim, a, [sim.rng.pick(v.taunts)]); }
   const over = sim.time - m.t0! - (D.enrage ?? 240); if (over > (m.rage ?? 0) * 10) { m.rage = (m.rage ?? 0) + 1; sim.addStatus(a, a, 'boss_enrage'); if (m.rage === 1) sim.bus.emit('notice', { text: `${D.name} 狂暴了`, tone: 'bad' }); }
+}
+type BossState = NonNullable<Actor['boss']>;
+/** 换形：无敌几秒、震开身边人、上新一形的本事 */
+function morph(sim: Sim, a: Actor, b: BossState, c: Ctx): void {
+  const m = a.ai!.mem, now = b.def.phases[b.phase]!, T = now.transition; b.trans = T?.time ?? 0; if (T) { a.spawnT = T.time; m.transAnim = 1; } m.gap = sim.time + (T?.time ?? 0) + 0.6; if (now.power) setPower(a, 'phase:' + b.phase, now.power);
+  sim.bus.emit('fx', { id: 'boss_phase', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id, params: { color: b.def.glow ?? 0xff7a2a, time: T?.time ?? 1 } }); runEffects(sim, [{ kind: 'shake', strength: 0.8, duration: 0.8 }, { kind: 'knock', shape: { kind: 'circle', r: 5 }, dist: 4, dir: 'away' }], c);
+  if (now.onEnter) runEffects(sim, now.onEnter, c);
+}
+/** 钉住：清场、定身、可以打，掉血封顶 */
+function pinDown(sim: Sim, a: Actor, b: BossState, p: NonNullable<BossState['def']['phases'][number]['pin']>): void {
+  b.pin = p.time; b.pinFloor = Math.max(0, a.life / a.maxLife - p.cap); a.dash = null; a.y = 0; a.invuln = 0; a.wantX = a.wantZ = 0; sim.addStatus(a, a, p.status, p.time + 0.5);
+  for (const o of [...sim.actors]) if (o.owner === a.id && !o.dead) { sim.bus.emit('fx', { id: 'summon_end', x: o.x, z: o.z, y: 0, dir: 0, scale: 1, actor: o.id }); sim.despawn(o); } sim.removeStatus(a, 'husk_bond');
+  for (const z of sim.zones) if (!z.ctx.src.good && z.def.tag !== 'arena') z.life = 0; sim.projectiles = sim.projectiles.filter((k) => k.ctx.src.good); for (const g of sim.telegraphs) if (!g.src.good) g.dead = true;
+  sim.bus.emit('fx', { id: p.fx, x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id, params: { time: p.time } }); sim.after(0.3, () => sim.bus.emit('shake', { strength: 0.6, duration: 0.35, x: a.x, z: a.z })); sim.bus.emit('notice', { text: p.notice, tone: 'good' });
 }
 type Gate = NonNullable<Actor['mini']>;
 /** 招牌招的账：没出过就打到血线，当场逼出来；出完了（或已转阶段）把记下的伤害发作 */
@@ -62,7 +76,7 @@ function press(sim: Sim, a: Actor, b: Gate, color: number, last: boolean): void 
 }
 /** 逼招时记下的伤害一并发作 */
 function pay(sim: Sim, a: Actor, b: Gate, color: number): void { const n = b.bank; b.bank = 0; if (n <= 0) return; sim.bus.emit('fx', { id: 'boss_payback', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id, params: { color } }); sim.bus.emit('shake', { strength: 0.5, duration: 0.35, x: a.x, z: a.z }); damage(sim, sim.player, a, n, { skill: 'boss_payback', crit: true, element: 'physical', weight: 'massive', dir: a.facing, x: a.x, z: a.z, dot: false, blocked: false, combo: 0, byPlayer: true, depth: 9 }, 0); }
-function reset(sim: Sim, a: Actor): void { const b = a.boss!; b.started = false; b.phase = 0; b.trans = 0; b.signAt = b.bank = 0; b.signed = false; removePowers(a, 'phase:'); for (const s of [...a.statuses]) sim.removeStatus(a, s.def.id); if (!quiet(a)) a.life = a.maxLife; a.hidden = false; a.links = []; for (const o of sim.actors) if (o.owner === a.id && !o.dead) sim.despawn(o); for (const z of sim.zones) if (z.ctx.src === a) z.life = 0; sim.cancelAction(a, true); a.dash = null; a.y = 0; a.staggerAcc = a.staggerT = a.poiseT = 0; for (const k of ['last', 'chain', 'heat', 'gap', 'arena', 'step']) delete a.ai!.mem[k]; }
+function reset(sim: Sim, a: Actor): void { const b = a.boss!; b.started = false; b.phase = 0; b.trans = b.pin = 0; b.signAt = b.bank = 0; b.signed = false; removePowers(a, 'phase:'); for (const s of [...a.statuses]) sim.removeStatus(a, s.def.id); if (!quiet(a)) a.life = a.maxLife; a.hidden = false; a.links = []; for (const o of sim.actors) if (o.owner === a.id && !o.dead) sim.despawn(o); for (const z of sim.zones) if (z.ctx.src === a) z.life = 0; sim.cancelAction(a, true); a.dash = null; a.y = 0; a.staggerAcc = a.staggerT = a.poiseT = 0; for (const k of ['last', 'chain', 'heat', 'gap', 'arena', 'step']) delete a.ai!.mem[k]; }
 /** 死亡演出：慢放 → 数次崩裂 → 终爆 → 掉落喷涌。小怪同时瓦解。 */
 export function bossDeath(sim: Sim, a: Actor): void {
   const v = voiceOf(a), color = a.def!.glow ?? 0xff7a2a, x = a.x, z = a.z; sim.slowmo(0.15, 1.2); say(sim, a, v?.end, 0.3); if (!quiet(a)) sim.bus.emit('boss:end', { def: a.defId, victory: true });

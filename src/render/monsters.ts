@@ -70,7 +70,7 @@ export class Monsters {
     else if (a.spawnT > 0) { name = key = 'spawn'; n.spawn = Math.max(n.spawn, a.spawnT); }
     else if (r) { name = r.def.anim; key = 'act' + r.uid; fade = 0.1; if (key !== n.key) n.alt++; if (name === 'attack1' && n.alt & 1 && c.clips.has('attack2') && !d.skills?.some((s) => s.action?.anim === 'attack2')) name = 'attack2'; /* attack2 另有所指(吐水/跺脚)时不拿来换花样，否则前摇骗人 */ }
     else if (a.status('nine_open') && c.clips.has('open')) { name = key = 'open'; fade = 0.4; }
-    else if ((a.stunned || (a.staggerT > 0 && a.poiseT > 0)) && c.clips.has('stun')) { name = key = 'stun'; fade = 0.12; }
+    else if ((a.stunned || a.flags.pinned || (a.staggerT > 0 && a.poiseT > 0)) && c.clips.has('stun')) { name = key = 'stun'; fade = 0.12; }
     else if (a.staggerT > 0 || (a.hurtT < 0.18 && !a.elite && speed < 1.5)) { name = 'hit'; key = 'hit' + a.flash + '.' + a.bump; fade = 0.04; }
     else if (speed > 0.35) { name = key = 'run'; k = speed / a.scale; }
     else if (a.kind === 'npc' && Math.hypot(a.x - P.x, a.z - P.z) < 3.4 && c.clips.has('talk')) { name = key = 'talk'; fade = 0.3; }

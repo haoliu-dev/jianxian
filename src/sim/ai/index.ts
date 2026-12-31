@@ -22,7 +22,7 @@ function crown(sim: Sim, a: Actor, lead: { min: number; name?: string }): void {
 export function newAI(sim: Sim, a: Actor): AIState { return { mode: a.def?.ambush ? 'ambush' : 'idle', t: 0, think: sim.rng.next() * 0.2, homeX: a.x, homeZ: a.z, side: sim.rng.chance(0.5) ? 1 : -1, cds: (a.def?.skills ?? []).map((s) => (s.initialCooldown ?? 0) + sim.rng.next() * 0.4), goalX: a.x, goalZ: a.z, wander: sim.rng.range(1, 5), path: null, pathT: 0, target: 0, mem: {} }; }
 const F = { x: 0, z: 0 };
 export function tickAI(sim: Sim, a: Actor, dt: number): void {
-  const ai = a.ai!, d = a.def!; a.wantX = a.wantZ = 0; if (a.dead || a.spawnT > 0) return; for (let i = 0; i < ai.cds.length; i++) ai.cds[i]! -= dt; ai.t += dt;
+  const ai = a.ai!, d = a.def!; a.wantX = a.wantZ = 0; if (a.dead || a.spawnT > 0 || a.boss?.pin) return; for (let i = 0; i < ai.cds.length; i++) ai.cds[i]! -= dt; ai.t += dt;
   if (a.staggerT > 0 || a.stunned) return;
   const speed = a.stats.get('moveSpeed') * (1 - a.slow) * (a.rooted ? 0 : 1);
   if (a.feared) { const s = sim.player; const u = dirOf(a.x - s.x, a.z - s.z) + Math.sin(sim.time * 3 + a.id) * 0.5; a.facing = turnTo(a.facing, u, 9 * dt); a.wantX = dx(u) * speed * 0.8; a.wantZ = dz(u) * speed * 0.8; return; }

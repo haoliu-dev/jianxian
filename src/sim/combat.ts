@@ -98,6 +98,7 @@ export function damage(sim: Sim, a: Actor, t: Actor, amount: number, i: DmgInfo,
   t.lastSkill = i.skill; if (t.kind === 'player' && t.life <= 0 && sim.cheatDeath(t)) t.life = 1;
   // Boss 锁阶段血线
   const G = gateOf(t); if (G) { const f = floorOf(G) * t.maxLife; if (f > 0 && t.life < f) { if (!G.signed && signOf(G)) G.bank = Math.min(G.bank + f - t.life, bankCap(G) * t.maxLife); t.life = Math.max(1, f); } }
+  if (t.boss?.pin) t.life = Math.max(t.life, t.boss.pinFloor! * t.maxLife);
   const killed = t.life <= 0;
   sim.bus.emit('hit', { source: a.id, target: t.id, targetKind: t.kind, targetDef: t.defId, skill: i.skill, amount, crit: i.crit, element: i.element, weight: i.weight, surface: t.surface, x: i.x, z: i.z, dir: i.dir, dot: i.dot, killed, blocked: i.blocked, combo: i.combo, byPlayer: i.byPlayer, hype: i.byPlayer ? Math.min(1, sim.hero.streak / 40) : 0 });
   if (i.byPlayer) { sim.hero.stats.damage += amount; if (amount > sim.hero.stats.maxHit) sim.hero.stats.maxHit = amount; }
