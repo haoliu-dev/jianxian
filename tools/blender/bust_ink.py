@@ -15,11 +15,14 @@ class Paint:
     def cover(s, m, k=1.): """盖上一层干净的纸""" ; s.a = np.maximum(s.a, m); q = 1 - m * k; s.d *= q; s.c *= q[..., None]
     def tint(s, m, absorb): s.c += m[..., None] * np.array(absorb, F32)
     def wash(s, m): s.d += m
-MA, MB, MS = np.eye(2), np.zeros(2), [1.]
+MA, MB, MS = np.eye(2), np.zeros(2), [1.]; GS, GB, PRE = [1.], np.zeros(2), [None]   # 整幅的缩放与平移；PRE 是画前先改点的函数
 def move(ang=0., about=(0, 0), to=None, sc=1.):
     """之后画的东西整体转一个角度(正=逆时针)、挪位、缩放"""
-    a = np.radians(ang); MA[:] = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]) * sc; MB[:] = np.array(to if to is not None else about, float) - MA @ np.array(about, float); MS[0] = sc
-M_ = lambda p: np.asarray(p, float) @ MA.T + MB
+    a = np.radians(ang); MA[:] = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]) * sc; MB[:] = np.array(to if to is not None else about, float) - MA @ np.array(about, float); MS[0] = sc * GS[0]; MA[:] *= GS[0]; MB[:] = MB * GS[0] + GB
+M_ = lambda p: (np.asarray(p, float) if PRE[0] is None else PRE[0](np.asarray(p, float))) @ MA.T + MB
+def frame(k, src, dst):
+    """整幅重新取景：k 倍，src 点落在 dst；是重画，不拉伸位图"""
+    GS[0] = k; GB[:] = np.array(dst, float) - k * np.array(src, float); move()
 def blob(cx, cy, rx, ry, ang=0.):
     """一团洇开的淡墨"""
     c = M_((cx, cy)) * K; q = np.linalg.inv(MA); x, y = (X - c[0]) / K, (Y - c[1]) / K; x, y = q[0, 0] * x + q[0, 1] * y, q[1, 0] * x + q[1, 1] * y; a = np.radians(ang); u, v = x * np.cos(a) + y * np.sin(a), -x * np.sin(a) + y * np.cos(a); return np.exp(-((u / rx) ** 2 + (v / ry) ** 2)).astype(F32)
@@ -66,7 +69,7 @@ def clump(P, guide, wd, n=22, ink=.8, base=.10, seed=0, prof=(.5, 1., .95, .7, .
     """一绺：盖一块底、一侧分染、里头顺势拉毛，末梢散开虚掉"""
     R = RS(seed); g = crv(guide, 34); t = np.linspace(0, 1, 34); r = wd / 2 * np.interp(t, np.linspace(0, 1, len(prof)), prof); L = np.hypot(*np.diff(g, axis=0).T).sum(); f = field(g, r)
     if f is None: return
-    S, q, T, Sd, Rr = f; g_ = P.g1[S]; e = 1 - ss(.80, 1.02, q + (I.samp(P.g1, (Sd * 60 + 200 + seed * 53) % (w - 2), (T * L * .10 + seed * 31) % (h - 2)) - .5) * .55); c = e * ss(1.02, 1 - tip * 1.6, T + .12 * (g_ - .5)) * ss(0, root, T + .10 * (g_ - .5)); c = c if mask is None else c * mask[S]; P.a[S] = np.maximum(P.a[S], c); k = 1 - c * cover; P.d[S] *= k; P.c[S] *= k[..., None]
+    S, q, T, Sd, Rr = f; g_ = P.g1[S]; e = 1 - ss(.80, 1.02, q + (I.samp(P.g1, (Sd * 60 + 200 + seed * 53) % (w - 2), (T * L * .10 + seed * 31) % (h - 2)) - .5) * .55); c = e * (ss(1.02, 1 - tip * 1.6, T + .12 * (g_ - .5)) if tip else (T < .997).astype(F32)) * ss(0, root, T + min(.10, root * 1.5) * (g_ - .5)); c = c if mask is None else c * mask[S]; P.a[S] = np.maximum(P.a[S], c); k = 1 - c * cover; P.d[S] *= k; P.c[S] *= k[..., None]
     lum = (.55 + .75 * ss(-.5, .9, Sd)) if not dark else (1. - .50 * np.exp(-((Sd + .25) / .30) ** 2) * (.25 + .75 * np.exp(-((T - sheen) / .16) ** 2))); P.d[S] += c * base * lum * (.75 + .5 * P.g2[S]); tn = np.gradient(g, axis=0); nr = np.stack([-tn[:, 1], tn[:, 0]], 1) / (np.linalg.norm(tn, axis=1)[:, None] + 1e-6)
     for i in range(n):
         o = R.uniform(-.98, .98); a, b = sorted(R.uniform(0, 1, 2)); a *= .45; b = max(.62, b) if R.rand() < .7 else max(b, a + .3); k = slice(int(a * 33), int(b * 33) + 1); q_ = g[k] + nr[k] * (r[k] * (o * (1 + .10 * np.sin(t[k] * 5 + i))))[:, None]
@@ -132,13 +135,21 @@ class Head:
         e = np.zeros((h, w), F32); z = s.pos @ s.R[2].astype(F32); z = np.where(s.a > .5, z, -9)
         for a in (0, 1): df = np.abs(np.roll(z, -2, a) - z); e = np.maximum(e, (df > .055).astype(F32))
         e = e * (I.blur(m, 2.) > .12); p = ss(.35, .72, fbm(75, seed=seed + 11)); fat = clip(I.blur(e, lw * 2.0) * 1.8, 0, 1); thin = clip(I.blur(e, lw) * 1.3, 0, 1); d = thin * (1 - p) + fat * p; P.d = np.maximum(P.d, d * line * (.55 + .6 * P.g2)); P.a = np.maximum(P.a, ss(.2, .7, d))
+def vol(P, m, R_, k=.55, light=(.62, -.55), amb=.04, soft=3.):
+    """衣服的体积：几道圆褶堆成起伏，背光面落淡墨。R_: [(点列, 半径, 高低)]"""
+    H_ = np.zeros((h, w), F32)
+    for pts, r, a in R_:
+        f = field(crv(pts, 40), r * np.interp(np.linspace(0, 1, 40), [0, .2, .8, 1], [.55, 1, .9, .45]))
+        if f is None: continue
+        S, q, T, Sd, Rr = f; H_[S] += a * r * K * MS[0] * clip(1 - q * q, 0, 1) ** 2 * ss(0, .12, T) * ss(1, .85, T)
+    H_ = I.blur(H_, soft); gy, gx = np.gradient(H_); sh = gx * light[0] + gy * light[1]; P.d += m * (amb + k * clip(sh, 0, 1.2) + (P.g3 - .5) * .05); P.d *= 1 - m * .6 * clip(-sh - .1, 0, 1)
 def zoom(P, k, src, dst):
     """整幅放大 k 倍，src 点落到 dst"""
     x, y = (X / K - dst[0]) / k + src[0], (Y / K - dst[1]) / k + src[1]; P.d, P.a, P.c = (I.samp(v, x * K, y * K).astype(F32) for v in (P.d, P.a, P.c))
-def finish(P, id, lim=200_000, rim=5.):
+def finish(P, id, lim=200_000, rim=5., rk=.93, pad=6):
     """纸、墨、本色合成；外缘留一圈不匀的纸白，压在暗底上不糊"""
-    for x in (P.d, P.c, P.a): x[-24:] = x[-25:-24];
-    a = clip(P.a, 0, 1); d = clip(P.d, 0, 1.7); gr = fbm(2.4, seed=71, o=2); cl = fbm(420, seed=72, o=3); d = d * (.90 + .2 * gr); halo = I.ss(.10, .42, I.blur(a, rim * K * .8) * (.75 + .5 * P.g3)); A = np.maximum(a, halo * .93)
+    for x in (P.d, P.c, P.a): x[-pad:] = x[-pad - 1:-pad]
+    a = clip(P.a, 0, 1); d = clip(P.d, 0, 1.7); gr = fbm(2.4, seed=71, o=2); cl = fbm(420, seed=72, o=3); d = d * (.90 + .2 * gr); halo = I.ss(.10, .42, I.blur(a, rim * K * .8) * (.75 + .5 * P.g3)); A = np.maximum(a, halo * rk)
     paper = np.stack([.955 - .03 * cl, .935 - .04 * cl, .885 - .05 * cl], -1) * (1 - .03 * (gr - .5))[..., None]; im = paper * np.exp(-d[..., None] * np.array([2.05, 1.95, 1.78], F32)) * np.exp(-P.c); r = np.concatenate([im * A[..., None], A[..., None]], -1).astype(F32)
     r = r[:h // 3 * 3, :w // 3 * 3]; o = []
     for ax in (0, 1): r = np.moveaxis(r, ax, 0); g = [r[i::3] for i in range(3)]; b = np.empty((len(g[0]) * 2,) + r.shape[1:], F32); b[0::2] = (g[0] * 2 + g[1]) / 3; b[1::2] = (g[1] + g[2] * 2) / 3; r = np.moveaxis(b, 0, ax)
