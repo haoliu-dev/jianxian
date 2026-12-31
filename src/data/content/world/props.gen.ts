@@ -93,6 +93,7 @@ export default defineContent({
     { id: 'paper_sedan_broken', model: 'paper_sedan_broken', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.7, z: 0.3, color: 0xff4a2c, intensity: 4, radius: 3.5, flicker: 0.22 }] }, // 散了架的红纸轿：红纸、竹篾、断杠；无碰撞
     { id: 'rabbit_lantern', model: 'rabbit_lantern', fallback: 'crate', radius: 0, lights: [{ x: 0, y: 0.45, z: 0.25, color: 0xffe2b0, intensity: 12, radius: 5, flicker: 0.22 }] }, // 任务件·小满的兔子灯(亮)，正面 +Z
     { id: 'rabbit_lantern_off', model: 'rabbit_lantern_off', fallback: 'crate', radius: 0 }, // 任务件·小满的兔子灯(灭)，正面 +Z
+    { id: 'seated_you', model: 'seated_you', fallback: 'crate', radius: 0 }, // 结尾坐在凳上的你(静物)：脸朝 -Z、背朝 +Z，原点在凳面正下方的地上；凳面高 .46
     { id: 'sky_cloud', model: 'sky_cloud', fallback: 'crate', radius: 0, sway: 0.02 }, // 祥云团(平台边缘/遮接缝，宜缓慢浮动)
     { id: 'sky_deck', model: 'sky_deck', fallback: 'crate', radius: 0, walk: 0.001 }, // 飞桥 4m 模块·窄(沿 X 首尾相接)，面 y=0，净宽 2.8；断桥散板用
     { id: 'sky_gate', model: 'sky_gate', fallback: 'lantern', radius: 0, colliders: [[-2.65,0,0.5,0.5],[-4.35,0,0.5,0.5],[2.65,0,0.5,0.5],[4.35,0,0.5,0.5]], tall: true }, // 南天门(区域入口/关底门)，中间净宽 4.2，匾朝 +Z

@@ -464,6 +464,7 @@ def low_hair(S, a, B, f, r, yaw, layer='hair'):
     for m_, t in enumerate(np.linspace(-1, 1, 41)):   # 发际：额上高、鬓边低、耳后更低
         p = t * 3.0; el = np.interp(abs(p), [0, .7, 1.25, 1.6, 2.45, 3.0], [.80, .66, .12, -.30, -.50, -.70]); d0 = np.array([np.cos(p) * np.cos(el), np.sin(p) * np.cos(el), np.sin(el)]); mid = un(d0 + kd + np.array([0, 0, .55 * max(0, np.cos(p))]))
         L.append([(*on(un((1 - q) ** 2 * d0 + 2 * q * (1 - q) * mid * 1.3 + q * q * kd), 1.02 + .07 * np.sin(np.pi * min(1, q * 1.3)) ** .5), (.011 + .011 * min(1, q * 4)) * (1 - .28 * (m_ % 2))) for q in np.linspace(0, 1, 22)])
+    L += [[(*on(un(np.array([np.cos(p), np.sin(p), e])), 1.0), .024) for p in np.linspace(2.1, 4.18, 16)] for e in (.45, .22, 0, -.22, -.42)]   # 后脑补满
     [S.mark(n, on(un(np.array([np.cos(q), np.sin(q), e + b * (q - .55)])), 1.)) for n, e, b in (('eye', -.60, .16), ('brow', -.20, .10)) for q in np.linspace(.42, 1.12, 7)]; K = on(kd, 1.16)
     S.beads(layer, 'cap', L, .06, .0035, 1); L = []
     for d in (-1, 1):   # 耳前两绺散发
@@ -723,8 +724,8 @@ def boulder(S, layer, c, s, seed=1, base=.45):
 @shot
 def clue_extra_b(S):
     """石头上立着一面小铜镜，镜前的雪被人坐出一个窝。"""
-    S.begin(sun=(58, 0, 55), amb=.18); g = lambda x, z, a, b, sx, sz: np.exp(-((x - a) / sx) ** 4 - ((z - b) / sz) ** 4); snowbed(S, 'snow', 'snow', lambda x, z: .15 * np.maximum(g(x, z, -.17, .22, .21, .24), g(x, z, .17, .22, .21, .24)) + .06 * np.maximum(g(x, z, -.24, -.16, .09, .26), g(x, z, .24, -.16, .09, .26)) - .03 * np.exp(-((np.hypot(x / 1.2, z - .2) - .48) / .09) ** 2), 1.2, .88)
-    boulder(S, 'rock', (0, .06, -.56), (.42, .24, .24), 3, .4); mirror(S, (0, .52, -.50), .27, 0, -10); S.look((.35, 2.15, 3.0), (0, .16, -.05), 27); S.finish('clue_extra_b', ['snow', 'rock', 'mirror', 'glass'], shadow_from={'snow': ['rock', 'mirror']})
+    S.begin(sun=(58, 0, 55), amb=.18); snowbed(S, 'snow', 'snow', lambda x, z: 0 * x, 1.2, .84, amp=.008); [S.mark('p', (u, .02, v)) for u, v in ((-1.2, -.9), (1.2, -.9), (1.2, .9), (-1.2, .9))]
+    boulder(S, 'rock', (0, .06, -.56), (.42, .24, .24), 3, .4); mirror(S, (0, .52, -.50), .27, 0, -10); S.look((.25, 2.35, 2.95), (0, .13, -.03), 28.5); S.finish('clue_extra_b', ['snow', 'rock', 'mirror', 'glass'], shadow_from={'snow': ['rock', 'mirror']})
 @shot
 def clue_extra_c(S):
     """迎客簿搁在石阶上；底下那级石阶裂了一道。"""

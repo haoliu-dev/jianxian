@@ -315,9 +315,9 @@ inside = lambda u, v: (u > 0) & (u < 1) & (v > 0) & (v < 1)
 @paint
 def clue_lu_a(P):
     s = Scroll(101); lay(s, 'clue_lu_a', 1011, ('snow', (.02, .55), dict(line=.8, lw=1.6, wob=2., k=6))); u, v = plane(P['p']); x, y = (u - .5) * 2.4, (v - .5) * 1.8; L_ = .74
-    for i, (cx, cy, sd) in enumerate(((-.72, .22, -1), (.02, -.26, 1), (.70, .16, -1))):   # 三只靴印，走向右上；左脚那两只后跟有铁掌
+    for i, (cx, cy, sd) in enumerate(((-.64, .24, -1), (.03, -.26, 1), (.68, .18, -1))):   # 三只靴印，走向右上；左脚那两只后跟有铁掌
         a = np.radians(66); a_, b_ = (x - cx) / L_, (y - cy) / L_; f = a_ * np.sin(a) - b_ * np.cos(a); g = (a_ * np.cos(a) + b_ * np.sin(a)) * -sd; f = f + (fbm(60, seed=1013 + i) - .5) * .012
-        c = np.interp(f, [-.5, -.1, .2, .5], [.0, .012, -.012, -.035]); w_ = np.interp(f, [-.5, -.47, -.40, -.25, -.05, .15, .30, .42, .48, .5], [.0, .075, .115, .118, .088, .125, .140, .110, .060, .0]); e = np.abs(g - c) - w_
+        c = np.interp(f, [-.5, -.1, .2, .5], [.0, .012, -.012, -.035]); w_ = np.interp(f, [-.5, -.47, -.40, -.25, -.05, .15, .30, .42, .48, .5], [.0, .075, .115, .118, .088, .125, .140, .110, .060, .0]); e = np.maximum(np.abs(g - c) - w_, np.abs(f) - .5)
         rim = ss(.055, .0, e) * ss(-.004, .006, e); s.d *= 1 - .9 * rim; s.d += .16 * ss(.09, .05, e) * ss(.035, .06, e); m = ss(.006, -.006, e); d = .50 + .30 * ss(-.045, 0., e) + .16 * (fbm(50, seed=1016 + i) - .5) + .16 * ss(.03, .012, np.abs((f * 11) % 1 - .5) * .1) * ss(-.03, -.045, e) * (np.abs(f - .24) < .17)
         s.d = s.d * (1 - m) + d * m; s.d = np.maximum(s.d, 1.1 * ss(.007, .003, np.abs(e)) * (.6 + .6 * fbm(40, seed=1019 + i)))
         if sd < 0:
@@ -339,11 +339,14 @@ def clue_lu_c(P):
 def clue_extra_a(P):
     s = Scroll(104); lay(s, 'clue_extra_a', 1041, ('door', (.30, 1.20), dict(line=1.3, lw=1.9, wob=2., cun=.45, cun_dir=(7, 130)))); R = np.random.RandomState(6)
     for x, y, _ in P['tip']:   # 湿指印：深一块，里头几圈纹，底下淌一道
-        dx, dy = X - x * w, Y - y * h; a = R.uniform(-.25, .25); p, q = dx * np.cos(a) + dy * np.sin(a), -dx * np.sin(a) + dy * np.cos(a); r = np.hypot(p / (30 * SS), q / (42 * SS)); e = ss(1.06, .92, r); s.d = s.d * (1 - .72 * e) + e * (.10 + .95 * ss(.25, .6, np.abs(np.sin((r + .06 * fbm(40, seed=1043)) * 17)))); l = R.uniform(80, 170) * SS; t = dy - 36 * SS; c = ss(6.5 * SS, 4 * SS, np.abs(dx + 3 * np.sin(t / 40))) * (t > 0) * ss(l + 6, l - 6, t); s.d = s.d * (1 - .5 * c)
+        dx, dy = X - x * w, Y - y * h; a = R.uniform(-.25, .25); p, q = dx * np.cos(a) + dy * np.sin(a), -dx * np.sin(a) + dy * np.cos(a); r = np.hypot(p / (30 * SS), q / (42 * SS)); e = ss(1.06, .92, r); s.d = s.d * (1 - .72 * e) + e * (.10 + .95 * ss(.25, .6, np.abs(np.sin((np.hypot(p / (30 * SS) + .10 * np.sin(q / (14 * SS)), (q - 12 * SS) / (46 * SS)) + .30 * fbm(46, seed=1043)) * 13)))); l = R.uniform(80, 170) * SS; t = dy - 36 * SS; c = ss(6.5 * SS, 4 * SS, np.abs(dx + 3 * np.sin(t / 40))) * (t > 0) * ss(l + 6, l - 6, t); s.d = s.d * (1 - .5 * c)
     lay(s, 'clue_extra_a', 1046, ('ring', (.08, 1.15), dict(line=1.4, lw=1.9))); s.write('clue_extra_a', cut=CUT)
 @paint
 def clue_extra_b(P):
-    s = Scroll(105); lay(s, 'clue_extra_b', 1051, ('snow', (.0, .80), dict(line=.9, lw=1.6, wob=2., k=4)), ('rock', (.25, 1.25), dict(line=1.2, lw=1.8, cun=.4)), ('glass', (.0, .10), dict(line=0)), ('mirror', (.55, 1.35), dict(line=1.1, lw=1.5, wob=1.2, k=2))); s.write('clue_extra_b', cut=CUT)
+    s = Scroll(105); lay(s, 'clue_extra_b', 1051, ('snow', (.02, .55), dict(line=.8, lw=1.6, wob=2., k=6))); u, v = plane(P['p']); x, y = (u - .5) * 2.4 + (fbm(120, seed=1056) - .5) * .05, (v - .5) * 1.8 + (fbm(120, seed=1057) - .5) * .05
+    sm = lambda a, b, k=.07: -k * np.log(np.exp(-a / k) + np.exp(-b / k)); leg = lambda d: np.hypot(x - d * .20 - d * .05 * ss(.3, -.3, y), y - np.clip(y, -.20, .30)) - .085; e = sm(np.hypot(x / 1.35, y - .36) - .235, sm(leg(-1), leg(1), .03), .05)   # 坐出来的窝：圆的是臀，朝镜子伸着两条腿印
+    m = ss(.008, -.008, e); dep = ss(0., -.16, e); s.d *= 1 - .85 * ss(.07, 0, e) * (1 - m); s.d = np.maximum(s.d, .20 * ss(.11, .07, e) * ss(.045, .075, e)); lit = ss(-.25, .30, x * .7 + (y - .2) * .9); s.d = s.d * (1 - m) + m * (.22 + .50 * (1 - lit) + .22 * (1 - dep) * (1 - lit) + .14 * dep + .12 * (fbm(60, seed=1058) - .5)); s.d = np.maximum(s.d, .95 * ss(.008, .003, np.abs(e)) * (.55 + .6 * fbm(50, seed=1059)))
+    lay(s, 'clue_extra_b', 1051, ('rock', (.25, 1.25), dict(line=1.2, lw=1.8, cun=.4)), ('glass', (.0, .10), dict(line=0)), ('mirror', (.55, 1.35), dict(line=1.1, lw=1.5, wob=1.2, k=2))); s.write('clue_extra_b', cut=CUT)
 @paint
 def clue_extra_c(P):
     s = Scroll(106); lay(s, 'clue_extra_c', 1061, ('step', (.05, .95), dict(line=1.3, lw=1.9, wob=2., cun=.3)), ('crack', (1.4, 1.7), dict(line=1., lw=1.4, wob=2., k=1)), ('book', (.0, .80), dict(line=1.4, lw=1.8)))
