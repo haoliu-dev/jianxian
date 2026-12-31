@@ -74,16 +74,12 @@ def clue_paper_a(P):
     s.write('clue_paper_a', cut=CUT)
 @paint
 def clue_paper_b(P):
-    s = Scroll(22); L = Layer('clue_paper_b', 'page', 2.4, 42, 4); s.add(ink(L, (.0, .85), .6, line=1.4, lw=2.0), L.a, 1.); R = np.random.RandomState(6); fill = '一二三十人安平福書丹酒天'
+    s = Scroll(22); L = Layer('clue_paper_b', 'page', 2.4, 42, 4); s.add(ink(L, (.0, .85), .6, line=1.4, lw=2.0), L.a, 1.); R = np.random.RandomState(6)
     for k, cols in (('R', 6), ('L', 6)):
         u, v = plane(P[k]); on = (u > 0) & (u < 1) & (v > 0) & (v < 1); s.d += on * .16 * ss(.010, .004, np.abs((u * cols) % 1 - .02) / cols)
-        for c in range(cols):
-            if k == 'L' and c in (2, 3): continue
-            y = .05
-            for i in range(R.randint(5, 9)):
-                g = .085; x0 = (c + .5) / cols - .05
-                if y + g < .97: s.d = np.maximum(s.d, zi(fill[R.randint(len(fill))], (u - x0) / .10, (v - y) / g, .9) * on * R.uniform(.55, .95))
-                y += g + .02
+        for c, line in enumerate(('纸马二 钱三两', '四月二日', '纸人二 钱一两', '三月六日', '纸马一 钱二两', '三月二日') if k == 'R' else ('纸马一 钱二两', '四月十日', '', '', '纸人一 钱一两', '四月六日')):   # 竖行自右往左读
+            for i, ch in enumerate(line):
+                if ch != ' ': s.d = np.maximum(s.d, zi(ch, (u - (c + .5) / cols + .05) / .10, (v - .05 - .112 * i) / .095, .9) * on * R.uniform(.6, .95))
         if k == 'L':
             for i, ch in enumerate('童女'): s.red = np.maximum(s.red, zi(ch, (u - .345) / .31, (v - .10 - .41 * i) / .38, 1.05) * on * 1.3)
     s.write('clue_paper_b', cut=CUT)
@@ -167,35 +163,33 @@ def night(s, seed, k=(.35, .5), hole=None):
     s.wash(m)
 def flow(s, L, k=.35, seed=9, cx=7, cy=150):
     """水纹：顺着法线走的长条干笔"""
-    st = samp(fbm(cy, cx, seed, 3), X + L.n[..., 0] * 60, Y + L.n[..., 1] * 60 + (fbm(200, seed=seed + 4) - .5) * 40); s.d = s.d + k * ss(.55, .72, st) * L.a
+    q = Y + L.n[..., 1] * 60 + (fbm(200, seed=seed + 4) - .5) * 40; st = samp(fbm(cy, cx, seed, 3), X + L.n[..., 0] * 60, h - 1 - np.abs(h - 1 - np.abs(q))); s.d = s.d + k * ss(.55, .72, st) * L.a
 @paint
 def sunk_1(P):
-    s = Scroll(51); night(s, 511, (.45, .55)); lay(s, 'sunk_1', 511, ('peak', (.16, .85), dict(k=7, wob=5, line=.7, lw=2., cun=.4, a=.8 * mist(.40, .62, 512))), ('ground', (.30, .45), dict(k=8, line=0, a=.8 * mist(.72, .92, 513) * ss(.58, .66, T))), ('town', (.12, 1.2), dict(line=1., lw=1., a=mist(.80, .98, 514))))
+    s = Scroll(51); night(s, 511, (.55, .5)); far = .9 * mist(.80, .99, 514)
+    lay(s, 'sunk_1', 511, ('peak', (.25, .9), dict(k=7, wob=5, line=.6, lw=1.6, cun=.3, a=.55)), ('ground', (.20, .80), dict(k=7, line=0, a=.35 + .65 * ss(.07, .30, T + .05 * (fbm(260, 60, 515) - .5)))), ('bed', (.0, .08), dict(line=.6, lw=1.0, k=5, a=.7)), ('water', (1.05, 1.5), dict(line=1., lw=1.3, k=4, a=ss(.09, .26, T + .05 * (fbm(200, 60, 516) - .5)))))
+    L = Layer('sunk_1', 'line', 1., 520, 1); s.d *= 1 - .62 * blur(L.a, .5) * ss(.10, .24, T)
+    lay(s, 'sunk_1', 522, ('wall', (.30, 1.05), dict(line=1., lw=1.2)), ('gate', (.12, 1.15), dict(line=1.2, lw=1.4)), ('town', (.20, 1.25), dict(line=1., lw=1.1, a=far)))
     B = Layer('sunk_1', 'town', 0, 1, 1)
-    for x, y, z in P['lamp']:
+    for i, (x, y, z) in enumerate(P['lamp']):   # 直棂窗：只有竖棂，不画十字
         j_, i_ = int(np.clip(y, 0, .99) * h), int(np.clip(x, 0, .999) * w)
-        if B.z[j_, i_] > z - .5: s.lamp(x, y, 4.2, .9)
-    f = mist(.74, .94, 516) * (1 - ss(.50, .56, U + .06 * (fbm(90, 20, 520) - .5)) * ss(.52, .60, T)); L = Layer('sunk_1', 'river', 2.4, 515, 4); s.warm *= 1 - blur(L.a, .8) * f; s.glow *= 1 - blur(L.a, .8) * f; s.add(ink(L, (.0, 1.15), .72, line=1.2, lw=1.8), L.a, 1., f)
-    L = Layer('sunk_1', 'side', 2.4, 517, 4); s.add(ink(L, (.0, 1.15), .80, line=1.2, lw=1.8), L.a, 1., f)
-    L = Layer('sunk_1', 'foam', 2., 518, 4); s.add(ink(L, (.0, .45), .2, line=1.3, lw=1.7), L.a, 1.); R = np.random.RandomState(519)
-    for _ in range(240):   # 飞沫
-        t = R.rand(); x, y = int((.40 + .20 * t + R.normal() * .02) * w), int((.10 + .34 * t ** 1.4 + R.normal() * .05) * h); r = R.uniform(1.2, 5.) * (1 - .5 * t); k = int(r) + 3
-        if k < x < w - k - 1 and k < y < h - k - 1: q = np.hypot(X[y - k:y + k + 1, x - k:x + k + 1] - x, Y[y - k:y + k + 1, x - k:x + k + 1] - y); s.d[y - k:y + k + 1, x - k:x + k + 1] *= 1 - .92 * ss(r + 1, r - 1, q)
-    s.write('sunk_1')
+        if B.z[j_, i_] > z - .7: f = 1.18 * w / z; k = -.22 if i == len(P['lamp']) - 1 else .35; y += .42 * f / h * (6 <= i <= 9); du, dv = (X - x * w) / f, (Y - y * h) / f + k * (X - x * w) / f; m = ss(.32, .28, np.abs(du)) * ss(.27, .23, np.abs(dv)) * (1 - .7 * ss(.022, .012, np.abs((du / .105 + .5) % 1 - .5) * .105)); s.d *= 1 - .92 * m; g = np.exp(-(du ** 2 + dv ** 2) / .62 ** 2); s.warm = np.maximum(s.warm, np.maximum(.95 * m, .42 * g)); s.d *= 1 - .25 * g
+    o = P['out'][0]; steam(s, o[0], o[1], .35); s.write('sunk_1')
 @paint
 def sunk_2(P):
     s = Scroll(52); night(s, 521, (.40, .55)); lay(s, 'sunk_2', 521, ('far', (.16, .75), dict(line=.8, lw=1.1, a=.8, hid=['water'])))
     L = Layer('sunk_2', 'water', 2, 522, 6); f = ss(.36, .46, T); s.add((.34 + .30 * ss(.6, .3, L.light)) * L.a * (1 - .5 * ss(.65, .95, T)), L.a, .9, f); r = fbm(260, 6, 523, 3); s.d += .22 * ss(.55, .7, r) * L.a * f * ss(1., .7, T); s.d *= 1 - .4 * ss(.60, .72, fbm(300, 5, 524, 3)) * L.a * f
-    lay(s, 'sunk_2', 525, ('near', (.10, 1.25), dict(line=1.2, lw=1.7, cun=.25, hid=['water'])), ('lamp', (.0, .35), dict(line=1.1, lw=1.2, hid=['near', 'far'])))
+    lay(s, 'sunk_2', 525, ('near', (.10, 1.25), dict(line=1.2, lw=1.7, cun=.25, hid=['water'])), ('lamp', (.0, .30), dict(line=1.1, lw=1.2, hid=['near', 'far', 'water'])))
+    G = hide(Layer('sunk_2', 'lamp', 1.6, 526, 3), 'sunk_2', ('near', 'far', 'water')); s.warm = np.maximum(s.warm, .62 * G.a * (.8 + .4 * fbm(40, seed=528))); lay(s, 'sunk_2', 529, ('rib', (.75, 1.25), dict(line=.4, lw=.8, k=1, hid=['near', 'far', 'water', 'lamp'])))
     B = [Layer('sunk_2', n, 0, 1, 1) for n in ('near', 'far')]
     for x, y, z in P['lamp']:
         j_, i_ = int(y * h), int(np.clip(x, 0, .999) * w)
         if any(b.a[j_, i_] > .5 and b.z[j_, i_] < z - .1 for b in B): continue
-        k = 60 / max(z, 1); s.lamp(x, y, 2.6 * k, .95); s.warm = np.maximum(s.warm, .5 * np.exp(-((X - x * w) / (3.4 * k * SS)) ** 2) * ss(y, y + .015, T) * ss(y + .013 * k, y + .01, T) * ss(.35, .6, fbm(60, 5, 527, 2)))
+        k = 60 / max(z, 1); s.lamp(x, y, 4.2 * k, .62); s.warm = np.maximum(s.warm, .5 * np.exp(-((X - x * w) / (3.4 * k * SS)) ** 2) * ss(y, y + .015, T) * ss(y + .013 * k, y + .01, T) * ss(.35, .6, fbm(60, 5, 527, 2)))
     s.write('sunk_2')
 @paint
 def sunk_3(P):
-    s = Scroll(53); m = P['lamp'][0]; night(s, 531, (.50, .5), (m[0], m[1], .5)); lay(s, 'sunk_3', 531, ('far', (.25, .8), dict(line=.7, lw=1.2, a=.7, hid=['water'])), ('dry', (.04, .80), dict(line=1.1, lw=1.5, hid=['water'])))
+    s = Scroll(53); m = P['lamp'][0]; night(s, 531, (.50, .5), (m[0], m[1], .5)); lay(s, 'sunk_3', 531, ('far', (.25, .8), dict(line=.7, lw=1.2, a=.7 * ss(.45, .35, T), hid=['water'])), ('dry', (.04, .80), dict(line=1.1, lw=1.5, hid=['water'])))
     L = Layer('sunk_3', 'water', 2.4, 534, 5); s.add(ink(L, (.10, 1.0), .2, line=1.3, lw=2.), L.a, .97, mist(.84, 1., 535)); flow(s, L, .5 * ss(26, 9, L.z), 536, 6, 170)
     lay(s, 'sunk_3', 537, ('man', (.55, 1.5), dict(line=1.2, lw=1.4)), ('tail', (.0, .25), dict(line=1.2, lw=1.2)), ('lamp', (.0, .3), dict(line=1.2, lw=1.1))); s.lamp(m[0], m[1], 15, 1.); s.write('sunk_3')
 @paint
@@ -207,7 +201,7 @@ def infant_2(P):
     s = Scroll(55); g = P['slit'][4]; s.wash(.55 + .4 * fbm(300, seed=551)); lay(s, 'infant_2', 551, ('wall', (.75, 1.1), dict(line=.6, k=6)), ('floor', (.30, .95), dict(line=0, k=6)), ('door', (.60, 1.5), dict(line=1.2, lw=1.6, cun=.4, cun_dir=(8, 160))))
     s.d *= 1 - .0 * T; s0 = P['seam']; y0 = s0[4][1]; x0, x1 = s0[0][0], s0[-1][0]; j = (fbm(60, seed=553) - .5) * .02; m = ss(x0 - .02, x0 + .01, U) * ss(x1 + .02, x1 - .01, U); band = np.exp(-(np.clip(np.abs(T - y0 + j * .2) - .004, 0, 1) / .010) ** 2) * m; spill = ss(y0 - .005, y0 + .01, T) * np.exp(-np.clip(T - y0, 0, 1) / .085) * m * (.7 + .6 * (fbm(50, 260, 554) - .5)); xs = P['slit'][4][0]; ya, yb = P['slit'][-1][1], P['slit'][0][1]; sl = np.exp(-((U - xs + j * .1) / .0035) ** 2) * ss(ya, ya + .03, T) * ss(yb + .02, yb, T); gl = np.exp(-((U - xs) / .03) ** 2) * ss(ya, ya + .1, T) * .35
     f = np.clip(band + .75 * spill + sl, 0, 1); s.d *= 1 - .92 * f; s.warm = np.maximum(s.warm, np.clip(.95 * (band + sl) + .8 * spill + gl, 0, 1.05))
-    k = dict(line=1.3, lw=1.6); W0 = Layer('infant_2', 'woman', 1.6, 555, 3); s.warm *= 1 - blur(W0.a, .8); lay(s, 'infant_2', 555, ('woman', (.0, .80), k), ('gold', (.0, .5), dict(line=1.4, lw=1.4, wob=.8, k=1))); s.d = s.d * ss(1.02, .86, T); s.warm *= ss(1.0, .84, T); s.write('infant_2')
+    k = dict(line=1.3, lw=1.6); W0 = Layer('infant_2', 'woman', 1.6, 555, 3); s.warm *= (1 - blur(W0.a, .8)) * (1 - blur(Layer('infant_2', 'fist', .6, 555, 1).a, .8)); lay(s, 'infant_2', 555, ('woman', (.0, .80), k), ('gold', (.0, .5), dict(line=1.4, lw=1.4, wob=.8, k=1)), ('fist', (.0, .55), dict(line=1.2, lw=1.2, wob=.6, k=1))); s.d = s.d * ss(1.02, .86, T); s.warm *= ss(1.0, .84, T); s.write('infant_2')
 @paint
 def infant_3(P):
     s = Scroll(56); m = P['lamp'][0]; night(s, 561, (.55, .35), (m[0] - .08, m[1], .75)); lay(s, 'infant_3', 561, ('nine', (.08, .95), dict(line=1., lw=1.1, a=.9)), ('woman', (.0, .75), dict(line=1.3, lw=1.6, a=mist(.80, .95, 562))), ('man', (.45, 1.45), dict(line=1.2, lw=1.5, a=mist(.80, .95, 562))), ('tail', (.0, .25), dict(line=1.2, lw=1.2)), ('give', (.0, .85), dict(line=1.3, lw=1.5)), ('lamp', (.0, .3), dict(line=1.2, lw=1.1))); s.lamp(m[0], m[1], 14, 1.); s.write('infant_3')
@@ -236,23 +230,24 @@ def leave_2(P):
 @paint
 def tag_1(P):
     s = Scroll(63); night(s, 631, (.45, .45)); water(s, 'tag_1', 632, (.30, .35), .40, .42); g = ['water']
-    lay(s, 'tag_1', 635, ('crowd', (.25, 1.2), dict(line=1., lw=1.2, hid=['boat'])), ('boat', (.15, 1.25), dict(line=1.2, lw=1.6, hid=g)), ('crowd', (.25, 1.2), dict(line=1., lw=1.2, hid=['boat'])), ('man', (.70, 1.5), dict(line=1.2, lw=1.4, hid=['boat'])), ('dock', (.10, 1.1), dict(line=1.1, lw=1.5, cun=.3, hid=g)), ('rope', (.0, .7), dict(line=1.3, lw=1.3)), ('foot', (.0, .25), dict(line=1.4, lw=1.4, wob=1.)), ('woman', (.0, .70), dict(line=1.3, lw=1.6)), ('scarf', (.40, 1.3), dict(line=1.2, lw=1.3)))
+    lay(s, 'tag_1', 635, ('boat', (.15, 1.25), dict(line=1.2, lw=1.6, hid=g)), ('crowd', (.25, 1.2), dict(line=1., lw=1.2, hid=['boat', 'water'])), ('man', (.70, 1.5), dict(line=1.2, lw=1.4, hid=['boat'])), ('dock', (.10, 1.1), dict(line=1.1, lw=1.5, cun=.3, hid=g)), ('rope', (.05, .9), dict(line=1.3, lw=1.3)), ('foot', (.0, .25), dict(line=1.4, lw=1.4, wob=1.)), ('woman', (.0, .70), dict(line=1.3, lw=1.6)), ('scarf', (.40, 1.3), dict(line=1.2, lw=1.3)))
     s.d *= ss(1.03, .88, T); s.write('tag_1')
 @paint
 def tag_2(P):
-    s = Scroll(64); night(s, 641, (.50, .45)); water(s, 'tag_2', 642, (.32, .35), .40, .42); g = ['water']; lay(s, 'tag_2', 645, ('boat', (.7, 1.3), dict(line=.8, lw=.9, hid=g)), ('post', (.30, 1.35), dict(line=1.2, lw=1.8, cun=.5, cun_dir=(10, 160), hid=g))); L = Layer('tag_2', 'cut', .8, 647, 1); s.d *= 1 - .92 * np.clip(blur(L.a, .8) * 1.3, 0, 1); lay(s, 'tag_2', 648, ('woman', (.0, .75), dict(line=1.3, lw=1.7, hid=g)), ('scarf', (.40, 1.3), dict(line=1.2, lw=1.4)), ('knife', (.0, .6), dict(line=1.3, lw=1.2, wob=.8, k=1)))
+    s = Scroll(64); night(s, 641, (.50, .45)); water(s, 'tag_2', 642, (.32, .35), .29, .42); g = ['water']; lay(s, 'tag_2', 645, ('boat', (.7, 1.3), dict(line=.8, lw=.9, hid=g)), ('post', (.30, 1.35), dict(line=1.2, lw=1.8, cun=.5, cun_dir=(10, 160), hid=g))); L = Layer('tag_2', 'cut', .8, 647, 1); s.d *= 1 - .92 * np.clip(blur(L.a, .8) * 1.3, 0, 1); lay(s, 'tag_2', 648, ('woman', (.0, .75), dict(line=1.3, lw=1.7, hid=g)), ('scarf', (.40, 1.3), dict(line=1.2, lw=1.4)), ('knife', (.0, .6), dict(line=1.3, lw=1.2, wob=.8, k=1)))
     l = P['lamp'][0]; s.lamp(l[0], l[1], 6, 1.); s.warm = np.maximum(s.warm, .6 * np.exp(-((X - l[0] * w) / (5 * SS)) ** 2) * ss(l[1] + .02, l[1] + .03, T) * ss(l[1] + .12, l[1] + .05, T) * ss(.4, .6, fbm(60, 5, 649, 2))); s.d *= ss(1.03, .88, T); s.write('tag_2')
 @paint
 def clue_tag_a(P):
     s = Scroll(65); lay(s, 'clue_tag_a', 651, ('oar', (.10, .95), dict(line=1.5, lw=2.2, wob=2.2, cun=.35, cun_dir=(60, 8)))); L = Layer('clue_tag_a', 'cut', 1., 652, 1); s.d = np.maximum(s.d, 1.6 * np.clip(blur(L.a, .8) * 1.4, 0, 1)); L = Layer('clue_tag_a', 'last', 1., 652, 1); m = np.clip(blur(L.a, 1.6) * 2.2, 0, 1); s.d *= 1 - .9 * m; s.red = np.maximum(s.red, m * 1.4); s.write('clue_tag_a', cut=CUT)
 @paint
 def clue_tag_b(P):
-    s = Scroll(66); lay(s, 'clue_tag_b', 661, ('page', (.0, .75), dict(line=1.4, lw=2.0, wob=2.4, k=4, base=.25))); a = Layer('clue_tag_b', 'page', 2.4, 661, 4).a; st = fbm(210, seed=664); s.d += (.30 * ss(.50, .54, st) * ss(.70, .54, st) + .35 * ss(.030, .0, np.abs(st - .53))) * a   # 水渍
-    u, v = plane(P['p']); on = (u > 0) & (u < 1) & (v > 0) & (v < 1); R = np.random.RandomState(8); n = 7; s.d += on * .20 * ss(.009, .004, np.abs((u * n) % 1 - .02) / n); fill = '一二三十人安平福天丹'
-    for c in range(1, n):
-        for i in range(3): s.d = np.maximum(s.d, zi(fill[R.randint(len(fill))], (u - (c + .5) / n + .05) / .10, (v - .06 - .15 * i) / .125, .95) * on * R.uniform(.5, .95) * (1 - .55 * ss(.5, .62, st)))
+    s = Scroll(66); lay(s, 'clue_tag_b', 661, ('page', (.0, .75), dict(line=1.4, lw=2.0, wob=2.4, k=4, base=.25))); a = Layer('clue_tag_b', 'page', 2.4, 661, 4).a; st = fbm(210, seed=664); s.d += (.13 * ss(.60, .64, st) * ss(.85, .64, st) + .20 * ss(.022, .0, np.abs(st - .63))) * a   # 水渍
+    u, v = plane(P['p']); on = (u > 0) & (u < 1) & (v > 0) & (v < 1); R = np.random.RandomState(8); n = 6; s.d += on * .20 * ss(.009, .004, np.abs((u * n) % 1 - .02) / n)
+    for c, who in enumerate(('吴三', '王木匠', '李二', '孙家嫂', '赵大')):   # 自右往左：人人两文，只末行没名字、不收钱
+        for i, ch in enumerate(who + ' ' * (4 - len(who)) + '两文'):
+            if ch != ' ': s.d = np.maximum(s.d, zi(ch, (u - (c + 1.5) / n + .058) / .120, (v - .045 - .155 * i) / .140, .92) * on * R.uniform(.75, .95) * (1 - .3 * ss(.5, .62, st)))
     for i, ch in enumerate('不收钱'): s.red = np.maximum(s.red, zi(ch, (u + .015) / .165, (v - .30 - .22 * i) / .20, 1.05) * (v > 0) * (v < 1) * (u > -.03) * 1.3)
     lay(s, 'clue_tag_b', 668, ('sew', (.7, 1.3), dict(line=1., lw=1.))); s.write('clue_tag_b', cut=CUT)
 @paint
 def clue_tag_c(P):
-    s = Scroll(67); lay(s, 'clue_tag_c', 671, ('rope', (.05, .85), dict(line=1.4, lw=1.6)), ('shoe', (.12, 1.05), dict(line=1.5, lw=2.0))); L = Layer('clue_tag_c', 'flower', 1.2, 673, 2); m = blur(L.a, .8); s.d *= 1 - .85 * m; s.red = np.maximum(s.red, m * 1.2); s.d = np.maximum(s.d, .5 * blur(L.edges(), 1.) * m); s.write('clue_tag_c', cut=CUT)
+    s = Scroll(67); lay(s, 'clue_tag_c', 671, ('rope', (.32, 1.2), dict(line=1.2, lw=1.2)), ('shoe', (.12, 1.05), dict(line=1.5, lw=2.0))); L = Layer('clue_tag_c', 'flower', 1.2, 673, 2); m = blur(L.a, .8); s.d *= 1 - .85 * m; s.red = np.maximum(s.red, m * 1.2); s.d = np.maximum(s.d, .5 * blur(L.edges(), 1.) * m); s.write('clue_tag_c', cut=CUT)

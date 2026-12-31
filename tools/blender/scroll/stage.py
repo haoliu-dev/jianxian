@@ -86,6 +86,13 @@ def near(objs, a, b, r=.10, z=None):
         if not o.vertex_groups: continue
         nm = {g.index: g.name for g in o.vertex_groups}; mw = a.matrix_world.inverted() @ o.matrix_world; o.data = o.data.copy(); top = [nm.get(max(v.groups, key=lambda g: g.weight).group, '') if v.groups else '' for v in o.data.vertices]; bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[v for i, v in enumerate(bm.verts) if top[i] == b and min((mw @ v.co - hb).length, (mw @ v.co - tb).length) > r], context='VERTS'); bm.to_mesh(o.data); bm.free()
 def bone(a, n): p = a.matrix_world @ a.pose.bones[n].matrix.translation; return (p[0], p[2], -p[1])
+def aim(a, n, d):
+    """把一根骨头掰到指向 d(世界方向)，骨根不动：坐下的腿"""
+    from mathutils import Vector
+    b = a.pose.bones[n]; M = a.matrix_world @ b.matrix; q = (M.to_3x3() @ Vector((0, 1, 0))).normalized().rotation_difference(V(*d).normalized() if hasattr(V(*d), 'normalized') else Vector(V(*d)).normalized()); T_ = Matrix.Translation(M.translation); b.matrix = a.matrix_world.inverted() @ T_ @ q.to_matrix().to_4x4() @ T_.inverted() @ M; bpy.context.view_layer.update()
+def grab(a, n, p, k=4):
+    """摆好姿势以后，再让手够到 p"""
+    t_ = bpy.data.objects.new('T', None); bpy.context.scene.collection.objects.link(t_); t_.location = V(*p); c = a.pose.bones[n].constraints.new('IK'); c.target = t_; c.chain_count = k; bpy.context.view_layer.update()
 def mark(key, p): PT.setdefault(key, []).append(p)
 def _data_mats():
     for m in bpy.data.materials:

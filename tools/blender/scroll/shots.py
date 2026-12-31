@@ -215,52 +215,57 @@ def basket(S, layer, c, k=.30, ry=0, baby=False, gold=False):
 def lantern(S, layer, p, r=.11, up=.0):
     """纸灯笼一盏，中心在 p"""
     x, y, z = p; S.lathe(layer, f'ln{len(S.LAY.get(layer, []))}', [(0, y - r * 1.15), (r * .55, y - r * 1.15), (r * .9, y - r * .7), (r, y), (r * .9, y + r * .7), (r * .55, y + r * 1.15), (0, y + r * 1.15)], (x, 0, z), 24, .95); S.beads(layer, f'lc{len(S.LAY[layer])}', [[(x, y + r * 1.1, z, r * .12), (x, y + r * 1.5 + up, z, r * .10)]], .1, r * .06, 1); S.mark('lamp', p)
+def afloat(S, p, r, tilt, pitch):
+    """漂在水上的灯笼：歪着、半浸在水里；竹骨和上下木圈看得见"""
+    a, b = np.radians(tilt), np.radians(pitch); R = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, np.cos(b), -np.sin(b)], [0, np.sin(b), np.cos(b)]]); at = lambda q: np.add(p, R @ (np.array(q, float) * r)); n = 40; pr = [(1.16 * np.sin(u) ** .8, -.92 * np.cos(u)) for u in np.linspace(.42, np.pi - .42, 13)]; i_ = len(S.LAY.get('lamp', []))
+    vs = [at((q * np.sin(t), y, q * np.cos(t))) for q, y in pr for t in np.linspace(0, 2 * np.pi, n, endpoint=False)]; S.mesh('lamp', f'l{i_}', vs, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(12) for j in range(n)], .95)
+    L = [[(*at((1.01 * q * np.sin(t), y, 1.01 * q * np.cos(t))), .0095 * r / .3) for q, y in pr] for t in np.linspace(0, 2 * np.pi, 14, endpoint=False)]; S.beads('rib', f'r{i_}', L, .05, .0055, 1)
+    q, y = pr[-1]; S.beads('rib', f'c{i_}', [[(*at((q * np.sin(t), d * (y + .03), q * np.cos(t))), .075 * r) for t in np.linspace(0, 2 * np.pi, 21)] for d in (-1, 1)] + [[(*at((q * np.cos(t), y + .85 * np.sin(t), 0)), .022 * r) for t in np.linspace(0, np.pi, 15)]], .02, .010, 1); S.mark('lamp', tuple(p))
 def official(S, layer, clip, t, x, y, z, ry, s=1., **k):
     """官差：乌纱帽两翅一挑就认得出"""
     a = S.actor(layer, 'npc_villager', clip, t, x, y, z, ry, s, **k); h = np.array(S.bone(a, 'head')); q = np.radians(ry); f, r = np.array([np.sin(q), 0, np.cos(q)]), np.array([np.cos(q), 0, -np.sin(q)]); at = lambda u, v, w_: tuple(h + s * (r * u + f * w_ + np.array([0, v, 0])))
     S.beads(layer, f'hat{len(S.LAY[layer])}', [[(*at(0, .12, 0), .105 * s), (*at(0, .20, -.01), .10 * s)], [(*at(0, .26, -.04), .07 * s), (*at(0, .29, -.05), .06 * s)], [(*at(.08, .16, -.07), .020 * s), (*at(.24, .17, -.08), .022 * s), (*at(.33, .165, -.08), .030 * s)], [(*at(-.08, .16, -.07), .020 * s), (*at(-.24, .17, -.08), .022 * s), (*at(-.33, .165, -.08), .030 * s)]], .04, .012, 2); return a
 def blind(S, layer, x, y, z, ry, s=1., lamp=True, **k):
     """无目：背身或侧身；去掉扇子，手里提一盏灯"""
-    a = S.actor(layer, 'npc_wumu', 'idle', .6, x, y, z, ry, s, **k); S.near(S.a_objs[a.name], a, 'hand_r', .065); S.near(S.a_objs[a.name], a, 'hand_l', .065); h = np.array(S.bone(a, 'head')); q = np.radians(ry); f, r = np.array([np.sin(q), 0, np.cos(q)]), np.array([np.cos(q), 0, -np.sin(q)])
+    a = S.actor(layer, 'npc_wumu', 'idle', .6, x, y, z, ry, s, **k); S.near(S.a_objs[a.name], a, 'hand_r', .065); S.near(S.a_objs[a.name], a, 'hand_l', 0); h = np.array(S.bone(a, 'head')); q = np.radians(ry); f, r = np.array([np.sin(q), 0, np.cos(q)]), np.array([np.cos(q), 0, -np.sin(q)])
     for d in (0, 1): S.beads('tail', f'tl{d}', [[(*(h + s * (-f * (.10 + .30 * t) + r * (.02 + .10 * d * t) + np.array([0, .045 + .05 * np.sin(5 * t + d) * t - .10 * t * (1 + d), 0]))), .013 * s) for t in np.linspace(0, 1, 14)]], .95, .006, 1)
     if lamp: p = np.array(S.bone(a, 'hand_r')); e = p + s * f * .42 + [0, .10 * s, 0]; S.beads(layer, 'pole', [[(*(p - s * f * .16 - [0, .04 * s, 0]), .012 * s), (*e, .010 * s)]], .2, .006, 1); lantern(S, 'lamp', tuple(e - [0, .26 * s, 0]), .12 * s, .10 * s)
     return a
 @shot
 def sunk_1(S):
-    """侧看：左边大河卷成一堵浪墙，压在右边一城矮矮的灯火头上；背后是它冲出来的山口。"""
-    S.begin(sun=(46, 0, -38)); rng = np.random.RandomState(4)
-    for x, y, z, s, n in ((-34, -9, -62, 1.05, 'a'), (-13, -10, -74, 1.2, 'b'), (13, -15, -88, 1.1, 'a'), (33, -13, -80, .9, 'b')): S.put('peak', f'env/vale_peak_{n}', x, y, z, 30 + x, s)
-    S.mesh('ground', 'g', [(-60, 0, -30), (60, 0, -30), (60, 0, 20), (-60, 0, 20)], [(0, 1, 2, 3)], .8)
-    F = curve([(-26, 3.4, 0), (-17, 3.8, 0), (-11.5, 5.6, 0), (-8.2, 7.6, 0), (-5.4, 8.75, 0), (-3.0, 8.7, 0), (-1.2, 7.8, 0), (-.3, 6.4, 0), (-1.5, 6.9, 0), (-3.4, 6.5, 0), (-4.9, 4.8, 0), (-5.2, 2.6, 0), (-4.2, .9, 0), (-1.8, .15, 0), (.6, .0, 0)], 14)[:, :2]; n = len(F); nz = 170; vs, fs, bs = [], [], []; G_ = np.cumsum(rng.normal(0, 1, (nz, 6)), 0) * .16
-    lip = [i for i in range(n) if F[i, 0] > -3.4 and F[i, 1] > 5.9]
-    for j in range(nz):
-        z = 5.5 - 20 * j / (nz - 1); a = 1 + .10 * np.sin(z * .5 + 1) + .03 * np.sin(z * 2.3); c = .5 * np.sin(z * .8) + .25 * np.sin(z * 2.9)
-        for i, (x, y) in enumerate(F): u = i / n; vs.append((x + c * min(1, y / 6) + (.22 * np.sin(z * 7.) if i in lip else 0), y * a + .05 * np.sin(z * 6 + u * 9), z + .35 * np.sin(u * 7)))
-    r0 = rng.uniform(0, 1, nz)
-    for j in range(nz - 1):
-        for i in range(n - 1): u = i / n; w_ = .5 + .5 * np.sin(j * 1.35 + 1.6 * np.sin(u * 6 + j * .15) + r0[j] * .8); fs.append((j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i)); bs.append(.05 if w_ > .72 - .25 * (u > .62) else .95)
-    S.mesh('river', 'river', vs, fs, bases=bs, mods=[('SOLIDIFY', dict(thickness=.12))]); L = []
-    # 浪身的侧面：外沿与内沿之间一条条水纹，都流向浪尖
-    k_ = 60; q = 72; tip = int(np.argmax(F[:, 0] * (F[:, 1] > 6))); rs = lambda P: (lambda l: np.stack([np.interp(np.linspace(0, l[-1], q), l, P[:, d]) for d in (0, 1)], -1))(np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]); A_, B_ = rs(F[:tip + 1]), rs(np.vstack([[[-26, -.1], [-14, -.1], [-3, -.1]], F[tip:][::-1]])); vs = []; z = 5.5; a = 1 + .10 * np.sin(z * .5 + 1) + .03 * np.sin(z * 2.3); c = .5 * np.sin(z * .8) + .25 * np.sin(z * 2.9)
-    for i in range(q):
-        for j in range(k_ + 1): x, y = A_[i] + (B_[i] - A_[i]) * (j / k_); vs.append((x + c * min(1, max(y, 0) / 6), y * a, z + .35))
-    S.mesh('side', 'side', vs, [(i * (k_ + 1) + j, i * (k_ + 1) + j + 1, (i + 1) * (k_ + 1) + j + 1, (i + 1) * (k_ + 1) + j) for i in range(q - 1) for j in range(k_)], bases=[.05 if np.sin(j * .92 + 1.3 * np.sin(j * .31)) > .45 else .95 for i in range(q - 1) for j in range(k_)])
-    for i in range(70):   # 浪尖上往下抓的白沫
-        z = rng.uniform(-13, 5.3); c = .5 * np.sin(z * .8) + .25 * np.sin(z * 2.9); k = rng.uniform(.5, 1.15); t = rng.rand(); x, y = -.35 + c - 2.3 * t, (6.7 + 1.75 * np.sin(np.pi * t * .5)) * (1 + .10 * np.sin(z * .5 + 1)); L.append([(x, y, z, .34 * k), (x + .55 * k, y + .18 * k, z, .26 * k), (x + 1.0 * k, y - .10 * k, z, .16 * k), (x + 1.15 * k, y - .50 * k, z, .04)]); L.append([(x + .4 * k, y - .1, z + .2, .22 * k), (x + .75 * k, y - .55 * k, z + .2, .04)])
-    S.beads('foam', 'claw', L, .95, .05, 2); H_ = []
-    for i in range(400):
-        a, b = rng.uniform(3.0, 15.5), rng.uniform(-13, 1.5)
-        if len(H_) > 26 or any(np.hypot(a - x, (b - z) * .8) < 1.75 for x, z in H_): continue
-        H_.append((a, b)); S.put('town', f'env/town_house_{"abc"[len(H_) % 3]}', a, 0, b, rng.choice([0, 0, 15, -20, 90]), .36); S.mark('lamp', (a + rng.uniform(-.3, .3), .55, b + .9))
-    S.look((0, 4.4, 27), (0, 3.0, 0), 30.5); S.finish('sunk_1', ['peak', 'ground', 'town', 'river', 'side', 'foam'])
+    """夜里俯看一座睡着的城：河本该绕城而过(空河床在左边拐走)，如今一道黑水直直对着城门进来，前锋已进了第一条街。"""
+    S.begin(sun=(50, 0, -48)); rng = np.random.RandomState(4); ZG = -14.
+    for x, y, z, s, n in ((-62, -9, -150, 1.5, 'a'), (-20, -12, -165, 1.5, 'b'), (52, -12, -165, 1.6, 'a'), (92, -10, -150, 1.4, 'b')): S.put('peak', f'env/vale_peak_{n}', x, y, z, 30 + x, s)
+    S.mesh('ground', 'g', [(-700, 0, -400), (700, 0, -400), (700, 0, 24), (-700, 0, 24)], [(0, 1, 2, 3)], .8)
+    def band(layer, C, hw, y, base=.6, c=0.):   # 贴地的一条带：C=中线，hw=半宽，c=往一侧挪多少(按半宽算)
+        C = np.array(C, float); t = np.gradient(C, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; nx = np.stack([-t[:, 2], 0 * t[:, 0], t[:, 0]], -1); hw = np.broadcast_to(np.array(hw, float), len(C)); c = np.broadcast_to(np.array(c, float), len(C)); hb = HB if layer == 'line' else hw; M = C + nx * (c * hb)[:, None]; vs = []
+        for a, n_, h in zip(M, nx, hw): vs += [tuple(a - n_ * h + [0, y, 0]), tuple(a + n_ * h + [0, y, 0])]
+        S.mesh(layer, f'{layer}{len(S.LAY.get(layer, []))}', vs, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(C) - 1)], base, False)
+    O = curve([(1, 0, -52), (-9, 0, -42), (-22, 0, -36), (-38, 0, -34), (-56, 0, -30), (-80, 0, -22), (-110, 0, -14)], 16); band('bed', O, 4.2 + .8 * np.sin(np.linspace(0, 20, len(O))), .02, .9)
+    C = curve([(9, 0, -330), (5, 0, -130), (3.5, 0, -100), (2, 0, -74), (1, 0, -50), (.2, 0, -30), (0, 0, -18), (0, 0, -12), (.1, 0, -8), (0, 0, -4), (.2, 0, -1)], 18); z = C[:, 2]
+    HB = np.interp(z, [-330, -74, -40, -20, -16, -12.5, -10, -6, -3.6, -2.2, -1.3, -1], [9., 5., 4.2, 3.2, 1.7, 1.8, 2.7, 3.1, 3.0, 2.5, 1.5, .3]) + .16 * np.sin(z * 1.7) * (z > -11); band('water', C, HB, .05, .3)
+    for x, z0, z1, r in ((-2.5, -7.5, .6, .95), (-1.6, -4.5, -1.0, 1.3), (1.6, -4.5, -.2, 1.6), (.1, -3.8, -1.2, 1.3), (-3.0, -8, -.6, .7)): Q = curve([(x, 0, z0), (x + .3, 0, (z0 + z1) / 2), (x + .1, 0, z1)], 14); band('water', Q, r * np.sqrt(np.clip(1.01 - np.linspace(0, 1, len(Q)) ** 5, 0, 1)), .05, .3)   # 探在最前头的几道水舌
+    for sx, z0 in ((-1, -5.9), (1, -5.9)): Q = curve([(sx * 1.8, 0, z0), (sx * 4.5, 0, z0 + .15), (sx * 7.5, 0, z0 - .1)], 14); band('water', Q, .55 * np.sqrt(np.clip(1.02 - np.linspace(0, 1, len(Q)) ** 3, 0, 1)), .05, .3)
+    n = len(C)
+    for k, u in enumerate(np.linspace(-.92, .92, 15)):   # 细水纹：顺着河走，断断续续
+        a = int(rng.randint(0, 10))
+        while a < n - 6: b = min(n, a + int(rng.randint(14, 46))); q = np.arange(a, b); keep = HB; HB = keep[a:b]; w_ = np.interp(C[q, 2], [-160, -60, -14, 2], [.12, .08, .030, .024]) * np.sin(np.linspace(.15, np.pi - .15, len(q))) ** .5; band('line', C[q], w_, .08, .95, u + .05 * np.sin(C[q, 2] * .55 + k * 1.3) + .03 * np.sin(C[q, 2] * 1.4 + k)); HB = keep; a = b + int(rng.randint(2, 7))
+    S.put('gate', 'env/town_gate', 0, 0, ZG, 0, 1.)
+    for s_ in (-1, 1):
+        S.slab('wall', f'w{s_}', (s_ * 26.6, 1.9, ZG), (23., 1.9, .8), .6)
+        for i in range(32): S.slab('wall', f'c{s_}{i}', (s_ * (4.3 + 1.42 * i), 4.1, ZG + .6), (.45, .35, .18), .6)
+    H = [('a', -6.3, -8.2, 90), ('c', -6.0, -.4, 90), ('b', -6.4, 7.4, 90), ('b', 6.4, -8.4, -90), ('a', 6.3, -.2, -90)]; H += [('abc'[(i + j) % 3], x + rng.uniform(-.7, .7), z_ + rng.uniform(-.8, .8), 90 * rng.randint(-1, 2) if x > 0 else 90) for i, x in enumerate((-14.2, -22, -30, -38, -46, 14.6, 22.5, 30, 38)) for j, z_ in enumerate((-9, -1, 7))]
+    for k, x, z_, ry in H: S.put('town', f'env/town_house_{k}', x, 0, z_, ry, 1.)
+    for x, y, z_ in ((-3.35, 1.55, -.4), (-3.3, 1.5, 7.4), (-11.2, 1.5, -1.), (-19, 1.5, 7.), (-27, 1.5, -9.), (-35, 1.5, -1.), (-3.5, 4.9, 6.2), (-3.5, 4.9, 8.6), (-11.2, 4.9, -1.), (-19, 4.9, -9.), (5.5, 1.5, 3.5)): S.mark('lamp', (x, y, z_))
+    S.mark('out', (-3.3, 1.7, -8.2)); S.look((10.5, 15.5, 21), (-3.0, .7, -14), 46); S.finish('sunk_1', ['peak', 'ground', 'bed', 'water', 'line', 'wall', 'gate', 'town'], shadow_from={'ground': ['town', 'wall', 'gate']})
 @shot
 def sunk_2(S):
     """水漫过一排排屋檐，只露出屋脊；水面上漂着灯笼。"""
     S.begin(sun=(46, 0, -50)); rng = np.random.RandomState(6)
     for i, (x, z, ry, d, s) in enumerate(((-5.6, 0, 8, 3.0, 1.), (4.8, -1.5, -14, 3.1, 1.05), (-.6, -8, 0, 3.0, 1.), (-9.5, -10, 20, 3.4, 1.), (9.5, -10, -25, 3.0, 1.), (-4.5, -18, -8, 3.3, 1.05), (4.6, -19, 12, 3.0, 1.), (13.5, -21, 0, 3.4, 1.), (-13.5, -22, 12, 3.1, 1.))): S.put('far' if z < -9 else 'near', f'env/town_house_{"abc"[i % 3]}', x, -((3.3, 5.5, 2.7)[i % 3] + d - 3) * s, z, ry, s)
     S.mesh('water', 'w', [(-70, 0, -90), (70, 0, -90), (70, 0, 14), (-70, 0, 14)], [(0, 1, 2, 3)], .8)
-    for x, z in ((-1.2, 3.8), (1.9, 2.0), (-2.6, -2.5), (.9, -3.4), (3.4, -7.5), (-5.6, -7), (7.3, -5.2), (-.6, -13), (7.0, -14), (-8, -14.5)): lantern(S, 'lamp', (x, .16, z), .30)
-    S.look((0, 4.6, 14.5), (0, .3, -2), 32); S.finish('sunk_2', ['far', 'water', 'near', 'lamp'], shadow_from={'water': ['near']})
+    for x, z in ((-1.2, 3.8), (1.9, 2.0), (.5, .3), (-3.4, 5.6), (3.6, 5.4), (.3, -5.6), (1.0, 6.6), (-2.6, -2.5), (.9, -3.4), (3.4, -7.5), (-5.6, -7), (7.3, -5.2), (-.6, -13), (7.0, -14), (-8, -14.5)): afloat(S, (x, .10, z), .36, rng.uniform(-38, 38), rng.uniform(-25, 25))
+    S.look((0, 4.6, 14.5), (0, .3, -2), 32); S.finish('sunk_2', ['far', 'water', 'near', 'lamp', 'rib'], shadow_from={'water': ['near']})
 @shot
 def sunk_3(S):
     """井边，提灯的瞎子背对我们站着；大水到他脚前就分开，绕成一圈。"""
@@ -280,7 +285,7 @@ def infant_1(S):
     for i in range(9): r, c = divmod(i, 5); basket(S, 'bk' if r else 'bk0', (-1.9 + c * .98 + (.49 if r else 0), 0, -.9 + r * 1.05), .36, 0, True)
     p = (-1.9 + 1.47 + .36 * .66 + .98, .52, .28); a = official(S, 'man', 'idle', .4, 1.25, 0, -.12, -62, 1., bend=dict(spine=(30, 0, 0), chest=(14, 0, 0), head=(10, 0, 0)), reach=dict(hand_r=tuple(np.add(p, (.06, .16, 0))))); g = S.bone(a, 'hand_r'); S.slab('gold', 'gold', (g[0] - .07, g[1] - .08, g[2] + .06), (.085, .035, .05), .95, 20, .008); S.mark('gold', (g[0] - .07, g[1] - .06, g[2] + .05))
     official(S, 'back', 'idle', 1.1, 2.0, 0, -1.9, -40, 1.); official(S, 'back', 'idle', .2, 2.85, 0, -1.6, -50, 1.)
-    b = S.actor('woman', 'npc_aheng', 'idle', .5, -2.30, -.56, .95, 72, 1., bend=dict(spine=(16, 0, 0), neck=(14, 0, 0), head=(18, 0, 0))); S.near(S.a_objs[b.name], b, 'hand_r', .065); S.slab('floor', 'floor', (0, -.6, 0), (9, .6, 4), .8)
+    b = S.actor('woman', 'npc_aheng', 'idle', .5, -2.30, -.56, .95, 134, 1., bend=dict(spine=(20, 0, 0), chest=(8, 0, 0), neck=(10, 0, 0), head=(8, 0, 0))); S.near(S.a_objs[b.name], b, 'hand_r', .065); S.slab('floor', 'floor', (0, -.6, 0), (9, .6, 4), .8)
     S.look((-.05, 2.7, 7.2), (-.05, .40, 0), 28.5); S.finish('infant_1', ['back', 'bk0', 'bk0_b', 'floor', 'bk', 'bk_b', 'man', 'gold', 'woman'], shadow_from={'floor': ['bk', 'man']})
 @shot
 def infant_2(S):
@@ -291,42 +296,56 @@ def infant_2(S):
         for y in (.35, 1.35, 2.35): S.slab(D, f'rail{s}{y}', (s * .66, y, -.34), (.60, .05, .03), .2)
         S.slab('wall', f'w{s}', (s * 4.6, 1.35, -.45), (3.02, 1.5, .05), .55)
     S.slab(D, 'lintel', (0, 2.72, -.34), (1.75, .13, .14), .2); S.slab(D, 'bar', (0, 1.02, -.26), (.95, .055, .04), .5); S.mesh('floor', 'f', [(-9, 0, -.4), (9, 0, -.4), (9, 0, 5), (-9, 0, 5)], [(0, 1, 2, 3)], .8)
-    a = S.actor('woman', 'npc_aheng', 'idle', .5, -.12, 0, -.06, 14, 1.12, bend=dict(neck=(-8, 0, 0), head=(-14, 0, 0))); h = np.array(S.bone(a, 'head')); S.a_objs.clear()
+    a = S.actor('woman', 'npc_aheng', 'idle', .5, -.10, 0, -.02, 58, 1.12, bend=dict(neck=(-6, 0, 0), head=(-12, 0, 0))); h = np.array(S.bone(a, 'head')); S.a_objs.clear()
     for o in S.LAY.pop('woman'): S.bpy.data.objects.remove(o)
-    m = h + [.035, .0, .16]; a = S.actor('woman', 'npc_aheng', 'idle', .5, -.12, 0, -.06, 14, 1.12, bend=dict(neck=(-8, 0, 0), head=(-14, 0, 0)), reach=dict(hand_r=tuple(m + [-.05, -.03, .05]), hand_l=(.30, .98, .16))); S.near(S.a_objs[a.name], a, 'hand_r', .065); S.slab('gold', 'gold', tuple(m + [-.035, -.035, .035]), (.022, .017, .05), .95, -38, .006)
+    f = np.array([np.sin(np.radians(58)), 0, np.cos(np.radians(58))]); m = h + f * .175 + [0, -.005, 0]; a = S.actor('woman', 'npc_aheng', 'idle', .5, -.10, 0, -.02, 58, 1.12, bend=dict(neck=(-6, 0, 0), head=(-12, 0, 0)), reach=dict(hand_r=tuple(m + f * .10 + [0, -.05, 0]), hand_l=(-.42, .92, -.20))); S.near(S.a_objs[a.name], a, 'hand_r', 0); S.near(S.a_objs[a.name], a, 'hand_l', 0); g = m + f * .02 + [0, .005, 0]; S.slab('gold', 'gold', tuple(g), (.062, .026, .034), .95, 58 - 90, .006)
+    r = np.array([f[2], 0, -f[0]]); at = lambda q, u, v, w_, rr: (*(q + f * u + r * w_ + np.array([0, v, 0])), rr); W = np.array(S.bone(a, 'hand_r')); E = np.array(S.bone(a, 'foarm_r')); L = [[(*(E * .45 + W * .55), .036), at(g, .085, -.085, 0, .030), at(g, .075, -.050, 0, .034)]]
+    for i in range(4): w_ = -.036 + .023 * i; L.append([at(g, .085, -.055, w_ * .8, .017), at(g, .098, .005, w_, .0145), at(g, .066, .042, w_, .013), at(g, .030, .040, w_, .012)])   # 四指扣在金块上头
+    L.append([at(g, .075, -.055, .02, .018), at(g, .040, -.044, .01, .014), at(g, .012, -.040, .005, .012)]); S.beads('fist', 'hr', L, .95, .005, 3); W = np.array(S.bone(a, 'hand_l')); E = np.array(S.bone(a, 'foarm_l'))
+    d = (W - E) / np.linalg.norm(W - E); S.beads('woman', 'hl', [[(*(E * .4 + W * .6), .034), (*(W + d * .05), .032)]] + [[(*(W + d * .04 + r * o * .6), .018), (*(W + d * .15 + r * o * 1.6 - [0, .01, 0]), .011)] for o in (-.03, -.01, .012, .032)], .95, .005, 3)
     for i, (x, z) in enumerate(((.62, .75), (.92, .95), (.50, 1.12))): S.slab('gold', f'g{i}', (x, .035, z), (.09, .035, .055), .95, 25 * i, .01)
     for x in np.linspace(-1.2, 1.2, 9): S.mark('seam', (x, .05, -.38))
     for y in np.linspace(.3, 2.4, 9): S.mark('slit', (0, y, -.36))
-    S.look((0, 1.5, 6.6), (.05, .62, 0), 27); S.finish('infant_2', ['wall', 'floor', 'door', 'woman', 'gold'], shadow_from={'floor': ['woman']})
+    S.look((0, 1.5, 6.6), (.05, .62, 0), 27); S.finish('infant_2', ['wall', 'floor', 'door', 'woman', 'gold', 'fist'], shadow_from={'floor': ['woman']})
 @shot
 def infant_3(S):
     """阿蘅双手把一只空篮子递给提灯的瞎子；另外九只在她身后排着。"""
     S.begin(sun=(50, 0, 40)); at = basket(S, 'give', (.02, .86, .10), .25, 20); b = S.actor('woman', 'npc_aheng', 'idle', .5, -.74, 0, 0, 82, 1., bend=dict(neck=(6, 0, 0)), reach=dict(hand_r=(-.24, .98, .20), hand_l=(-.24, .98, -.06))); S.near(S.a_objs[b.name], b, 'hand_r', .065)
     blind(S, 'man', .98, 0, .05, -108, 1.04, bend=dict(neck=(10, 0, 0), spine=(8, 0, 0)), reach=dict(hand_l=(.36, 1.02, .02), hand_r=(1.10, .98, -.58)))
-    for i in range(9): basket(S, 'nine', (-1.95 - .62 * (i % 5) - (.3 if i > 4 else 0), 0, -.75 + .62 * (i // 5)), .25, 15 * i)
+    for i in range(9): basket(S, 'nine', (-1.62 - .60 * (i % 3) - .16 * (i // 3), 0, -1.35 + .78 * (i // 3)), .25, 15 * i)
     S.look((0, 1.7, 6.4), (-.55, .72, 0), 27); S.finish('infant_3', ['nine', 'woman', 'give', 'man', 'tail', 'lamp'])
 @shot
 def infant_4(S):
     """雪夜的山门外，瞎子弯着腰，把一簇火放到篮中婴孩的胸口；脸背着我们。"""
-    S.begin(sun=(48, 0, 50)); S.put('gate', 'env/act1_gate', .6, -.05, -9.5, 0, .92); S.put('gate', 'env/vale_pine', -9.5, -.2, -10, 0, 1.2); P = np.array([[x, 0., -1.] for x in np.linspace(-14, 14, 60)]); slope(S, 'snow', np.repeat(P, 3, 0), -16, 16, -11, 5, half=9, fall=.1, amp=.2)
+    S.begin(sun=(48, 0, 50)); S.put('gate', 'env/act1_gate', .9, -1.55, -16, 0, .60); S.put('gate', 'env/vale_pine', -9.5, -.2, -10, 0, 1.2); P = np.array([[x, 0., -1.] for x in np.linspace(-14, 14, 60)]); slope(S, 'snow', np.repeat(P, 3, 0), -16, 16, -11, 5, half=9, fall=.1, amp=.2)
     at = basket(S, 'bk', (.72, -.30, .45), .42, 12, True); f = at(-.10, 1.32, .15); S.mark('fire', f); blind(S, 'man', -.42, -.33, .10, 68, 1.12, lamp=False, bend=dict(spine=(40, 0, 0), chest=(22, 0, 0), neck=(8, 0, 0)), reach=dict(hand_r=tuple(np.add(f, (-.16, .16, .05))), hand_l=tuple(np.add(f, (-.20, .10, -.10)))))
     S.look((0, 1.9, 8.2), (.1, .92, 0), 29); S.finish('infant_4', ['gate', 'snow', 'bk', 'bk_b', 'man', 'tail'], shadow_from={'snow': ['man', 'bk']})
 # ---------- 幕间：无目走了 / 谜案二：船牌 ----------
-def rope(S, layer, pts, r=.03, base=.55, fray=False):
+def rope(S, layer, pts, r=.03, base=.55, fray=False, tw=.55):
     """两股拧成的缆绳；fray=断头散开"""
     C = curve(pts, 26); L = [[], []]; s_ = 0.
     for i, p in enumerate(C):
         s_ += np.linalg.norm(p - C[i - 1]) if i else 0; t = C[min(i + 1, len(C) - 1)] - C[max(i - 1, 0)]; t = t / np.linalg.norm(t); a = np.cross(t, [0, 0, 1.]); a = a / (np.linalg.norm(a) + 1e-6); b = np.cross(t, a)
-        for k in (0, 1): f = s_ / r * .55 + np.pi * k; q = p + (a * np.cos(f) + b * np.sin(f)) * r * .55; L[k].append((*q, r * .72))
+        for k in (0, 1): f = s_ / r * tw + np.pi * k; q = p + (a * np.cos(f) + b * np.sin(f)) * r * .55; L[k].append((*q, r * .72))
     if fray:
         R = np.random.RandomState(3); e = C[-1]; d = C[-1] - C[-4]; d = d / np.linalg.norm(d)
-        for _ in range(9): v = d + R.normal(0, .42, 3); L.append([(*e, r * .4), (*(e + v * r * 3.2), r * .28), (*(e + v * r * 5.5 + [0, -r * 1.6, 0]), r * .12)])
+        for _ in range(26): v = d * R.uniform(.7, 1.2) + R.normal(0, .26, 3); o = R.normal(0, .35, 3) * r; L.append([(*(e - d * r + o), r * .22), (*(e + o + v * r * 2.2), r * .19), (*(e + o + v * r * 3.6 + [0, -r * .5, 0]), r * .14)])
     S.beads(layer, f'rope{len(S.LAY.get(layer, []))}', L, base, r * .28, 1); return C
 def wife(S, layer, x, y, z, ry, s=1., **k):
     """魏渡的妻子：同一副身形，包头巾、垂一条长辫，不像阿蘅"""
-    a = S.actor(layer, 'npc_aheng', 'idle', .5, x, y, z, ry, s, **k); h = np.array(S.bone(a, 'head')); q = np.radians(ry); f, r = np.array([np.sin(q), 0, np.cos(q)]), np.array([np.cos(q), 0, -np.sin(q)]); at = lambda u, v, w_, rr: (*(h + s * (r * u + f * w_ + np.array([0, v, 0]))), rr * s)
+    a = S.actor(layer, 'npc_aheng', 'idle', .5, x, y, z, ry, s, **k); h = np.array(S.bone(a, 'head')); q = np.radians(ry); f, r = np.array([np.sin(q), 0, np.cos(q)]), np.array([np.cos(q), 0, -np.sin(q)]); b_ = a.pose.bones['head']; Q = (a.matrix_world @ b_.matrix).to_3x3().normalized() @ (a.matrix_world @ b_.bone.matrix_local).to_3x3().normalized().inverted()   # 头低下去，头巾跟着低
+    def tilt(v): b = Q @ S.V(*v); return np.array([b[0], b[2], -b[1]])
+    at = lambda u, v, w_, rr: (*(h + s * tilt(r * u + f * w_ + np.array([0, v, 0]))), rr * s); kn = tilt(-f * .13); dn = lambda u, v, w_, rr: (*(h + s * (kn + r * u + f * w_ + np.array([0, v, 0]))), rr * s)
     S.beads('scarf', f'sc{len(S.LAY.get("scarf", []))}', [[at(0, .13, .01, .108), at(0, .15, -.05, .115), at(0, .10, -.08, .10)], [at(0, .19, -.10, .06), at(0, .24, -.12, .055)], [at(.0, .06, -.15, .035), at(.05, .0, -.20, .030), at(.08, -.07, -.20, .012)], [at(.0, .06, -.15, .035), at(-.05, .01, -.20, .030), at(-.07, -.05, -.21, .012)]], .25, .010, 3)
-    S.beads('scarf', f'br{len(S.LAY["scarf"])}', [[at(.012 * (-1) ** i, .02 - .055 * i, -.13 - .012 * np.sin(i), .032 - .0012 * i), at(-.012 * (-1) ** i, -.02 - .055 * i, -.135, .032 - .0012 * i)] for i in range(9)], .08, .006, 1); return a
+    S.beads('scarf', f'br{len(S.LAY["scarf"])}', [[dn(.012 * (-1) ** i, .02 - .055 * i, -.012 * np.sin(i), .032 - .0012 * i), dn(-.012 * (-1) ** i, -.02 - .055 * i, -.005, .032 - .0012 * i)] for i in range(9)], .08, .006, 1); return a
+def palms(S, layer, a):
+    """把圆球手换成张开的手指：刚松开东西的样子"""
+    L = []
+    for k in 'lr':
+        S.near(S.a_objs[a.name], a, f'hand_{k}', 0); W, E = np.array(S.bone(a, f'hand_{k}')), np.array(S.bone(a, f'foarm_{k}')); d = (W - E) / np.linalg.norm(W - E); u = np.cross(d, [0, 1., 0]); u /= np.linalg.norm(u); v = np.cross(u, d); L.append([(*(E * .35 + W * .65), .030), (*(W + d * .055), .033)])
+        for i, o in enumerate((-.033, -.011, .011, .033)): L.append([(*(W + d * .05 + v * o * .7), .014), (*(W + d * .125 + v * o * 1.5 + u * .008), .012), (*(W + d * (.175 - .02 * (i in (0, 3))) + v * o * 2.1 - u * .012), .009)])
+        L.append([(*(W + d * .03 + v * .02), .015), (*(W + d * .09 + v * .085), .011)])
+    S.beads(layer, f'pm{len(S.LAY[layer])}', L, .95, .005, 2)
 def stool(S, layer, x, z, h=.46, r=.22):
     S.lathe(layer, 'seat' + str(len(S.LAY.get(layer, []))), [(0, h), (r, h), (r * 1.04, h - .02), (r, h - .055), (0, h - .055)], (x, 0, z), 40, .6)
     S.beads(layer, 'legs' + str(len(S.LAY[layer])), [[(x + sx * r * .6, h - .05, z + sz * r * .6, .020), (x + sx * r * .95, .0, z + sz * r * .95, .022)] for sx in (-1, 1) for sz in (-1, 1)] + [[(x - r * .8, h * .4, z + sz * r * .8, .014), (x + r * .8, h * .4, z + sz * r * .8, .014)] for sz in (-1, 1)], .35, .008, 1)
@@ -342,42 +361,53 @@ def leave_1(S):
     S.begin(sun=(50, 0, 50)); teahouse(S); blind(S, 'man', 3.15, 0, -10.6, 172, 1.05, lamp=False); S.look((.2, 1.35, 5.6), (.35, .78, 0), 29); S.finish('leave_1', ['gate', 'tree', 'floor', 'stool', 'table', 'man', 'tail'], shadow_from={'floor': ['stool', 'table', 'man', 'tree']})
 @shot
 def leave_2(S):
-    """同一张凳子上坐着一个人，只见背影，身形和你一样；地是湿的，它的鞋却是干的。"""
-    S.begin(sun=(50, 0, 50)); teahouse(S); a = S.actor('man', 'hero_sword', 'idle', .6, -.12, -.47, .30, 176, 1., parts=S.HERO); S.look((.2, 1.35, 5.6), (.35, .78, 0), 29); S.finish('leave_2', ['gate', 'tree', 'floor', 'stool', 'table', 'man'], shadow_from={'floor': ['stool', 'table', 'man', 'tree']})
+    """同一张凳子上端端正正坐着一个人，只见背影，身形和你一样；坐得太端正了，像在学人坐。"""
+    S.begin(sun=(50, 0, 50)); teahouse(S); R_ = 158; a = S.actor('man', 'hero_sword', 'idle', .6, -.12, 0, .30, R_, 1., parts=[p for p in S.HERO if p != 'crown_t2']); O = S.a_objs[a.name]; S.only(O, drop=['sf_*', 'rb_*', 'cp*', 'pf*', 'ps*', 'pbl_2', 'pbl_3', 'pbr_2', 'pbr_3', 'pbc_2', 'pbc_3'])
+    q = np.radians(R_); f, r = np.array([np.sin(q), 0, np.cos(q)]), np.array([np.cos(q), 0, -np.sin(q)]); up = np.array([0, 1., 0]); B = lambda n: np.array(S.bone(a, n)); E_ = [o for o in S.bpy.data.objects if o.name.startswith('A') and o.type == 'EMPTY'][-1]; y0 = B('hips')[1]; E_.location = S.V(-.12 - f[0] * .02, .55 - y0, .30 - f[2] * .02); S.bpy.context.view_layer.update()
+    for n in ('spine', 'chest', 'neck', 'head'): S.aim(a, n, up + f * (.02 if n != 'head' else .10))
+    for k, d in (('l', .13), ('r', -.13)):
+        h_, kn, ft, to = (B(f'{n}_{k}') for n in ('thigh', 'shin', 'foot', 'toe')); tl, sl = np.linalg.norm(kn - h_), np.linalg.norm(ft - kn); dy = np.clip((sl + .085 - h_[1]) / tl, -.6, .25); S.aim(a, f'thigh_{k}', (f + r * d) / np.linalg.norm(f + r * d) * np.sqrt(1 - dy * dy) + up * dy); S.aim(a, f'shin_{k}', -up); S.aim(a, f'foot_{k}', f - up * .45); print('[腿]', k, B(f'shin_{k}').round(2), B(f'foot_{k}').round(2), B(f'toe_{k}').round(2))
+    for k in 'lr': S.grab(a, f'hand_{k}', B(f'shin_{k}') + up * .085 - f * .05)
+    S.look((.2, 1.35, 5.6), (.35, .78, 0), 29); S.finish('leave_2', ['gate', 'tree', 'floor', 'stool', 'table', 'man'], shadow_from={'floor': ['stool', 'table', 'man', 'tree']})
 @shot
 def tag_1(S):
-    """大水的码头：缆绳断了，她在岸上双手推船尾；船上挤满了人，撑船的背对着她。她光着一只脚。"""
-    S.begin(sun=(48, 0, 45)); S.mesh('water', 'w', [(-60, 0, -80), (60, 0, -80), (60, 0, 12), (-60, 0, 12)], [(0, 1, 2, 3)], .8)
-    S.put('dock', 'env/town_dock', -3.4, -.12, .2, 90, 1.); S.put('boat', 'env/town_boat', 2.75, -.12, .2, 90, 1.05); a = wife(S, 'woman', -1.05, .36, .2, 90, 1., bend=dict(spine=(26, 0, 0), chest=(16, 0, 0), neck=(-10, 0, 0)), reach=dict(hand_r=(-.32, 1.20, .42), hand_l=(-.32, 1.20, .0)))
-    S.beads('foot', 'calf', [[(-1.28, .62, .30, .060), (-1.52, .56, .32, .046), (-1.66, .46, .33, .036), (-1.70, .40, .33, .040)], [(-1.70, .41, .33, .040), (-1.62, .40, .335, .034), (-1.55, .395, .34, .030)]] + [[(-1.55, .40, .305 + .018 * i, .013), (-1.515, .395, .30 + .020 * i, .010)] for i in range(5)], .95, .006, 3)
-    rng = np.random.RandomState(2)
-    for i, (x, z) in enumerate(((1.0, .0), (1.25, .45), (1.65, -.05), (2.0, .42), (2.35, .02), (2.7, .45), (3.05, -.02), (3.4, .40), (3.75, .05), (4.1, .38))): S.actor('crowd', ('npc_villager', 'npc_villager_old', 'npc_villager')[i % 3], 'idle', .3 * i, x, -.02 + .05 * (i % 2), z, 90 + rng.uniform(-40, 40), .86 if i % 4 else .72)
-    b = S.actor('man', 'npc_weidu', 'idle', .5, 5.25, .22, .2, 96, 1.05); rope(S, 'rope', [(-1.75, .95, 1.25), (-1.5, .75, 1.35), (-1.1, .62, 1.4), (-.75, .30, 1.42), (-.62, .05, 1.42)], .035, .6, True); S.beads('rope', 'pile', [[(-1.8, .3, 1.25, .085), (-1.8, 1.25, 1.25, .080)]], .25, .012, 2); rope(S, 'rope', [(-1.8 + .10 * np.cos(t), .92 + .012 * t, 1.25 + .10 * np.sin(t)) for t in np.linspace(0, 12, 26)], .03, .6)
-    S.mark('drop', (2, 0, 0)); S.look((1.2, 2.5, 9.6), (1.2, .82, 0), 30); S.finish('tag_1', ['water', 'boat', 'crowd', 'man', 'dock', 'rope', 'foot', 'woman', 'scarf'])
+    """大水的码头：她站在板沿上，身子还往前倾，双手刚离开船尾；船和码头之间已经隔开一道水。缆绳断成两截。船上只见挤挤挨挨的头和肩。"""
+    S.begin(sun=(48, 0, 45)); S.mesh('water', 'w', [(-60, 0, -80), (60, 0, -80), (60, 0, 12), (-60, 0, 12)], [(0, 1, 2, 3)], .8); rng = np.random.RandomState(2); X0 = -.72
+    for i in range(30): S.slab('dock', f'p{i}', (X0 - .15 - .30 * i, .33 + rng.uniform(-.008, .008), .15), (.138, .035, 1.25 + rng.uniform(-.06, .06)), .45 + .2 * rng.rand(), 0, .01)
+    for z in (-.85, 1.1): S.slab('dock', f'b{z}', (X0 - 4.5, .22, z), (4.4, .07, .07), .3)
+    for x, z in ((X0 - .35, -1.15), (X0 - 1.02, 1.54), (X0 - 2.6, -1.15), (X0 - 5.2, 1.54), (X0 - 5.2, -1.15)): S.lathe('dock', f'q{x}{z}', [(.105, -.6), (.10, .5), (.105, 1.02), (.085, 1.06), (0, 1.06)], (x, 0, z), 28, .35, .02)
+    wx = X0 - .30; S.put('boat', 'env/town_boat', 2.75, -.12, .2, 90, 1.05); a = wife(S, 'woman', wx, .36, .25, 118, 1., bend=dict(spine=(40, 0, 0), chest=(20, 0, 0), neck=(8, 0, 0), head=(12, 0, 0)), reach=dict(hand_r=(-.02, 1.00, .34), hand_l=(.0, 1.02, -.12))); palms(S, 'woman', a)
+    F_ = lambda x, y, z=.46, r=.04: (x + wx, y, z, r); S.beads('foot', 'calf', [[F_(-.10, .74, r=.075), F_(-.26, .62, r=.064), F_(-.40, .50, r=.044), F_(-.42, .46, r=.045)], [F_(-.42, .46, r=.044), F_(-.36, .43, r=.040), F_(-.27, .405, r=.036)]] + [[F_(-.27, .405, .425 + .018 * i, .015), F_(-.225, .385, .42 + .020 * i, .012)] for i in range(5)], .95, .006, 3)   # 蹬在后头的那只脚光着，脚尖着地
+    P_ = [(x, z) for x in (.44, .66, .88, 1.10, 1.32) for z in (-.02, .40)] + [(x, z) for x in (3.72, 3.94, 4.16, 4.38, 4.62) for z in (-.02, .40)]
+    for i, (x, z) in enumerate(P_): S.actor('crowd', ('npc_villager', 'npc_villager_old', 'npc_villager')[i % 3], 'idle', .3 * i, x + rng.uniform(-.05, .05), -.15 + rng.uniform(-.09, .06) + (.10 if z < .1 else 0), z, 90 + rng.uniform(-30, 80), .84 if i % 5 else .72)
+    S.only(S.LAY['crowd'], drop=['shin_*', 'foot_*', 'toe_*', 'thigh_*', 'sk*'])
+    S.actor('man', 'npc_weidu', 'idle', .5, 5.30, .22, .2, 108, 1.05); px, pz = X0 - 1.02, 1.54
+    rope(S, 'rope', [(px + .13 * np.cos(t), .78 + .012 * t, pz + .13 * np.sin(t)) for t in np.linspace(0, 12, 26)], .032, .6); rope(S, 'rope', [(px + .12, .84, pz + .06), (px + .27, .62, pz + .12), (px + .36, .36, pz + .16), (px + .42, .10, pz + .16)], .034, .6, True, .9)
+    rope(S, 'rope', [(.02, .86, .42), (.02, .62, .62), (-.04, .36, .68), (-.10, .12, .70)], .034, .6, True, .9); S.mark('drop', (2, 0, 0)); S.look((1.35, 2.3, 9.4), (1.35, .72, 0), 31); S.finish('tag_1', ['water', 'boat', 'crowd', 'man', 'dock', 'rope', 'foot', 'woman', 'scarf'])
 @shot
 def tag_2(S):
     """水没到她膝头，她在木桩上刻最后一道浅痕；船已经远成一点灯。"""
     S.begin(sun=(48, 0, 45)); S.mesh('water', 'w', [(-90, 0, -140), (90, 0, -140), (90, 0, 12), (-90, 0, 12)], [(0, 1, 2, 3)], .8)
-    S.beads('post', 'post', [[(.62, -.6, 0, .235), (.60, .6, 0, .225), (.62, 1.72, 0, .215)]], .3, .02, 4); S.beads('post', 'cap', [[(.62, 1.70, 0, .22), (.62, 1.76, 0, .20)]], .5, .02, 2); S.put('post', 'env/town_dock', 4.6, -.75, -1.6, 80, 1.)
+    S.lathe('post', 'post', [(.235, -.6), (.232, .4), (.234, 1.2), (.228, 1.86), (.205, 1.90), (0, 1.90)], (.615, 0, 0), 48, .3, .006); rope(S, 'post', [(.615 + .255 * np.cos(t), 1.62 + .011 * t, .255 * np.sin(t)) for t in np.linspace(0, 18, 40)], .028, .75); S.put('post', 'env/town_dock', 4.6, -.75, -1.6, 80, 1.)
     n = 0
     for r_ in range(4):
         for g in range(2):
             for k in range(5):
-                a = np.radians(-44 + 46 * g + (7.5 * k if k < 4 else 0)); y = 1.50 - .20 * r_; R_ = .236; f = lambda q, yy: (.615 + R_ * np.sin(q), yy, R_ * np.cos(q), .0085)
-                S.beads('cut', f'c{r_}{g}{k}', [[f(a, y), f(a, y - .11)]] if k < 4 else [[f(a - .06, y - .09), f(a + .22, y - .055), f(a + .47, y - .02)]], .95, .004, 1); n += 1
+                a = np.radians(-44 + 46 * g + 7.2 * k); y = 1.50 - .20 * r_; R_ = .236; f = lambda q, yy: (.615 + R_ * np.sin(q), yy, R_ * np.cos(q), .0085)
+                S.beads('cut', f'c{r_}{g}{k}', [[f(a, y + .004 * (k % 2)), f(a + .02 * ((k * 7 + g) % 3 - 1), y - .11 - .008 * (k % 3))]], .95, .004, 1); n += 1
     m = (.615 + .245 * np.sin(np.radians(-40)), .66, .245 * np.cos(np.radians(-40))); S.beads('cut', 'last', [[(*m, .009), (m[0] + .005, m[1] - .11, m[2], .009)]], .95, .004, 1); S.mark('last', m); g = np.array([m[0] - .13, m[1] + .02, m[2] + .10])
-    a = wife(S, 'woman', -.28, -.50, .30, 62, 1.12, bend=dict(spine=(16, 0, 0), neck=(12, 0, 0), head=(12, 0, 0)), reach=dict(hand_r=tuple(g))); S.beads('knife', 'k', [[(g[0] - .05, g[1] + .01, g[2] + .03, .016), (g[0] + .02, g[1], g[2] - .02, .015)], [(g[0] + .02, g[1], g[2] - .02, .012), (*np.add(m, (-.004, 0, .012)), .003)]], .6, .004, 1)
-    S.put('boat', 'env/town_boat', -13, -.2, -46, 120, 1.); S.mark('lamp', (-13.6, 2.2, -45)); S.look((-.1, 1.7, 5.3), (-.05, .72, 0), 28); S.finish('tag_2', ['water', 'boat', 'post', 'cut', 'woman', 'scarf', 'knife'])
+    a = wife(S, 'woman', -.16, -.86, .62, 128, 1.12, bend=dict(spine=(8, 0, 0), neck=(8, 0, 0), head=(10, 0, 0)), reach=dict(hand_r=tuple(g))); S.near(S.a_objs[a.name], a, 'hand_l', 0); S.beads('knife', 'k', [[(g[0] - .05, g[1] + .01, g[2] + .03, .016), (g[0] + .02, g[1], g[2] - .02, .015)], [(g[0] + .02, g[1], g[2] - .02, .012), (*np.add(m, (-.004, 0, .012)), .003)]], .6, .004, 1)
+    S.put('boat', 'env/town_boat', -13, -.2, -46, 120, 1.); S.mark('lamp', (-13.6, 2.2, -45)); S.look((-.1, 1.28, 5.4), (-.05, .78, 0), 28.5); S.finish('tag_2', ['water', 'boat', 'post', 'cut', 'woman', 'scarf', 'knife'])
 @shot
 def clue_tag_a(S):
     """旧船桨，桨柄上四十道刀痕。"""
     S.begin(sun=(50, 0, 40)); q = np.radians(33); at = lambda u, v=0., d=0.: (u * np.cos(q) - v * np.sin(q), u * np.sin(q) + v * np.cos(q), d)
-    S.beads('oar', 'shaft', [[(*at(-.55), .062), (*at(1.55), .055)], [(*at(1.55), .055), (*at(1.62), .075), (*at(1.72), .070)]], .5, .010, 2); U_ = np.linspace(0, 1, 30); wd = lambda t: .06 + .19 * np.clip(t / .25, 0, 1) ** .8 * (1 - .12 * np.clip((t - .85) / .15, 0, 1) ** 2); vs, fs = [], []
+    S.beads('oar', 'shaft', [[(*at(-.55), .088), (*at(1.60), .080)], [(*at(1.60), .080), (*at(1.68), .105), (*at(1.80), .098)]], .5, .010, 2); U_ = np.linspace(0, 1, 30); wd = lambda t: .06 + .19 * np.clip(t / .25, 0, 1) ** .8 * (1 - .12 * np.clip((t - .85) / .15, 0, 1) ** 2); vs, fs = [], []
     for t in U_:
         for v in np.linspace(-1, 1, 11): vs.append(at(-.45 - 1.25 * t, v * wd(t), .045 * (1 - v * v) * (1 - .5 * t) + .004))
     S.mesh('oar', 'blade', vs, [(i * 11 + j, i * 11 + j + 1, (i + 1) * 11 + j + 1, (i + 1) * 11 + j) for i in range(29) for j in range(10)], .55, mods=[('SOLIDIFY', dict(thickness=.03))])
-    for i in range(40): u = 1.40 - i * .044 - .030 * (i // 5); S.beads('cut' if i < 39 else 'last', f'c{i}', [[(*at(u + .012, r_ * np.sin(a), r_ * np.cos(a)), .0085) for a in np.linspace(-1.0, 1.15, 9) for r_ in (.0615,)]], .02, .005, 1)
-    S.look((0, .2, 6), (-.02, .0, 0), 19.5); S.finish('clue_tag_a', ['oar', 'cut', 'last'])
+    for i in range(40): u = 1.50 - i * .040 - .045 * (i // 5); S.beads('cut' if i < 39 else 'last', f'c{i}', [[(*at(u + .012, r_ * np.sin(a), r_ * np.cos(a)), .011) for a in np.linspace(-.25, 1.25, 9) for r_ in (.0855,)]], .02, .005, 1)
+    S.look((0, .2, 6), (.03, .02, 0), 23); S.finish('clue_tag_a', ['oar', 'cut', 'last'])
 @shot
 def clue_tag_b(S):
     """泡皱的乘船册，摊着末一页：一列列人名，末行没有名字，只批“不收钱”。"""
@@ -389,11 +419,11 @@ def clue_tag_b(S):
     for q in range(4): S.slab('page', f's{q}', (.012 * (q % 2), .012 - .022 * q, 0), (1.0 + .008 * q, .006, .755), .75, .6 * q, .003)
     S.beads('sew', 'sew', [[(.93, .06, z, .012), (1.015, .03, z, .012), (1.02, -.07, z, .012)] for z in np.linspace(-.6, .6, 5)] + [[(.93, .068, z, .012) for z in np.linspace(-.7, .7, 14)]], .05, .006, 1)
     for u, v in ((-.92, -.90), (.84, -.90), (.84, .90), (-.92, .90)): S.mark('p', (u * .98, H_(u, v) * .5 + .03, v * .74))
-    S.look((-.2, 3.3, 2.6), (0, .0, .02), 20.5); S.finish('clue_tag_b', ['page', 'sew'])
+    S.look((-.2, 3.3, 2.6), (0, .0, .02), 23.5); S.finish('clue_tag_b', ['page', 'sew'])
 @shot
 def clue_tag_c(S):
     """一只女人的旧布鞋，挂在断了的缆绳上。"""
-    S.begin(sun=(48, 0, 35)); rope(S, 'rope', [(-1.75, .92, 0), (-1.0, .66, 0), (-.25, .50, 0), (.45, .60, 0), (.95, .78, 0), (1.22, .70, 0)], .075, .6, True)
+    S.begin(sun=(48, 0, 35)); rope(S, 'rope', [(-1.75, .92, 0), (-1.0, .66, 0), (-.25, .50, 0), (.45, .60, 0), (.82, .77, 0), (1.00, .70, 0)], .080, .22, True, 1.05)
     q = np.radians(-24); O = np.array([-.10, -.32, .10]); at = lambda x, y, z: tuple(O + np.array([x * np.cos(q) - y * np.sin(q), x * np.sin(q) + y * np.cos(q), z])); n, m = 46, 30; vs, fs = [], []; T_ = np.linspace(0, 1, n)
     wd = lambda t: (.17 + .10 * np.sin(np.pi * np.clip((t - .30) / .62, 0, 1)) - .03 * np.sin(np.pi * np.clip(t / .5, 0, 1))) * (1 - np.clip((t - .80) / .20, 0, 1) ** 2.2) ** .5 * np.clip(t / .06 + .25, 0, 1) ** .5; ht = lambda t: .30 - .05 * np.sin(np.pi * np.clip(t / .5, 0, 1)) if t < .45 else .27 * (1 - ((t - .45) / .55) ** 1.7) + .04; up = lambda t: .16 * np.clip((t - .72) / .28, 0, 1) ** 2
     for t in T_:
@@ -405,4 +435,4 @@ def clue_tag_c(S):
     S.mesh('shoe', 'upper', vs, fs, .45, mods=[('SOLIDIFY', dict(thickness=.022))]); vs = []; [vs.extend([at(-.80 + 1.60 * t, up(t) + dy, sg * (wd(t) + .028)) for dy, sg in ((-.055, -1), (-.055, 1), (.012, 1), (.012, -1))]) for t in T_]
     S.mesh('shoe', 'sole', vs, [(i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j) for i in range(n - 1) for j in range(4)] + [(0, 1, 2, 3)], .95, False); S.beads('flower', 'fl', [[(*at(.42 + .075 * np.cos(a), .205 + .055 * np.sin(a), .195 + .012 * np.sin(a) * -1), .030), (*at(.42 + .078 * np.cos(a), .205 + .058 * np.sin(a), .195), .030)] for a in np.linspace(0, 6.28, 5, endpoint=False) + .3] + [[(*at(.42, .205, .215), .020), (*at(.421, .205, .215), .020)]], .9, .008, 1)
     S.beads('rope', 'loop', [[(*at(-.74, .24, .05), .026), (*at(-.70, .62, .06), .024), (*at(-.58, .92, .02), .024), (*at(-.52, .95, -.10), .024)], [(*at(-.74, .24, -.05), .026), (*at(-.74, .60, -.10), .024), (*at(-.60, .90, -.12), .024)]], .5, .010, 1)
-    S.look((.5, .6, 6), (-.20, .16, 0), 20.5); S.finish('clue_tag_c', ['shoe', 'flower', 'rope'])
+    S.look((.5, .6, 6), (-.20, .14, 0), 22.5); S.finish('clue_tag_c', ['shoe', 'flower', 'rope'])
