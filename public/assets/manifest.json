@@ -10758,6 +10758,46 @@
     ]
    ],
    "use": "结尾坐在凳上的你(静物)：脸朝 -Z、背朝 +Z，原点在凳面正下方的地上；凳面高 .46"
+  },
+  "guard_rest": {
+   "file": "models/env/guard_rest.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.163,
+   "radius": 0.0,
+   "bbox": [
+    [
+     -1.58,
+     0.01,
+     -0.2
+    ],
+    [
+     1.09,
+     1.16,
+     1.06
+    ]
+   ],
+   "use": "交班后坐下的末班(静物)：脸朝 +Z，背靠原点；与 guard_empty 同点同向摆"
+  },
+  "guard_empty": {
+   "file": "models/env/guard_empty.glb",
+   "clips": [],
+   "sockets": [],
+   "height": 1.148,
+   "radius": 0.0,
+   "bbox": [
+    [
+     -1.0,
+     0.0,
+     -1.23
+    ],
+    [
+     0.95,
+     1.15,
+     0.04
+    ]
+   ],
+   "use": "南廊那副空甲·老张(静物)：脸朝 -Z，背靠原点"
   }
  },
  "audio": {
