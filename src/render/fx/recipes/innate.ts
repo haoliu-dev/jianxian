@@ -27,6 +27,8 @@ export const fx: FxModule = {
         });
       }
     },
+    /** 三枚齐了、将炸未炸的一瞬：头顶一闪 */
+    hex_full(f, e) { const a = f.actor(e.actor), y = f.groundY(e.x, e.z) + (a?.height ?? 1.8) + 0.5; f.linger(0.18, (k) => f.sprite('flare', a?.x ?? e.x, y, a?.z ?? e.z, 0.5 + k * 0.5, 0xffd890, 0.8, 1.8, 1, 0)); },
     /** 咒满引爆：三枚符收到头顶正中，一炸；半径不过 1.2 米，不和敌人的圈抢眼 */
     hex_burst(f, e) {
       const s = f.hex.take(e.actor, f.time), a = f.actor(e.actor), top = s ? s.y : f.groundY(e.x, e.z) + (a?.height ?? 1.8) + 0.5, on = [0, 1, 2, 3].filter((i) => (s ? s.mask : 7) & (1 << i)), cols = on.map((i) => (i === 3 ? 0xe8b84a : HEX_COLOR[i]!)); let gone = false;

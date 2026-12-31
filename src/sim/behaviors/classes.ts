@@ -13,8 +13,9 @@ export const behaviors: Record<string, Behavior> = {
   /** 本次施放按已损失气血增伤 */
   mo_sacrifice(_sim, c, a) { c.mult *= 1 + (1 - c.src.life / c.src.maxLife) * Number(a.k); },
   /** 受击得血怒：按损失比例，另有保底 */
+  mo_gain(sim, _c, a) { sim.innate.gain(Number(a.n)); },
   mo_rage(sim, c, a) { sim.addResource(c.src, Math.min(Number(a.max ?? 25), Number(a.flat ?? 0) + (c.amount ?? 0) * 100 * Number(a.per)) * (1 + c.src.stats.get('resourceGain'))); },
-  /** 有护盾时命中附加荆棘值伤害 */
+  /** 有护盾时命中附加反震力伤害 */
   mo_borrow(sim, c, a) { const s = c.src, t = c.target; if (!t || t.dead || s.shield <= 0) return; const v = s.stats.get('thorns') * Number(a.k); if (v > 0) damage(sim, s, t, v, { skill: c.skill, crit: false, element: 'holy', weight: 'light', dir: c.dir, x: t.x, z: t.z, dot: false, blocked: false, combo: 3, byPlayer: true, depth: 2 }, 0); },
   /** 把直线内敌人收向中线 */
   mo_gather(sim, c, a) { const L = Number(a.len), W = Number(a.width); for (const t of sim.enemiesIn(c.src, c.src.x, c.src.z, L + 1)) { const ux = t.x - c.src.x, uz = t.z - c.src.z, f = ux * dx(c.dir) + uz * dz(c.dir), l = ux * dz(c.dir) - uz * dx(c.dir); if (f < 0 || f > L || Math.abs(l) > W || t.mass > 100) continue; push(t, -Math.sign(l) * dz(c.dir), Math.sign(l) * dx(c.dir), Math.abs(l) * (t.elite ? 0.5 : 1)); } },

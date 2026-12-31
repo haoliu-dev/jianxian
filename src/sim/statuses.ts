@@ -4,7 +4,7 @@ import type { Sim } from './sim';
 import { damage, mitigate, offense } from './combat';
 import { fire, removePower, setPower } from './powers';
 import { runEffects } from './effects';
-import { countHex } from './innate';
+import { countHex, HEX } from './innate';
 
 export function addStatus(sim: Sim, src: Actor, t: Actor, id: string, duration?: number, stacks = 1): void {
   if (t.dead || t.invuln > 0 && t.good !== src.good) return; const def = need(DB.statuses, id); const hostile = src.good !== t.good;
@@ -17,7 +17,7 @@ export function addStatus(sim: Sim, src: Actor, t: Actor, id: string, duration?:
     // 小头目定过一回，五秒内再也定不住；蓄势时也定不住：不能靠普攻附带的眩晕一直按着打
     if (t.tier === 'miniboss' && t.ai && def.cc !== 'root' && def.cc !== 'silence' && def.cc !== 'taunt') { if (t.flags.braced || sim.time < (t.ai.mem.ccAt ?? -9)) return; t.ai.mem.ccAt = sim.time + 5; }
   }
-  const dps = def.dot ? offense(src, id, [], def.dot.element) * def.dot.coef * (1 + src.stats.get('dotDamage') + (src.kind === 'player' && sim.hero.cls === 'talisman' ? src.stats.get('mastery') : 0)) : 0;
+  const dps = def.dot ? offense(src, id, [], def.dot.element) * def.dot.coef * (1 + src.stats.get('dotDamage') + (src.kind === 'player' && sim.hero.cls === 'talisman' ? HEX.mast * src.stats.get('mastery') : 0)) : 0;
   const cur = t.status(id);
   if (cur) {
     const mode = def.stacking ?? 'refresh'; if (mode === 'stack') cur.stacks = Math.min(def.maxStacks ?? 1, cur.stacks + stacks);

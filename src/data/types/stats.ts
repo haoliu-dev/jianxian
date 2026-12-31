@@ -22,8 +22,7 @@ export type CoreStat =
   | 'mastery'         // 专精：本命机制强几成（剑修饮血、符修咒力、体修反震）
   // 杂项
   | 'moveSpeed' | 'dodgeCharges' | 'dodgeRecharge' | 'potionCharges'
-  | 'momentumGain'
-  | 'mastery';        // 专精：剑修饮血、符修咒力、体修反震   // 涨势加成
+  | 'momentumGain';   // 涨势加成
 export type StatId = CoreStat
   | `res:${Element}`       // 单系抗性
   | `dmg:${Element}`       // 元素伤桶

@@ -36,6 +36,6 @@ export const fx: FxModule = {
   },
   attach: {
     /** 护身罩：翠色罩壳扣在身上，脚下一圈实线。五招里只有护身有罩。 */
-    sword_ward(f, a, x, y, z, h, dt) { ward(f, a, x, z, h, dt); for (let i = 0; i < 6; i++) { const q = f.time * 1.1 + i * 1.047; f.sprite('rune', x + Math.sin(q) * h * 0.8, y + 0.25, z + Math.cos(q) * h * 0.8, 0.12, 0x5fffc0, 0.7, 1.4); } },
+    sword_ward(f, a, x, y, z, h, dt) { ward(f, a, x, z, h, dt); for (let i = 0; i < 6; i++) { const q = f.time * 1.1 + i * 1.047; f.sprite('rune', x + Math.sin(q) * h * 0.8, y + 0.3, z + Math.cos(q) * h * 0.8, 0.22, 0x5fffc0, 0.95, 2); } },
   },
 };

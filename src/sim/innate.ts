@@ -6,9 +6,9 @@ import { damage, mitigate, strike, type DmgInfo } from './combat';
 import { runEffects } from './effects';
 
 /** 三派本命的全部数字。百分比都是气血上限的比例。 */
-export const DRINK = { per: 0.01, low: 0.012, high: 0.035, stop: 2, core: 0.03, ult: 0.1, gap: 0.6 };
-export const HEX = { need: 3, take: 0.05, out: 0.05, burst: 1.5, cd: 4, show: 0.18 };
-export const RECOIL = { hurt: 10, per: 200, one: 30, rate: 40, melee: 7, cd: 2.5, r: 4.5, coef: 2.6, boss: 1, shield: 0.08, rage: 20, calm: 4, fade: 12 };
+export const DRINK = { per: 0.01, low: 0.005, high: 0.015, stop: 2, core: 0.04, ult: 0.1, gap: 0.6, edge: 0.4 };
+export const HEX = { need: 3, take: 0.06, out: 0.08, burst: 4, cd: 4, show: 0.18, mast: 0.8 };
+export const RECOIL = { hurt: 10, per: 200, one: 30, rate: 40, melee: 7, cd: 2.5, r: 4.5, coef: 2.6, boss: 1, shield: 0.14, rage: 20, calm: 4, fade: 12, mast: 0.6, wall: 0.35 };
 
 /** 四种咒各占一位：灼烧、感电、迟缓、虚弱。减速的几种算同一种 */
 const CURSE: Record<string, number> = { burn: 1, shock: 2, chill: 4, slow: 4, freeze: 4, ta_mire: 4, ta_weak: 8 };
@@ -46,6 +46,9 @@ export class Innate {
   /** 剑修每秒最多回几成：越残越多 */
   private rate(p: Actor): number { const k = p.life / p.maxLife; return (DRINK.low + (DRINK.high - DRINK.low) * (1 - k)) * (1 + this.mastery / 2) * (p.flags.drink && k < 0.5 ? 1.5 : 1); }
 
+  /** 剑修专精也磨利花剑意的招和绝技 */
+  edge(tags: readonly string[]): number { return this.sim.hero.cls === 'sword' && (tags.includes('core') || tags.includes('ultimate')) ? 1 + DRINK.edge * this.mastery : 1; }
+
   /** 主角亲手打中一下（combo 为这次出手的第几个） */
   hit(c: Ctx, t: Actor, dealt: number, combo: number): void {
     const s = this.sim, p = s.player; if (c.src !== p || c.depth > 0) return;
@@ -72,27 +75,27 @@ export class Innate {
   gain(v: number): void { if (this.sim.hero.cls !== 'monk') return; v = Math.min(v, this.rateLeft); this.rateLeft -= v; this.gauge = Math.min(100, this.gauge + v); }
   private quake(p: Actor): void {
     const s = this.sim, m = this.mastery; this.gauge = 0; this.readyAt = s.time + RECOIL.cd; s.count('vajra');
-    const d: DamageSpec = { coef: RECOIL.coef * (1 + m) * (1 + (p.flags.vajraUp ?? 0)), element: 'holy', weight: 'heavy', knock: 3.2, boss: RECOIL.boss };
-    const l: Effect[] = [{ kind: 'fx', id: 'vajra', anchor: 'self', scale: RECOIL.r }, { kind: 'strike', anchor: 'self', shape: { kind: 'circle', r: RECOIL.r }, damage: d }, { kind: 'shield', pct: RECOIL.shield * (1 + m / 2), duration: 4 }, { kind: 'resource', amount: RECOIL.rage }, { kind: 'shake', strength: 0.35 }];
+    const d: DamageSpec = { coef: RECOIL.coef * (1 + RECOIL.mast * m) * (1 + (p.flags.vajraUp ?? 0)), element: 'holy', weight: 'heavy', knock: 3.2, boss: RECOIL.boss };
+    const l: Effect[] = [{ kind: 'fx', id: 'vajra', anchor: 'self', scale: RECOIL.r }, { kind: 'strike', anchor: 'self', shape: { kind: 'circle', r: RECOIL.r }, damage: d }, { kind: 'shield', pct: RECOIL.shield * (1 + RECOIL.wall * m), duration: 4 }, { kind: 'resource', amount: RECOIL.rage }, { kind: 'shake', strength: 0.35 }];
     runEffects(s, l, { src: p, skill: 'vajra', tags: ['melee'], x: p.x, z: p.z, dir: p.facing, aimX: p.x, aimZ: p.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } });
   }
 
   /** 符修（或他的纸人）刚给敌人添了一种状态：数一数，满三种就引爆 */
   cursed(src: Actor, t: Actor, id: string): void {
     const s = this.sim, p = s.player; if (s.hero.cls !== 'talisman' || t.good || !CURSE[id] || (src !== p && src.owner !== p.id)) return;
-    t.hexK = 1 + this.mastery; countHex(t); if (!t.status('ta_hex')) s.addStatus(p, t, 'ta_hex');
-    if (t.hex < HEX.need || s.time < t.hexCd) return; t.hexCd = s.time + HEX.cd; s.after(HEX.show, () => this.burst(p, t));
+    t.hexK = 1 + HEX.mast * this.mastery; countHex(t); if (!t.status('ta_hex')) s.addStatus(p, t, 'ta_hex');
+    if (t.hex < HEX.need || s.time < t.hexCd) return; t.hexCd = s.time + HEX.cd; s.bus.emit('fx', { id: 'hex_full', x: t.x, z: t.z, y: 0, dir: 0, scale: 1, actor: t.id }); s.after(HEX.show, () => this.burst(p, t));
   }
   private burst(p: Actor, t: Actor): void {
     const s = this.sim; if (t.dead || p.dead) return; s.count('hexburst'); s.bus.emit('fx', { id: 'hex_burst', x: t.x, z: t.z, y: 0, dir: 0, scale: 1.2, actor: t.id });
     let left = 0; for (const st of t.statuses) if (st.good && st.def.dot) left += mitigate(p, t, st.dps * st.stacks * st.t, st.def.dot.element, false);
-    const up = (1 + this.mastery) * (1 + (p.flags.hexUp ?? 0)), c: Ctx = { src: p, skill: 'hex', tags: [], x: t.x, z: t.z, dir: Math.atan2(t.x - p.x, t.z - p.z), aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 2, gain: 0, gained: { n: 1 } };
+    const up = (1 + HEX.mast * this.mastery) * (1 + (p.flags.hexUp ?? 0)), c: Ctx = { src: p, skill: 'hex', tags: [], x: t.x, z: t.z, dir: Math.atan2(t.x - p.x, t.z - p.z), aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 2, gain: 0, gained: { n: 1 } };
     // 先结算再清咒：带着灼烧、感电死去的，照样触发那些「死时如何」的能力
     strike(s, c, t, { coef: HEX.burst * up, element: 'fire', weight: 'heavy', knock: 0.3 }); if (!t.dead && left > 0) damage(s, p, t, left * (1 + (p.flags.hexUp ?? 0)), { skill: 'hex', crit: false, element: 'fire', weight: 'medium', dir: 0, x: t.x, z: t.z, dot: true, blocked: false, combo: 1, byPlayer: true, depth: 2 }, 0.4);
     if (!t.dead) for (const st of [...t.statuses]) if (st.good && (CURSE[st.def.id] || st.def.id === 'ta_hex')) s.removeStatus(t, st.def.id); if (p.flags.hexZeal) s.addStatus(p, p, 'ta_zeal');
   }
 }
-/** 中咒的敌人出手轻几分 */
-export const hexOut = (a: Actor): number => (a.hex ? Math.max(0.6, 1 - HEX.out * a.hex * a.hexK) : 1);
+/** 中咒的敌人出手轻几分；专精只加一半，免得堆到打不动人 */
+export const hexOut = (a: Actor): number => (a.hex ? Math.max(0.6, 1 - HEX.out * a.hex * (1 + a.hexK) / 2) : 1);
 /** 中咒的敌人多受几分 */
 export const hexTake = (t: Actor): number => (t.hex ? HEX.take * t.hex * t.hexK : 0);

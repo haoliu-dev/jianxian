@@ -73,7 +73,7 @@ const CASES: Record<string, (r: string) => void> = {
   mo_fist_d(r) { const a = arena(r); slotRune(a, r); a.dummy(0, 2); a.cast('mo_fist', 0, 2); const n = a.hits.length; a.p.shield = 100; a.p.shieldT = 9; a.cast('mo_fist', 0, 2); const x = a.hits.slice(n).find((h) => h.element === 'holy')!; near(x.amount, a.p.stats.get('thorns') * 0.6, 0.05); },
   mo_palm_a(r) { const a = arena(r); a.dummy(0, 2); a.cast('mo_palm', 0, 3); expect(coefs(a, 'mo_palm')).toEqual([1, 1]); },
   mo_palm_c(r) { const a = arena(r); a.dummy(0, 3); a.dummy(0, 8.5); a.cast('mo_palm', 0, 3, { wait: 0.6 }); expect(a.by('mo_palm').length).toBe(2); },
-  mo_palm_d(r) { const a = arena(r); slotRune(a, r); a.dummy(0, 2); a.dummy(0, 3.4); a.p.life = a.p.maxLife * 0.5; const l = a.p.life; a.p.stats.setBase('lifeRegen', 0); a.cast('mo_palm', 0, 3); near((a.p.life - l) / a.p.maxLife, 0.03, 0.05); },
+  mo_palm_d(r) { const a = arena(r); slotRune(a, r); a.dummy(0, 2); a.dummy(0, 3.4); a.cast('mo_palm', 0, 3); near(a.sim.innate.gauge, 7 + 4 * 2, 0.05); },
   mo_quake_a(r) { const a = arena(r); a.dummy(0, 5); a.cast('mo_quake', 0, 5, { wait: 0.7 }); expect(coefs(a, 'mo_quake')).toEqual([4.3, 2.15]); },
   mo_quake_b(r) { const a = arena(r); a.dummy(3, 9); a.cast('mo_quake', 0, 5, { wait: 0.4 }); expect(coefs(a, 'mo_quake')).toEqual([2]); },
   mo_quake_c(r) { const a = arena(r); const m = a.dummy(3, 5); a.cast('mo_quake', 0, 5, { wait: 0.4 }); expect(Math.abs(m.x - a.ox)).toBeLessThan(1.4); const n = a.dummy(0, 4); a.cast('mo_quake', 0, 5); expect(n.slow).toBeGreaterThanOrEqual(0.5); },

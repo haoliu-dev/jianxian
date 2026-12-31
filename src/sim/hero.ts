@@ -7,6 +7,7 @@ import { ATTRS } from '../data/attrs';
 import { temperK } from '../data/loot_tables';
 import type { Actor } from './actor';
 import type { Sim } from './sim';
+import { RECOIL } from './innate';
 import type { WorldSave } from './world/world';
 import { removePower, removePowers, setPower, skillVer } from './powers';
 
@@ -58,7 +59,10 @@ const RESOURCE: Record<ClassId, { name: string; max: number; regen: number; star
   sword: { name: '剑意', max: 100, regen: 0, start: 40, color: 0x6fb4ff }, talisman: { name: '灵力', max: 200, regen: 17, start: 200, color: 0x5fb8a0 }, monk: { name: '血怒', max: 100, regen: -2.5, start: 0, color: 0xc8321e },
 };
 /** 三派身板：气血、护甲、兵刃伤害各乘几成 */
-export const BODY: Record<ClassId, { life: number; armor: number; damage: number }> = { sword: { life: 0.85, armor: 0.8, damage: 1.35 }, talisman: { life: 0.92, armor: 0.9, damage: 1 }, monk: { life: 1.15, armor: 1.25, damage: 0.9 } };
+export const BODY: Record<ClassId, { life: number; armor: number; damage: number }> = { sword: { life: 0.85, armor: 0.8, damage: 1.12 }, talisman: { life: 0.92, armor: 0.9, damage: 0.88 }, monk: { life: 1.15, armor: 1.25, damage: 0.9 } };
+/** 体修的反震力：近战打他的人受到的反伤，跟着等级长（每十级一档，档间按比例过渡） */
+const THORNS = [4, 15, 46, 117, 290, 745, 1900];
+export const thornsAt = (lv: number): number => { const k = Math.min(6, Math.max(0, lv / 10)), i = Math.min(5, Math.floor(k)); return THORNS[i]! * (THORNS[i + 1]! / THORNS[i]!) ** (k - i); };
 export const resourceInfo = (c: ClassId) => RESOURCE[c];
 
 /** 丹药随境界自动换成当前最好的一种。 */
@@ -84,6 +88,7 @@ export function refreshHero(sim: Sim): void {
   for (const r of DB.realms.values()) if (r.id <= h.realm) setPower(a, 'realm:' + r.id, r.power);
   if (h.paragonLevel) setPower(a, 'paragon', { mods: [...DB.paragon.values()].filter((p) => h.paragon[p.id]).map((p) => ({ stat: p.stat, value: p.per * h.paragon[p.id]!, ...(p.kind ? { kind: p.kind } : {}) })) });
   for (const l of h.slots) if (l?.rune) { const r = DB.skills.get(l.skill)?.runes.find((x) => x.id === l.rune); if (r?.power) setPower(a, 'rune:' + r.id, r.power); }
+  s.setBase('thorns', h.cls === 'monk' ? thornsAt(h.level) * (1 + RECOIL.mast * s.get('mastery')) : 0);
   a.life = Math.max(1, ratio * a.maxLife);
   defs.delete(h); for (const l of h.slots) if (l) cdOf(sim, l.skill);
 }

@@ -23,7 +23,7 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   if ((t.invuln > 0 || t.flags.warded) && !(spec.unavoidable && t.kind === 'player')) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: t.dash ? 'iframe' : 'immune' }); return 0; }
   if (!spec.unavoidable && t.stats.get('dodgeChance') > 0 && sim.rng.chance(Math.min(0.6, t.stats.get('dodgeChance')))) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: 'dodge' }); return 0; }
   const as = a.stats, ts = t.stats;
-  let dmg = offense(a, ctx.skill, ctx.tags, el) * spec.coef * ctx.mult * (opt.mult ?? 1) * hexOut(a);
+  let dmg = offense(a, ctx.skill, ctx.tags, el) * spec.coef * ctx.mult * (opt.mult ?? 1) * hexOut(a) * (byPlayer && a.kind === 'player' ? sim.innate.edge(ctx.tags) : 1);
   // 条件桶
   let cond = 1; const dist = hyp(t.x - a.x, t.z - a.z), lp = t.life / t.maxLife;
   if (t.elite) cond *= 1 + as.get('dmgVsElite'); if (t.stunned || t.frozen || t.slow > 0 || t.rooted) cond *= 1 + as.get('dmgVsCC');

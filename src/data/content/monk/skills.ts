@@ -29,7 +29,7 @@ export default defineContent({
       runes: [
         { id: 'mo_fist_a', name: '寸劲', desc: '第三拳收成一点，对单体造成 480% 伤害并眩晕 0.6 秒。', unlock: 4, apply: (s) => { const e = third(s); if (e) { e.shape = { kind: 'line', len: 3.2, width: 1.6 }; e.maxTargets = 1; e.damage.coef = 4.8; e.damage.weight = 'massive'; (e.damage.statuses ??= []).push({ id: 'stun', duration: 0.6 }); } for (const f of s.stages[2]?.timeline[0]?.do ?? []) if (f.kind === 'fx' && f.id === 'fist_slam') f.id = 'fist_inch'; s.desc = (x) => `连出三拳，前两拳各造成 ${pct(st(x).damage.coef)} 伤害，第三拳寸劲贯体，对一名敌人造成 ${pct(third(x)?.damage.coef ?? 0)} 伤害并眩晕 0.6 秒。命中获得 ${x.gain} 血怒。`; } },
         { id: 'mo_fist_b', name: '连环', desc: '出拳速度提高 25%，每段多得 2 点血怒。', unlock: 9, apply: (s) => { s.gain = (s.gain ?? 0) + 2; for (const g of s.stages) { g.duration /= 1.25; g.cancelAt! /= 1.25; g.moveCancelAt! /= 1.25; for (const t of g.timeline) { t.at /= 1.25; for (const f of t.do) if (f.kind === 'fx' && f.id === 'fist_hit') f.params = { ...f.params, fury: 1 }; } } } },
-        { id: 'mo_fist_d', name: '借力', desc: '有护盾时，每次命中附加你荆棘值 60% 的金光伤害；自带 80 点荆棘。', unlock: 22, apply: (s) => { for (const g of s.stages) for (const t of g.timeline) for (const e of t.do) if (e.kind === 'strike') (e.onHit ??= []).push({ kind: 'call', fn: 'mo_borrow', args: { k: 0.6 } }, { kind: 'fx', id: 'gold_spark', anchor: 'origin', if: { shielded: true } }); }, power: { mods: [{ stat: 'thorns', value: 80 }] } },
+        { id: 'mo_fist_d', name: '借力', desc: '有护盾时，每次命中附加你反震力 60% 的金光伤害；自带 80 点反震力。', unlock: 22, apply: (s) => { for (const g of s.stages) for (const t of g.timeline) for (const e of t.do) if (e.kind === 'strike') (e.onHit ??= []).push({ kind: 'call', fn: 'mo_borrow', args: { k: 0.6 } }, { kind: 'fx', id: 'gold_spark', anchor: 'origin', if: { shielded: true } }); }, power: { mods: [{ stat: 'thorns', value: 80 }] } },
       ],
     },
     {
@@ -39,7 +39,7 @@ export default defineContent({
       runes: [
         { id: 'mo_palm_a', name: '双掌', desc: '左右各推一掌，每掌造成 100% 伤害，可同时命中。', unlock: 8, apply: (s) => { for (const g of s.stages) for (const t of g.timeline) t.do = t.do.flatMap((e): Effect[] => (e.kind === 'strike' && e.shape.kind === 'line' && !e.turn ? [-14, 14].map((turn) => ({ ...e, turn, damage: { ...e.damage, coef: 1 } })) : e.kind === 'fx' && e.id === 'palm_wave' ? [-14, 14].map((turn) => ({ ...e, turn })) : [e])); } },
         { id: 'mo_palm_c', name: '推山', desc: '掌风化为向前奔行的气浪，射程 9 米，贯穿所有敌人。', unlock: 18, apply: (s) => { s.range = 8; for (const g of s.stages) for (const t of g.timeline) t.do = t.do.flatMap((e): Effect[] => (e.kind === 'strike' && e.shape.kind === 'line' ? [{ kind: 'projectile', visual: 'palm_surge', speed: 19, radius: 1.1, range: 9, pierce: -1, hitsOnce: true, damage: { ...e.damage } }] : e.kind === 'fx' && e.id === 'palm_wave' ? [{ ...e, id: 'palm_push', scale: 2 }] : [e])); } },
-        { id: 'mo_palm_d', name: '回春掌', desc: '每命中一名敌人回复 1.5% 气血上限。', unlock: 25, apply: (s) => { for (const e of effs(s, 'strike')) (e.onHit ??= []).push({ kind: 'heal', pct: 0.015 }); for (const f of effs(s, 'fx')) if (f.id === 'palm_wave') f.id = 'palm_spring'; } },
+        { id: 'mo_palm_d', name: '蓄劲', desc: '每打中一人，金纹多攒 4 分（满 100 分震开）。', unlock: 25, apply: (s) => { for (const e of effs(s, 'strike')) (e.onHit ??= []).push({ kind: 'call', fn: 'mo_gain', args: { n: 4 } }); } },
       ],
     },
     {
@@ -80,14 +80,14 @@ export default defineContent({
       desc: (s) => { const e = st(s), f = e.damage.statuses?.find((x) => x.id === 'stun'); return `怒吼震慑 ${reach(e)} 米内敌人，造成 ${pct(e.damage.coef)} 金光伤害${f ? `，将其震晕 ${f.duration} 秒` : ''}。自身 5 秒内受到的伤害降低 40%。`; },
       stages: [{ anim: 'cast_up', speed: 'none', duration: 0.6, cancelAt: 0.4, moveCancelAt: 0.42, poise: true, timeline: [{ at: 0.18, do: [{ kind: 'fx', id: 'lion_roar', scale: 8 }, { kind: 'strike', shape: { kind: 'circle', r: 8 }, damage: { coef: 0.6, element: 'holy', weight: 'medium', knock: 0.6, statuses: [{ id: 'stun', duration: 1.2 }] } }, { kind: 'status', to: 'self', id: 'mo_roar' }, { kind: 'shake', strength: 0.4, duration: 0.45 }] }] }],
       runes: [
-        { id: 'mo_roar_a', name: '怒目', desc: '改为嘲讽：敌人 4 秒内只攻击你，你的荆棘提高 100%。', unlock: 14, apply: (s) => { for (const e of effs(s, 'strike')) { for (const q of e.damage.statuses ?? []) if (q.id === 'stun') { q.id = 'taunt'; q.duration = 4; } e.damage.knock = 0; } append(s, { kind: 'status', to: 'self', id: 'mo_glare' }); for (const f of effs(s, 'fx')) if (f.id === 'lion_roar') f.id = 'lion_glare'; note(s, '敌人被嘲讽 4 秒，你的荆棘提高 100%。'); } },
+        { id: 'mo_roar_a', name: '怒目', desc: '改为嘲讽：敌人 4 秒内只攻击你，你的反震力提高 100%。', unlock: 14, apply: (s) => { for (const e of effs(s, 'strike')) { for (const q of e.damage.statuses ?? []) if (q.id === 'stun') { q.id = 'taunt'; q.duration = 4; } e.damage.knock = 0; } append(s, { kind: 'status', to: 'self', id: 'mo_glare' }); for (const f of effs(s, 'fx')) if (f.id === 'lion_roar') f.id = 'lion_glare'; note(s, '敌人被嘲讽 4 秒，你的反震力提高 100%。'); } },
         { id: 'mo_roar_b', name: '梵音', desc: '每命中一名敌人获得 6 点血怒。', unlock: 16, apply: (s) => { for (const e of effs(s, 'strike')) (e.onHit ??= []).push({ kind: 'resource', amount: 6 }, { kind: 'fx', id: 'rage_wisp', anchor: 'origin' }); } },
         { id: 'mo_roar_d', name: '醍醐', desc: '被控制时也能施放；清除自身控制与减速，并回复 15% 气血。', unlock: 27, apply: (s) => { s.unstoppable = true; append(s, { kind: 'call', fn: 'cleanse' }, { kind: 'heal', pct: 0.15 }, { kind: 'fx', id: 'heal' }); } },
       ],
     },
     {
       id: 'mo_iron', cls: 'monk', name: '铁布衫', flavor: '皮肉是借来的，借到今天还没还。', icon: 'mo_iron', color: GREEN, category: 'guard', tags: ['guard', 'defensive'], unlock: 3, cooldown: 16, targeting: 'self', range: 3, repeat: false,
-      desc: (s) => { const e = effs(s, 'shield')[0]!; return `运起护体罡气，获得气血上限 ${pct(e.pct)} 的护盾，持续 ${e.duration} 秒；期间荆棘大幅提高。`; },
+      desc: (s) => { const e = effs(s, 'shield')[0]!; return `运起护体罡气，获得气血上限 ${pct(e.pct)} 的护盾，持续 ${e.duration} 秒；期间反震力大幅提高。`; },
       stages: [{ anim: 'cast_slam', speed: 'none', duration: 0.4, cancelAt: 0.22, moveCancelAt: 0.24, poise: true, timeline: [{ at: 0.08, do: [{ kind: 'fx', id: 'iron_shirt' }, { kind: 'shield', pct: 0.35, duration: 6 }, { kind: 'status', to: 'self', id: 'mo_iron' }] }] }],
       runes: [
         { id: 'mo_iron_b', name: '炸罡', desc: '护盾结束或破碎时炸开，对 5 米内造成 450% 金光伤害，剩余护盾越多越强，至多翻倍。', unlock: 8, apply: (s) => append(s, { kind: 'call', fn: 'mo_burst', args: { coef: 4.5, r: 5, dur: 5.9 } }) },
@@ -120,8 +120,8 @@ export default defineContent({
   statuses: [
     { id: 'mo_roar', name: '狮吼', desc: '受到的伤害降低 40%', kind: 'buff', duration: 5, power: { mods: [{ stat: 'damageReduction', value: 0.4 }] }, icon: 'mo_roar', fx: 'roar_ward' },
     { id: 'mo_marks', name: '金纹', desc: '攒满五格便自动震开四周', kind: 'buff', duration: 9999, maxStacks: 5, hidden: true, fx: 'mo_marks' },
-    { id: 'mo_glare', name: '怒目', desc: '荆棘提高 100%', kind: 'buff', duration: 4, power: { mods: [{ stat: 'thorns', kind: 'inc', value: 1 }] }, icon: 'mo_roar', fx: 'buff_red' },
-    { id: 'mo_iron', name: '铁布衫', desc: '荆棘 +60，并提高 100%', kind: 'buff', duration: 6, power: { mods: [{ stat: 'thorns', value: 60 }, { stat: 'thorns', kind: 'inc', value: 1 }] }, icon: 'mo_iron', fx: 'iron_shirt' },
+    { id: 'mo_glare', name: '怒目', desc: '反震力提高 100%', kind: 'buff', duration: 4, power: { mods: [{ stat: 'thorns', kind: 'inc', value: 1 }] }, icon: 'mo_roar', fx: 'buff_red' },
+    { id: 'mo_iron', name: '铁布衫', desc: '反震力 +60，并提高 100%', kind: 'buff', duration: 6, power: { mods: [{ stat: 'thorns', value: 60 }, { stat: 'thorns', kind: 'inc', value: 1 }] }, icon: 'mo_iron', fx: 'iron_shirt' },
     { id: 'mo_bloodcoat', name: '血衣', desc: '受伤时额外获得血怒', kind: 'buff', duration: 6, power: { triggers: [{ on: 'hurt', do: [{ kind: 'call', fn: 'mo_rage', args: { per: 1.5, max: 40 } }] }] }, icon: 'mo_iron', fx: 'buff_red' },
     { id: 'mo_mirror', name: '移花', desc: '护盾存在时弹回投射物', kind: 'buff', duration: 6, power: { flags: { reflect: 1 } }, icon: 'mo_iron', fx: 'mirror_petals' },
     { id: 'mo_ward', name: '不退', desc: '金刚护体', kind: 'buff', duration: 3, icon: 'mo_charge', fx: 'iron_shirt' },

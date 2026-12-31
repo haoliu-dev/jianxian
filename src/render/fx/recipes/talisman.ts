@@ -152,7 +152,7 @@ export const fx: FxModule = {
   attach: {
     taunt(f, _a, x, y, z, h) { const b = s1(f.time * 9) * 0.05; f.sprite('flare', x, y + h + 0.45 + b, z, 0.24, 0xff4a30, 0.9, 1.8); f.sprite('rune', x, y + h + 0.45 + b, z, 0.2, 0xffc080, 0.9, 1.6); },
     /** 纸衣：罩外五道符缓缓绕行 */
-    paper_ward(f, a, x, y, z, h, dt) { ward(f, a, x, z, h, dt); for (let i = 0; i < 5; i++) { const q = f.time * 1.2 + i * 1.257; f.solid('paper', x + s1(q) * h * 0.82, y + h * 0.5 + s1(f.time * 2 + i) * 0.12, z + c1(q) * h * 0.82, 1.57, q, 0, 1.7, 0xd8ffe8, 1.35); } },
+    paper_ward(f, a, x, y, z, h, dt) { ward(f, a, x, z, h, dt); for (let i = 0; i < 5; i++) { const q = f.time * 1.2 + i * 1.257; f.solid('paper', x + s1(q) * h * 0.82, y + h * 0.5 + s1(f.time * 2 + i) * 0.12, z + c1(q) * h * 0.82, 1.57, q, 0, 2.1, 0xe8fff0, 1.7); } },
     frost_armor(f, _a, x, y, z, h, dt) { for (let i = 0; i < 5; i++) { const a = f.time * 1.5 + (i / 5) * TAU; f.solid('spike', x + s1(a) * 0.72, y + h * 0.5 + s1(f.time * 2 + i) * 0.08, z + c1(a) * 0.72, -1.4, a, 0, 0.62, 0xc8ecff, 1.3); } if (Math.random() < dt * 8) f.emit({ tex: 'smoke', x, y: y + 0.4, z, spread: 0.5, size: [0.2, 0.4], life: [0.4, 0.8], color: 0x9fd4ff, add: 0.5, alpha: 0.22 }); },
     seal_mark(f, _a, x, y, z, h) { f.sprite('rune', x, y + h * 0.62, z + 0.35, 0.3 + s1(f.time * 5) * 0.03, 0xff4a28, 0.9, 1.8); f.footRing(x, z, 0.85, 0xe03a1c, 0.4); },
   },

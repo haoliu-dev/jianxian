@@ -25,7 +25,7 @@ export function flame(f: Fx, x: number, y: number, z: number, r: number): void {
   if (Math.random() < 0.12) f.emit({ tex: 'ember', x: px, y: y + 0.3, z: pz, up: [2, 4], size: [0.02, 0.05], life: [0.5, 1], color: 0xffa040, bright: 5 });
 }
 /** 护身罩：三派护身共用。翠色罩壳扣在身上，脚下一圈实线；五招里只有护身有罩。 */
-export function ward(f: Fx, a: Actor, x: number, z: number, h: number, dt: number): void { if (Math.floor(f.time / 0.5) !== Math.floor((f.time - dt) / 0.5)) f.shader('dome', { x, z, follow: a, scale: h * 0.82, life: 1, color: 0x18a068, color2: 0xa8ffd8, bright: 1.5 }); f.footRing(x, z, h * 0.8, 0x2fe098, 0.8); }
+export function ward(f: Fx, a: Actor, x: number, z: number, h: number, dt: number): void { if (Math.floor(f.time / 0.5) !== Math.floor((f.time - dt) / 0.5)) f.shader('dome', { x, z, follow: a, scale: h * 0.82, life: 1, color: 0x18a068, color2: 0xa8ffd8, bright: 0.95 }); f.footRing(x, z, h * 0.8, 0x2fe098, 0.8); }
 /** 每秒 rate 次的泊松触发，逐帧绘制里用 */
 export const per = (dt: number, rate: number, fn: () => void): void => { for (let k = dt * rate; k > 0; k--) if (Math.random() < k) fn(); };
 /** 一把向外的火星/电星 */

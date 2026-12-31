@@ -36,7 +36,7 @@ describe('护身自动施放', () => {
   });
   it('手动护身顶得住收魂，自动的顶不住', () => {
     for (const hand of [true, false]) {
-      const a = at('mo_iron', 'monk'), b = a.dummy(2, 0, { life: 1000 }); if (hand) key(a, 0.02); else { a.hurt(b, { melee: true, coef: 5 }); } a.run(0.4); expect(a.p.status('mo_iron')).toBeTruthy(); expect(guarded(a.sim)).toBe(hand);
+      const a = at('mo_iron', 'monk'), b = a.dummy(2, 0, { life: 1e5 }); if (hand) key(a, 0.02); else { a.hurt(b, { melee: true, coef: 5 }); } a.run(0.4); expect(a.p.status('mo_iron')).toBeTruthy(); expect(guarded(a.sim)).toBe(hand);
       b.life = 500; b.boss = { def: { phases: [{ at: 1 }] }, phase: 0 } as never; behaviors.reap_feed!(a.sim, makeCtx(b, 'z', [], 0, 0, 0), { pct: 0.1 }); expect(b.life > 500).toBe(!hand);
     }
   });

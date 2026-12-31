@@ -32,7 +32,7 @@ export class HexSeals {
   }
   begin(): void { this.n = 0; this.foes.length = 0; }
   /** 画一枚：off 为横向偏移(米)，size 放大，flash 0..1 泛白 */
-  put(kind: number, x: number, y: number, z: number, off: number, size = 1, flash = 0): void { if (this.n >= CAP) return; this.P.setXYZW(this.n, x, y, z, off); this.Q.setXYZW(this.n, kind, size, flash, 0); this.n++; }
+  put(kind: number, x: number, y: number, z: number, off: number, size = 1, flash = 0): void { if (this.n >= CAP) return; /* 牌子大小与泛白都有上限，不许挡住数字和怪 */ size = Math.min(1.25, size); flash = Math.min(0.4, flash); this.P.setXYZW(this.n, x, y, z, off); this.Q.setXYZW(this.n, kind, size, flash, 0); this.n++; }
   /** 本帧有咒的敌人报个到；新亮的那枚记下时刻，好弹一下 */
   mark(a: Actor, mask: number, x: number, y: number, z: number, now: number): void {
     let s = this.seen.get(a.id); if (!s || now - s.last > 0.5) this.seen.set(a.id, (s = { mask: 0, at: [-9, -9, -9, -9], last: now, x, y, z })); for (let i = 0; i < 4; i++) if (mask & (1 << i) && !(s.mask & (1 << i))) s.at[i] = now;
@@ -43,7 +43,7 @@ export class HexSeals {
   /** 头目、精英先画，其余近的先画 */
   draw(px: number, pz: number, now: number): void {
     const F = this.foes; if (F.length > FOES) { const w = (a: Actor): number => (a.boss || a.tier === 'boss' ? -2000 : a.elite ? -1000 : 0) + Math.hypot(a.x - px, a.z - pz); F.sort((p, q) => w(p.a) - w(q.a)); F.length = FOES; }
-    for (const { s } of F) { const on = [0, 1, 2, 3].filter((i) => s.mask & (1 << i)); on.forEach((k, j) => { const t = now - s.at[k]!, pop = 1 + 0.75 * Math.exp(-t * 11) * Math.cos(t * 19); this.put(k, s.x, s.y, s.z, (j - (on.length - 1) / 2) * GAP, pop, Math.max(0, 0.4 - t * 4)); }); }
+    for (const { s } of F) { const on = [0, 1, 2, 3].filter((i) => s.mask & (1 << i)); on.forEach((k, j) => { const t = now - s.at[k]!, pop = 1 + 0.25 * Math.exp(-t * 11) * Math.cos(t * 19); this.put(k, s.x, s.y, s.z, (j - (on.length - 1) / 2) * GAP, pop, Math.max(0, 0.4 - t * 4)); }); }
     if (this.seen.size > 60) for (const [id, s] of this.seen) if (now - s.last > 2) this.seen.delete(id);
   }
   clear(): void { this.seen.clear(); this.foes.length = 0; }

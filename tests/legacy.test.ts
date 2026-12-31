@@ -12,7 +12,8 @@ import { Sim } from '../src/sim/sim';
 const open = (d: unknown): Sim => { const s = new Sim(new EventBus(), 1); s.newHero('sword'); s.debug.noSpawn = true; deserialize(s, JSON.parse(JSON.stringify(d)) as SaveData); s.enterArea('qixia_town'); return s; };
 const near = (v: number, want: number, what: string): void => { expect(v / want, what).toBeGreaterThan(0.95); expect(v / want, what).toBeLessThan(1.05); };
 
-/** old_saves.json 里的 damage、toughness 是用旧版代码量的。 */
+/** old_saves.json 里的 damage、toughness = 旧装备规则 + 当前招式数值。剑修三档 2026-12-31 重量过：花剑意的招与绝技上调，原基准偏低一至两成半。
+ * 以后招式再大改，同样拿旧规则重量，不放宽 5%。 */
 describe('旧存档换算', () => {
   for (const { name, damage, toughness, save } of saves) it(`${name}：强弱不变，件件是新样式`, () => {
     const old = save.hero as unknown as { equip: Record<string, ItemInstance>; ember: number; codex: object }, s = open(save), h = s.hero, e = evaluate(s); near(e.damage, damage, '伤害'); near(e.toughness, toughness, '坚韧');

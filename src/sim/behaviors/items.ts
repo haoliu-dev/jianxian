@@ -40,7 +40,7 @@ export const behaviors: Record<string, Behavior> = {
   it_pay_life(_sim, c, a) { const s = c.src, low = s.maxLife * Number(a.floor); s.life = Math.max(Math.min(s.life, low), s.life - s.maxLife * Number(a.pct)); },
   /** 积血迸发：周围每多一名敌人伤害越高，封顶 max */
   it_blood_burst(sim, c, a) { const s = c.src, R = Number(a.r), n = sim.enemiesIn(s, s.x, s.z, R).length; if (n) runEffects(sim, [{ kind: 'strike', shape: { kind: 'circle', r: R }, damage: { coef: Math.min(Number(a.max), Number(a.base) + Number(a.per) * (n - 1)), element: 'physical', weight: 'massive', knock: 0 } }], c); },
-  /** 对周围所有敌人造成荆棘值 × mult 的伤害 */
+  /** 对周围所有敌人造成反震力 × mult 的伤害 */
   it_thorns_nova(sim, c, a) { const s = c.src, v = thornsOf(c) * Number(a.mult); if (v <= 0) return; sim.bus.emit('fx', { id: 'gold_nova', x: s.x, z: s.z, y: 0, dir: 0, scale: Number(a.r), actor: 0 }); for (const t of sim.enemiesIn(s, s.x, s.z, Number(a.r))) damage(sim, s, t, v, { skill: c.skill, crit: false, element: 'holy', weight: 'medium', dir: dirOf(t.x - s.x, t.z - s.z), x: s.x, z: s.z, dot: false, blocked: false, combo: 0, byPlayer: true, depth: 2 }, 0.8); },
   /** 延长自身状态，剩余时间不超过 max */
   it_extend(_sim, c, a) { const st = c.src.status(String(a.status)); if (st) { st.t = Math.max(st.t, Math.min(Number(a.max), st.t + Number(a.sec))); st.dur = Math.max(st.dur, st.t); } },
