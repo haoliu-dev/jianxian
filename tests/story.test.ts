@@ -9,7 +9,7 @@ const TOWN = 'qixia_town', TOWNSFOLK = ['wumu', 'ouyecan', 'baizhi', 'qianbanxia
 const mon = new Set([...MONSTERS, ...BOSSES]), area = new Set([...AREAS, TOWN]);
 const D = [...DB.dialogues.values()], Q = [...DB.quests.values()], L = [...DB.lore.values()], E = [...DB.events.values()], V = [...DB.voices.values()], C = [...DB.cinematics.values()], K = [...DB.cases.values()];
 const main = Q.filter((q) => q.kind === 'main');
-const flags = new Set(['paper_told', 'drizzle', ...D.flatMap((d) => d.choices ?? []).flatMap((c) => (c.action?.startsWith('flag:') ? [c.action.slice(5)] : []))]);
+const flags = new Set(['paper_told', 'drizzle', ...Q.flatMap((q) => q.steps.flatMap((s) => (s.acts ?? []).map((c) => c.flag))), ...D.flatMap((d) => d.choices ?? []).flatMap((c) => (c.action?.startsWith('flag:') ? [c.action.slice(5)] : []))]);
 /** 刷怪串；事件里允许 any/blue/gold。 */
 const spawn = (s: string, w: string, ev = false): void => { for (const p of s.split(',')) { const [id, n] = p.split(':'); expect(mon.has(id!) || (ev && ['any', 'blue', 'gold'].includes(id!)), `${w}: ${p}`).toBe(true); expect(Number(n), `${w}: ${p}`).toBeGreaterThan(0); } };
 const voiceText = (v: (typeof V)[number]): string[] => [...v.intro, ...Object.values(v.introByClass ?? {}).flat(), ...Object.values(v.phases ?? {}).flat(), ...(v.taunts ?? []), ...(v.win ?? []), ...(v.end ?? [])];
@@ -20,7 +20,8 @@ describe('剧情：引用', () => {
       expect(q.steps.length, q.id).toBeGreaterThan(0); if (q.next) expect(DB.quests.has(q.next), q.id).toBe(true); for (const r of q.requires ?? []) expect(DB.quests.has(r), q.id + r).toBe(true);
       q.steps.forEach((s, i) => {
         const w = `${q.id}#${i}`; if (s.area) expect(area.has(s.area), w + s.area).toBe(true); for (const d of [s.dialogue, s.onStart?.dialogue, s.onDone?.dialogue]) if (d) expect(DB.dialogues.has(d), w + d).toBe(true);
-        if (['talk', 'choice'].includes(s.kind)) { expect(s.dialogue, w).toBeTruthy(); expect(DB.npcs.has(s.target), w).toBe(true); } if (s.kind === 'choice') expect(DB.dialogues.get(s.dialogue!)!.choices?.length, w).toBeGreaterThan(0);
+        if (['talk', 'choice'].includes(s.kind)) { expect(s.dialogue, w).toBeTruthy(); expect(DB.npcs.has(s.target), w).toBe(true); } if (s.kind === 'choice') { if (s.acts) { expect(s.acts, w).toHaveLength(2); expect(DB.dialogues.get(s.dialogue!)!.air, w).toBe(true); for (const c of s.acts) { expect(DB.dialogues.get(c.dialogue)?.air, w + c.label).toBe(true); expect(!!c.spawn || !!c.ember, `${w} ${c.label} 当场没有后果`).toBe(true); if (c.spawn) spawn(c.spawn, w); } } else expect(DB.dialogues.get(s.dialogue!)!.choices?.length, w).toBeGreaterThan(0); }
+        for (const c of [s.onStart?.scroll, s.onDone?.scroll]) if (c) expect(DB.cinematics.has(c), w + c).toBe(true);
         if (s.kind === 'kill') expect(s.target === 'any' || mon.has(s.target), w + s.target).toBe(true); if (s.kind === 'chase') expect(mon.has(s.target), w).toBe(true); if (s.kind === 'boss') expect(BOSSES).toContain(s.target); if (s.kind === 'reach') expect(area.has(s.target), w).toBe(true);
         if (['defend', 'survive', 'chase'].includes(s.kind)) expect(s.time, w).toBeGreaterThan(0); if (['defend', 'survive', 'escort'].includes(s.kind)) expect(s.waves, w).toBeTruthy();
         if (['collect', 'interact', 'track'].includes(s.kind)) { expect(s.count, w).toBeGreaterThan(0); expect(s.label, w).toBeTruthy(); } if (s.kind === 'collect') { expect(mon.has(s.drop!.from), w).toBe(true); }
@@ -35,7 +36,7 @@ describe('剧情：引用', () => {
     expect(new Set(main.flatMap((q) => q.steps.map((s) => s.kind))).size).toBeGreaterThanOrEqual(12); for (const a of [1, 2, 3]) expect(main.filter((q) => q.act === a && q.steps.some((s) => s.kind === 'boss'))).toHaveLength(1);
   });
   it('对白：说话人、跳转、条件都存在，脚本对白都有人用', () => {
-    const used = new Set(Q.flatMap((q) => q.steps.flatMap((s) => [s.dialogue, s.onStart?.dialogue, s.onDone?.dialogue]))); for (const d of D) for (const c of d.choices ?? []) used.add(c.goto); for (const k of K) used.add(k.dialogue);
+    const used = new Set(Q.flatMap((q) => q.steps.flatMap((s) => [s.dialogue, s.onStart?.dialogue, s.onDone?.dialogue, ...(s.acts ?? []).map((c) => c.dialogue)]))); for (const d of D) for (const c of d.choices ?? []) used.add(c.goto); for (const k of K) used.add(k.dialogue);
     for (const d of D) {
       expect(DB.npcs.has(d.npc) || BOSSES.includes(d.npc) || d.npc === 'narrator', d.id + d.npc).toBe(true); for (const l of d.lines) expect(DB.npcs.has(l.who) || l.who === d.npc || ['hero', 'narrator'].includes(l.who), d.id + l.who).toBe(true);
       for (const c of d.choices ?? []) { if (c.goto) expect(DB.dialogues.has(c.goto), d.id + c.goto).toBe(true); if (c.action?.startsWith('spawn:')) spawn(c.action.slice(6), d.id); else if (c.action) expect(c.action, d.id).toMatch(/^flag:\w+$/); }
@@ -54,8 +55,8 @@ describe('剧情：引用', () => {
 
 describe('剧情：分量与文字', () => {
   it('数量达标', () => {
-    for (const n of TOWNSFOLK) { if (n !== 'weidu') expect(D.filter((d) => d.npc === n && d.air && d.kind === 'chat' && d.when?.act === 1 && !d.when.cls).length, `${n} 幕1`).toBeGreaterThanOrEqual(2); for (const act of [2, 3]) expect(D.filter((d) => d.npc === n && d.when?.act === act && d.kind !== 'scripted' && !d.when.cls && !d.when.flag && !d.onEnd).length, `${n} 幕${act}`).toBeGreaterThanOrEqual(3); }
-    expect(L.length).toBeGreaterThanOrEqual(20); expect(E.length).toBeGreaterThanOrEqual(4); expect(DB.tips.size).toBeGreaterThanOrEqual(20); expect(C.filter((c) => c.kind === 'ending')).toHaveLength(1);
+    for (const n of TOWNSFOLK) { if (n !== 'weidu') expect(D.filter((d) => d.npc === n && d.air && d.kind === 'chat' && d.when?.act === 1 && !d.when.cls).length, `${n} 幕1`).toBeGreaterThanOrEqual(2); for (const act of [2, 3]) if (act === 2 || n !== 'wumu') /* 幕三他不在镇上 */ expect(D.filter((d) => d.npc === n && d.when?.act === act && d.kind !== 'scripted' && !d.when.cls && !d.when.flag && !d.onEnd).length, `${n} 幕${act}`).toBeGreaterThanOrEqual(act === 2 ? 2 : 3); }
+    expect(L.length).toBeGreaterThanOrEqual(12); expect(E.length).toBeGreaterThanOrEqual(4); expect(DB.tips.size).toBeGreaterThanOrEqual(20); expect(C.filter((c) => c.kind === 'ending')).toHaveLength(1);
   });
   const texts: [string, string, number][] = [
     ...D.flatMap((d) => [...d.lines.map((l, i): [string, string, number] => [`${d.id}.${i}`, l.text, 60]), ...(d.choices ?? []).map((c, i): [string, string, number] => [`${d.id}?${i}`, c.text, 20])]),
@@ -71,9 +72,10 @@ describe('剧情：分量与文字', () => {
     for (const c of C.filter((x) => x.lines.some((l) => l.art))) for (const l of c.lines) { expect(l.art, c.id).toMatch(/^[a-z0-9_]+$/); expect([...l.text].length, l.text).toBeLessThanOrEqual(22); }
     const keys = D.filter((d) => d.key); expect(keys.length).toBeGreaterThanOrEqual(5); for (const d of keys) { expect(d.lines.length, d.id).toBeLessThanOrEqual(4); expect(d.choices?.length, `${d.id} 没有出手`).toBeGreaterThan(0); for (const l of d.lines) expect([...l.text].length, `${d.id}「${l.text}」`).toBeLessThanOrEqual(24); }
     for (const d of D.filter((x) => x.air)) { expect(d.choices, d.id).toBeUndefined(); expect(d.key, d.id).toBeFalsy(); for (const l of d.lines) expect([...l.text.replace(/^#/, '')].length, `${d.id}「${l.text}」`).toBeLessThanOrEqual(18); }
-    // 幕一里除了关键对话，没有一段会停下来弹框
-    for (const q of Q.filter((x) => x.act === 1)) for (const s of q.steps) for (const id of [s.dialogue, s.onStart?.dialogue, s.onDone?.dialogue]) if (id) { const d = DB.dialogues.get(id)!; expect(d.key || d.air, id).toBe(true); }
-    for (const q of Q.filter((x) => x.act === 1 && x.kind === 'main')) expect(q.ask, q.id).toBeTruthy();
+    // 幕一幕二里除了关键对话，没有一段会停下来弹框
+    for (const q of Q.filter((x) => x.act < 3)) for (const s of q.steps) for (const id of [s.dialogue, s.onStart?.dialogue, s.onDone?.dialogue]) if (id) { const d = DB.dialogues.get(id)!; expect(d.key || d.air, id).toBe(true); }
+    for (const d of D.filter((x) => x.when?.act === 1 || x.when?.act === 2)) expect(d.air, `${d.id} 会弹框`).toBe(true);
+    for (const q of Q.filter((x) => x.requires?.includes('m3_3') !== true && x.kind === 'main' && x.id !== 'm3_5')) expect(q.ask, q.id).toBeTruthy();
   });
   it('谜案：三条线索、一个答案、绘卷与奖励都在', () => {
     expect(K.length).toBeGreaterThan(0); for (const k of K) { expect(k.clues).toHaveLength(3); expect(k.options.filter((o) => o.id === k.answer)).toHaveLength(1); for (const o of k.options) expect(!!o.reply, k.id + o.id).toBe(o.id !== k.answer); expect(DB.cinematics.has(k.scroll)).toBe(true); expect(DB.dialogues.get(k.dialogue)?.key).toBe(true); expect(DB.legendaries.has(k.reward.legendary)).toBe(true); expect(DB.npcs.has(k.subject)).toBe(true); for (const c of k.clues) { expect(area.has(c.area)).toBe(true); expect(!!c.at !== !!c.drop, c.id).toBe(true); if (c.drop) expect(Q.some((q) => q.steps.some((s) => s.voice === c.drop && s.area === c.area)), c.id).toBe(true); } }

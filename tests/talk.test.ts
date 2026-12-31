@@ -43,10 +43,9 @@ describe('一路按 A 跳话，不进烬渊', () => {
   const gaps = [130, 300, 850];
   for (const gap of gaps) for (const [quest, film] of [['m2_3', 'interlude_2']] as const) it(`${quest} 收尾，每 ${gap} 毫秒按一下：过场放完，人还在镇里`, () => {
     const r = player(at(quest, 'wumu'), 'wumu'); r.mash(gap, 200); const l = r.log.join(' '); expect(r.s.hero.quests[quest]!.done).toBe(true); expect(l).toContain(`${film}:start`); expect(l).toContain(`${film}:end`); expect(l).not.toContain('确认:'); expect(l).not.toContain('开:rift'); expect(r.s.map.def.id).toBe('qixia_town'); expect(r.s.world.rift().running).toBeNull();
-    for (let i = 0; i < 400 && !r.log.includes('确认:rift'); i++) { r.pass(1200); r.tap(); } expect(r.log).toContain('确认:rift');
   });
   for (const gap of gaps) it(`平时闲话，每 ${gap} 毫秒按一下：面板自己开了也不确认；停手一秒再按就算`, () => {
-    for (const npc of ['wumu', 'ouyecan', 'weidu']) { const Q = at('m2_1', 'weidu'); Q.m2_1!.step = 1; const r = player(Q, npc); let n = 0; for (; n < 400 && !r.panel(); n++) { r.mash(gap, 1); if (!r.panel() && r.log.at(-1)?.startsWith('说:') === false) r.pass(1200); } expect(r.log.some((x) => x.startsWith('自开:')), npc).toBe(true); r.mash(gap, 60); expect(r.log.join(' '), npc).not.toContain('确认:'); r.pass(1000); r.tap(); expect(r.log.join(' '), npc).toContain('确认:'); }
+    for (const npc of ['ouyecan', 'weidu']) { const Q: Sim['hero']['quests'] = { ...at('m2_3', 'wumu'), m3_1: { step: 6, progress: 0, done: true }, m3_2: { step: 0, progress: 0, done: false } }; Q.m2_3!.done = true; const r = player(Q, npc); let n = 0; for (; n < 400 && !r.panel(); n++) { r.mash(gap, 1); if (!r.panel() && r.log.at(-1)?.startsWith('说:') === false) r.pass(1200); } expect(r.log.some((x) => x.startsWith('自开:')), npc).toBe(true); r.mash(gap, 60); expect(r.log.join(' '), npc).not.toContain('确认:'); r.pass(1000); r.tap(); expect(r.log.join(' '), npc).toContain('确认:'); }
   });
   it('停下来再找他：直接开，头一下确认就算；一直没停手才先暗着', () => {
     const M = new Tempo(), rest = (s: number, f = 0.01) => { for (let k = 0; k * f < s; k++) M.tick(f); }; M.press(); rest(5); M.press(); expect(M.ask('rift')).toBe(true); expect(M.waiting('rift')).toBe(false); rest(0.2); M.press(); expect(M.pass('rift')).toBe(true);

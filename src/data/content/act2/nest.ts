@@ -12,7 +12,7 @@ export default defineContent({
     },
     layout: { generator: 'hive', size: [143, 210], params: { gx: 3, gz: 4, nodes: 7, sides: 4, loops: 2, arena: 18 } },
     props: [{ prop: 'hive_shrooms', density: 1.6, where: 'field', scale: [0.4, 0.75] }, { prop: 'jar', density: 0.12, where: 'field', cluster: 3 }, { prop: 'rock_small', density: 0.4, where: 'any', cluster: 3, scale: [0.4, 0.9] }],
-    packs: packsOf('gumu_nest'), density: 6.8, elites: { blue: 4, gold: 2 }, miniboss: 'mb_moth', boss: 'boss_nine_infant', bossGate: { quest: 'm2_3', step: 3 }, events: ['ev_sealed', 'ev_altar', 'ev_vigil'], eventCount: 2, chests: 5, shrines: 3, lore: ['gm_1', 'gm_2'], music: 'act2_nest', ambience: 'cave', waypoint: true,
+    packs: packsOf('gumu_nest'), density: 6.8, elites: { blue: 4, gold: 2 }, miniboss: 'mb_moth', boss: 'boss_nine_infant', bossGate: { quest: 'm2_3', step: 3 }, events: ['ev_sealed', 'ev_altar', 'ev_vigil'], eventCount: 2, chests: 5, shrines: 3, music: 'act2_nest', ambience: 'cave', waypoint: true,
     exits: [{ to: 'chenshui_city', at: 'start', label: '回 沉水幽都', arrive: 'exit' }],
   }],
 });

@@ -1,13 +1,9 @@
 import { defineContent } from '../../types';
-import { chat, once } from '../../storykit';
+import { chat, once, quip } from '../../storykit';
 /** 幕三与完结后：镇上多了一个「你」。 */
 const A = { act: 3 }, Z = { act: 4 };
 export default defineContent({
   dialogues: [
-    once('wumu_3a', 'wumu', A, ['昨夜你来听书，听到天庭塌了，没走。从前讲到这儿你就走了。', '>那不是我。', '我知道。它没有脚步声。', '……我还是给它讲完了。难得有人肯听到底。']),
-    chat('wumu_3b', 'wumu', A, ['雪岭上若有人问你口令，别慌。', '守夜的比闯关的更怕忘。']),
-    chat('wumu_3c', 'wumu', A, ['你小时候哭声很大。', '>你见过我？', '听过。冬天，山门外头，一只篮子。', '……这段不收钱。']),
-    chat('wumu_3d', 'wumu', A, ['值夜的人见了面，互相说一句「风不大」。其实是问：还好么。', '>说书的连这个都知道。', '#他喝了口茶。茶一直没有凉。']),
     once('ouye_3a', 'ouyecan', A, ['昨夜你来过。站在那儿，我喊你，你不应。', '>我昨夜不在镇上。', '那它手倒是稳。替我把炉灰都扒平了。']),
     chat('ouye_3b', 'ouyecan', A, ['阿铁的锤子，小满拿去砸核桃了。', '也好。总算有件活干。']),
     chat('ouye_3c', 'ouyecan', A, ['我这耳朵近来清楚了。夜里炉子熄了，听见有人在里头数数。', '数到一百零一，停一停，喊师父。', '我没应。我礼数不周。']),
@@ -35,8 +31,9 @@ export default defineContent({
     chat('man_3c', 'xiaoman', A, ['十八抓了我一把，抓掉一个角。', '白芷姐姐用米汤给我粘好了。我现在闻着像早饭。']),
     chat('man_3d', 'xiaoman', A, ['你要是上天，看见我阿娘，就说我数到一万了。', '你要是没看见，也不要紧。']),
     once('sheng_3a', 'asheng', { act: 3, flag: 'asheng_saved' }, ['白芷姑娘说我肚子里空了。', '是真空。三碗面下去，没个响动。']),
-    chat('sheng_3b', 'asheng', { flag: 'asheng_saved' }, ['瓦看好了，青的，跟山道上那些坟头用的一样。', '便宜。']),
-    chat('sheng_3c', 'asheng', { flag: 'asheng_saved' }, ['夜里还是会摸肚子，怕它冷。', '你说这人，贱不贱。']),
+    quip('sheng_2a', 'asheng', { flag: 'asheng_saved' }, '白芷说我没事了。我不信。'),
+    quip('sheng_3b', 'asheng', { flag: 'asheng_saved' }, '瓦看好了，青的。便宜。'),
+    quip('sheng_3c', 'asheng', { flag: 'asheng_saved' }, '夜里还是会摸肚子，怕它冷。'),
     // ── 完结后 ──
     once('wumu_4a', 'wumu', Z, ['回来了。坐。', '底下那个散了，散下来的碎片还没有。都落在烬渊里，一层压着一层。', '>多深？', '没人到过底。到过底的，没人上来说。'], { priority: 5 }),
     once('wumu_4n', 'wumu', Z, ['新添了一部书，叫《还名记》。头三天光念名字，听客走得一个不剩。', '烬渊里还有几个没领走名字的。你替我去叫一声。']),

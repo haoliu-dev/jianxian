@@ -13,7 +13,7 @@ export default defineContent({
     },
     layout: { generator: 'sunken_city', size: [148, 218], params: { gx: 3, gz: 4, nodes: 7, sides: 3, loops: 2 } },
     props: [{ prop: 'jar', density: 0.3, where: 'edge', cluster: 3 }, { prop: 'rock_small', density: 0.3, where: 'any', cluster: 3, scale: [0.4, 0.8] }],
-    packs: packsOf('chenshui_city'), density: 6.2, elites: { blue: 4, gold: 2 }, events: ['ev_sealed', 'ev_altar', 'ev_thief'], eventCount: 2, chests: 4, shrines: 3, lore: ['cs_1', 'cs_2', 'cs_3', 'cs_4', 'cs_5'], music: 'act2_sunken', ambience: 'water', waypoint: true,
+    packs: packsOf('chenshui_city'), density: 6.2, elites: { blue: 4, gold: 2 }, events: ['ev_sealed', 'ev_altar', 'ev_thief'], eventCount: 2, chests: 4, shrines: 3, lore: ['cs_1'], music: 'act2_sunken', ambience: 'water', waypoint: true,
     exits: [{ to: 'xuezhu_sea', at: 'start', label: '回 血竹海', arrive: 'exit' }, { to: 'gumu_nest', at: 'exit', label: '下 蛊母巢', needQuest: 'm2_2', arrive: 'start' }],
   }],
 });

@@ -15,7 +15,7 @@ export default defineContent({
     props: [
       { prop: 'bam_shoots', density: 1.0, where: 'edge', scale: [0.7, 1.1] }, { prop: 'vale_rock', density: 0.4, where: 'edge', scale: [0.4, 0.8] }, { prop: 'vale_flowers', density: 0.9, where: 'edge', cluster: 4, scale: [0.9, 1.4] }, { prop: 'vale_bush', density: 0.7, where: 'edge', scale: [0.6, 1] }, { prop: 'vale_grass', density: 3, where: 'field', cluster: 4 }, { prop: 'jar', density: 0.12, where: 'field', cluster: 3 }, { prop: 'rock_small', density: 0.25, where: 'any', cluster: 3, scale: [0.4, 0.9] },
     ],
-    packs: packsOf('xuezhu_sea'), density: 6.4, elites: { blue: 4, gold: 2 }, events: ['ev_sealed', 'ev_altar', 'ev_vigil', 'ev_thief'], eventCount: 2, chests: 5, shrines: 3, lore: ['xz_2', 'xz_3', 'xz_4'], music: 'act2_field', ambience: 'bamboo', waypoint: true,
+    packs: packsOf('xuezhu_sea'), density: 6.4, elites: { blue: 4, gold: 2 }, events: ['ev_sealed', 'ev_altar', 'ev_vigil', 'ev_thief'], eventCount: 2, chests: 5, shrines: 3, lore: ['xz_2'], music: 'act2_field', ambience: 'bamboo', waypoint: true,
     exits: [{ to: 'qixia_town', at: 'start', label: '回 栖霞镇', arrive: 'dock' }, { to: 'chenshui_city', at: 'exit', label: '下 沉水幽都', needQuest: 'm2_1', arrive: 'start' }],
   }],
 });

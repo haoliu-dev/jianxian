@@ -12,7 +12,7 @@ import type { World } from './world';
 /** 胸口的火：离线索多远开始亮、多近亮到头、多近自己拾起。 */
 export const HEAT = { far: 14, near: 4, take: 2.8 };
 /** 已删的支线：做到一半的旧档按此折成余烬，再乘 1+等级/12。油纸衣并进谜案，不折。 */
-const RETIRED: Record<string, number> = { s_lamp: 12, s_nail: 12, s_coat: 0 };
+const RETIRED: Record<string, number> = { s_lamp: 12, s_nail: 12, s_toad: 12, s_coffin: 12, s_coat: 0, s_wei: 0 };
 interface Lead { o: WorldObject; k: CaseDef; c: ClueDef }
 
 /**
@@ -25,7 +25,9 @@ export class Cases {
   private get sim(): Sim { return this.w.sim; }
   has(k: CaseDef, c: ClueDef): boolean { return !!this.sim.hero.seen[`clue:${k.id}:${c.id}`]; }
   view(k: CaseDef): CaseView { const seen = this.sim.hero.seen, found = k.clues.filter((c) => this.has(k, c)).map((c) => c.id); return { def: k, found, state: seen['done:' + k.id] ? 'closed' : seen['case:' + k.id] ? 'named' : found.length >= k.clues.length ? 'ready' : 'open' }; }
-  list(): CaseView[] { return [...DB.cases.values()].map((k) => this.view(k)).filter((v) => v.found.length > 0); }
+  list(): CaseView[] { return [...DB.cases.values()].map((k) => this.view(k)).filter((v) => v.found.length > 0 || !!this.sim.hero.seen['open:' + v.def.id]); }
+  /** 听见一句话，知道有这桩案子。没去找的人主线照走。 */
+  hear(dialogue: string): void { for (const k of DB.cases.values()) if (k.opens === dialogue && !this.sim.hero.seen['open:' + k.id]) { this.sim.hero.seen['open:' + k.id] = true; this.sim.bus.emit('notice', { text: `谜案「${k.name}」　去岔路上找线索`, tone: 'good' }); } }
   leads(area: string): number { let n = 0; for (const k of DB.cases.values()) for (const c of k.clues) if (c.area === area && !this.has(k, c)) n++; return n; }
   /** 进区：旧档补账，摆好还没拾的线索。留存的现场里物件已在，只重新认领。 */
   enter(): void {
@@ -70,11 +72,12 @@ export class Cases {
   }
   /** 旧档：过了的关口补上线索，删掉的支线照发赏钱，已结的不再结。进区时跑，改过的不会再改。 */
   private migrate(): void {
-    const s = this.sim, h = s.hero, seen = h.seen, Q = h.quests, got = (...l: string[]): void => { for (const c of l) seen['clue:c_paper:' + c] = true; };
+    const s = this.sim, h = s.hero, seen = h.seen, Q = h.quests, got = (...l: string[]): void => { for (const c of l) seen['clue:c_paper:' + c] = true; }, tag = (...l: string[]): void => { for (const c of l) seen['clue:c_tag:' + c] = true; };
     if (seen['flag:bz_burned'] && !seen['flag:bz_returned'] && !seen['flag:bz_reported']) seen['flag:bz_returned'] = true;
     const coat = Q.s_coat; if (coat && !seen['done:c_paper']) { if (coat.done && !seen['old:coat']) { got('a', 'b', 'c'); seen['case:c_paper'] = seen['done:c_paper'] = seen['flag:paper_told'] = true; } else if (!coat.done) { seen['old:coat'] = true; got('b'); if (coat.step > 0) got('a', 'c'); } }
+    const wei = Q.s_wei; if (wei && !seen['done:c_tag'] && !seen['old:wei']) { if (wei.done) { tag('a', 'b', 'c'); seen['case:c_tag'] = seen['done:c_tag'] = true; } else { seen['old:wei'] = true; tag('b'); if (wei.step > 0) tag('a', 'c'); } }
     for (const [id, n] of Object.entries(RETIRED)) { const q = Q[id]; if (!q || q.done) continue; q.done = true; const e = Math.round(n * (1 + h.level / 12)); if (e) { h.ember += e; s.bus.emit('notice', { text: `旧差事了结　余烬 +${e}`, tone: 'good' }); } }
-    if (this.w.q.reached('m1_2', 4)) got('b'); if (this.w.q.reached('m1_3', 6)) seen['flag:basket'] = true;
+    if (this.w.q.reached('m1_2', 4)) got('b'); if (this.w.q.reached('m1_3', 6)) seen['flag:basket'] = true; if (this.w.q.reached('m2_2', 2)) seen['open:c_tag'] = true; if (this.w.q.reached('m2_2', 4)) tag('b');
   }
 }
 /** 案卷板做好以前，用对白框指认：每桩案子一段四选一。 */

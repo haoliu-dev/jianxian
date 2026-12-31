@@ -123,7 +123,10 @@ export interface QuestStep {
   ask?: string;
   /** event：做完一次不收尾，立刻指向下一次（终局的长期目标）。 */
   endless?: boolean;
-  onStart?: { dialogue?: string; spawn?: SpawnSpec }; onDone?: { dialogue?: string };
+  /** scroll：接着放的绘卷，看过不重放。 */
+  onStart?: { dialogue?: string; spawn?: SpawnSpec; scroll?: string }; onDone?: { dialogue?: string; scroll?: string };
+  /** choice 的另一种演法：不开框，当事人身旁摆出两件事，做了哪件就算选了哪件，后果当场看见。ember 再乘 1+等级/12。 */
+  acts?: { label: string; prop: string; flag: string; dialogue: string; spawn?: SpawnSpec; ember?: number }[];
   /** talk/choice：播放此对白，整条对白链结束即完成本步。 */
   dialogue?: string;
   /** 任务物体的交互名、外观(PropDef id 建议，缺失用占位体)与摆放位置。 */
@@ -188,6 +191,8 @@ export interface CaseDef {
   options: { id: string; text: string; reply?: string; who?: string; art?: string }[]; answer: string;
   /** 指对后的小绘卷与关键对话。 */
   scroll: string; dialogue: string;
+  /** 听到这段话就知道有这桩案子（一条线索都没有也上案卷板）。 */
+  opens?: string;
   reward: { legendary: string };
 }
 export interface LoreDef { id: string; title: string; text: string; area?: string; kind: 'stele' | 'letter' | 'talk'; /** 路牌：走过时亮一句，不弹框 */ sign?: boolean }

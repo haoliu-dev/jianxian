@@ -7,18 +7,10 @@ export default defineContent({
     // 栖霞镇 / 青冥山道
     { id: 'qx_1', kind: 'stele', sign: true, area: 'qixia_town', title: '镇口石', text: '来者报姓名。走时也报，免得人等。' },
     // 血竹海
-    { id: 'xz_2', kind: 'stele', area: 'xuezhu_sea', title: '竹海界碑', text: '此山竹本青，自河改道，转红。\n采笋者慎：笋亦红，味极鲜。食之三日，人亦鲜。' },
-    { id: 'xz_3', kind: 'letter', area: 'xuezhu_sea', title: '巫蛊师的价目', text: '活人，换汤一碗。死人，换汤半碗。\n自己走着来的，加一块姜。' },
-    { id: 'xz_4', kind: 'letter', area: 'xuezhu_sea', title: '系红线的人', text: '哥，我三十步系一根，你顺着线来。\n哥，线不够了，我拆了袖子。\n哥，我听见你在前头叫我。你怎么走到我前头去了。' },
+    { id: 'xz_2', kind: 'stele', sign: true, area: 'xuezhu_sea', title: '竹海界碑', text: '竹子本是青的。河改了道，转红。' },
     // 沉水幽都
-    { id: 'cs_1', kind: 'stele', area: 'chenshui_city', title: '镇水钟铭', text: '钟一响，水里的东西便站不住。敲三口，水退三尺。\n（底下另有一行小字：敲完就走，别数第四声。）' },
-    { id: 'cs_2', kind: 'letter', area: 'chenshui_city', title: '城守告示', text: '天金入水则凉，凉则无害。着各户将家中天金投入城心井，违者罚米三斗。\n另：井水即日起勿饮。' },
-    { id: 'cs_3', kind: 'letter', area: 'chenshui_city', title: '乳娘的领条', text: '今领婴孩九名，均不足岁。府里说每名含一块凉金，含到会说话便取出。\n我问取出以后孩子怎样。书办说，领条上没有这一栏。\n具领人：阿蘅' },
-    { id: 'cs_4', kind: 'letter', area: 'chenshui_city', title: '灶台上的字条', text: '老魏：粥在灶上，别等我，先喝。\n今晚水大，你撑船时数人要数准。数不准也不要紧，我在岸上替你再数一遍。' },
-    { id: 'cs_5', kind: 'stele', area: 'chenshui_city', title: '井栏童谣', text: '大娃睡，二娃睡，三娃枕着阿娘腿。\n四娃五娃莫踢被，六七八娃别怕水。\n九娃九娃睁开眼，阿娘肚里黑不黑？' },
+    { id: 'cs_1', kind: 'stele', sign: true, area: 'chenshui_city', title: '镇水钟铭', text: '钟敲三口，水退三尺。别数第四声。' },
     // 蛊母巢
-    { id: 'gm_1', kind: 'letter', area: 'gumu_nest', title: '阿蘅的手记', text: '明日来取金。我想了一夜：金子可以在孩子嘴里，也可以在我肚子里。\n九块，不难咽。就是凉。' },
-    { id: 'gm_2', kind: 'letter', area: 'gumu_nest', title: '饲母日志', text: '母体甚乖。九个孩子早不在了，只要不在她面前提这件事。\n（另一人的笔迹）昨日谁提了？' },
     // 断天雪岭
     { id: 'dt_1', kind: 'letter', area: 'duantian_ridge', title: '天兵家书', text: '家中勿念，天上伙食尚可。\n今夜口令是「灯在」，我写在这里，免得忘。换防的迟了，想是雪大。' },
     { id: 'dt_2', kind: 'stele', area: 'duantian_ridge', title: '北门画到碑', text: '张、李、赵、王，皆画了到。\n往下是第二夜，只有一个画到。往下十万余行，都是同一个人。' },

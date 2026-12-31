@@ -44,6 +44,7 @@ export class Quests {
     const r: Run = { quest: q, si: s.step, step, objs: [], units: new Set(), spots: [], t: 0, waveT: 0, on: false, miss: 0, order: 0, tries: 0, home: { x: 0, z: 0 }, unit: null, nav: { path: null }, supplyT: 6, flee: 0, talked: false };
     this.runs.set(q.id, r); this.place(r);
     if (step.onStart?.dialogue && !this.sim.hero.seen['step:' + q.id + s.step]) { this.sim.hero.seen['step:' + q.id + s.step] = true; if (!/^(defend)$/.test(step.kind)) this.w.say(step.onStart.dialogue); }
+    if (step.onStart?.scroll && !this.sim.hero.seen['cine:' + step.onStart.scroll]) this.w.show(step.onStart.scroll);
     if (step.onStart?.spawn) spawnWave(this.sim, step.onStart.spawn, this.sim.player.x, this.sim.player.z);
   }
 
@@ -66,7 +67,8 @@ export class Quests {
       case 'interact': { const l = spot(n); l.forEach((p, i) => { if (i >= S.progress || st.time) this.object(r, p, st.label ?? st.text, String(i)); }); if (st.time) S.progress = 0; break; }
       case 'track': { r.spots = this.trail(r, n - S.progress); r.spots.forEach((p, i) => { this.object(r, p, st.label ?? st.text, String(i)).life = i ? 0 : 1; }); r.objs.forEach((o, i) => { const k = r.spots[i + 1] ?? r.spots[i - 1], s = r.spots[i + 1] ? 1 : -1; if (k && hyp(k.x - o.x, k.z - o.z) > 0.1) o.dir = dirOf((k.x - o.x) * s, (k.z - o.z) * s); }); break; }
       case 'puzzle': { S.progress = 0; const names = st.order!, l = spot(names.length); const rng = new Rng(s.map.seed + q.id); let mix = names; for (let i = 0; i < 9 && mix.every((x, k) => x === names[k]); i++) mix = rng.shuffle([...names]); l.forEach((p, i) => this.object(r, p, `${st.label ?? ''}·${mix[i]}`, mix[i])); break; }
-      case 'talk': case 'choice': { if (!s.actors.some((a) => a.kind === 'npc' && a.defId === st.target && !a.dead)) { const p = spot(1)[0]!; this.w.addNpc(st.target, p.x, p.z, 0); } break; }
+      case 'talk': case 'choice': { if (!s.actors.some((a) => a.kind === 'npc' && a.defId === st.target && !a.dead)) { const p = spot(1)[0]!; this.w.addNpc(st.target, p.x, p.z, 0); }
+        if (st.acts) { const a = s.actors.find((o) => o.kind === 'npc' && o.defId === st.target && !o.dead)!; r.home = { x: a.x, z: a.z }; st.acts.forEach((c, i) => { const g = s.map.grid.nearest(a.x + (i ? 2.3 : -2.3), a.z + 0.6, 0.7, 4) ?? a; this.object(r, g, c.label, String(i), c.prop); }); } break; }
       case 'kill': if (st.tier && st.target !== 'any') this.named(r, spot(1)[0]!, st.tier); break;
       case 'chase': r.home = spot(1)[0]!; this.runner(r); this.ambush(r.home); break;
       case 'boss': { this.w.spawnBoss();
@@ -110,7 +112,7 @@ export class Quests {
   progress(q: QuestDef, n = 1): void { const s = this.state(q.id)!, st = q.steps[s.step]!; s.progress += n; if (s.progress >= (st.order?.length ?? st.count ?? 1)) this.advance(q); else this.emit(q, 'progress'); }
   advance(q: QuestDef): void {
     const s = this.state(q.id)!; if (s.done) return; const st = q.steps[s.step]!, r = this.runs.get(q.id); if (r) this.clear(r); this.runs.delete(q.id); s.step++; s.progress = 0;
-    if (st.onDone?.dialogue) this.w.say(st.onDone.dialogue);
+    if (st.onDone?.dialogue) this.w.say(st.onDone.dialogue); if (st.onDone?.scroll && !this.sim.hero.seen['cine:' + st.onDone.scroll]) this.w.show(st.onDone.scroll, 3.2);
     if (s.step >= q.steps.length) { s.done = true; this.reward(q); this.emit(q, 'done'); this.sim.count('quest:' + q.id); this.w.questDone(q); this.auto(); } else { this.emit(q, 'step'); this.begin(q); const nx = q.steps[s.step]!, P = this.sim.player, m = this.sim.map; if (nx.area && nx.area !== m.def.id && DB.areas.get(nx.area)?.kind === 'town') { const g = m.grid.nearest(P.x + 2.6, P.z - 1.4, 1, 8) ?? P; this.w.homeGate(g.x, g.z); } } this.w.refreshGates(); this.w.maybeBoss();
   }
   private clear(r: Run): void {
@@ -129,11 +131,17 @@ export class Quests {
   /** 主角触碰任务物体。返回 true 表示已处理。 */
   use(o: WorldObject): boolean {
     if (!o.data.startsWith('q:')) return false; const [, id = '', key = ''] = o.data.split(':'); const r = this.runs.get(id); if (!r) return true; const s = this.sim, st = r.step, S = this.state(id)!; if (key === 'follow') return true;
+    if (st.acts) { this.act(r, st.acts[Number(key)]!); return true; }
     if (st.kind === 'interact') { o.used = true; if (st.time && !r.on) { r.on = true; r.t = 0; } s.bus.emit('sfx', { id: 'quest_touch', x: o.x, z: o.z }); this.progress(r.quest); const t = r.objs.some((k) => !k.used) && this.target(id); if (t) this.ambush(t); }
     else if (st.kind === 'track') this.pick(r, r.objs.indexOf(o));
     else if (st.kind === 'puzzle') { if (key === st.order![S.progress]) { o.used = true; s.bus.emit('sfx', { id: 'quest_touch', x: o.x, z: o.z }); this.progress(r.quest); } else { for (const q of r.objs) q.used = false; S.progress = 0; if (st.fail) { s.bus.emit('voice', { id: 'narrator', name: '', text: st.fail.text }); if (st.fail.spawn) spawnWave(s, st.fail.spawn, o.x, o.z, { r0: 5, r1: 9 }); } this.emit(r.quest, 'progress'); } }
     else if (st.kind === 'defend' && !r.on) { const again = r.order > 0; r.on = true; r.miss = 0; r.waveT = BREATH; o.used = true; r.unit = spawnUnit(s, { id: st.target, name: st.label ?? '', x: o.x, z: o.z, hits: 90, radius: 0.9, fixed: true }); r.units.add(r.unit.id); if (st.onStart?.dialogue && !again) this.w.say(st.onStart.dialogue); this.emit(r.quest, 'progress'); }
     return true;
+  }
+  /** 当场做的抉择：做了就算，人走、怪来、余烬落袋，都在眼前。 */
+  private act(r: Run, c: NonNullable<QuestStep['acts']>[number]): void {
+    const s = this.sim, h = s.hero, P = r.home; h.seen['flag:' + c.flag] = true; h.stats['flag:' + c.flag] = 1; r.talked = true; this.w.hush(); s.bus.emit('sfx', { id: 'quest_touch', x: P.x, z: P.z }); this.w.say(c.dialogue); this.w.dropNpc(r.step.target);
+    if (c.ember) { const e = Math.round(c.ember * (1 + h.level / 12)); h.ember += e; s.bus.emit('notice', { text: `凉烬化在你手里　余烬 +${e}`, tone: 'good' }); } if (c.spawn) spawnWave(s, c.spawn, P.x, P.z, { r0: 3, r1: 7 }); this.advance(r.quest);
   }
   /** 拾起第 i 处踪迹（连同前头漏掉的），下一处随即亮起。 */
   private pick(r: Run, i: number): void {
@@ -158,7 +166,7 @@ export class Quests {
   /** talk/choice 步骤指定的对白。 */
   scripted(npc: string): DialogueDef | null { const here = this.sim.map?.def.id; for (const [id, S] of Object.entries(this.sim.hero.quests)) { if (S.done) continue; const st = DB.quests.get(id)?.steps[S.step]; if (st && (st.kind === 'talk' || st.kind === 'choice') && st.target === npc && (!st.area || st.area === here) && st.dialogue) return need(DB.dialogues, st.dialogue); } return null; }
   /** 一条脚本对白链播完。 */
-  dialogueDone(root: string): void { for (const [id, S] of Object.entries(this.sim.hero.quests)) { const q = DB.quests.get(id), st = q?.steps[S.step]; if (q && !S.done && st && (st.kind === 'talk' || st.kind === 'choice') && st.dialogue === root) { this.advance(q); return; } } }
+  dialogueDone(root: string): void { for (const [id, S] of Object.entries(this.sim.hero.quests)) { const q = DB.quests.get(id), st = q?.steps[S.step]; if (q && !S.done && st && (st.kind === 'talk' || st.kind === 'choice') && !st.acts && st.dialogue === root) { this.advance(q); return; } } }
   /** 主角倒下：计时类步骤重来。 */
   heroDied(): void { for (const r of [...this.runs.values()]) if (r.on && /survive|defend|escort|chase/.test(r.step.kind)) this.fail(r); else if (r.on && r.step.time) this.fail(r); }
 
@@ -179,7 +187,7 @@ export class Quests {
   /** 竹花开时：竹子冒出来挡在你和竹妖之间，砍倒便砸它们一片。竹王在远处骂。 */
   private bloom(r: Run, got: readonly Actor[]): void {
     const s = this.sim, P = s.player, used: number[] = []; for (const a of got) { const u = dirOf(a.x - P.x, a.z - P.z); if (used.length > 1) break; if (used.some((v) => Math.cos(v - u) > 0.4)) continue; /* 正对着那一处长不出来，就往两旁、远近挪一挪 */ const v = [0, 0.35, -0.35, 0.7, -0.7].flatMap((k) => [4.4, 3.6, 5.2].map((d) => [u + k, d] as const)).find(([k, d]) => this.w.field.grow(P.x + dx(k) * d, P.z + dz(k) * d, k)); if (v) used.push(v[0]); }
-    if (r.order === 1) s.bus.emit('notice', { text: '朝妖怪那边砍竹子，倒下去砸一片', tone: 'good' }); const t = ({ 1: '刚冒头的你也砍？那都是我孙子。', 3: '你拿我孙子，砸我孙子？', 6: '别得意。竹海尽头，我等着你。' } as Record<number, string>)[r.order]; if (t) s.bus.emit('voice', { id: 'mb_bamboo', name: '竹王·千节', text: t });
+    if (r.order === 1) s.bus.emit('notice', { text: '朝妖怪那边砍竹子，倒下去砸一片', tone: 'good' }); const t = ({ 2: '刚冒头的你也砍？那都是我孙子。', 3: '你拿我孙子，砸我孙子？', 6: '别得意。竹海尽头，我等着你。' } as Record<number, string>)[r.order]; if (t) s.bus.emit('voice', { id: 'mb_bamboo', name: '竹王·千节', text: t });
   }
   /** 出圈太久：钟停了，守过的几波照算，回来再敲便接着守。 */
   private lapse(r: Run): void {
@@ -223,6 +231,7 @@ export class Quests {
         if (st.tier && st.target !== 'any') { const a = r.unit; if (a && !a.dead && a.ai?.mode !== 'idle' && d(a) < 26) { r.t += dt; if (st.waves) { if (!r.on) { r.on = true; r.waveT = st.waves.every * 0.6; } this.wave(r, a.x, a.z, dt, 14); } } else if (!a || a.dead) { if ((r.supplyT -= dt) < 0) { r.supplyT = 6; this.named(r, r.home, st.tier); } } break; }
         this.supply(r, st.target, dt); break;
       }
+      case 'choice': if (st.acts && !r.talked && hyp(r.home.x - s.player.x, r.home.z - s.player.z) < 8) { r.talked = true; this.w.say(st.dialogue!); } break;
       case 'collect': this.supply(r, st.drop?.from ?? 'any', dt); break;
       default: break;
     }
@@ -265,6 +274,7 @@ export class Quests {
   target(id: string): { x: number; z: number; what: 'use' | 'kill' | 'talk' | 'go' | 'stay' | 'exit'; id: number } | null {
     const s = this.sim, S = this.state(id), q = DB.quests.get(id); if (!S || S.done || !q || !s.map) return null; const st = q.steps[S.step]!, P = s.player, here = s.map.def.id, area = st.kind === 'reach' ? st.target : st.area ?? here;
     if (area !== here) { const o = this.w.exitTowards(area); return o ? { x: o.x, z: o.z, what: 'exit', id: o.id } : null; } const r = this.runs.get(id); const near = (l: { x: number; z: number; id: number }[]) => this.aimAt(id, l);
+    if (st.acts && r?.objs.length) { const o = r.objs.reduce((a, b) => (hyp(a.x - s.player.x, a.z - s.player.z) <= hyp(b.x - s.player.x, b.z - s.player.z) ? a : b)); return { x: o.x, z: o.z, what: 'use', id: o.id }; }
     if (st.kind === 'talk' || st.kind === 'choice') { const o = s.objects.find((k) => k.kind === 'npc' && k.def === st.target); return o ? { x: o.x, z: o.z, what: 'talk', id: o.id } : null; } if (!r) return null;
     if (st.kind === 'escort' && r.unit && r.on && r.unit.defId !== 'river_lamp') return { ...r.spots[0]!, what: 'go', id: 0 }; if (st.kind === 'escort' && r.unit) return { x: r.unit.x, z: r.unit.z, what: 'stay', id: 0 }; if (st.kind === 'defend' && r.on) return { ...r.home, what: 'stay', id: 0 }; if (st.kind === 'survive') return { x: P.x, z: P.z, what: 'stay', id: 0 };
     if (st.kind === 'track' && r.objs[0]) { const o = r.objs[0]; return { x: o.x, z: o.z, what: 'use', id: o.id }; }

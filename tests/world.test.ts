@@ -67,7 +67,7 @@ describe('往来', () => {
 });
 describe('主线与烬渊', () => {
   it('正对着任意镇民走，一秒内绕过去：键盘八向、手柄任意角、点地移动', () => {
-    const { s } = start(); ['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3'].forEach((q) => { s.hero.quests[q] = { step: 99, progress: 0, done: true }; }); s.enterArea('qixia_town'); for (let i = 0; i < 300; i++) s.step(emptyIntent()); const p = s.player, g = s.map.grid, folk = s.actors.filter((a) => a.good && a !== p), bad: string[] = [], met = new Set<number>(); let n = 0; expect(folk.length).toBeGreaterThan(5);
+    const { s } = start(); ['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3', 'm3_1', 'm3_2', 'm3_3'].forEach((q) => { s.hero.quests[q] = { step: 99, progress: 0, done: true }; }); s.enterArea('qixia_town'); for (let i = 0; i < 300; i++) s.step(emptyIntent()); const p = s.player, g = s.map.grid, folk = s.actors.filter((a) => a.good && a !== p), bad: string[] = [], met = new Set<number>(); let n = 0; expect(folk.length).toBeGreaterThan(5);
     for (const f of folk) for (let k = 0; k < 16; k++) for (const how of k % 2 ? ['手柄', '点地'] : ['键盘', '手柄', '点地']) {
       const a = (k / 16) * Math.PI * 2, ux = Math.sin(a), uz = Math.cos(a), x0 = f.x - ux * 1.1, z0 = f.z - uz * 1.1, x1 = f.x + ux * 1.4, z1 = f.z + uz * 1.4, clear = (d: number): boolean => g.clear(x0 + uz * d, z0 - ux * d, x1 + uz * d, z1 - ux * d, 0.43) && !s.objects.some((o) => o.kind !== 'npc' && o.radius && Math.hypot(o.x - f.x, o.z - f.z) < o.radius + 1.3) && !folk.some((q) => q !== f && Math.hypot(q.x - f.x, q.z - f.z) < 3);
       if (!clear(0) || !(clear(0.9) || clear(-0.9))) continue; n++; met.add(f.id); p.teleport(x0, z0); p.vx = p.vz = 0; s.control.reset(); let ok = false; const fx = f.x, fz = f.z;

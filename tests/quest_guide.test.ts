@@ -20,7 +20,7 @@ const start = (seed: string, area: string, quest: string, step: number): Sim => 
 const flood = (s: Sim): ((x: number, z: number) => boolean) => { const g = s.map.grid, R = 0.4, q = g.nearest(s.player.x, s.player.z, R)!, seen = new Uint8Array(g.cols * g.rows), st = [g.cz(q.z) * g.cols + g.cx(q.x)]; seen[st[0]!] = 1; while (st.length) { const k = st.pop()!; for (const d of [1, -1, g.cols, -g.cols]) { const n = k + d; if (n >= 0 && n < seen.length && !seen[n] && g.sdf[n]! >= R) { seen[n] = 1; st.push(n); } } } return (x, z) => !!seen[g.cz(z) * g.cols + g.cx(x)]; };
 
 describe('任务指路', () => {
-  it('任务表已载入', () => expect(DB.quests.size).toBeGreaterThan(15));
+  it('任务表已载入', () => expect(DB.quests.size).toBeGreaterThan(12));
   for (const q of DB.quests.values()) it(`${q.id} 每一步都有走得到的去处`, () => {
     const bad: string[] = [];
     q.steps.forEach((st, i) => {

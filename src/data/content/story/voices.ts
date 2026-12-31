@@ -14,10 +14,20 @@ export default defineContent({
       { text: '他脱了九层，一层比一层不像人。', hold: 7, art: 'corpse_3' },
       { text: '天门没开。他想，缺的是那簇火。', hold: 7, art: 'corpse_4' },
     ] },
+    { id: 'scroll_sunk', kind: 'interlude', lines: [
+      { text: '三十年前，河半夜改了道。', hold: 6, art: 'sunk_1' },
+      { text: '满城的人，来不及喊。', hold: 7, art: 'sunk_2' },
+      { text: '井边站着个提灯的瞎子，水绕着他走。', hold: 7.5, art: 'sunk_3' },
+    ] },
+    { id: 'scroll_infant', kind: 'interlude', lines: [
+      { text: '九个孩子嘴里，各含着一块凉金。', hold: 7, art: 'infant_1' },
+      { text: '取金那夜，她全吞了下去。', hold: 7, art: 'infant_2' },
+      { text: '有个瞎子路过，她给了他一只空篮子。', hold: 7.5, art: 'infant_3' },
+      { text: '那年冬天，篮子里有了火和孩子。', hold: 7.5, art: 'infant_4' },
+    ] },
     { id: 'interlude_2', kind: 'interlude', lines: [
-      { text: '九块烬摆在桌上，都凉透了。无目摸完，把手藏进袖子里。', hold: 3.2 },
-      { text: '当夜，栖霞镇多了一个人。没有人看见他进来。', hold: 3 },
-      { text: '北边放晴了。天上那道口子，看得清清楚楚。', hold: 3 },
+      { text: '他连夜往北走了。凳子空着，茶还是热的。', hold: 7, art: 'leave_1' },
+      { text: '同一夜，镇上多了一个人。', hold: 7, art: 'leave_2' },
     ] },
     { id: 'ending_names', kind: 'ending', title: '还名', lines: [
       { text: '你把司命簿翻到第一页，开始念。', hold: 3 },
@@ -39,7 +49,7 @@ export default defineContent({
     { id: 'boss_nine_infant', name: '九婴蛊母·阿蘅',
       intro: ['嘘。', '他们刚睡着。'],
       phases: { 1: ['老三醒了。老五也醒了。', '你高兴了？'], 2: ['老七也醒了。', '你听，都饿了。'], 3: ['九个都醒了。', '都醒了，就都得喂。'] },
-      taunts: ['不哭，不哭。这个不好吃也得吃。', '老七，别咬人。……咬轻点。', '你把灯送来的，我记得你。', '大娃睡，二娃睡……'], win: ['睡吧。你也睡。'], end: ['别吹灯。', '他们怕黑。'] },
+      taunts: ['不哭，不哭。这个不好吃也得吃。', '老七，别咬人。……咬轻点。', '这簇火，我认得。', '大娃睡，二娃睡……'], win: ['睡吧。你也睡。'], end: ['那瞎子走到哪，哪里就不敢冷。', '别吹灯。他们怕黑。'] },
     { id: 'boss_wuxiang', name: '无相·天帝残躯',
       intro: ['来者何人？', '算了。你说了，我也记不住。'],
       phases: { 1: ['我这里脸很多。你师父的，我还留着。', '你看，合不合适？'], 2: ['都不合适。', '……还是你那张好。'] },

@@ -1,23 +1,23 @@
 import { defineContent } from '../../types';
-import { pay, once, scene } from '../../storykit';
+import { air, pay, once, scene } from '../../storykit';
 /** 幕三主线、支线、终局抉择与完结后的烬渊。 */
 export default defineContent({
   quests: [
-    { id: 'm3_1', name: '口令', kind: 'main', act: 3, requires: ['m2_3'], auto: true, next: 'm3_2', desc: '天宫的北门塌在断天岭上。门还有人守。', rewards: { ...pay(41, 0.5, 40), item: 'rare' }, steps: [
-      { kind: 'talk', target: 'wumu', area: 'qixia_town', dialogue: 'q31_wumu', text: '在栖霞镇找无目问上天的路' },
+    { id: 'm3_1', name: '口令', kind: 'main', act: 3, ask: '无目到底是谁？', requires: ['m2_3'], auto: true, next: 'm3_2', desc: '无目连夜往北走了。天宫的北门塌在断天岭上。', rewards: { ...pay(41, 0.5, 40), item: 'rare' }, steps: [
+      { kind: 'talk', target: 'xiaoman', area: 'qixia_town', dialogue: 'q31_gone', text: '在栖霞镇问小满，无目去哪了' },
       { kind: 'reach', target: 'duantian_ridge', text: '从栖霞镇北去断天雪岭' },
       { kind: 'choice', target: 'last_guard', area: 'duantian_ridge', at: 'landmark', hint: 'dt_1', dialogue: 'q31_guard', text: '和守门的末班天兵对口令' },
       { kind: 'interact', target: 'beacon', area: 'duantian_ridge', count: 4, at: 'path', label: '烽灯', prop: 'lantern', text: '沿雪岭点亮四座烽灯', onDone: { dialogue: 'q31_beacon' } },
       { kind: 'chase', target: 'crane_swordsman', area: 'duantian_ridge', time: 55, at: 'end', name: '衔钥的白鹤', text: '在雪岭追上白鹤，夺回门钥', onStart: { dialogue: 'q31_crane' }, fail: { text: '白鹤落回原处，理了理羽毛，等你再来。' } },
       { kind: 'kill', target: 'heaven_colossus', area: 'duantian_ridge', count: 1, tier: 'miniboss', name: '北门巨灵', voice: 'mb_colossus', at: 'end', text: '去北门前，击败北门巨灵' },
     ] },
-    { id: 'm3_2', name: '交班', kind: 'main', act: 3, requires: ['m3_1'], auto: true, next: 'm3_3', desc: '天宫碎了，班还在值。', rewards: { ...pay(46, 0.5, 45), item: 'rare' }, steps: [
+    { id: 'm3_2', name: '交班', kind: 'main', act: 3, ask: '无目到底是谁？', requires: ['m3_1'], auto: true, next: 'm3_3', desc: '天宫碎了，班还在值。', rewards: { ...pay(46, 0.5, 45), item: 'rare' }, steps: [
       { kind: 'interact', target: 'palace_lamp', area: 'tiangong_ruin', count: 3, at: 'path', label: '宫灯', prop: 'lantern', text: '沿天宫廊道点亮三盏宫灯', onStart: { dialogue: 'q32_lamp' } },
       { kind: 'survive', target: 'falling_terrace', area: 'tiangong_ruin', time: 70, text: '守在石台上，撑到下一块飘近', waves: { spawn: 'heaven_remnant:4,crane_swordsman:1', every: 10 } },
       { kind: 'escort', target: 'last_guard', area: 'tiangong_ruin', at: 'branch', text: '陪末班天兵走到南廊', waves: { spawn: 'heaven_remnant:7,fallen_immortal:1', every: 0 }, onStart: { dialogue: 'q32_guard' }, onDone: { dialogue: 'q32_relief' }, fail: { text: '末班拄着枪站起来：「不碍事。再来。」' } },
       { kind: 'kill', target: 'fallen_immortal', area: 'tiangong_ruin', count: 1, tier: 'miniboss', name: '司礼仙官', voice: 'mb_usher', at: 'end', text: '去正殿门口，击败司礼仙官' },
     ] },
-    { id: 'm3_3', name: '还亮着么', kind: 'main', act: 3, requires: ['m3_2'], auto: true, next: 'm3_4', desc: '司命殿记着世上每一个人的名字。', rewards: { ...pay(51, 0.8, 80), item: 'legendary' }, steps: [
+    { id: 'm3_3', name: '还亮着么', kind: 'main', act: 3, ask: '无目到底是谁？', requires: ['m3_2'], auto: true, next: 'm3_4', desc: '司命殿记着世上每一个人的名字。', rewards: { ...pay(51, 0.8, 80), item: 'legendary' }, steps: [
       { kind: 'collect', target: 'life_page', area: 'siming_hall', count: 6, label: '司命簿散页', drop: { from: 'mirror_spirit', chance: 0.5 }, text: '在司命殿击败铜镜妖，夺簿页' },
       { kind: 'interact', target: 'life_book', area: 'siming_hall', count: 1, at: 'landmark', label: '司命簿', text: '去大殿中央翻看司命簿', onDone: { dialogue: 'q33_book' } },
       { kind: 'kill', target: 'mirror_spirit', area: 'siming_hall', count: 1, tier: 'miniboss', name: '你', voice: 'mb_double', at: 'branch', text: '在司命殿找到冒牌的你，击败它' },
@@ -45,7 +45,7 @@ export default defineContent({
     ] },
   ],
   dialogues: [
-    scene('q31_wumu', 'wumu', ['往北，断天岭。天宫的北门塌在那儿，台阶还剩一半。', '>你跟我去？', '我腿脚慢，你先走。等我讲完这回书。', '>还剩几回？', '……就这一回了。']),
+    air('q31_gone', 'xiaoman', ['说书爷爷抱着篮子，往北走了。', '他说断天岭上有门，能上天。']),
     scene('q31_guard', 'last_guard', ['#甲里没有人，只有一团霜。枪端得很正。', '站住。口令。'], { choices: [
       { text: '「天佑。」', goto: 'q31_wrong', action: 'spawn:heaven_remnant:5' }, { text: '「灯在。」', goto: 'q31_right', action: 'flag:guard_password' }, { text: '「我是来换防的。」', goto: 'q31_joke' }] }),
     scene('q31_wrong', 'last_guard', ['不对。来人！', '#来的还真不少。', '……再问一遍。口令。'], { choices: [{ text: '「灯在。」', goto: 'q31_right', action: 'flag:guard_password' }, { text: '「不记得了。」', goto: 'q31_forgot' }] }),
