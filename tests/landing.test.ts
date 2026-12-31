@@ -28,12 +28,12 @@ describe('落地', () => {
     const bad: string[] = [];
     for (const seed of SEEDS) {
       const s = open(area, seed), t = `${area}#${seed}`; calm(s, `${t} 进区`, bad); if (s.map.marker('waypoint')) { s.enterArea(area, undefined, 'waypoint'); calm(s, `${t} 传送`, bad); }
-      const mine = foes(s), quest = [...s.world.q.runs.values()].flatMap((r) => [...r.units]), xp = s.hero.xp, gold = s.hero.gold, drops = s.drops.length;
+      const mine = foes(s), quest = [...s.world.q.runs.values()].flatMap((r) => [...r.units]), xp = s.hero.xp, ember = s.hero.ember, drops = s.drops.length;
       for (const [k, p] of [...crowds(s), ...s.map.markersOf('checkpoint').map((m) => ({ x: m.x, z: m.z + 1.5 })), ...(s.map.marker('boss') ? [s.map.marker('boss')!] : [])].entries()) {
         s.checkpoint = { x: p.x, z: p.z }; s.player.dead = true; s.respawn(); if (k < 2) calm(s, `${t} 还魂${k}`, bad); else { const n = near(s); if (n.length) bad.push(`${t} 还魂${k} 落点旁有 ${n.join(' ')}`); }
         const d = JSON.parse(JSON.stringify(serialize(s))) as ReturnType<typeof serialize>, l = new Sim(new EventBus(), 'load'); deserialize(l, d); l.world.save.cp = { area, x: p.x, z: p.z }; l.enterArea(area, d.areaSeed, 'cp'); if (k < 2) calm(l, `${t} 续档${k}`, bad); else { const n = near(l); if (n.length) bad.push(`${t} 续档${k} 落点旁有 ${n.join(' ')}`); }
       }
-      for (const a of mine) if (a.dead || s.byId.get(a.id) !== a) bad.push(`${t} 少了 ${a.name}(${a.tier}) life${a.life.toFixed(0)} expire${(a.expire - s.time).toFixed(1)} owner${a.owner} units${quest.includes(a.id)} (${a.x.toFixed(0)},${a.z.toFixed(0)})`); for (const u of quest) expect(s.byId.get(u)?.dead).toBe(false); expect([s.hero.xp, s.hero.gold, s.drops.length]).toEqual([xp, gold, drops]);
+      for (const a of mine) if (a.dead || s.byId.get(a.id) !== a) bad.push(`${t} 少了 ${a.name}(${a.tier}) life${a.life.toFixed(0)} expire${(a.expire - s.time).toFixed(1)} owner${a.owner} units${quest.includes(a.id)} (${a.x.toFixed(0)},${a.z.toFixed(0)})`); for (const u of quest) expect(s.byId.get(u)?.dead).toBe(false); expect([s.hero.xp, s.hero.ember, s.drops.length]).toEqual([xp, ember, drops]);
       for (const a of foes(s)) if (!s.world.reachable(a.x, a.z) && !a.hidden) bad.push(`${t} ${a.name} 被挪到走不到的地方`);
     }
     expect(bad).toEqual([]);

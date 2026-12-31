@@ -1,12 +1,12 @@
 /** 全局数值曲线。平衡只改这里与各表倍率。 */
 import type { Tier } from '../core/events';
 export const MAX_LEVEL = 60;
-/** 同级常规兵刃平均伤。 */
-export const weaponBase = (lv: number) => 10 * Math.pow(1.105, lv - 1) + (lv - 1) * 1.2;
-/** 同级单件防具基础护甲。 */
-export const armorBase = (lv: number) => 6 + lv * 3.4;
-/** 玩家裸装气血。 */
-export const heroLife = (lv: number) => 110 + (lv - 1) * 26;
+/** 同级常规兵刃平均伤。weaponLevel 是等级带来的那份（旧版另算在角色身上）。 */
+export const weaponLevel = (lv: number) => 1.02 + 0.0085 * lv;
+export const weaponBase = (lv: number) => (10 * Math.pow(1.105, lv - 1) + (lv - 1) * 1.2) * weaponLevel(lv);
+/** 玩家裸装气血与护甲：只看等级，装备再按百分比往上加。 */
+export const heroLife = (lv: number) => 110 + (lv - 1) * 33 + (lv - 1) ** 2 * 0.42;
+export const heroArmor = (lv: number) => 15 + (lv - 1) * 35;
 /** 怪物基准气血：杂兵 life≈1 时同级 1–2 击。 */
 export const monsterLife = (lv: number) => 15 * Math.pow(1.15, lv - 1) + (lv - 1) * 4;
 /** 怪物基准单击伤害。 */
@@ -16,7 +16,6 @@ export const monsterXp = (lv: number) => 9 * Math.pow(1.085, lv - 1) + lv;
 export const xpNeed = (lv: number) => Math.round((lv === 1 ? 60 : lv === 2 ? 150 : 230 + (lv - 2) * 130) * Math.pow(1.088, lv - 1));
 /** 护甲/抗性减伤。 */
 export const armorDR = (armor: number, attackerLv: number) => armor / (armor + 50 * attackerLv + 60);
-export const goldDrop = (lv: number) => 4 + lv * 2.2;
 
 export const TIER: Record<Tier, { life: number; damage: number; xp: number; scale: number; poise: number; kb: number; drops: number }> = {
   trash:          { life: 1,   damage: 1,    xp: 1,  scale: 1,    poise: 1, kb: 1,    drops: 1 },

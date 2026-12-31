@@ -5,7 +5,7 @@ import { damage, push } from '../combat';
 import { runEffects } from '../effects';
 import { castMonster } from '../ai';
 import { SLOT } from '../hero';
-import { spawnDrop } from '../loot';
+import { dropEmber, spawnDrop } from '../loot';
 import type { Actor } from '../actor';
 import type { Sim } from '../sim';
 import type { Behavior } from './index';
@@ -88,11 +88,11 @@ export const behaviors: Record<string, Behavior> = {
   /** 头目倒下：同伙扔下铜钱四散而逃，几秒后才回过神。还有别的头目在场就不散 */
   gang_rout(sim, c) {
     const s = c.src; if (!s.elite && !s.status('gang_leader')) return; const l = sim.actors.filter((o) => !o.dead && o !== s && o.defId === s.defId && o.pack === s.pack && !o.good && hyp(o.x - s.x, o.z - s.z) < 18); if (!l.length || l.some((o) => o.elite || o.status('gang_leader'))) return;
-    bark(sim, l[0]!, 'gang_rout', 4); for (const o of l) sim.after(sim.rng.range(0.05, 0.4), () => { if (o.dead) return; sim.addStatus(o, o, 'rout', sim.rng.range(3.6, 5)); if (!o.noLoot && sim.rng.chance(0.5)) spawnDrop(sim, { kind: 'gold', name: '灵石', amount: Math.max(1, Math.round(2 + o.level * 0.8)) }, o.x, o.z); });
+    bark(sim, l[0]!, 'gang_rout', 4); for (const o of l) sim.after(sim.rng.range(0.05, 0.4), () => { if (o.dead) return; sim.addStatus(o, o, 'rout', sim.rng.range(3.6, 5)); });
   },
   /** 讨封：立起来作揖。等它说完，得谢礼（按击杀结算，另送一颗灵珠与一把钱）；打它就翻脸 */
   weasel_beg(sim, c, a) { sim.addStatus(c.src, c.src, 'begging', Number(a.time)); bark(sim, c.src, 'weasel_beg', 5); },
-  weasel_blessed(sim, c) { const s = c.src; if (s.dead || !s.status('begging')) return; sim.removeStatus(s, 'begging'); bark(sim, s, 'weasel_blessed', 3); puff(sim, 'weasel_thanks', s); if (!s.noLoot) { spawnDrop(sim, { kind: 'orb', name: '精血' }, s.x, s.z); for (let i = 0; i < 3; i++) spawnDrop(sim, { kind: 'gold', name: '灵石', amount: Math.round(4 + s.level * 2) }, s.x, s.z, i + 1); } sim.kill(s, sim.player, { skill: 'blessing', crit: false, element: 'holy', weight: 'light', dir: s.facing + Math.PI, x: s.x, z: s.z, dot: false, blocked: false, combo: 0, byPlayer: true, depth: 3 }, 0, 0); s.deadT = 2e8; },
+  weasel_blessed(sim, c) { const s = c.src; if (s.dead || !s.status('begging')) return; sim.removeStatus(s, 'begging'); bark(sim, s, 'weasel_blessed', 3); puff(sim, 'weasel_thanks', s); if (!s.noLoot) { spawnDrop(sim, { kind: 'orb', name: '精血' }, s.x, s.z); dropEmber(sim, s.level, 0.8, 3, s.x, s.z, 1); } sim.kill(s, sim.player, { skill: 'blessing', crit: false, element: 'holy', weight: 'light', dir: s.facing + Math.PI, x: s.x, z: s.z, dot: false, blocked: false, combo: 0, byPlayer: true, depth: 3 }, 0, 0); s.deadT = 2e8; },
   weasel_spurn(sim, c) { const s = c.src; if (s.dead || !s.status('begging')) return; sim.removeStatus(s, 'begging'); sim.cancelAction(s, true); sim.addStatus(s, s, 'spurned'); bark(sim, s, 'weasel_spurn', 3); puff(sim, 'shout', s, 3); },
   /** 死后化回原形：一阵白烟，地上只剩一只小兽/一朵蘑菇 */
   true_form(sim, c, a) { c.src.scale *= Number(a.k); puff(sim, 'true_form', c.src); },

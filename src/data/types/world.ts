@@ -100,7 +100,7 @@ export interface AreaDef {
 
 export interface NpcDef {
   id: string; name: string; title: string; model: string;
-  services?: ('smith' | 'waypoint' | 'rift' | 'story')[];
+  services?: ('waypoint' | 'rift' | 'story')[];
   /** 闲话（近身气泡）。 */
   barks?: string[];
   /** 按当前幕覆盖 barks（4 = 主线完结后）。 */
@@ -150,8 +150,8 @@ export interface QuestDef {
   steps: QuestStep[];
   requires?: string[];
   auto?: boolean;                   // 前置满足自动接取
-  /** scaled=true 时 xp 为「当级升级所需」的倍率，gold 为 goldDrop(角色等级) 的倍率；否则为绝对值。 */
-  rewards: { xp?: number; gold?: number; item?: 'rare' | 'legendary'; gems?: number; scaled?: boolean };
+  /** scaled=true 时 xp 为「当级升级所需」的倍率，否则为绝对值；ember 恒为绝对值。 */
+  rewards: { xp?: number; ember?: number; item?: 'rare' | 'legendary'; scaled?: boolean };
   next?: string;
 }
 export interface DialogueDef {
@@ -190,7 +190,8 @@ export interface CaseDef {
   name: string; subject: string; blank: string;
   clues: ClueDef[];
   /** reply：指错时当事人的一句。who/art：选项配的头像或小图。 */
-  options: { id: string; text: string; reply?: string; who?: string; art?: string }[]; answer: string;
+  /** mark：指认卡上那方朱印里的一个字。 */
+  options: { id: string; text: string; mark: string; reply?: string }[]; answer: string;
   /** 指对后的小绘卷与关键对话。 */
   scroll: string; dialogue: string;
   /** 听到这段话就知道有这桩案子（一条线索都没有也上案卷板）。 */
@@ -209,8 +210,8 @@ export interface WorldEventDef {
   time?: number;
   /** 靠近/开始/成功/失败时的一句字幕。 */
   lines?: { offer: string; start?: string; success: string; fail?: string };
-  /** scaled 语义同 QuestDef.rewards。 */
-  rewards: { xp: number; gold: number; chest?: 'common' | 'rich' | 'cursed'; scaled?: boolean };
+  /** scaled 时 xp 为「当级升级所需」的倍率；ember 是喷出的份数（见 dropEmber）。 */
+  rewards: { xp: number; ember: number; chest?: 'common' | 'rich' | 'cursed'; scaled?: boolean };
 }
 /** 字幕演出：黑屏逐行显现，任意键跳过。 */
 export interface CinematicDef {

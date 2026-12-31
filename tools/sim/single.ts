@@ -36,7 +36,7 @@ const mid = (l: number[]): number => { const q = [...l].sort((x, y) => x - y), h
 /** 换副手：single swap <体修存档> <门> [几个主角]，同一个主角只换副手，看单体、群体、割草 */
 function swap(a: string[]): void {
   const id = a[1]!, rows = (JSON.parse(fs.readFileSync(a[0]!, 'utf8')) as Row[]).filter((r) => r.hero[id]).slice(0, Number(a[2] ?? 6));
-  for (const [n, what] of [['同级宝器', ''], ['伏魔杵', 'leg_fumo'], ['血煞珠', 'leg_xuesha']] as const) { const mk = (r: Row, k: number): Sim => { const s = load(r, id, k), it = rollItem(s, s.hero.level, { ancientChance: 0, ...(what ? { quality: 'legendary', legendary: what } : { quality: 'rare', slot: 'offhand' }) }); if (what) it.roll = what === 'leg_fumo' ? 0.7 : 0.2; it.sockets = undefined; s.hero.equip.offhand = it; refreshHero(s); return s; };
+  for (const [n, what] of [['同级宝器', ''], ['伏魔杵', 'leg_fumo'], ['血煞珠', 'leg_xuesha']] as const) { const mk = (r: Row, k: number): Sim => { const s = load(r, id, k), it = rollItem(s, s.hero.level, { ancientChance: 0, ...(what ? { quality: 'legendary', legendary: what } : { quality: 'rare', slot: 'offhand' }) }); if (what) it.roll = what === 'leg_fumo' ? 0.7 : 0.2; s.hero.equip.offhand = it; refreshHero(s); return s; };
     const one = rows.map((r, k) => dps(mk(r, k), k, 30, 1).v), six = rows.map((r, k) => dps(mk(r, k), k, 30, 6).v), m = rows.map((r, k) => mow(mk(r, k), k, 90)), R = rows.map((r, k) => real(mk(r, k), id, k)); console.log(`${id} ${n}: 真打 ${span(R.map((q) => q.t), 1, 0)} 秒 胜 ${R.filter((q) => q.won).length}/${R.length}  单体 ${span(one, 1e3)}k  六靶 ${span(six, 1e3)}k  割草 ${span(m.map((q) => q.kpm))} 杀/分 倒下 ${m.filter((q) => q.died).length}/${m.length}`); }
 }
 export default function main(a: string[]): void {

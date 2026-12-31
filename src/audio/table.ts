@@ -252,7 +252,7 @@ export const META: readonly (readonly [RegExp, Meta])[] = [
   [/^elite_/, { pri: 8, max: 2, gap: 0.5, jit: 0.02, ref: 30, rev: 0.3, duck: [-5, 1.2] }],
   [/^(hurt|heartbeat|potion|dodge|power_full|streak|skill_unlock)/, { pri: 8, max: 2, gap: 0.08, jit: 0.04, ref: 40, rev: 0.08 }],
   [/^boss_/, { pri: 8, max: 3, gap: 0.12, jit: 0.03, ref: 26, rev: 0.35 }],
-  [/^pick_(gold|ember|material|gem|orb)/, { pri: 6, max: 4, gap: 0.045, jit: 0, ref: 40, rev: 0.12 }],                       // 音阶必须准，不做随机变调
+  [/^pick_(ember|orb)/, { pri: 6, max: 4, gap: 0.045, jit: 0, ref: 40, rev: 0.12 }],                       // 音阶必须准，不做随机变调
   [/^(pick_upgrade|craft_|ge_shed|ge_husk_break|weasel_thanks)/, { pri: 9, max: 2, gap: 0.12, jit: 0, ref: 40, rev: 0.15, duck: [-5, 0.9] }],
   [/^(ge_|guard_break|statue_wake|lantern_(fuse|burst)|boar_(snort|charge)|weasel_(beg|spurn)|bandit_rally|chief_whirl|paper_horse)/, { pri: 8, max: 3, gap: 0.09, jit: 0.04, ref: 24, rev: 0.2 }],
   [/^bandit_rout/, { pri: 6, max: 3, gap: 0.14, jit: 0.1, ref: 20, rev: 0.2 }],
@@ -388,19 +388,18 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'player:streak': (e) => (e.count === 0 ? null : e.count === 10 || e.count === 20 ? 'streak1' : e.count === 40 ? 'streak2' : e.count >= 70 && e.count % 35 === 0 ? 'streak3' : null),
   'player:loadout': null,
 
-  'drop:spawn': (e) => at('drop_toss', { x: e.fromX, z: e.fromZ }, e.kind === 'gold' ? 0.5 : 1),
-  'drop:land': (e) => (e.kind === 'item' ? at(e.ancient ? 'land_ancient' : LAND[e.quality ?? 'magic'], e) : e.kind === 'orb' ? null : at(e.kind === 'ember' ? 'land_material' : `land_${e.kind}`, e)),
+  'drop:spawn': (e) => at('drop_toss', { x: e.fromX, z: e.fromZ }, e.kind === 'ember' ? 0.5 : 1),
+  'drop:land': (e) => (e.kind === 'item' ? at(e.ancient ? 'land_ancient' : LAND[e.quality ?? 'magic'], e) : e.kind === 'orb' ? null : at('land_material', e)),
   'drop:fly': null,
   'drop:pickup': (e) => {
     if (e.kind === 'item') return e.ember ? { id: 'pick_material', gain: 1, rate: rise(e.chain) } : [e.quality === 'legendary' || e.quality === 'set' ? 'pick_legendary' : e.upgrade ? null : 'pick_item', e.upgrade && 'pick_upgrade'];
-    return { id: `pick_${e.kind}`, gain: 1, rate: e.kind === 'ember' ? Math.min(1.5, rise(e.chain) * 1.25) : rise(e.chain) };
+    return { id: `pick_${e.kind}`, gain: 1, rate: rise(e.chain) };
   },
   'item:equip': (e) => [EQUIP[e.slot], (e.quality === 'legendary' || e.quality === 'set') && { id: 'power_full', gain: 0.7, delay: 0.1 }],
   'item:salvage': () => 'salvage',
   'seal:offer': () => ({ id: 'ui_notice_epic', gain: 0.8 }),
   'seal:wear': () => ({ id: 'power_full', gain: 0.7 }),
-  'item:craft': (e) => (e.kind === 'temper' ? 'craft_forge' : `craft_${e.kind}`),
-  'gem:fuse': (e) => ({ id: 'craft_upgrade', gain: 0.7, rate: 1 + e.tier * 0.05 }),
+  'item:craft': () => 'craft_forge',
 
   'area:enter': (e, c) => (c.lamps = 0, e.first ? { id: 'ui_notice_epic', gain: 0.6, delay: 0.4 } : null),
   'area:leave': null,

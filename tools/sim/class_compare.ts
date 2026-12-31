@@ -2,7 +2,7 @@ import type { ClassId, SlotId } from '../../src/data/types';
 import { DB } from '../../src/data/registry';
 import type { Sim } from '../../src/sim/sim';
 import { Bot } from '../../src/sim/bot';
-import { compareEquip } from '../../src/sim/itemeval';
+import { compareItem } from '../../src/sim/itemeval';
 import { rollItem } from '../../src/sim/itemgen';
 import { refreshHero, setRune, setVariant } from '../../src/sim/hero';
 import { lab } from './loot_report';
@@ -18,7 +18,7 @@ export function fighter(cls: ClassId, lv: number, seed: number): Sim {
   const s = lab(lv, cls, seed), h = s.hero; h.level = lv; h.slots.fill(null); refreshHero(s);
   LOAD[cls].forEach(([id, r]) => { setVariant(s, id); if (r) setRune(s, id, r); });
   h.equip = { weapon: rollItem(s, lv, { quality: 'rare', slot: 'weapon' }) }; refreshHero(s);
-  for (const sl of SL) { let bv = -9; for (let i = 0; i < 3; i++) { const it = rollItem(s, lv, { quality: 'rare', slot: sl.replace(/\d/, '') as 'ring' }), c = compareEquip(s, it, sl), v = c.damage + c.toughness; if (v > bv) { bv = v; h.equip[sl] = it; } } refreshHero(s); }
+  for (const sl of SL) { let bv = -9; for (let i = 0; i < 3; i++) { const it = rollItem(s, lv, { quality: 'rare', slot: sl.replace(/\d/, '') as 'ring' }), c = compareItem(s, it, sl)!, v = c.damage + c.toughness; if (v > bv) { bv = v; h.equip[sl] = it; } } refreshHero(s); }
   Object.assign(s.map.grid, { dist: () => 50, clear: () => true, resolve: () => undefined }); s.debug.noSpawn = true; s.player.life = s.player.maxLife; return s;
 }
 function clean(s: Sim): void { for (const a of [...s.actors]) if (a !== s.player && !a.good) s.despawn(a); s.zones = []; s.projectiles = []; s.telegraphs = []; }

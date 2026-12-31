@@ -2,8 +2,9 @@ import { newSeals, type SealSave } from './world/seals';
 import type { ClassId, ItemInstance, PotionDef, PowerDef, SkillCategory, SkillDef, SlotId, StatId } from '../data/types';
 import { SLOT_CATS, SLOTS } from '../data/types';
 import { DB, need } from '../data/registry';
-import { heroLife, weaponBase, xpNeed, MAX_LEVEL, MOMENTUM } from '../data/curves';
-import { temperMods } from '../data/loot_tables';
+import { heroArmor, heroLife, weaponBase, xpNeed, MAX_LEVEL, MOMENTUM } from '../data/curves';
+import { ATTRS } from '../data/attrs';
+import { temperK } from '../data/loot_tables';
 import type { Actor } from './actor';
 import type { Sim } from './sim';
 import type { WorldSave } from './world/world';
@@ -17,7 +18,7 @@ export const BAG_SIZE = 60;
 
 /** 主角长期状态（进存档）+ 运行时冷却等。 */
 export class Hero {
-  cls: ClassId = 'sword'; name = '无名'; level = 1; xp = 0; realm = 0; gold = 0;
+  cls: ClassId = 'sword'; name = '无名'; level = 1; xp = 0; realm = 0;
   /** 0 普攻 1 范围 2 护身 3 绝技 4 身法；没解锁的键为 null */
   slots: (Loadout | null)[] = [null, null, null, null, null];
   /** 势 0–100，满了才能放绝技；换绝技不清零 */
@@ -26,7 +27,7 @@ export class Hero {
   passives: (string | null)[] = [null, null, null, null];
   equip: Partial<Record<SlotId, ItemInstance>> = {};
   bag: (ItemInstance | null)[] = new Array<ItemInstance | null>(BAG_SIZE).fill(null);
-  /** 余烬：唯一强化材料。 */
+  /** 余烬：唯一材料。 */
   ember = 0;
   /** 部位强化等级：跟部位不跟装备，换装不丢。 */
   temper: Partial<Record<SlotId, number>> = {};
@@ -34,11 +35,10 @@ export class Hero {
   keep: 'rare' | 'legendary' = 'legendary';
   /** 上次变强之后斩了多少，久旱则定向掉一件。 */
   dry = 0;
-  gems: Record<string, number> = {};
   /** 烬渊渊印 */
   seals: SealSave = newSeals();
   killsToPotion = 0;
-  /** 万宝录：已提取的仙器能力与启用的 3 个 */
+  /** 万宝录：拆解仙器录下的能力与启用的 3 个 */
   codex: Record<string, number> = {}; codexActive: (string | null)[] = [null, null, null];
   paragon: Record<string, number> = {}; paragonLevel = 0; paragonXp = 0;
   quests: Record<string, { step: number; progress: number; done: boolean }> = {}; seen: Record<string, boolean> = {};
@@ -52,7 +52,7 @@ export class Hero {
   gearVer = 0;
   cds = new Map<string, SkillCd>(); potions = 4; potionCd = 0; streak = 0; streakT = 0; bestStreak = 0;
 }
-export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'gold', 'slots', 'momentum', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'dry', 'gems', 'seals', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats', 'guardAuto'] as const;
+export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'slots', 'momentum', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'dry', 'seals', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats', 'guardAuto'] as const;
 
 const RESOURCE: Record<ClassId, { name: string; max: number; regen: number; start: number; color: number }> = {
   sword: { name: '剑意', max: 100, regen: 0, start: 40, color: 0x6fb4ff }, talisman: { name: '灵力', max: 200, regen: 17, start: 200, color: 0x5fb8a0 }, monk: { name: '血怒', max: 100, regen: -2.5, start: 0, color: 0xc8321e },
@@ -66,19 +66,17 @@ export const potionOf = (h: Hero): PotionDef => [...DB.potions.values()].filter(
 /** 由等级/装备/被动/境界重算主角全部能力。换装、升级、换技能后调用。 */
 export function refreshHero(sim: Sim): void {
   const h = sim.hero, a = sim.player, s = a.stats, B = BODY[h.cls]; h.gearVer++; const ratio = a.life / Math.max(1, a.maxLife); a.level = h.level;
-  s.setBase('maxLife', heroLife(h.level) * B.life); s.setBase('main', 10 + h.level * 3); s.setBase('vit', 0); s.setBase('critChance', 0.06); s.setBase('critDamage', 0.5); s.setBase('attackSpeed', 1); s.setBase('moveSpeed', 6.3); s.setBase('lifeRegen', 1 + h.level * 0.5);
-  s.setBase('dodgeCharges', 2); s.setBase('dodgeRecharge', 4.5); const pot = potionOf(h); s.setBase('potionCharges', pot.charges); s.setBase('blockAmount', heroLife(h.level) * 0.12); s.setBase('armor', (10 + h.level * 5) * B.armor); const R = RESOURCE[h.cls]; s.setBase('maxResource', R.max); s.setBase('resourceRegen', R.regen);
+  s.setBase('maxLife', heroLife(h.level) * B.life); s.setBase('critChance', 0.06); s.setBase('critDamage', 0.5); s.setBase('attackSpeed', 1); s.setBase('moveSpeed', 6.3); s.setBase('lifeRegen', 1 + h.level * 0.5);
+  s.setBase('dodgeCharges', 2); s.setBase('dodgeRecharge', 4.5); const pot = potionOf(h); s.setBase('potionCharges', pot.charges); s.setBase('blockAmount', heroLife(h.level) * 0.12); s.setBase('armor', heroArmor(h.level) * B.armor); const R = RESOURCE[h.cls]; s.setBase('maxResource', R.max); s.setBase('resourceRegen', R.regen);
   removePowers(a, 'gear:'); removePowers(a, 'passive:'); removePowers(a, 'set:'); removePowers(a, 'codex:'); removePowers(a, 'realm:'); removePowers(a, 'rune:'); removePower(a, 'paragon'); removePower(a, 'potion'); if (pot.power) setPower(a, 'potion', pot.power);
   let wd = weaponBase(1) * 0.8, aps = 1.3; const sets = new Map<string, number>();
   for (const slot of SLOTS) {
-    const it = h.equip[slot]; if (!it) continue; const base = need(DB.itemBases, it.base); const mods: NonNullable<PowerDef['mods']> = temperMods(slot, h.temper[slot] ?? 0);
-    if (it.damage) { wd = (it.damage[0] + it.damage[1]) / 2; aps = base.aps ?? 1.3; } if (it.armor) mods.push({ stat: 'armor', value: it.armor });
-    for (const im of it.implicits ?? []) mods.push({ stat: im.stat, value: im.value, ...(im.kind ? { kind: im.kind } : {}) });
-    for (const af of it.affixes) { const d = DB.affixes.get(af.id); if (d) mods.push({ stat: d.stat, value: af.value, ...(d.kind ? { kind: d.kind } : {}) }); }
-    for (const g of it.sockets ?? []) { if (!g) continue; const e = DB.gems.get(g.gem)?.effects.find((x) => x.slots.includes(base.slot)); if (e) mods.push({ stat: e.stat, value: e.values[g.tier] ?? 0, ...(e.kind ? { kind: e.kind } : {}) }); }
+    const it = h.equip[slot]; if (!it) continue; const K = temperK(h.temper[slot] ?? 0), mods: NonNullable<PowerDef['mods']> = [];
+    if (it.damage) { wd = ((it.damage[0] + it.damage[1]) / 2) * K.main; aps = need(DB.itemBases, it.base).aps ?? 1.3; }
+    if (it.main) mods.push(...ATTRS[it.main.id].mods(it.main.value * K.main, h.cls)); for (const x of it.affixes) mods.push(...ATTRS[x.id].mods(x.value * K.sub, h.cls));
     setPower(a, 'gear:' + slot, { mods }); if (it.legendary) { const L = DB.legendaries.get(it.legendary); if (L) setPower(a, 'gear:L:' + it.legendary, L.power(it.roll ?? 0)); } if (it.set) sets.set(it.set, (sets.get(it.set) ?? 0) + 1);
   }
-  s.setBase('weaponDamage', wd * B.damage); s.setBase('attackSpeed', aps / 1.3);
+  s.setBase('mastery', 0); s.setBase('weaponDamage', wd * B.damage); s.setBase('attackSpeed', aps / 1.3);
   for (const id of h.codexActive) { const L = id ? DB.legendaries.get(id) : undefined; if (L && id && !a.powers.has('gear:L:' + id)) setPower(a, 'codex:' + id, L.power(h.codex[id] ?? L.roll?.min ?? 0)); }
   for (const [id, n] of sets) for (const b of DB.sets.get(id)?.bonuses ?? []) if ((n >= 2 ? n + (a.flags.setMinus ?? 0) : n) >= b.count) setPower(a, `set:${id}:${b.count}`, b.power);
   const inn = DB.passives.get(h.cls + '_innate'); if (inn) setPower(a, 'passive:innate', inn.power);
@@ -86,7 +84,7 @@ export function refreshHero(sim: Sim): void {
   for (const r of DB.realms.values()) if (r.id <= h.realm) setPower(a, 'realm:' + r.id, r.power);
   if (h.paragonLevel) setPower(a, 'paragon', { mods: [...DB.paragon.values()].filter((p) => h.paragon[p.id]).map((p) => ({ stat: p.stat, value: p.per * h.paragon[p.id]!, ...(p.kind ? { kind: p.kind } : {}) })) });
   for (const l of h.slots) if (l?.rune) { const r = DB.skills.get(l.skill)?.runes.find((x) => x.id === l.rune); if (r?.power) setPower(a, 'rune:' + r.id, r.power); }
-  const vit = s.get('vit'); s.set('derived', [{ stat: 'maxLife', value: vit * 10 }]); a.life = Math.max(1, ratio * a.maxLife);
+  a.life = Math.max(1, ratio * a.maxLife);
   defs.delete(h); for (const l of h.slots) if (l) cdOf(sim, l.skill);
 }
 

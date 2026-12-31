@@ -24,7 +24,7 @@ export default defineContent({
       { kind: 'choice', target: 'wumu', area: 'siming_hall', at: 'end', dialogue: 'q33_wumu1', text: '去御座前和无目说话' },
       { kind: 'boss', target: 'boss_wuxiang', area: 'siming_hall', text: '登上御座，击败无相' },
     ] },
-    { id: 'm3_4', name: '没烧净的', kind: 'main', act: 3, requires: ['m3_3'], auto: true, next: 'm3_5', desc: '烬渊里还有些旧东西。去走一走，看自己还剩几分力气。', rewards: { ...pay(52, 0.3, 50), gems: 2 }, steps: [
+    { id: 'm3_4', name: '没烧净的', kind: 'main', act: 3, requires: ['m3_3'], auto: true, next: 'm3_5', desc: '烬渊里还有些旧东西。去走一走，看自己还剩几分力气。', rewards: { ...pay(52, 0.3, 50) }, steps: [
       { kind: 'event', target: 'rift', count: 1, text: '从栖霞镇祭坛进烬渊，闯下一层' },
     ] },
     { id: 'm3_5', name: '没人到过底', kind: 'main', act: 3, requires: ['m3_4'], auto: true, desc: '烬渊一层压着一层，越往下越凶，掉的东西也越好。', rewards: {}, steps: [

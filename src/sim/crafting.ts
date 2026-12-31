@@ -1,80 +1,87 @@
 /**
- * 锻造与经济的命令接口。UI 只调用这里：每个操作返回 {ok:true,...} 或 {ok:false, reason}（reason 可直接显示）。
- * 所有操作先校验再扣费，失败不产生任何改变；涉及已穿戴物品时自动重算角色。价格用 xxxCost 查询。
+ * 行囊里的一切操作：拆解、强化、万宝录、道行、整理。UI 只调用这里：每个操作返回 {ok:true,...} 或 {ok:false, reason}（reason 可直接显示）。
+ * 所有操作先校验再扣费，失败不产生任何改变；涉及已穿戴物品时自动重算角色。余烬是唯一的材料。
  */
-import type { ItemInstance, ItemQuality, ItemSlot, ParagonDef, RolledAffix, SlotId } from '../data/types';
+import type { ItemInstance, ItemQuality, ItemSlot, ParagonDef, SlotId } from '../data/types';
 import { SLOTS } from '../data/types';
 import { DB, need } from '../data/registry';
-import { SOCKET_CAP, temperCapAt, temperMods } from '../data/loot_tables';
-import { ANCIENT, affixPool, rollAffix } from './itemgen';
+import { TEMPER, temperCapAt, temperK } from '../data/loot_tables';
 import { refreshHero } from './hero';
-import { addGem, dissolve, popGems } from './loot';
+import { compareItem, evaluate, statLines, withEquip, type Power } from './itemeval';
+import { dissolve, emberOf } from './loot';
 import type { Sim } from './sim';
 
 export type ItemRef = { at: 'bag'; i: number } | { at: 'equip'; slot: SlotId };
-/** 灵石与余烬是仅有的两种花费。 */
-export type Cost = { gold?: number; ember?: number };
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; reason: string };
 const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 const ORDER: ItemQuality[] = ['magic', 'rare', 'legendary', 'set'];
 
-// ───── 存取与支付 ─────
 export function getItem(sim: Sim, r: ItemRef): ItemInstance | null { const h = sim.hero; return (r.at === 'equip' ? h.equip[r.slot] : h.bag[r.i]) ?? null; }
 function setItem(sim: Sim, r: ItemRef, it: ItemInstance | null): void { const h = sim.hero; if (r.at === 'equip') { if (it) h.equip[r.slot] = it; else delete h.equip[r.slot]; } else h.bag[r.i] = it; changed(sim, r); }
 function changed(sim: Sim, r: ItemRef): void { sim.hero.gearVer++; if (r.at === 'equip') { refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'equip' }); } }
 export const slotOf = (it: ItemInstance): ItemSlot => need(DB.itemBases, it.base).slot;
-export function lacking(sim: Sim, c: Cost): string | null { const h = sim.hero, e = (c.ember ?? 0) - h.ember, g = (c.gold ?? 0) - h.gold; return e > 0 || g > 0 ? `还差 ${[e > 0 ? `${Math.ceil(e)} 余烬` : '', g > 0 ? `${Math.ceil(g)} 灵石` : ''].filter(Boolean).join('、')}` : null; }
-function pay(sim: Sim, c: Cost): void { sim.hero.gold -= c.gold ?? 0; sim.hero.ember -= c.ember ?? 0; }
-const lvK = (lv: number): number => 1 + lv / 12;
+const lack = (sim: Sim, n: number): string | null => (n > sim.hero.ember ? `还差 ${Math.ceil(n - sim.hero.ember)} 余烬` : null);
 
-// ───── 分解 ─────
-export function salvage(sim: Sim, r: ItemRef): Result<{ ember: number }> { const it = getItem(sim, r); if (!it) return no('没有物品'); if (it.locked) return no('物品已上锁'); if (r.at === 'equip') return no('请先卸下'); setItem(sim, r, null); const ember = dissolve(sim, it); sim.bus.emit('item:salvage', { count: 1 }); return { ok: true, ember }; }
+// ───── 拆解：得余烬，仙器能力自动录入万宝录；关行囊之前可撤回 ─────
+interface Undo { it: ItemInstance; ember: number; codex?: number | null }
+const undos = new WeakMap<Sim, Undo[]>();
+/** 拆掉行囊第 i 格。返回是否录入（或更新）了万宝录。 */
+function scrap(sim: Sim, i: number): { ember: number; codex: boolean } {
+  const h = sim.hero, it = h.bag[i]!, id = it.legendary, was = id ? h.codex[id] : undefined; h.bag[i] = null; const ember = dissolve(sim, it), codex = !!id && h.codex[id] !== was; let l = undos.get(sim); if (!l) undos.set(sim, (l = [])); l.push({ it, ember, ...(codex ? { codex: was ?? null } : {}) }); return { ember, codex };
+}
+export function salvage(sim: Sim, r: ItemRef): Result<{ ember: number; codex: boolean }> { const it = getItem(sim, r); if (!it) return no('没有物品'); if (it.locked) return no('物品已上锁'); if (r.at === 'equip') return no('请先卸下'); const got = scrap(sim, r.i); changed(sim, r); sim.bus.emit('item:salvage', { count: 1 }); return { ok: true, ...got }; }
+export interface SalvagePlan { items: { i: number; uid: number; ember: number; reason: string }[]; ember: number }
+/** 哪些可拆、为什么、共得多少。 */
+export function salvagePlan(sim: Sim): SalvagePlan { const items = sim.hero.bag.flatMap((it, i) => { const c = it && compareItem(sim, it); return it && c?.salvageable ? [{ i, uid: it.uid, ember: emberOf(it), reason: c.reason }] : []; }); return { items, ember: items.reduce((a, x) => a + x.ember, 0) }; }
+export function salvageAll(sim: Sim): Result<{ count: number; ember: number; codex: string[] }> { const { items } = salvagePlan(sim); if (!items.length) return no('没有可拆的'); const codex: string[] = []; let ember = 0; for (const { i } of items) { const id = sim.hero.bag[i]!.legendary, got = scrap(sim, i); ember += got.ember; if (got.codex) codex.push(id!); } sim.hero.gearVer++; sim.bus.emit('item:salvage', { count: items.length }); return { ok: true, count: items.length, ember, codex }; }
+/** 本次开行囊以来拆掉的；没有则 null。blocked 是撤不回的缘由。 */
+export function undoInfo(sim: Sim): { count: number; ember: number; blocked: string | null } | null { const l = undos.get(sim); if (!l?.length) return null; const ember = l.reduce((a, x) => a + x.ember, 0); return { count: l.length, ember, blocked: sim.hero.ember < ember ? '拆得的余烬已经花掉了' : sim.hero.bag.filter((x) => !x).length < l.length ? '行囊放不下' : null }; }
+/** 全部撤回：物归行囊的空格，退还余烬，万宝录复原。 */
+export function undoSalvage(sim: Sim): Result<{ count: number }> {
+  const l = undos.get(sim), info = undoInfo(sim); if (!l || !info) return no('没有可撤回的'); if (info.blocked) return no(info.blocked); const h = sim.hero;
+  for (const u of l.reverse()) { h.bag[h.bag.indexOf(null)] = u.it; h.ember -= u.ember; const id = u.it.legendary; if (u.codex === undefined || !id) continue; if (u.codex === null) { delete h.codex[id]; h.codexActive = h.codexActive.map((x) => (x === id ? null : x)); } else h.codex[id] = u.codex; } sim.count('salvage', -l.length); undos.delete(sim); refreshHero(sim); return { ok: true, count: info.count };
+}
+/** 关闭行囊时调用，之后不能再撤回。 */
+export const endSalvage = (sim: Sim): void => { undos.delete(sim); };
 export function toggleLock(sim: Sim, r: ItemRef): boolean { const it = getItem(sim, r); if (!it) return false; it.locked = !it.locked; return it.locked; }
 
-// ───── 强化：稳定进阶线。跟部位不跟装备 ─────
+// ───── 强化：跟部位不跟装备，只花余烬 ─────
 export const temperCap = (sim: Sim): number => temperCapAt(sim.hero.level);
-/** 下一级的花费。 */
-export function temperCost(sim: Sim, slot: SlotId): Cost { const n = sim.hero.temper[slot] ?? 0; return { ember: Math.round(5 * (1 + n / 3.5) * (1 + n * 0.12)), gold: Math.round(20 * Math.pow(1 + n / 3, 2)) }; }
-export const temperText = (slot: SlotId, n: number): string => n <= 0 ? '未强化' : temperMods(slot, n).map((m) => `${{ weaponDamage: '兵刃伤害', damage: '伤害', maxLife: '气血', armor: '护甲' }[m.stat as 'damage']} +${Math.round(m.value * 1000) / 10}%`).join('，');
-const temperBar = (sim: Sim, slot: SlotId): string | null => !sim.hero.equip[slot] ? '此处没有装备' : (sim.hero.temper[slot] ?? 0) >= temperCap(sim) ? '已到当前修为的上限' : lacking(sim, temperCost(sim, slot));
-export function temper(sim: Sim, slot: SlotId): Result<{ level: number }> { const bad = temperBar(sim, slot); if (bad) return no(bad); pay(sim, temperCost(sim, slot)); const level = (sim.hero.temper[slot] ?? 0) + 1; sim.hero.temper[slot] = level; refreshHero(sim); sim.count('temper'); sim.bus.emit('item:craft', { kind: 'temper', quality: sim.hero.equip[slot]!.quality }); return { ok: true, level }; }
-/** 当前强化得起的部位里最低的一个（兵刃优先）。 */
-export function temperReady(sim: Sim): SlotId | null { let best: SlotId | null = null, bn = 1e9; for (const s of SLOTS) { const n = (sim.hero.temper[s] ?? 0) - (s === 'weapon' ? 1.5 : 0); if (n < bn && !temperBar(sim, s)) { bn = n; best = s; } } return best; }
+const levelOf = (sim: Sim, slot: SlotId): number => sim.hero.temper[slot] ?? 0;
+/** 从 n 级强化到下一级的余烬。 */
+export const temperEmber = (n: number): number => Math.round(5 * (1 + n / 3.5) * (1 + n * 0.12));
+const temperBar = (sim: Sim, slot: SlotId): string | null => !sim.hero.equip[slot] ? '此处没有装备' : levelOf(sim, slot) >= temperCap(sim) ? '已到当前修为的上限' : lack(sim, temperEmber(levelOf(sim, slot)));
+const rise = (sim: Sim, from: Power, temper: Partial<Record<SlotId, number>>): Power => { const e = evaluate(withEquip(sim, {}, temper)); return { damage: e.damage / from.damage - 1, toughness: e.toughness / from.toughness - 1 }; };
+export interface TemperView {
+  slot: SlotId; level: number; cap: number; ember: number; blocked: string | null;
+  /** 现在的主、副属性加成 */
+  mainPct: number; subPct: number;
+  /** 副属性下一档在第几级、还差几级；到顶为 0 */
+  nextAt: number; toNext: number;
+  /** 再强化一级：主属性变成多少、涨多少，角色总伤害与坚韧涨多少 */
+  mainText: string; mainDeltaText: string; damage: number; toughness: number;
+}
+export function temperView(sim: Sim, slot: SlotId): TemperView {
+  const n = levelOf(sim, slot), cap = temperCap(sim), K = temperK(n), at = (Math.floor(n / TEMPER.every) + 1) * TEMPER.every, it = sim.hero.equip[slot], open = !!it && n < cap, v = withEquip(sim, {}, { [slot]: n + 1 }), a = open ? statLines(sim, it, slot)[0]! : null, b = open ? statLines(v, it, slot)[0]! : null, up = open ? rise(sim, evaluate(withEquip(sim, {})), { [slot]: n + 1 }) : { damage: 0, toughness: 0 };
+  return { slot, level: n, cap, ember: temperEmber(n), blocked: temperBar(sim, slot), mainPct: K.main - 1, subPct: K.sub - 1, nextAt: at <= cap ? at : 0, toNext: at <= cap ? at - n : 0, mainText: b?.text ?? '', mainDeltaText: a && b ? '▲' + (a.id === 'weapon' ? Math.max(1, Math.round(b.value - a.value)).toLocaleString('zh-CN') : ((b.value - a.value) * 100).toFixed(1) + '%') : '', ...up };
+}
+export function temper(sim: Sim, slot: SlotId): Result<{ level: number }> { const bad = temperBar(sim, slot); if (bad) return no(bad); const n = levelOf(sim, slot); sim.hero.ember -= temperEmber(n); sim.hero.temper[slot] = n + 1; refreshHero(sim); sim.count('temper'); sim.bus.emit('item:craft', { quality: sim.hero.equip[slot]!.quality }); return { ok: true, level: n + 1 }; }
+/** 有没有哪处强化得起：最便宜的一处。 */
+export function temperReady(sim: Sim): SlotId | null { let best: SlotId | null = null; for (const s of SLOTS) if (!temperBar(sim, s) && (!best || levelOf(sim, s) < levelOf(sim, best))) best = s; return best; }
 /** 一处都强化不了时，差的是什么：说最便宜那一处 */
-export function temperWhy(sim: Sim): string { let best: Cost | null = null; for (const s of SLOTS) { if (!sim.hero.equip[s] || (sim.hero.temper[s] ?? 0) >= temperCap(sim)) continue; const c = temperCost(sim, s); if (!best || c.ember! < best.ember!) best = c; } return best ? lacking(sim, best) ?? '' : Object.keys(sim.hero.equip).length ? `各处都已强化到上限 +${temperCap(sim)}，升级后上限会涨` : '身上没有装备'; }
-/** 一键强化：由低到高直到钱料用尽。 */
-export function temperAll(sim: Sim): Result<{ count: number }> { let count = 0; for (let s = temperReady(sim); s && count < 999; s = temperReady(sim)) { pay(sim, temperCost(sim, s)); sim.hero.temper[s] = (sim.hero.temper[s] ?? 0) + 1; count++; } if (!count) return no(temperWhy(sim)); refreshHero(sim); sim.count('temper', count); sim.bus.emit('item:craft', { kind: 'temper', quality: null }); return { ok: true, count }; }
-
-// ───── 洗炼：一件物品只能洗同一条词缀；付费后从「原词缀 + 2 候选」中挑一 ─────
-export function reforgeCost(it: ItemInstance): Cost { const n = it.reforges ?? 0, k = lvK(it.ilvl), hi = it.quality === 'legendary' || it.quality === 'set'; return { gold: Math.round(120 * k * k * Math.pow(1.25, Math.min(n, 14))), ember: Math.round((hi ? 14 : 8) * k) }; }
-export function canReforge(it: ItemInstance, index: number): string | null { if (!it.affixes[index]) return '没有这条词缀'; if (it.quality !== 'rare' && it.quality !== 'legendary' && it.quality !== 'set') return '只有宝品以上可以洗炼'; const o = it.affixes.findIndex((a) => a.reforged); if (o >= 0 && o !== index) return '此物已洗炼过另一条词缀'; if (it.reforge) return '尚有未决的洗炼结果'; return null; }
-export function reforge(sim: Sim, r: ItemRef, index: number): Result<{ options: RolledAffix[] }> {
-  const it = getItem(sim, r); if (!it) return no('没有物品'); const bad = canReforge(it, index); if (bad) return no(bad); const c = reforgeCost(it), lack = lacking(sim, c); if (lack) return no(lack);
-  const used = new Set(it.affixes.filter((_, i) => i !== index).map((a) => need(DB.affixes, a.id).group)); const pool = affixPool(slotOf(it), sim.hero.cls, used, it.ilvl); if (!pool.length) return no('没有可洗出的词缀');
-  pay(sim, c); it.reforges = (it.reforges ?? 0) + 1; const options: RolledAffix[] = []; const k = it.ancient ? ANCIENT : 1; for (let i = 0; i < 2; i++) { const rest = pool.filter((p) => !options.some((o) => o.id === p.id)); if (rest.length) options.push({ ...rollAffix(sim.rng, sim.rng.weighted(rest, (a) => a.weight), it.ilvl, k), reforged: true }); }
-  it.reforge = { index, options }; sim.bus.emit('item:craft', { kind: 'reforge', quality: it.quality }); return { ok: true, options };
+export function temperWhy(sim: Sim): string { const l = SLOTS.filter((s) => sim.hero.equip[s] && levelOf(sim, s) < temperCap(sim)).map((s) => temperEmber(levelOf(sim, s))); return l.length ? lack(sim, Math.min(...l)) ?? '' : Object.keys(sim.hero.equip).length ? `各处都已强化到上限 +${temperCap(sim)}，升级后上限会涨` : '身上没有装备'; }
+/** 余烬该花在哪：每次挑「到下一档为止，每点余烬涨得最多」的部位。只推演，不动手。 */
+function spread(sim: Sim): { count: number; ember: number; levels: Partial<Record<SlotId, number>> } {
+  const cap = temperCap(sim), lv: Partial<Record<SlotId, number>> = {}, at = (s: SlotId): number => lv[s] ?? levelOf(sim, s), slots = SLOTS.filter((s) => sim.hero.equip[s]); let left = sim.hero.ember, count = 0; if (!slots.some((s) => at(s) < cap && temperEmber(at(s)) <= left)) return { count, ember: 0, levels: lv };
+  const now = evaluate(withEquip(sim, {})), worth = (s: SlotId): number => { const n = at(s); if (n >= cap) return -1; const to = Math.min(cap, (Math.floor(n / TEMPER.every) + 1) * TEMPER.every); let c = 0; for (let k = n; k < to; k++) c += temperEmber(k); const a = n === levelOf(sim, s) ? { damage: 0, toughness: 0 } : rise(sim, now, { [s]: n }), b = rise(sim, now, { [s]: to }); return ((b.damage - a.damage) * 1.2 + b.toughness - a.toughness + 1e-6) / c; };
+  const w = new Map(slots.map((s) => [s, worth(s)])); for (;;) { let best: SlotId | null = null; for (const s of slots) if (at(s) < cap && temperEmber(at(s)) <= left && (!best || w.get(s)! > w.get(best)!)) best = s; if (!best) break; left -= temperEmber(at(best)); lv[best] = at(best) + 1; count++; if (lv[best]! % TEMPER.every === 0) w.set(best, worth(best)); } return { count, ember: sim.hero.ember - left, levels: lv };
 }
-/** choice：-1 保留原词缀，0/1 选候选。 */
-export function reforgePick(sim: Sim, r: ItemRef, choice: number): Result { const it = getItem(sim, r), q = it?.reforge; if (!it || !q) return no('没有待定的洗炼'); const o = choice < 0 ? { ...it.affixes[q.index]!, reforged: true } : q.options[choice]; if (!o) return no('没有这个候选'); it.affixes[q.index] = o; delete it.reforge; changed(sim, r); return { ok: true }; }
+export function temperAllView(sim: Sim): ReturnType<typeof spread> & Power { const p = spread(sim); return { ...p, ...(p.count ? rise(sim, evaluate(withEquip(sim, {})), p.levels) : { damage: 0, toughness: 0 }) }; }
+/** 一键强化：直到余烬用尽。 */
+export function temperAll(sim: Sim): Result<{ count: number }> { const p = spread(sim); if (!p.count) return no(temperWhy(sim)); sim.hero.ember -= p.ember; Object.assign(sim.hero.temper, p.levels); refreshHero(sim); sim.count('temper', p.count); sim.bus.emit('item:craft', { quality: null }); return { ok: true, count: p.count }; }
 
-// ───── 宝石 ─────
-export const gemKey = (gem: string, tier: number): string => `${gem}:${tier}`;
-export const gemCount = (sim: Sim, gem: string, tier: number): number => sim.hero.gems[gemKey(gem, tier)] ?? 0;
-export function drillCost(it: ItemInstance): Cost { const k = lvK(it.ilvl); return { gold: Math.round(500 * k * k), ember: Math.round(20 * k * (1 + (it.sockets?.length ?? 0))) }; }
-/** 开孔，至部位上限。 */
-export function drill(sim: Sim, r: ItemRef): Result { const it = getItem(sim, r); if (!it) return no('没有物品'); if ((it.sockets?.length ?? 0) >= (SOCKET_CAP[slotOf(it)] ?? 0)) return no('此物不能再开孔'); const c = drillCost(it), lack = lacking(sim, c); if (lack) return no(lack); pay(sim, c); (it.sockets ??= []).push(null); sim.bus.emit('item:craft', { kind: 'socket', quality: it.quality }); return { ok: true }; }
-/** 镶嵌；原有宝石退回宝石囊。 */
-export function socket(sim: Sim, r: ItemRef, index: number, gem: string, tier = 0): Result {
-  const it = getItem(sim, r); if (!it?.sockets || index < 0 || index >= it.sockets.length) return no('没有这个孔'); const h = sim.hero, slot = slotOf(it), d = DB.gems.get(gem);
-  if (!d || gemCount(sim, gem, tier) < 1) return no('没有这颗宝石'); if (!d.effects.some((e) => e.slots.includes(slot))) return no('此宝石不能嵌入该部位'); const k = gemKey(gem, tier); if (--h.gems[k]! <= 0) delete h.gems[k];
-  const old = it.sockets[index]; it.sockets[index] = { gem, tier }; if (old) addGem(sim, old.gem, old.tier); changed(sim, r); sim.count('sockets'); sim.bus.emit('item:craft', { kind: 'socket', quality: it.quality }); return { ok: true };
-}
-export function unsocket(sim: Sim, r: ItemRef, index: number): Result { const it = getItem(sim, r), g = it?.sockets?.[index]; if (!it || !g) return no('孔中没有宝石'); it.sockets![index] = null; addGem(sim, g.gem, g.tier); changed(sim, r); return { ok: true }; }
-// ───── 万宝录：提取仙器能力，兵器/防具/佩饰各启用一条 ─────
+// ───── 万宝录：拆仙器自动录入，兵器/防具/佩饰各启用一条 ─────
 export const CODEX_SLOTS = [{ name: '兵器', slots: ['weapon', 'offhand'] }, { name: '防具', slots: ['head', 'chest', 'bracer', 'belt', 'boots'] }, { name: '佩饰', slots: ['amulet', 'ring'] }] as const satisfies readonly { name: string; slots: readonly ItemSlot[] }[];
-export const extractCost = (lv: number): Cost => ({ gold: Math.round(400 * lvK(lv) ** 2), ember: Math.round(40 * lvK(lv)) });
-/** 销毁物品，录下其能力；已录过的只在 roll 更高时才可再录。 */
-export function extract(sim: Sim, r: ItemRef): Result<{ id: string; roll: number }> { const it = getItem(sim, r); if (!it?.legendary) return no('只有仙器可以提取'); if (it.locked) return no('物品已上锁'); if (r.at === 'equip') return no('请先卸下'); const h = sim.hero, id = it.legendary, roll = it.roll ?? 0; if (id in h.codex && h.codex[id]! >= roll) return no('万宝录中已有更好的一份'); const c = extractCost(it.ilvl), lack = lacking(sim, c); if (lack) return no(lack); pay(sim, c); popGems(sim, it); setItem(sim, r, null); h.codex[id] = roll; if (h.codexActive.includes(id)) refreshHero(sim); sim.count('extracts'); sim.bus.emit('item:craft', { kind: 'extract', quality: 'legendary' }); return { ok: true, id, roll }; }
 export function setCodex(sim: Sim, slot: number, id: string | null): Result { const h = sim.hero, s = CODEX_SLOTS[slot]; if (!s) return no('没有这个位置'); if (id !== null) { const l = DB.legendaries.get(id); if (!l || !(id in h.codex)) return no('尚未录入'); if ((l.cls && l.cls !== h.cls) || l.notFor?.includes(h.cls)) return no('非本门之物'); if (!(s.slots as readonly ItemSlot[]).includes(need(DB.itemBases, l.base).slot)) return no(`此位只容${s.name}`); } h.codexActive[slot] = id; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'equip' }); return { ok: true }; }
 
 // ───── 道行（60 级后）：每级一点，四系轮流得点 ─────

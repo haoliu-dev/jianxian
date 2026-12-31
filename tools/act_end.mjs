@@ -8,7 +8,7 @@ try {
   await ev('window.__p={id:"Xbox 360 Controller (XInput STANDARD GAMEPAD)",axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0})),connected:true};navigator.getGamepads=()=>[__p];window.L=[];G.game.bus.on("ui:panel",e=>{if(e.open)L.push(e.panel)});G.game.bus.on("cinematic",e=>L.push(e.id+":"+e.phase))'); await sleep(1.5); await tap(10); await clean(); await ev('G.god()');
   const at = () => ev('return {area:G.sim.map.def.id,rift:!!G.sim.world.rift().running,any:G.game.hud.ui.any,hit:OKS}'), isOpen = (p) => ev(`return G.game.hud.ui.isOpen("${p}")`);
   // 记下面板里真正执行了几次确认
-  await ev('window.OKS=0;const u=G.game.hud.ui,f=u.fire.bind(u);u.fire=(e,...a)=>{if(e.closest(".v-rift,.v-smith,.v-map"))OKS++;return f(e,...a)};const r=u.onRef;u.onRef=(k,h,e)=>{OKS++;return r(k,h,e)}');
+  await ev('window.OKS=0;const u=G.game.hud.ui,f=u.fire.bind(u);u.fire=(e,...a)=>{if(e.closest(".v-rift,.v-map"))OKS++;return f(e,...a)};const r=u.onRef;u.onRef=(k,h,e)=>{OKS++;return r(k,h,e)}');
   const setup = async (q) => { await ev(`for(const k of Object.keys(G.sim.hero.seen))if(/^(dlg|cine):/.test(k))delete G.sim.hero.seen[k];for(const k of Object.keys(G.sim.hero.quests))delete G.sim.hero.quests[k];await G.go('qixia_town','${q}')`); await sleep(2.5); await clean(); };
   const hit = async (how, ms) => { const t = Date.now(); if (how === '键盘' && (await ev('return G.game.hud.ui.any'))) await g.page.keyboard.press('Enter', { delay: 40 }); else if (how === '键盘') await g.page.keyboard.press('KeyE', { delay: 40 }); else await tap(0, 0.05, 0); await sleep(Math.max(0.01, (ms - (Date.now() - t)) / 1000)); };
   if (process.argv[2] !== 'ally') for (const ms of [130, 300, 850]) {
@@ -17,10 +17,10 @@ try {
       const T = Date.now(); let end = 0; while (Date.now() - T < 150000) { await hit('手柄', ms); if (!end && (await ev('return L')).includes(film + ':end')) end = Date.now(); if (end && Date.now() - end > 20000) break; }
       const l = await ev('return L'), s = await at(); console.log(quest, ms, l.join(' '), JSON.stringify(s)); ok(l.includes(film + ':start') && l.includes(film + ':end'), `${quest} ${ms}ms 过场放完`); ok(!s.rift && s.area === 'qixia_town' && !l.includes('rift') && !s.hit, `${quest} ${ms}ms 过场后又连按 20 秒，没开烬渊，人在镇里`); await g.shot(`.tmp/shots/ae_${quest}_${ms}.jpg`); await clean();
     }
-    for (const [npc, panel] of [['ouyecan', 'smith'], ['weidu', 'map']]) for (const how of ms === 300 ? ['手柄', '键盘'] : ['手柄']) { // 平时闲话
+    for (const [npc, panel] of [['weidu', 'map']]) for (const how of ms === 300 ? ['手柄', '键盘'] : ['手柄']) { // 平时闲话
       await setup('m3_2:0'); await near(npc); await sleep(1.2); await ev('L.length=0;OKS=0'); const T = Date.now(); let open = 0;
-      while (Date.now() - T < 90000) { await hit(how, ms); if (!open && (await isOpen(panel))) { open = Date.now(); if (ms === 130 && npc === 'ouyecan') await g.shot('.tmp/shots/ae_dim.jpg'); } if (open && Date.now() - open > 5000) break; if (!open && !(await ev('return G.game.hud.ui.any')) && (await ev('return L')).length) await sleep(1.2); /* 那段话接了任务，按规矩不开：停一下再问 */ }
-      const s = await at(); console.log(npc, how, ms, (await ev('return L')).join(' '), JSON.stringify(s)); ok(open && (await isOpen(panel)) && !s.hit && !s.rift, `${npc} ${how} ${ms}ms 面板开着，连按 5 秒什么也没确认`); await sleep(1.15); if (ms === 130 && npc === 'ouyecan') await g.shot('.tmp/shots/ae_lit.jpg'); await hit(how, 150); await sleep(0.4); ok((await at()).hit > 0, `${npc} ${how} ${ms}ms 停手一秒再按：算数`); await sleep(2.5); await clean();
+      while (Date.now() - T < 90000) { await hit(how, ms); if (!open && (await isOpen(panel))) { open = Date.now(); if (ms === 130 && npc === 'weidu') await g.shot('.tmp/shots/ae_dim.jpg'); } if (open && Date.now() - open > 5000) break; if (!open && !(await ev('return G.game.hud.ui.any')) && (await ev('return L')).length) await sleep(1.2); /* 那段话接了任务，按规矩不开：停一下再问 */ }
+      const s = await at(); console.log(npc, how, ms, (await ev('return L')).join(' '), JSON.stringify(s)); ok(open && (await isOpen(panel)) && !s.hit && !s.rift, `${npc} ${how} ${ms}ms 面板开着，连按 5 秒什么也没确认`); await sleep(1.15); if (ms === 130 && npc === 'weidu') await g.shot('.tmp/shots/ae_lit.jpg'); await hit(how, 150); await sleep(0.4); ok((await at()).hit > 0, `${npc} ${how} ${ms}ms 停手一秒再按：算数`); await sleep(2.5); await clean();
     }
   }
   if (process.argv[2] !== 'ally') { // 正常操作：听完了，停下来找他，直接开、马上能入层

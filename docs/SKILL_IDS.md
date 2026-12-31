@@ -4,14 +4,14 @@
 符纹只留真正改变打法的，不凑满 4 个；缺号就是删掉的。
 
 - 机读来源：`src/data/skill_ids.ts`（id/门派/名称/解锁）。
-- **改完技能就跑** `npx vitest run tests/skills.test.ts tests/legendaries.test.ts tests/affixes.test.ts tests/item_visuals.test.ts`。它们会对着真技能断言，红了说明结构对不上。
+- **改完技能就跑** `npx vitest run tests/skills.test.ts tests/legendaries.test.ts tests/attrs.test.ts tests/item_visuals.test.ts`。它们会对着真技能断言，红了说明结构对不上。
 - 断言里的靶子位置按下表的射程、半径摆放。改了射程可以改测试站位，**不要改仙器描述里的数字**。
 
 ## 1. 必须遵守的结构
 
 | 约定 | 谁依赖它 |
 |---|---|
-| `category` 与 `tags` 按下表填；主攻带 `primary`，核心带 `core`，护身带 `guard`，绝技带 `ultimate`，身法带 `mobility` | 词缀 `t_*`、`cast/hit` 触发条件 |
+| `category` 与 `tags` 按下表填；主攻带 `primary`，核心带 `core`，护身带 `guard`，绝技带 `ultimate`，身法带 `mobility` | `cast/hit` 触发条件 |
 | 主效果 kind 按下表（projectile / strike / chain / zone / dash / summon / transform），不要藏进 `call` | `src/data/patch.ts` 的 `effs(skill, kind)` 遍历整个技能找到并改写它 |
 | 动作里嵌套的效果用标准字段 `do / onEnd / onLand / onLeave / onHit / charge.full` | 同上，遍历只认这些 |
 | 伤害写在 `damage.coef`，`desc(s)` 从 `s` 里读数字，不写死 | 改写后描述自动变 |
@@ -26,7 +26,7 @@
 | `mo_roar` | 状态 5 秒 | 自身受到的伤害降低 40% |
 | `mo_iron` | 状态 6 秒 | 自身荆棘提高（套装「不动明王」6 件按它是否存在触发） |
 | `form_avatar` | 状态 8 秒 | 法相期间增益，至少含伤害 +45% |
-| `ta_doll` | 怪物表单位 | `brain: 'minion'`，近战，气血低、速度快。召唤物伤害/气血/速度词缀已由 `sim.summon` 处理 |
+| `ta_doll` | 怪物表单位 | `brain: 'minion'`，近战，气血低、速度快。召唤物吃主人一半的攻击，由 `sim.summon` 处理 |
 
 已存在、可直接用的行为（`src/sim/behaviors/items.ts`）：`it_echo` 重放技能、`it_echo_slot` 代放某键位、`it_minion_cast` 召唤物代放、`it_minion_volley` 召唤物齐射、`it_buff` 数值增益、`it_detonate` 引爆异常、`it_extend` 延长状态、`it_add_shield` 加盾、`it_pay_life` 耗血、`it_thorns_nova` 荆棘爆。下表符纹都能用现有 DSL 加这些行为写出。
 

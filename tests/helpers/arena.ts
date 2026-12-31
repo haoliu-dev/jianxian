@@ -47,6 +47,6 @@ export class Arena {
   hurtBy(by: Actor, n: number, gap = 0.4): void { for (let i = 0; i < n; i++) { this.hurt(by, { melee: true }); this.run(gap); } }
   by(key: string): Hit[] { return this.hits.filter((h) => h.skill === key); }
   sum(key?: string): number { return this.hits.filter((h) => h.byPlayer && (key === undefined || h.skill === key)).reduce((s, h) => s + h.amount, 0); }
-  /** 去掉武器/道基/伤害桶/暴击/浮动后，单次命中反推的伤害系数。 */
-  coef(h: Hit, next = 0.5, extra = 1): number { const s = this.p.stats; return h.amount / (s.get('weaponDamage') * (1 + s.get('main') * 0.002) * (1 + s.get('damage')) * (1 + s.get(`dmg:${h.element}`)) * (h.crit ? 1 + s.get('critDamage') : 1) * (0.92 + 0.16 * next) * extra); }
+  /** 去掉武器/伤害桶/暴击/浮动后，单次命中反推的伤害系数。 */
+  coef(h: Hit, next = 0.5, extra = 1): number { const s = this.p.stats; return h.amount / (s.get('weaponDamage') * (1 + s.get('damage')) * (1 + s.get(`dmg:${h.element}`)) * (h.crit ? 1 + s.get('critDamage') : 1) * (0.92 + 0.16 * next) * extra); }
 }

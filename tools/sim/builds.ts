@@ -1,15 +1,16 @@
+import { ATTRS, type AttrId } from '../../src/data/attrs';
 import { DB, need } from '../../src/data/registry';
 import type { ClassId, SlotId } from '../../src/data/types';
 import { makeCtx } from '../../src/sim/actions';
 import { strike } from '../../src/sim/combat';
 import { cdOf, costOf, refreshHero, setRune, setVariant, SLOT } from '../../src/sim/hero';
-import { compareEquip } from '../../src/sim/itemeval';
-import { affixRange, rollItem } from '../../src/sim/itemgen';
+import { compareItem } from '../../src/sim/itemeval';
+import { attrAt, rollItem } from '../../src/sim/itemgen';
 import { emptyIntent } from '../../src/sim/player';
 import type { Sim } from '../../src/sim/sim';
 import { lab } from './loot_report';
 
-/** 流派木桩：60 级、无上古、4 阶宝石。6 个聚拢的不死靶子 + 1 单体两组，每组 40 秒，五键循环：势满放绝技→护身→范围→普攻，身法充能满时斩一次；每 0.5 秒吃一次小伤害以触发受击类。击杀类能力不体现。用法: builds [种子数=3] [routes=比较词缀路线] */
+/** 流派木桩：60 级、无上古、不强化。6 个聚拢的不死靶子 + 1 单体两组，每组 40 秒，五键循环：势满放绝技→护身→范围→普攻，身法充能满时斩一次；每 0.5 秒吃一次小伤害以触发受击类。击杀类能力不体现。用法: builds [种子数=3] [routes=比较词缀路线] */
 export interface Build { name: string; cls: ClassId; range: number; skills: string[]; runes?: string[]; legs: string[]; set?: string; codex: [string | null, string | null, string | null] }
 export const BUILDS: Build[] = [
   { name: '万剑凌霄', cls: 'sword', range: 5, skills: ['sw_flying', 'sw_rain', 'sw_wheel', 'sw_heaven', 'sw_dash'], runes: ['sw_flying_a', 'sw_rain_a', 'sw_wheel_b', 'sw_heaven_b', 'sw_dash_b'], set: 'set_lingxiao', legs: ['leg_tianshu', 'leg_qiankun', 'leg_dingfeng'], codex: ['leg_tingyu', 'leg_panlong', 'leg_buwen'] },
@@ -31,7 +32,7 @@ export function dress(b: Build, seed: number): Sim {
   const s = lab(60, b.cls, seed), h = s.hero; h.level = 60; h.equip = { weapon: rollItem(s, 60, { quality: 'rare', slot: 'weapon' }) }; b.skills.forEach((k) => setVariant(s, k)); b.runes?.forEach((r, i) => setRune(s, b.skills[i]!, r)); refreshHero(s);
   const want: Partial<Record<SlotId, { legendary?: string; setPiece?: string }>> = {}; if (b.set) for (const p of DB.sets.get(b.set)!.pieces) want[slotOf(p.base) as SlotId] = { setPiece: p.id };
   for (const id of b.legs) { const t = slotOf(need(DB.legendaries, id).base); const sl = (t === 'ring' ? (want.ring1 ? 'ring2' : 'ring1') : t) as SlotId; if (want[sl]) throw new Error(`${b.name}: ${sl} 冲突 ${id}`); want[sl] = { legendary: id }; }
-  for (const sl of SLOTS) { let best = null, bv = -9; for (let i = 0; i < 4; i++) { const w = want[sl]; const it = w ? rollItem(s, 60, { ...w, quality: w.legendary ? 'legendary' : 'set', ancientChance: 0 }) : rollItem(s, 60, { quality: 'rare', slot: sl.replace(/\d/, '') as 'ring' }); it.sockets = [{ gem: 'gem_ice', tier: 3 }]; const c = compareEquip(s, it, sl), v = c.damage + c.toughness * 0.3; if (v > bv) { bv = v; best = it; } } h.equip[sl] = best!; refreshHero(s); }
+  for (const sl of SLOTS) { let best = null, bv = -9; for (let i = 0; i < 4; i++) { const w = want[sl]; const it = w ? rollItem(s, 60, { ...w, quality: w.legendary ? 'legendary' : 'set', ancientChance: 0 }) : rollItem(s, 60, { quality: 'rare', slot: sl.replace(/\d/, '') as 'ring' }); const c = compareItem(s, it, sl)!, v = c.damage + c.toughness * 0.3; if (v > bv) { bv = v; best = it; } } h.equip[sl] = best!; refreshHero(s); }
   b.codex.forEach((id, i) => { if (id) { h.codex[id] = need(DB.legendaries, id).roll?.max ?? 0; h.codexActive[i] = id; } }); refreshHero(s); return s;
 }
 function bench(b: Build, n: number, seed: number, tweak?: (s: Sim) => void): { dps: number; every: number; top: [string, number][] } {
@@ -42,10 +43,10 @@ function bench(b: Build, n: number, seed: number, tweak?: (s: Sim) => void): { d
   return { dps: sum / 40, every: 40 / Math.max(1, ults), top: [...by].sort((a, c) => c[1] - a[1]).slice(0, 5).map(([k, v]) => [k, v / sum]) };
 }
 /** 配装路线：头、腰、坠、双戒各追加一条同类满值词缀，看哪条路最值。没有一条该处处最强。 */
-const ROUTES: Record<string, string> = { 涨势: 'surge', 冷却: 'cdr', 范围: 't_core', 绝技: 't_ult', 普攻: 't_primary', 爆伤: 'critdmg', 攻速: 'aspd' };
+const ROUTES = (['atk', 'crit', 'critdmg', 'aspd', 'cdr', 'surge', 'mastery'] as const).map((id) => [ATTRS[id].name, id] as const);
 function routes(n: number): void {
-  console.log(`| 流派 | ${Object.keys(ROUTES).join(' | ')} |\n|---|${'---|'.repeat(Object.keys(ROUTES).length)}`);
-  for (const b of BUILDS) { const run = (id: string | null): number => { let v = 0; for (let i = 0; i < n; i++) v += bench(b, 6, i * 11 + 3, (s) => { if (id) for (const k of ['head', 'belt', 'amulet', 'ring1', 'ring2'] as SlotId[]) { const x = affixRange(need(DB.affixes, id), 60)[1]; s.hero.equip[k]!.affixes.push({ id, value: x, min: x, max: x }); } refreshHero(s); }).dps; return v; }; const base = run(null); console.log(`| ${b.name} | ${Object.values(ROUTES).map((id) => `+${((run(id) / base - 1) * 100).toFixed(0)}%`).join(' | ')} |`); }
+  console.log(`| 流派 | ${ROUTES.map(([n]) => n).join(' | ')} |\n|---|${'---|'.repeat(ROUTES.length)}`);
+  for (const b of BUILDS) { const run = (id: AttrId | null): number => { let v = 0; for (let i = 0; i < n; i++) v += bench(b, 6, i * 11 + 3, (s) => { if (id) for (const k of ['head', 'belt', 'amulet', 'ring1', 'ring2'] as SlotId[]) s.hero.equip[k]!.affixes.push(attrAt(id, false, 60, 1)); refreshHero(s); }).dps; return v; }; const base = run(null); console.log(`| ${b.name} | ${ROUTES.map(([, id]) => `+${((run(id) / base - 1) * 100).toFixed(0)}%`).join(' | ')} |`); }
 }
 export default function main(args: string[]): void {
   const n = Number(args[0] ?? 3); if (args[1] === 'routes') return routes(n); const rows = BUILDS.map((b) => { const run = (k: number) => { const l = Array.from({ length: n }, (_, i) => bench(b, k, i * 11 + 3)); return { dps: l.reduce((x, y) => x + y.dps, 0) / n, every: l.reduce((x, y) => x + y.every, 0) / n, top: l[0]!.top }; }; return { b, one: run(1), six: run(6) }; });

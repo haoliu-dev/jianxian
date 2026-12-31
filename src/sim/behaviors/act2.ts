@@ -2,7 +2,7 @@ import { dirOf, dx, dz, hyp } from '../../core/math';
 import { EL, arc, blast, circle, dmg, fx, line, march, tele } from '../../data/monsterkit';
 import { damage, push, type DmgInfo } from '../combat';
 import { inShape, runEffects } from '../effects';
-import { spawnDrop } from '../loot';
+import { dropEmber, spawnDrop } from '../loot';
 import { bark } from './monsters';
 import type { Actor } from '../actor';
 import type { Sim } from '../sim';
@@ -13,7 +13,7 @@ const emit = (sim: Sim, id: string, x: number, z: number, dir: number, scale: nu
 const info = (o: Actor, skill: string, dir: number, p: Partial<DmgInfo> = {}): DmgInfo => ({ skill, crit: false, element: 'physical', weight: 'heavy', dir, x: o.x, z: o.z, dot: false, blocked: false, combo: 2, byPlayer: true, depth: 2, ...p });
 /** 主角借妖怪之力伤妖怪：按最大气血比例，记在主角名下 */
 const share = (sim: Sim, o: Actor, pct: number, elite: number, skill: string, dir: number, force = 1.6): void => { if (!o.dead && !o.hidden) damage(sim, sim.player, o, o.maxLife * (o.elite ? elite : pct), info(o, skill, dir, { crit: !o.elite }), force); };
-const coins = (sim: Sim, a: Actor, n: number, x = a.x, z = a.z): void => { if (!a.noLoot) for (let i = 0; i < n; i++) spawnDrop(sim, { kind: 'gold', name: '灵石', amount: Math.round(3 + a.level * 1.2) }, x, z, i); };
+const coins = (sim: Sim, a: Actor, n: number, x = a.x, z = a.z): void => { if (!a.noLoot) dropEmber(sim, a.level, n * 0.25, n, x, z, 0); };
 const boss = (a: Actor): boolean => !!a.boss || a.defId.startsWith('nine_');
 
 // ───────── 九婴 ─────────

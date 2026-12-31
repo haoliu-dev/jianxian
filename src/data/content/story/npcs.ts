@@ -7,7 +7,7 @@ export default defineContent({
       2: ['水声近了。', '这段书我讲得不好，客官担待。', '灯可还亮着？'],
       3: ['今夜风不大。', '听脚步，是你。', '灯可还亮着？'],
       4: ['书接上回。', '茶凉了也好喝。'] } },
-    { id: 'ouyecan', name: '欧冶残', title: '铁匠', model: 'npc_ouyecan', services: ['smith'], barksByAct: {
+    { id: 'ouyecan', name: '欧冶残', title: '铁匠', model: 'npc_ouyecan', barksByAct: {
       1: ['喊大声点！', '东西没毛病，是人有毛病。', '炉子别靠太近，它认生。'],
       2: ['这铁比人诚实。', '喊大声点！', '九十九，一百。停。'],
       3: ['你昨夜不是来过？', '不用喊，我听得见了。', '一百零一……谁数的？'],

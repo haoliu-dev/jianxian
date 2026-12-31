@@ -1,25 +1,25 @@
-import type { AffixDef, ItemBaseDef, ItemInstance, ItemQuality, ItemSlot, LegendaryDef, RolledAffix } from '../data/types';
+import type { ItemBaseDef, ItemInstance, ItemQuality, ItemSlot, LegendaryDef, RolledAffix } from '../data/types';
+import { MAINS, SUBS, span, type AttrId } from '../data/attrs';
 import { DB, need } from '../data/registry';
-import { armorBase, weaponBase } from '../data/curves';
-import { LOOT, SOCKET_CAP } from '../data/loot_tables';
+import { weaponBase } from '../data/curves';
+import { LOOT } from '../data/loot_tables';
 import { MAGIC_WORD, rareName } from '../data/item_names';
 import type { Rng } from '../core/rng';
 import type { Sim } from './sim';
 
 let uid = 1; export const setUid = (n: number): void => { uid = Math.max(uid, n); }; export const newUid = (): number => uid++;
-const ARMOR_K: Partial<Record<ItemSlot, number>> = { head: 1, chest: 1.6, bracer: 0.7, belt: 0.7, boots: 0.8, offhand: 0.8 };
 const QK: Record<ItemQuality, number> = { magic: 1, rare: 1.08, legendary: 1.18, set: 1.18 };
 export const ANCIENT = 1.3;
 export interface RollOpts { quality?: ItemQuality; slot?: ItemSlot; legendary?: string; setPiece?: string; source?: string; ancientChance?: number }
 
-/** 词缀在某物等的 roll 区间（档间插值）。 */
-export function affixRange(d: AffixDef, ilvl: number): [number, number] { const r = d.rolls; let i = 0; while (i < r.length - 1 && r[i + 1]!.ilvl <= ilvl) i++; const a = r[i]!, b = r[i + 1]; if (!b) return [a.min, a.max]; const k = Math.max(0, (ilvl - a.ilvl) / (b.ilvl - a.ilvl)); return [a.min + (b.min - a.min) * k, a.max + (b.max - a.max) * k]; }
-export function rollAffix(rng: Rng, d: AffixDef, ilvl: number, k = 1): RolledAffix { const [lo, hi] = affixRange(d, ilvl); const p = 10 ** (d.decimals ?? (d.pct ? 3 : 0)); const f = (v: number): number => Math.round(v * k * p) / p; const min = f(lo), max = f(hi); return { id: d.id, value: d.decimals === undefined && !d.pct ? rng.int(min, max) : f(rng.range(lo, hi)), min, max }; }
-/** 按档位 q(0..1) 定出的词缀，不掷点：旧存档折算用。 */
-export function affixAt(d: AffixDef, ilvl: number, q: number, k = 1): RolledAffix { const [lo, hi] = affixRange(d, ilvl), p = 10 ** (d.decimals ?? (d.pct ? 3 : 0)), f = (v: number): number => Math.round(v * k * p) / p; return { id: d.id, value: f(lo + (hi - lo) * q), min: f(lo), max: f(hi) }; }
-/** 该部位此物等可出的词缀（首档 ilvl 即最低物等）。 */
-export function affixPool(slot: ItemSlot, cls: string, used: ReadonlySet<string>, ilvl = 60): AffixDef[] { return [...DB.affixes.values()].filter((a) => a.slots.includes(slot) && (!a.cls || a.cls === cls) && !used.has(a.group) && a.rolls[0]!.ilvl <= ilvl); }
-export const affixCount = (q: ItemQuality, ilvl: number, rng: Rng): number => q === 'magic' ? rng.int(1, 2) : q === 'rare' ? (ilvl < 15 ? 3 : rng.int(4, 5)) : ilvl < 20 ? 4 : ilvl < 45 ? 5 : 6;
+/** 主属性的品质倍率：兵刃伤害与其余部位同一套。 */
+export const mainK = (it: Pick<ItemInstance, 'quality' | 'ancient'>): number => QK[it.quality] * (it.ancient ? ANCIENT : 1);
+/** 按档位 q(0..1) 定出的一条；掷点就是随机的 q。 */
+export function attrAt(id: AttrId, main: boolean, ilvl: number, q: number, k = 1): RolledAffix { const [min, max] = span(id, main, ilvl, k); return { id, value: Math.round((min + (max - min) * q) * 1000) / 1000, min, max }; }
+/** 副属性条数。 */
+export const SUB_COUNT: Record<ItemQuality, number> = { magic: 1, rare: 2, legendary: 3, set: 3 };
+/** 这个部位还能出哪些副属性。 */
+export const subPool = (slot: ItemSlot, main: AttrId | undefined, has: readonly RolledAffix[]): AttrId[] => SUBS[slot].filter((a) => a !== main && !has.some((x) => x.id === a));
 export const legendaryPool = (cls: string, ilvl: number, slot?: ItemSlot, source?: string): LegendaryDef[] => [...DB.legendaries.values()].filter((l) => (!l.cls || l.cls === cls) && !l.notFor?.includes(cls as 'monk') && (l.minLevel ?? 0) <= ilvl && (!l.source || (source !== undefined && l.source.includes(source))) && (!slot || need(DB.itemBases, l.base).slot === slot));
 export function ancientChance(sim: Sim, ilvl: number): number { const a = LOOT.ancient; return ilvl < 60 ? a.low : Math.min(a.max, a.base + (sim.diff.layer - 1) * a.perLayer); }
 
@@ -31,22 +31,21 @@ export function rollItem(sim: Sim, ilvl: number, o: RollOpts = {}): ItemInstance
   if (q === 'legendary' && !leg) { const pool = legendaryPool(cls, ilvl, o.slot, o.source); if (pool.length) leg = rng.weighted(pool, (l) => (l.weight ?? 1) * (l.source ? LOOT.sourced : 1) * (sim.hero.seen['leg:' + l.id] ? 1 : LOOT.unseen)); else q = 'rare'; }
   if (leg) { q = 'legendary'; base = need(DB.itemBases, leg.base); }
   if (!base) { const slot = o.slot ?? rng.weighted(Object.keys(LOOT.slot) as ItemSlot[], (s) => LOOT.slot[s]); const c = [...DB.itemBases.values()].filter((b) => b.slot === slot && b.minLevel <= ilvl && (!b.cls || b.cls === cls)); if (!c.length) throw new Error(`没有可用底材: ${slot} ${cls}`); const top = Math.max(...c.map((b) => b.minLevel)); base = rng.pick(c.filter((b) => b.minLevel >= top - 5)); }
-  const slot = base.slot, ancient = (q === 'legendary' || q === 'set') && rng.chance(o.ancientChance ?? ancientChance(sim, ilvl)), k = ancient ? ANCIENT : 1, qk = QK[q] * k;
+  const slot = base.slot, ancient = (q === 'legendary' || q === 'set') && rng.chance(o.ancientChance ?? ancientChance(sim, ilvl));
   const it: ItemInstance = { uid: newUid(), base: base.id, quality: q, ilvl, name: base.name, affixes: [], isNew: true }; if (ancient) it.ancient = true;
-  if (slot === 'weapon') { const avg = weaponBase(ilvl) * (base.damageMult ?? 1) * qk * rng.range(0.94, 1.06); it.damage = [Math.max(1, Math.round(avg * 0.8)), Math.max(2, Math.round(avg * 1.2))]; } else if (ARMOR_K[slot]) it.armor = Math.round(armorBase(ilvl) * ARMOR_K[slot]! * (base.armorMult ?? 1) * qk * rng.range(0.92, 1.08));
-  if (base.implicit) it.implicits = base.implicit.map((m) => ({ stat: m.stat, value: m.max >= 2 ? rng.int(m.min, m.max) : Math.round(rng.range(m.min, m.max) * 1000) / 1000, ...(m.kind ? { kind: m.kind } : {}) }));
-  rollAffixes(sim, it, leg?.affixes ?? (setId ? DB.sets.get(setId)!.pieces.find((p) => p.id === piece)?.affixes : undefined) ?? []);
+  if (slot === 'weapon') it.damage = weaponRoll(it, rng.range(0.94, 1.06));
+  rollAttrs(sim, it, leg?.affixes ?? (setId ? DB.sets.get(setId)!.pieces.find((p) => p.id === piece)?.affixes : undefined) ?? []);
   if (leg) { it.legendary = leg.id; it.name = leg.name; if (leg.roll) it.roll = rollLegendary(rng, leg, ancient); } else if (setId) { it.set = setId; it.setPiece = piece!; it.name = DB.sets.get(setId)!.pieces.find((p) => p.id === piece)!.name; }
-  else if (q === 'rare') it.name = rareName(slot, it.affixes[0]!.id, (l) => rng.pick(l)); else if (q === 'magic') { const a = it.affixes[0]!.id; it.name = (MAGIC_WORD[a] ?? '灵纹') + '之' + base.name; }
-  const cap = SOCKET_CAP[slot] ?? 0; if (cap && ilvl >= LOOT.gem.from && rng.chance(q === 'rare' ? 0.3 : q === 'legendary' || q === 'set' ? 0.55 : 0)) it.sockets = new Array<null>(rng.int(1, cap)).fill(null);
+  else if (q === 'rare') it.name = rareName(slot, it.affixes[0]!.id, (l) => rng.pick(l)); else it.name = MAGIC_WORD[it.affixes[0]!.id] + '之' + base.name;
   return it;
 }
+/** 兵刃伤害：k 为同级标准的几倍（掷点 0.94–1.06）。 */
+export function weaponRoll(it: ItemInstance, k: number): [number, number] { const avg = weaponBase(it.ilvl) * (need(DB.itemBases, it.base).damageMult ?? 1) * mainK(it) * k; return [Math.max(1, Math.round(avg * 0.8)), Math.max(2, Math.round(avg * 1.2))]; }
 /** 仙器特效 roll。上古取上半区间。 */
 export function rollLegendary(rng: Rng, l: LegendaryDef, ancient = false): number { if (!l.roll) return 0; const { min, max, step = 0.01 } = l.roll; const v = rng.range(ancient ? (min + max) / 2 : min, max); return Math.min(max, Math.max(min, Math.round(Math.round(v / step) * step * 1e4) / 1e4)); }
-/** 重掷全部词缀：先固定，余下随机。 */
-export function rollAffixes(sim: Sim, it: ItemInstance, forced: readonly string[]): void {
-  const rng = sim.rng, base = need(DB.itemBases, it.base), k = it.ancient ? ANCIENT : 1; it.affixes = []; const used = new Set<string>();
-  const add = (d: AffixDef): void => { used.add(d.group); it.affixes.push(rollAffix(rng, d, it.ilvl, k)); }; for (const id of forced) add(need(DB.affixes, id));
-  const n = Math.max(forced.length, affixCount(it.quality, it.ilvl, rng));
-  while (it.affixes.length < n) { const pool = affixPool(base.slot, sim.hero.cls, used, it.ilvl); if (!pool.length) break; add(rng.weighted(pool, (a) => a.weight)); }
+/** 掷出主副属性：固定的先占位，余下随机。 */
+export function rollAttrs(sim: Sim, it: ItemInstance, forced: readonly AttrId[]): void {
+  const rng = sim.rng, slot = need(DB.itemBases, it.base).slot, mains = MAINS[slot], main = mains.length ? forced.find((a) => mains.includes(a)) ?? rng.pick(mains) : undefined; if (main) it.main = attrAt(main, true, it.ilvl, rng.next(), mainK(it));
+  const k = it.ancient ? ANCIENT : 1, l: RolledAffix[] = (it.affixes = []); for (const a of forced) if (a !== main) l.push(attrAt(a, false, it.ilvl, rng.next(), k));
+  while (l.length < SUB_COUNT[it.quality]) l.push(attrAt(rng.pick(subPool(slot, main, l)), false, it.ilvl, rng.next(), k));
 }

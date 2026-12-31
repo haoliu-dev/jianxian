@@ -10,8 +10,8 @@ export default defineContent({
         { id: 'c', area: 'qixia_town', art: 'clue_paper_c', at: { x: 2.4, z: -6.4 }, prop: 'jar', label: '一叠空碗', text: '每顿都给她盛，每顿都喂了狗。' },
       ],
       options: [
-        { id: 'umbrella', text: '成了精的油伞', reply: '伞是伞，我是我。' }, { id: 'rabbit', text: '兔子灯', reply: '兔子灯不会数到一百，我会。' },
-        { id: 'paper', text: '纸扎的童女' }, { id: 'ghost', text: '阿娘的鬼魂', reply: '鬼又不怕水，钱伯伯说的。' },
+        { id: 'umbrella', text: '成了精的油伞', mark: '伞', reply: '伞是伞，我是我。' }, { id: 'rabbit', text: '兔子灯', mark: '灯', reply: '兔子灯不会数到一百，我会。' },
+        { id: 'paper', text: '纸扎的童女', mark: '纸' }, { id: 'ghost', text: '阿娘的鬼魂', mark: '魂', reply: '鬼又不怕水，钱伯伯说的。' },
       ], answer: 'paper', scroll: 'case_paper', dialogue: 'k7', reward: { legendary: 'leg_buwen' } },
     // 桨：没上船；册：不收钱；鞋：是女人。每个错选只违一条，缺哪条都剩两个可疑的
     { id: 'c_tag', act: 2, name: '四十一号是谁', subject: 'weidu', blank: '四十一号是——', opens: 'q22_tag',
@@ -21,8 +21,8 @@ export default defineContent({
         { id: 'c', area: 'gumu_nest', art: 'clue_tag_c', at: 'branch', prop: 'quest_mark', label: '一只旧鞋', text: '一只女人的鞋，挂在断了的船绳上。' },
       ],
       options: [
-        { id: 'baby', text: '抱着的孩子', reply: '孩子穿不下那只鞋。' }, { id: 'aheng', text: '编篮子的阿蘅', reply: '她的船钱，我收了。人没来。' },
-        { id: 'wife', text: '魏渡的妻子' }, { id: 'hand', text: '船上的帮工', reply: '帮工上了船。桨上有她一道。' },
+        { id: 'baby', text: '抱着的孩子', mark: '孩', reply: '孩子穿不下那只鞋。' }, { id: 'aheng', text: '编篮子的阿蘅', mark: '篮', reply: '她的船钱，我收了。人没来。' },
+        { id: 'wife', text: '魏渡的妻子', mark: '妻' }, { id: 'hand', text: '船上的帮工', mark: '工', reply: '帮工上了船。桨上有她一道。' },
       ], answer: 'wife', scroll: 'case_tag', dialogue: 'k8', reward: { legendary: 'leg_jifeng' } },
   ],
   dialogues: [

@@ -7,7 +7,7 @@ import type { Content } from './types';
 type Row<K extends keyof Content> = NonNullable<Content[K]>[number];
 type Tables = { [K in keyof Required<Content>]: Map<string, Row<K>> };
 
-const KEYS = ['skills', 'passives', 'statuses', 'monsters', 'bosses', 'eliteAffixes', 'packs', 'itemBases', 'affixes', 'legendaries', 'sets', 'gems', 'areas', 'props', 'npcs', 'quests', 'dialogues', 'lore', 'events', 'shrines', 'realms', 'potions', 'paragon', 'riftThemes', 'cinematics', 'voices', 'areaTexts', 'tips', 'bestiary', 'cases'] as const satisfies readonly (keyof Content)[];
+const KEYS = ['skills', 'passives', 'statuses', 'monsters', 'bosses', 'eliteAffixes', 'packs', 'itemBases', 'legendaries', 'sets', 'areas', 'props', 'npcs', 'quests', 'dialogues', 'lore', 'events', 'shrines', 'realms', 'potions', 'paragon', 'riftThemes', 'cinematics', 'voices', 'areaTexts', 'tips', 'bestiary', 'cases'] as const satisfies readonly (keyof Content)[];
 
 export const DB = Object.fromEntries(KEYS.map((k) => [k, new Map()])) as unknown as Tables;
 

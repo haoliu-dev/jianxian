@@ -224,7 +224,7 @@ export interface ActionDef {
   charge?: { time: number; bonus: number; size?: number; full?: Effect[] };
 }
 
-/** 事件触发器：被动/仙器/套装/宝石/状态/精英词缀都用它。 */
+/** 事件触发器：被动/仙器/套装/状态/精英词缀都用它。 */
 export interface TriggerDef {
   on: 'cast' | 'hit' | 'crit' | 'kill' | 'hurt' | 'dodge' | 'potion' | 'resourceFull' | 'lowLife' | 'interval' | 'statusApply' | 'death' | 'pickupOrb' | 'shieldBreak' | 'skillEnd' | 'summonDeath';
   if?: Cond;

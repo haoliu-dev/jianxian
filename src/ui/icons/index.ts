@@ -1,7 +1,7 @@
 import { DB } from '../../data/registry';
 import type { ItemInstance, SkillDef } from '../../data/types';
 import { alpha, Ink, tone } from './ink';
-import { drawGem, drawItem, drawLegGem, drawSetPiece, hasItem, MATERIAL } from './items';
+import { drawItem, drawLegGem, drawSetPiece, hasItem, MATERIAL } from './items';
 import { MOTIF, motifId, type Motif } from './motifs';
 /**
  * 程序化水墨图标。语法：
@@ -42,9 +42,8 @@ export function statusIcon(id: string): string { const d = DB.statuses.get(id), 
 export function itemIcon(it: Pick<ItemInstance, 'base' | 'legendary' | 'set' | 'setPiece'>): string { return it.legendary ? legendaryIcon(it.legendary) : it.set ? img(paint(`it:${it.base}:${it.set}`, (g) => drawSetPiece(g, it.base, it.set!))) : baseIcon(it.base); }
 export const baseIcon = (id: string): string => img(paint('it:' + id, (g) => drawItem(g, id)));
 export const legendaryIcon = (id: string): string => hasItem(id) ? img(paint('it:' + id, (g) => { g.glow(50, 50, 50, 0xff8a3a, 0.16); drawItem(g, id); })) : baseIcon(DB.legendaries.get(id)?.base ?? 'ring_bronze');
-export const gemIcon = (id: string, tier: number): string => img(paint(`gm:${id}:${tier}`, (g) => drawGem(g, id, tier)));
 export const legGemIcon = (id: string): string => img(paint('lg:' + id, (g) => drawLegGem(g, id)));
-export const matIcon = (id: string): string => img(paint('mt:' + id, (g) => (MATERIAL[id] ?? MATERIAL.gold!)(g)), 'mat');
+export const matIcon = (id: string): string => img(paint('mt:' + id, (g) => (MATERIAL[id] ?? MATERIAL.ember!)(g)), 'mat');
 /** 丹药/闪避等固定图标与任意母题。 */
 export const icon = (id: string, color: number | string = 0xd8b468, bg = true): string => img(paint(`ic:${id}:${color}:${bg}`, (g) => { if (bg) ground(g, color); motifOr(g, id, id, color); if (bg) vignette(g); }));
 const POTION_C: Record<string, number> = { basic: 0xb8301e, zhuji: 0xc86a2a, jindan: 0xe0b040, yuanying: 0xd87aa0, huashen: 0x7a9ae0, dujie: 0x8a6ad8, dacheng: 0xff8a30 };
@@ -53,9 +52,9 @@ export const potionIcon = (id: string): string => icon('potion', POTION_C[id] ??
 export const ghostIcon = (slot: string): string => baseIcon(({ weapon: 'sword_iron', offhand: 'off_box', head: 'head_crown', chest: 'chest_cloth', bracer: 'bracer_iron', belt: 'belt_jade', boots: 'boots_cloud', amulet: 'amulet_jade', ring: 'ring_bronze', ring1: 'ring_bronze', ring2: 'ring_bronze' } as Record<string, string>)[slot] ?? 'ring_bronze');
 /** 进区加载时把打着打着会冒出来的图标都画好(招式、状态、宝石、本门仙器与套装)：现画一枚要 5–12ms，正打着就是一顿。画过的有缓存，只有头一回花时间。 */
 export async function prepareIcons(cls: string): Promise<void> {
-  const jobs: (() => unknown)[] = [() => matIcon('gold'), () => matIcon('ember')]; for (const s of DB.skills.values()) if (s.cls === cls) { jobs.push(() => skillIcon(s)); for (const r of s.runes) jobs.push(() => runeIcon(s.id, r.id, r.name)); }
+  const jobs: (() => unknown)[] = [() => matIcon('ember')]; for (const s of DB.skills.values()) if (s.cls === cls) { jobs.push(() => skillIcon(s)); for (const r of s.runes) jobs.push(() => runeIcon(s.id, r.id, r.name)); }
   for (const d of DB.statuses.values()) if (!d.hidden) jobs.push(() => statusIcon(d.id)); for (const p of DB.potions.values()) jobs.push(() => potionIcon(p.id)); for (const b of DB.itemBases.values()) if (!b.cls || b.cls === cls) jobs.push(() => baseIcon(b.id));
-  for (const l of DB.legendaries.values()) if (!l.cls || l.cls === cls) jobs.push(() => legendaryIcon(l.id)); for (const s of DB.sets.values()) if (s.cls === cls) for (const q of s.pieces) jobs.push(() => itemIcon({ base: q.base, set: s.id })); for (const g of DB.gems.values()) for (let t = 0; t < Math.min(6, g.tiers.length); t++) jobs.push(() => gemIcon(g.id, t));
+  for (const l of DB.legendaries.values()) if (!l.cls || l.cls === cls) jobs.push(() => legendaryIcon(l.id)); for (const s of DB.sets.values()) if (s.cls === cls) for (const q of s.pieces) jobs.push(() => itemIcon({ base: q.base, set: s.id }));
   for (let t = performance.now(); jobs.length; ) { jobs.shift()!(); if (performance.now() - t > 24) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); } }
 }
 export function warmIcons(cls: string): void { const jobs: (() => void)[] = []; for (const s of DB.skills.values()) if (s.cls === cls) { jobs.push(() => skillIcon(s)); for (const r of s.runes) jobs.push(() => runeIcon(s.id, r.id, r.name)); } for (const b of DB.itemBases.values()) if (!b.cls || b.cls === cls) jobs.push(() => baseIcon(b.id)); const run = (d?: { timeRemaining(): number }): void => { const t = performance.now(); while (jobs.length && performance.now() - t < Math.min(6, d?.timeRemaining() ?? 4)) jobs.shift()!(); if (jobs.length) idle(run); }; const idle = (f: typeof run): void => { if ('requestIdleCallback' in window) requestIdleCallback(f, { timeout: 500 }); else setTimeout(f, 30); }; idle(run); }

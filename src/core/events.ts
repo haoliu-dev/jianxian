@@ -14,7 +14,7 @@ export type ActorId = number;
 export type ActorKind = 'player' | 'monster' | 'minion' | 'npc';
 export type Tier = 'trash' | 'blue' | 'gold' | 'minion_of_gold' | 'miniboss' | 'boss';
 
-export type DropKind = 'item' | 'gold' | 'ember' | 'gem' | 'orb';
+export type DropKind = 'item' | 'ember' | 'orb';
 export interface EventMap {
   // ───── 战斗 ─────
   /** 动作开始（前摇第一帧）。actorDef: 职业 id 或怪物 id。stage: 连段序号 0 起。rate: 播放倍率(攻速)。 */
@@ -94,14 +94,13 @@ export interface EventMap {
   /** 飞抵主角入身。chain：连续拾取同类的序号(音调上行)。物品带 uid；upgrade 比身上强；ember > 0 表示没有留下，已化为余烬。 */
   'drop:pickup': { id: number; kind: DropKind; quality: ItemQuality | null; amount: number; name: string; x: number; z: number; chain: number; uid: number; upgrade: boolean; ember: number; /** 空着的部位已自动穿上 */ worn?: boolean };
   /** 同阶三枚自动合成，tier 为新阶。 */
-  'gem:fuse': { gem: string; tier: number };
   /** 过关三选一；没选会一直留着，祭坛处可补选。 */
   'seal:offer': { layer: number; seals: string[] };
   /** 换上一枚渊印。slot 0 普攻 1 范围 2 护身 3 绝技 4 身法。 */
   'seal:wear': { seal: string; slot: number };
   'item:equip': { slot: SlotId; quality: ItemQuality };
   'item:salvage': { count: number };
-  'item:craft': { kind: 'temper' | 'reforge' | 'socket' | 'extract'; quality: ItemQuality | null };
+  'item:craft': { quality: ItemQuality | null };
 
   // ───── 世界/任务 ─────
   'area:enter': { area: string; name: string; first: boolean };

@@ -6,7 +6,7 @@ import { esc } from '../dom';
 import { glyph } from '../glyph';
 import { bust, portrait } from '../portrait';
 
-const SERVICE: Record<string, string> = { smith: 'smith', waypoint: 'map', rift: 'rift' };
+const SERVICE: Record<string, string> = { waypoint: 'map', rift: 'rift' };
 export const serviceOf = (n: NpcDef): { panel: string; arg?: string } | null => { for (const s of n.services ?? []) { const p = SERVICE[s]; if (p) return s === 'waypoint' ? { panel: p, arg: 'world' } : { panel: p }; } return null; };
 const nameOf = (who: string, s: Sim): string => (who === 'hero' ? s.hero.name : who === 'narrator' ? '' : (DB.npcs.get(who)?.name ?? DB.bosses.get(who)?.name ?? DB.monsters.get(who)?.name ?? DB.voices.get(who)?.name ?? ''));
 

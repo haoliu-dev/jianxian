@@ -56,7 +56,7 @@ export class Innate {
       const g = c.gained as Ctx['gained'] & { drunk?: boolean }; if (g.drunk || c.zone || s.time - this.bigAt < DRINK.gap) return; g.drunk = true; this.bigAt = s.time;
       const v = this.pour(p, p.maxLife * big * (1 + this.mastery) * (p.life < p.maxLife * 0.5 ? 2 : 1)); if (v > 0) { s.bus.emit('heal', { target: p.id, amount: v, x: p.x, z: p.z, source: 'drink' }); this.thread(t, big > DRINK.core ? 2.2 : 1.4); } return;
     }
-    const base = p.stats.get('weaponDamage') * (1 + p.stats.get('main') * 0.002), v = Math.min(this.fuel, (dealt / Math.max(1, base)) * DRINK.per * (1 + 1.5 * (1 - p.life / p.maxLife)) * (1 + this.mastery)); if (v <= 0) return;
+    const base = p.stats.get('weaponDamage'), v = Math.min(this.fuel, (dealt / Math.max(1, base)) * DRINK.per * (1 + 1.5 * (1 - p.life / p.maxLife)) * (1 + this.mastery)); if (v <= 0) return;
     this.fuel -= v; const got = this.pour(p, v * p.maxLife); if (got <= 0) return; if (this.shown <= 0) this.showT = 0.6; this.shown += got; if (s.time - this.threadAt > 0.2) this.thread(t, 0.6);
   }
   private pour(p: Actor, v: number): number { const b = p.life; this.sim.heal(p, v, 'drink', true); return p.life - b; }

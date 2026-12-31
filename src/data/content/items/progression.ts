@@ -11,9 +11,9 @@ export default defineContent({
     { id: 'dacheng', name: '大乘烬丹', desc: '立即回复 75% 气血；携带 6 枚；携带时伤害提高 5%', heal: 0.75, charges: 6, killsPerCharge: 10, unlockRealm: 6, power: { mods: [{ stat: 'damage', value: 0.05 }] } },
   ],
   paragon: [
-    P('dx_main', '悟道', 'offense', 'main', 5, 9999, '道基 +{v}'), P('dx_crit', '洞明', 'offense', 'critChance', 0.001, 50, '暴击率 +{v}'), P('dx_critdmg', '诛心', 'offense', 'critDamage', 0.01, 50, '暴击伤害 +{v}'), P('dx_aspd', '疾手', 'offense', 'attackSpeed', 0.002, 50, '攻击速度 +{v}', 'inc'),
-    P('dx_vit', '炼体', 'defense', 'vit', 4, 9999, '体魄 +{v}'), P('dx_armor', '铜皮', 'defense', 'armor', 0.005, 50, '护甲提高 {v}', 'inc'), P('dx_res', '辟邪', 'defense', 'resAll', 0.002, 50, '全抗性 +{v}'), P('dx_regen', '长生', 'defense', 'lifeRegen', 4, 50, '每秒回复 {v} 气血'),
+    P('dx_main', '悟道', 'offense', 'damage', 0.02, 9999, '攻击 +{v}'), P('dx_crit', '洞明', 'offense', 'critChance', 0.001, 50, '暴击率 +{v}'), P('dx_critdmg', '诛心', 'offense', 'critDamage', 0.01, 50, '暴击伤害 +{v}'), P('dx_aspd', '疾手', 'offense', 'attackSpeed', 0.002, 50, '攻击速度 +{v}', 'inc'),
+    P('dx_vit', '炼体', 'defense', 'maxLife', 0.01, 9999, '气血 +{v}', 'inc'), P('dx_armor', '铜皮', 'defense', 'armor', 0.005, 50, '护甲提高 {v}', 'inc'), P('dx_res', '辟邪', 'defense', 'resAll', 0.002, 50, '全抗性 +{v}'), P('dx_regen', '长生', 'defense', 'lifeRegen', 4, 50, '每秒回复 {v} 气血'),
     P('dx_move', '缩地', 'utility', 'moveSpeed', 0.002, 50, '移动速度 +{v}', 'inc'), P('dx_surge', '养势', 'utility', 'momentumGain', 0.004, 50, '涨势加快 {v}'), P('dx_area', '画地', 'utility', 'areaSize', 0.003, 50, '技能范围 +{v}'), P('dx_kill', '啖魂', 'utility', 'lifeOnKill', 4, 50, '击杀回复 {v} 气血'),
-    P('dx_cdr', '周天', 'resource', 'cooldown', 0.002, 50, '护身与身法冷却缩减 {v}'), P('dx_cost', '归元', 'resource', 'resourceCost', 0.002, 50, '技能消耗降低 {v}'), P('dx_max', '纳海', 'resource', 'maxResource', 0.5, 50, '职业资源上限 +{v}'), P('dx_loh', '饮血', 'resource', 'lifeOnHit', 2, 50, '击中回复 {v} 气血'),
+    P('dx_cdr', '周天', 'resource', 'cooldown', 0.002, 50, '护身与身法冷却缩减 {v}'), P('dx_cost', '归元', 'resource', 'resourceCost', 0.002, 50, '技能消耗降低 {v}'), P('dx_max', '纳海', 'resource', 'maxResource', 0.5, 50, '职业资源上限 +{v}'), P('dx_loh', '本命', 'resource', 'mastery', 0.005, 50, '专精 +{v}'),
   ],
 });

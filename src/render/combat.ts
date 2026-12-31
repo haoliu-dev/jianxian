@@ -31,7 +31,7 @@ export function bindCombat(bus: EventBus, fx: Fx, cam: CameraRig, num: Numbers, 
   bus.on('drop:fly', (e) => { if (e.quality !== 'legendary' && e.quality !== 'set') return; const c = QUALITY_COLOR[e.quality]; fx.shader('ring', { x: e.x, z: e.z, scale: 2.2, life: 0.3, color: c, bright: 1.6, params: [0.2, 0.6, 0, 0] }); });
   // 入身：每样东西都在胸口闪一下；越贵越亮，提升装备另起一道金环
   bus.on('drop:pickup', (e) => {
-    const p = sim().player, y = fx.groundY(p.x, p.z) + 1.1, high = e.quality === 'legendary' || e.quality === 'set', c = e.kind === 'item' ? QUALITY_COLOR[e.quality ?? 'magic'] : { gold: 0x8fffe0, ember: 0xff9a4a, gem: 0xb890ff, orb: 0xff5a40 }[e.kind], big = e.kind === 'item' ? (high ? 1.7 : e.upgrade ? 1.1 : 0.7) : 0.4;
+    const p = sim().player, y = fx.groundY(p.x, p.z) + 1.1, high = e.quality === 'legendary' || e.quality === 'set', c = e.kind === 'item' ? QUALITY_COLOR[e.quality ?? 'magic'] : { ember: 0xff9a4a, orb: 0xff5a40 }[e.kind], big = e.kind === 'item' ? (high ? 1.7 : e.upgrade ? 1.1 : 0.7) : 0.4;
     fx.emit({ tex: 'flare', n: 1, x: p.x, y, z: p.z, size: [big, big], life: [0.12, 0.12 + big * 0.06], color: c, bright: 2.5 + big }); fx.emit({ tex: 'ember', n: Math.round(3 + big * 12), x: p.x, y, z: p.z, spread: 0.15, speed: [0.8, 2 + big * 2], up: [0.5, 2], size: [0.025, 0.05], life: [0.2, 0.5], color: c, bright: 4, drag: 3 });
     if (e.kind === 'item' && (high || e.upgrade)) { fx.shader('ring', { x: p.x, z: p.z, scale: high ? 3.4 : 2.2, life: 0.45, color: c, bright: 1.6, params: [0.15, 0.6, 0, 0] }); fx.light(p.x, y, p.z, c, high ? 50 : 25, 7, 0.4); if (high) cam.zoomPunch(0.6); }
   });

@@ -15,7 +15,7 @@ const hear = (s: Sim, npc: string): number => { let n = 0; for (; n < 40; n++) {
 const keepers = [...DB.npcs.values()].filter((n) => serviceOf(n)).map((n) => n.id);
 
 describe('镇民的铺子只开在镇上', () => {
-  it('带铺子的有这三位', () => { expect(keepers.sort()).toEqual(['ouyecan', 'weidu', 'wumu']); });
+  it('带铺子的有这两位', () => { expect(keepers.sort()).toEqual(['weidu', 'wumu']); });
   it('镇上：话听完就开铺', () => { const s = make('qixia_town'); for (const k of keepers) { expect(hear(s, k), k).toBeLessThan(40); expect(reply(s, k), k).toEqual({ open: serviceOf(DB.npcs.get(k)!) }); } });
   it('镇外：听完话再按多少次都不开铺，只重复他的最后一句', () => {
     for (const area of ['qingming_road', 'siming_hall']) { const s = make(area); for (const k of keepers) { hear(s, k); expect(shopOf(s, k)).toBeNull(); expect(s.world.hasNews(k)).toBe(false); s.hero.seen['dlg:k2'] = s.hero.seen['dlg:q13_ouye'] = s.hero.seen['dlg:k5'] = true; const w = lastWord(s, k); expect(w, k).toBeTruthy(); for (let i = 0; i < 5; i++) expect(reply(s, k), `${area} ${k}`).toEqual({ again: w }); } }
@@ -45,13 +45,13 @@ describe('一路按 A 跳话，不进烬渊', () => {
     const r = player(at(quest, 'wumu'), 'wumu'); r.mash(gap, 200); const l = r.log.join(' '); expect(r.s.hero.quests[quest]!.done).toBe(true); expect(l).toContain(`${film}:start`); expect(l).toContain(`${film}:end`); expect(l).not.toContain('确认:'); expect(l).not.toContain('开:rift'); expect(r.s.map.def.id).toBe('qixia_town'); expect(r.s.world.rift().running).toBeNull();
   });
   for (const gap of gaps) it(`平时闲话，每 ${gap} 毫秒按一下：面板自己开了也不确认；停手一秒再按就算`, () => {
-    for (const npc of ['ouyecan', 'weidu']) { const Q: Sim['hero']['quests'] = { ...at('m2_3', 'wumu'), m3_1: { step: 6, progress: 0, done: true }, m3_2: { step: 0, progress: 0, done: false } }; Q.m2_3!.done = true; const r = player(Q, npc); let n = 0; for (; n < 400 && !r.panel(); n++) { r.mash(gap, 1); if (!r.panel() && r.log.at(-1)?.startsWith('说:') === false) r.pass(1200); } expect(r.log.some((x) => x.startsWith('自开:')), npc).toBe(true); r.mash(gap, 60); expect(r.log.join(' '), npc).not.toContain('确认:'); r.pass(1000); r.tap(); expect(r.log.join(' '), npc).toContain('确认:'); }
+    for (const npc of ['weidu']) { const Q: Sim['hero']['quests'] = { ...at('m2_3', 'wumu'), m3_1: { step: 6, progress: 0, done: true }, m3_2: { step: 0, progress: 0, done: false } }; Q.m2_3!.done = true; const r = player(Q, npc); let n = 0; for (; n < 400 && !r.panel(); n++) { r.mash(gap, 1); if (!r.panel() && r.log.at(-1)?.startsWith('说:') === false) r.pass(1200); } expect(r.log.some((x) => x.startsWith('自开:')), npc).toBe(true); r.mash(gap, 60); expect(r.log.join(' '), npc).not.toContain('确认:'); r.pass(1000); r.tap(); expect(r.log.join(' '), npc).toContain('确认:'); }
   });
   it('停下来再找他：直接开，头一下确认就算；一直没停手才先暗着', () => {
     const M = new Tempo(), rest = (s: number, f = 0.01) => { for (let k = 0; k * f < s; k++) M.tick(f); }; M.press(); rest(5); M.press(); expect(M.ask('rift')).toBe(true); expect(M.waiting('rift')).toBe(false); rest(0.2); M.press(); expect(M.pass('rift')).toBe(true);
-    rest(4); M.press(); rest(0.3); M.press(); expect(M.ask('rift')).toBe(true); rest(0.1); expect(M.waiting('rift')).toBe(true); M.press(); expect(M.pass('rift')).toBe(false); rest(0.9); expect(M.waiting('rift')).toBe(true); rest(0.12); expect(M.waiting('rift')).toBe(false); M.press(); expect(M.pass('rift')).toBe(true); expect(M.pass('smith')).toBe(true);
+    rest(4); M.press(); rest(0.3); M.press(); expect(M.ask('rift')).toBe(true); rest(0.1); expect(M.waiting('rift')).toBe(true); M.press(); expect(M.pass('rift')).toBe(false); rest(0.9); expect(M.waiting('rift')).toBe(true); rest(0.12); expect(M.waiting('rift')).toBe(false); M.press(); expect(M.pass('rift')).toBe(true); expect(M.pass('map')).toBe(true);
   });
-  it('面板头一次打开画面顿了两秒，不当成停过手', () => { const M = new Tempo(); M.press(); M.tick(0.1); M.press(); M.begin(); expect(M.end('smith')).toBe(true); M.tick(2); M.press(); expect(M.pass('smith')).toBe(false); expect(M.waiting('smith')).toBe(true);
+  it('面板头一次打开画面顿了两秒，不当成停过手', () => { const M = new Tempo(); M.press(); M.tick(0.1); M.press(); M.begin(); expect(M.end('map')).toBe(true); M.tick(2); M.press(); expect(M.pass('map')).toBe(false); expect(M.waiting('map')).toBe(true);
   });
 });
 describe('友方标记', () => { it('护送的人算，召出来的帮手与敌人不算', () => { const s = make('qingming_road'); s.hero.quests = {}; const u = spawnUnit(s, { id: 'last_guard', name: '末班天兵', x: s.player.x + 2, z: s.player.z, hits: 70, speed: 3.6 } as Parameters<typeof spawnUnit>[1]), e = s.spawnMonster('heaven_remnant', s.player.x + 3, s.player.z, {}); expect(isWard(u)).toBe(true); expect(isWard(e)).toBe(false); expect(isWard(s.player)).toBe(false); }); });

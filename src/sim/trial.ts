@@ -79,7 +79,7 @@ export class Trial {
     const s = this.sim, P = s.player, cls = s.hero.cls; this.spawned = true; const q = this.beside(5.5);
     const d = (this.demon = s.spawnMonster('heart_' + cls, q.x, q.z, { level: s.hero.level, tier: 'trash' })); (d as { def: MonsterDef }).def = { ...need(DB.monsters, 'heart_' + cls), skills: mirror(s) }; d.ai = newAI(s, d); d.noLoot = true; d.name = '心魔·' + s.hero.name; d.form = 'heart:' + cls;
     // 气血按主角的实际输出给：同境界穿戴下，不引雷约 45 秒，引雷更快
-    const ps = P.stats, dps = ps.get('weaponDamage') * (1 + ps.get('main') * 0.002) * (1 + ps.get('damage')) * (1 + Math.min(1, ps.get('critChance')) * ps.get('critDamage')) * ps.get('attackSpeed') * 2.4; d.stats.setBase('maxLife', Math.max(d.stats.get('maxLife'), dps * 130)); d.life = d.maxLife; d.stats.setBase('ccReduction', HARD);
+    const ps = P.stats, dps = ps.get('weaponDamage') * (1 + ps.get('damage')) * (1 + Math.min(1, ps.get('critChance')) * ps.get('critDamage')) * ps.get('attackSpeed') * 2.4; d.stats.setBase('maxLife', Math.max(d.stats.get('maxLife'), dps * 130)); d.life = d.maxLife; d.stats.setBase('ccReduction', HARD);
     s.wake(d); s.bus.emit('fx', { id: 'trib_heart', x: q.x, z: q.z, y: 0, dir: 0, scale: 3, actor: 0 }); this.say('heart_' + cls, 'intro'); this.taunt = 12; this.next = Math.max(this.next, 2.5);
   }
   /** 主角受到致命伤：败而不死。 */

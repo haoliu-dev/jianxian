@@ -4,7 +4,7 @@ import type { Sim } from '../sim/sim';
 import { homeEase } from '../sim/loot';
 import { assets } from './assets';
 import { objectScale } from './clear';
-import { DB } from '../data/registry';
+import { DB, need } from '../data/registry';
 import { fallbackGeometry } from './fallback';
 import { GLSL_NOISE, U } from './globals';
 import { tidyUv } from './props';
@@ -12,9 +12,9 @@ import { InstancePool, type Fx } from './fx/system';
 
 export const QUALITY_COLOR: Record<ItemQuality, number> = { magic: 0x6fa8ff, rare: 0xffd257, legendary: 0xff8a2a, set: 0x4fd08a };
 const BEAM: Record<ItemQuality, [number, number]> = { magic: [0, 0], rare: [2.6, 0.5], legendary: [8, 1.5], set: [8, 1.5] };
-const DROPS = ['chest', 'head', 'bracer', 'belt', 'boots', 'amulet', 'ring', 'offhand', 'talisman', 'fist', 'gold', 'gem'].map((k) => k === 'chest' ? 'robe' : k);
+const DROPS = ['chest', 'head', 'bracer', 'belt', 'boots', 'amulet', 'ring', 'offhand', 'talisman', 'fist'].map((k) => k === 'chest' ? 'robe' : k);
 /** 底材 → 掉落模型 */
-const dropModel = (b: ItemBaseDef | undefined): string => !b ? 'gem' : b.slot === 'weapon' ? (b.cls === 'sword' ? 'sword' : b.cls === 'monk' ? 'fist' : 'talisman') : b.slot === 'chest' ? 'robe' : b.slot;
+const dropModel = (b: ItemBaseDef): string => b.slot === 'weapon' ? (b.cls === 'sword' ? 'sword' : b.cls === 'monk' ? 'fist' : 'talisman') : b.slot === 'chest' ? 'robe' : b.slot;
 /** 掉落物、宝箱、供灯、碑、还魂灯、出口。全部实例化。 */
 export class Objects {
   readonly group = new THREE.Group(); private pools: Record<string, InstancePool>; private beam: THREE.InstancedMesh; private nb = 0; private m = new THREE.Matrix4(); private c = new THREE.Color(); private c2 = new THREE.Color(); private opened = new Map<number, number>();
@@ -37,13 +37,12 @@ export class Objects {
       const x = d.x, z = d.z; if (Math.abs(x - H.x) > 22 || Math.abs(z - H.z) > 19) continue; const u = Math.min(1, d.t / d.dur), toss = d.phase === 'toss', home = d.phase === 'home', g = fx.groundY(x, z), high = d.quality === 'legendary' || d.quality === 'set';
       // 抛物线 → 落地小弹 → 被吸起：先浮高，再加速扎进胸口
       let y = g + (toss ? Math.sin(u * Math.PI) * 1.7 + (1 - u) * 0.8 : d.phase === 'rest' && d.t < 0.22 ? Math.sin((d.t / 0.22) * Math.PI) * 0.22 : 0); if (home) y = g + 1.1 * u + Math.sin(u * Math.PI) * (0.5 + (d.id % 5) * 0.16);
-      const spin = toss ? (1 - u) * 14 + d.id : home ? d.id + u * u * 16 : d.id, shrink = home ? 1 - u * u * 0.55 : 1, col = d.kind === 'item' ? QUALITY_COLOR[d.quality ?? 'magic'] : d.kind === 'gold' ? 0x5fd8b8 : d.kind === 'ember' ? 0xff8a3a : d.kind === 'gem' ? 0x9a70ff : 0xe0301c;
+      const spin = toss ? (1 - u) * 14 + d.id : home ? d.id + u * u * 16 : d.id, shrink = home ? 1 - u * u * 0.55 : 1, col = d.kind === 'item' ? QUALITY_COLOR[d.quality ?? 'magic'] : d.kind === 'ember' ? 0xff8a3a : 0xe0301c;
       // 彗尾：沿已飞过的轨迹密排、向尾端收细，飞得再快也是一条连续的光带
       if (home) { const w = high ? 1.8 : 1, v0 = u * 0.72, e0 = homeEase(v0), e1 = homeEase(u), n = Math.min(30, Math.ceil(Math.hypot(H.x - d.fx, H.z - d.fz) * (e1 - e0) / 0.07) + 2); for (let j = 0; j < n; j++) { const k = j / n, e = e0 + (e1 - e0) * k, v = v0 + (u - v0) * k; fx.sprite('glow', d.fx + (H.x - d.fx) * e, g + 0.25 + 1.1 * v + Math.sin(v * Math.PI) * (0.5 + (d.id % 5) * 0.16), d.fz + (H.z - d.fz) * e, (0.03 + k * 0.13) * w, col, k * 0.8, 1 + k * 1.6); } fx.sprite('glow', x, y + 0.25, z, (0.22 + u * 0.16) * w, col, 0.95, 2.5 + u * 2); if (d.kind === 'item') fx.emit({ tex: 'ember', n: high ? 2 : 1, x, y: y + 0.25, z, spread: 0.12, speed: [0.3, 1], size: [0.03, 0.06], life: [0.25, 0.5], color: col, bright: 5 }); }
       if (d.kind === 'orb') { const s = 1 + Math.sin(t * 6 + d.id) * 0.08; fx.sprite('glow', x, y + 0.4, z, 0.55 * s, 0xc81e14, 0.8, 1.4); fx.sprite('glow', x, y + 0.4, z, 0.22, 0xffb090, 1, 3.5); if (Math.random() < dt * 8) fx.emit({ tex: 'ember', x, y: y + 0.4, z, spread: 0.2, up: [0.4, 1], size: [0.03, 0.05], life: [0.4, 0.8], color: 0xff5030, bright: 3 }); continue; }
       if (d.kind === 'ember') { const s = 1 + Math.sin(t * 9 + d.id) * 0.12; fx.sprite('glow', x, y + 0.18, z, 0.42 * s, 0xff6a20, 0.8, 1.5); fx.sprite('glow', x, y + 0.18, z, 0.15, 0xffe0b0, 1, 4); if (Math.random() < dt * 10) fx.emit({ tex: 'ember', x, y: y + 0.2, z, spread: 0.12, up: [0.5, 1.4], size: [0.025, 0.045], life: [0.3, 0.7], color: 0xff8a3a, bright: 4 }); continue; }
-      if (d.kind === 'gold') { P.gold!.put(x, y, z, 0, spin, 0, shrink, 0xffffff, 1); fx.sprite('glow', x, y + 0.25, z, 0.32, col, 0.45, 1.1); continue; } if (d.kind === 'gem') { P.gem!.put(x, y, z, 0, spin, 0, shrink, 0xc8a8ff, 1); fx.sprite('glow', x, y + 0.25, z, 0.4, col, 0.5, 1.4); continue; }
-      const q = d.quality ?? 'magic', mdl = dropModel(d.item ? DB.itemBases.get(d.item.base) : undefined), hue = this.c2.set(0xffffff).lerp(this.c.set(col), 0.35).getHex(); if (mdl === 'sword') P.sword!.put(x, y + 0.08, z, 1.5, spin, 0, 0.95 * shrink, hue, 1.1); else P[mdl]!.put(x, y + 0.02, z, 0, toss || home ? spin : d.id * 2.4, 0, 1.25 * shrink, hue, 1.25); if (toss) continue;
+      const q = d.quality ?? 'magic', mdl = dropModel(need(DB.itemBases, d.item!.base)), hue = this.c2.set(0xffffff).lerp(this.c.set(col), 0.35).getHex(); if (mdl === 'sword') P.sword!.put(x, y + 0.08, z, 1.5, spin, 0, 0.95 * shrink, hue, 1.1); else P[mdl]!.put(x, y + 0.02, z, 0, toss || home ? spin : d.id * 2.4, 0, 1.25 * shrink, hue, 1.25); if (toss) continue;
       const [h, w] = BEAM[q], gr = home ? Math.max(0, 1 - u * 2.5) : Math.min(1, d.t * 6); if (!home) fx.footRing(x, z, 0.5, col, 0.4); if (h && gr > 0) { this.light(x, g, z, 0.75 * w, h * (home ? 1 : gr), col, (d.item?.ancient ? 1.7 : 1) * gr); fx.sprite('glow', x, g + 0.25, z, 0.6 * w + 0.2, col, 0.5 * gr, 1.2); } else if (!home) fx.sprite('glow', x, y + 0.2, z, 0.45, col, 0.45, 1);
       if (high) { fx.lights.add(x, y + 0.9, z, col, 5, 6); if (!home && Math.random() < dt * 26) fx.emit({ tex: 'ember', x, y: g + 0.1, z, spread: 0.45, up: [1.6, 4], size: [0.025, 0.06], life: [0.6, 1.4], color: col, bright: 5 }); }
     }

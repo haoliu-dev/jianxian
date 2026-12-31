@@ -1,4 +1,4 @@
-import type { ItemQuality, ItemSlot, SlotId, StatMod } from './types';
+import type { ItemQuality, ItemSlot } from './types';
 import type { Tier } from '../core/events';
 /** 掉落总表。改掉率只改这里；分布见 tools/sim/loot_report.ts。 */
 export const LOOT = {
@@ -22,26 +22,19 @@ export const LOOT = {
   dry: { kills: (lv: number): number => (lv < 6 ? 18 : lv < 12 ? 45 : 80 + Math.max(0, lv - 20) * 8), tries: 4 },
   /** 上古：60 级以下 / 60 级 / 每层秘境追加。 */
   ancient: { low: 0.03, base: 0.08, perLayer: 0.006, max: 0.25 },
-  /** 宝石：每次击杀几率，随怪阶；秘境层数抬高阶数。 */
-  gem: { from: 10, chance: { trash: 0.006, minion_of_gold: 0.02, blue: 0.12, gold: 0.4, miniboss: 1, boss: 1 } as Record<Tier, number> },
   /** 未见过的仙器权重倍率：前期每次出橙尽量是新东西。 */
   unseen: 1.6,
   /** 有专属来源的仙器在该来源处的权重倍率。 */
   sourced: 4,
   slot: { weapon: 1.4, offhand: 0.9, head: 1, chest: 1, bracer: 1, belt: 1, boots: 1, amulet: 0.7, ring: 1.1 } as Record<ItemSlot, number>,
 };
-/** 每种部位孔位上限；其余部位不能开孔。 */
-export const SOCKET_CAP: Partial<Record<ItemSlot, number>> = { weapon: 1, offhand: 1, head: 1, chest: 2, amulet: 1, ring: 1 };
-
 /** 自动拾取：停留秒数（让光柱与落地音炸完）；飞行时长随距离，clamp 到 [min,max]。 */
 export const PICKUP = { hold: { misc: 0.25, magic: 0.25, rare: 0.45, high: 0.9 }, fly: { base: 0.24, perM: 0.022, max: 0.55 }, /** 多久内算连续拾取 */ chain: 0.8, /** 气血已满时精血在地上等多久 */ orbLife: 20 };
 /** 余烬价值：分解一件所得 = v × (1+物等/12)。 */
 export const EMBER: Record<ItemQuality, number> = { magic: 1, rare: 3, legendary: 25, set: 25 };
 
 // ───── 部位强化 ─────
-export const TEMPER = { weapon: 0.03, damage: 0.01, life: 0.006, armor: 0.006 };
+/** 每级主属性 +3%；每满 every 级，副属性再 +5% */
+export const TEMPER = { main: 0.03, sub: 0.05, every: 5 };
 export const temperCapAt = (lv: number): number => 5 + Math.floor(lv / 3);
-export function temperMods(slot: SlotId, n: number): StatMod[] {
-  if (n <= 0) return []; if (slot === 'weapon') return [{ stat: 'weaponDamage', kind: 'inc', value: n * TEMPER.weapon }]; if (slot === 'offhand' || slot === 'amulet' || slot === 'ring1' || slot === 'ring2') return [{ stat: 'damage', value: n * TEMPER.damage }];
-  return [{ stat: 'maxLife', kind: 'inc', value: n * TEMPER.life }, { stat: 'armor', kind: 'inc', value: n * TEMPER.armor }];
-}
+export const temperK = (n: number): { main: number; sub: number } => ({ main: 1 + n * TEMPER.main, sub: 1 + Math.floor(n / TEMPER.every) * TEMPER.sub });

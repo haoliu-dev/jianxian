@@ -4,7 +4,7 @@ import { DB } from '../data/registry';
 import { ELEMENT_NAME, type ItemInstance } from '../data/types';
 import { gateOf } from '../sim/combat';
 import { temperAll } from '../sim/crafting';
-import { equipBest, upgradeScore } from '../sim/itemeval';
+import { compareItem, equipBest, upgradeScore } from '../sim/itemeval';
 import { MAX_LEVEL, xpNeed, MOMENTUM } from '../data/curves';
 import type { CameraRig } from '../render/camera';
 import { setGuardAuto, potionOf, cdOf, cooldownOf, costOf, resourceInfo, skillDef, variantsOf } from '../sim/hero';
@@ -15,7 +15,7 @@ import type { Action, Input } from '../input/input';
 import { add, cls, css, esc, html, mmss, num, pulse, text } from './dom';
 import { Ui } from './core';
 import { glyph, initGlyphs, withKeys } from './glyph';
-import { gemIcon, hex, icon, itemIcon, matIcon, potionIcon, skillIcon, statusIcon } from './icons';
+import { hex, icon, itemIcon, matIcon, potionIcon, skillIcon, statusIcon } from './icons';
 import { Items } from './items';
 import { guides, toneIcon } from './guides';
 import { restOf } from './way';
@@ -29,7 +29,7 @@ import { rem } from './theme';
 import { scrollArt } from './panels/cases';
 import { questsView, rewardText } from './panels/journal';
 import { mapView } from './panels/map';
-import { riftView, smithView } from './panels/npc';
+import { riftView } from './panels/npc';
 import { sealsView } from './panels/seals';
 import { paragonView, skillsView, SLOT_ACT } from './panels/skills';
 import { face } from './portrait';
@@ -37,7 +37,6 @@ import { cinematicView, dialogueView, loreView } from './panels/story';
 import { AllyTags } from './ally';
 import { reply, shopOf } from './talk';
 import { menuView, settingsView, type MenuHooks } from './panels/system';
-import { cmpBegin, compare } from './tooltip';
 import { Tutorial } from './tutorial';
 
 interface SlotEl { root: HTMLElement; ic: HTMLElement; cd: HTMLElement; num: HTMLElement; ch: HTMLElement; id: string }
@@ -68,7 +67,7 @@ export class Hud {
     this.map.over.className = 'over'; this.root.appendChild(this.map.over); this.prompt = add(this.root, 'div', 'prompt'); this.brk = add(this.root, 'div', 'prompt brk'); this.notices = add(this.root, 'div', 'notices'); this.betterEl = add(this.root, 'div', 'better'); this.betterEl.addEventListener('click', () => this.wear()); this.clueEl = add(side, 'div', 'clue'); this.feed = add(this.root, 'div', 'feed'); this.title = add(this.root, 'div', 'title'); this.stage = add(this.root, 'div', 'stage'); this.streak = add(this.root, 'div', 'streak'); this.voice = add(this.root, 'div', 'voice'); this.saveEl = add(this.root, 'div', 'saving', `${icon('scroll', '#e8cf94', false)}<span>已录</span>`); this.fps = add(this.root, 'div', 'fps'); this.deadEl = add(this.root, 'div', 'dead');
     this.root.addEventListener('pointerover', (e) => { if (input.device === 'kbm') ui.tip.over((e.target as HTMLElement).closest<HTMLElement>('[data-tip]')); }); this.root.addEventListener('pointerleave', () => ui.tip.over(null));
     const c = { ui, sim, msg }; this.dialogue = dialogueView(ui, sim, (npc) => { const sv = npc && shopOf(this.sim(), npc); if (this.input.tempo.end(sv ? sv.panel : '') && sv && !this.ui.any) this.ui.open(sv.panel, sv.arg); }); this.cinematic = cinematicView(ui, sim); this.lore = loreView(ui);
-    for (const v of [bagView(ui, sim, () => this.wear(), doll), skillsView(ui, sim, msg), paragonView(ui, sim), questsView(ui, sim), mapView(ui, sim, this.map, msg), smithView(c), riftView(c), sealsView(ui, sim, msg), menuView(ui, hooks), settingsView(ui, hooks, input)]) ui.register(v);
+    for (const v of [bagView(ui, sim, doll, msg), skillsView(ui, sim, msg), paragonView(ui, sim), questsView(ui, sim), mapView(ui, sim, this.map, msg), riftView(c), sealsView(ui, sim, msg), menuView(ui, hooks), settingsView(ui, hooks, input)]) ui.register(v);
     ui.onChange = () => { input.blocked = ui.any || ui.onScreen; bus.emit('game:pause', { paused: ui.any }); }; this.tutorial = new Tutorial(this.tutorEl = add(this.root, 'div', 'hints'), bus, input, sim); this.wire();
   }
   /** 兼容旧脚本：G.game.hud.panels */
@@ -82,7 +81,7 @@ export class Hud {
     b.on('skill:cast', (e) => { if (e.kind !== 'player') return; this.mp.kick(0.7); const s = this.slotOf(e.skill); if (s) pulse(s.root, e.auto ? 'autof' : 'use'); });
     b.on('guard:auto', (e) => { this.ui.snd(e.on ? 'confirm' : 'back'); const g = this.slots[2]!.root; this.slotTip(g, e.on ? '自动护身已开' : '自动护身已关，再长按可开', 2.8); pulse(g, 'rdy'); this.ui.tip.refresh(); if (this.ui.any) this.ui.invalidate(); }); b.on('skill:ready', (e) => { const s = this.slotOf(e.skill); if (s) pulse(s.root, 'rdy'); }); b.on('player:potion', () => pulse(this.potion.root, 'use'));
     b.on('skill:denied', (e) => { const s = e.skill === 'potion' ? this.potion : this.slotOf(e.skill); if (e.skill === 'potion') { const w = this.sim().hero.potionCd; if (e.reason !== 'cooldown') this.potionTip(e.reason === 'empty' ? '丹药已尽' : '气血已满'); else if (w > BAN) this.potionTip(`${Math.ceil(w)} 秒内喝不了药`); } if (s) pulse(s.root, 'no'); if (e.reason === 'momentum') this.notice('势未满：普攻打满一套、放范围攻击、斩妖都会涨势', 'info'); if (e.reason === 'resource') this.notice(resourceInfo(this.sim().hero.cls).name + '不足', 'bad'); }); b.on('notice', (e) => { if (e.text.startsWith('谜案「')) return; /* 物证小图已经说了 */ this.notice(e.text, e.tone); });
-    b.on('portal', (e) => { if (e.phase === 'wait') this.notice('收招站稳便回城', 'info'); else if (e.phase === 'cancel' && e.reason !== 'dead') this.notice(e.reason === 'busy' ? '没能停下，回城作罢' : '回城被打断', 'bad'); }); b.on('gem:fuse', (e) => { const n = DB.gems.get(e.gem)?.tiers[e.tier]; if (n) this.pick(gemIcon(e.gem, e.tier), `三合一　${n}`, 'q-rare'); });
+    b.on('portal', (e) => { if (e.phase === 'wait') this.notice('收招站稳便回城', 'info'); else if (e.phase === 'cancel' && e.reason !== 'dead') this.notice(e.reason === 'busy' ? '没能停下，回城作罢' : '回城被打断', 'bad'); });
     b.on('hit', () => { this.clash = 3; }); b.on('clue:found', (e) => this.clue(e)); b.on('clue:near', () => this.input.rumble(0.12, 0.35, 90)); b.on('case:named', () => { if (this.ui.isOpen('quests')) this.ui.closeAll(); }); b.on('boss:start', (e) => { this.bId = e.actor; this.bLag = 1; this.bT = 0; const d = DB.bosses.get(e.def); this.boss.innerHTML = `<h3>${e.name}</h3><p>${e.title}</p><div class="bb"><i class="lag"></i><i class="v"></i><i class="bk"></i>${(d?.phases ?? []).filter((p) => p.at < 1).map((p) => `<u style="left:${p.at * 100}%"></u>`).join('')}</div>`; cls(this.boss, 'on', true); this.cut(); this.titleT = 1.7; this.title.innerHTML = `<h1>${e.name}</h1><p>${e.title}</p>`; this.title.classList.add('bossin'); pulse(this.title, 'on'); });
     b.on('boss:phase', (e) => { if (e.phase > 0) pulse(this.boss, 'ph'); /* 阶段名是内部叫法，不上屏；转阶段由血条闪光与头目台词交代 */ }); b.on('boss:end', (e) => { this.bId = 0; cls(this.boss, 'on', false); if (e.victory) this.cere('win', `<h2>伏诛</h2><p>${DB.bosses.get(e.def)?.name ?? ''}</p>`, 3.6, 'stamp'); });
     b.on('player:level', (e) => { // 升级不占屏幕中央：脚下光圈由 render 画，这里只在经验条旁落一行小字
@@ -94,7 +93,7 @@ export class Hud {
     b.on('quest:update', (e) => { this.input.tempo.quest(); const q = DB.quests.get(e.quest); if (!q) return; if (e.state === 'step' || e.state === 'done') { this.tickS = q.steps[e.state === 'step' ? e.step - 1 : q.steps.length - 1]?.text ?? ''; this.tickT = 2; } if (e.state === 'started') this.cere('qst', `<small>${q.kind === 'main' ? '主线' : '支线'}</small><h2>${q.name}</h2><p>${q.steps[0]?.text ?? ''}</p>`, 3.2, 'stamp'); else if (e.state === 'done') this.cere('qst done', `<small>了结</small><h2>${q.name}</h2><p>${rewardText(this.sim(), q)}</p>`, 3.6, 'stamp'); else if (e.state === 'step') pulse(this.track, 'up'); });
     b.on('event:state', (e) => { if (e.state === 'success') this.cere('qst done', `<small>奇遇</small><h2>${e.name}</h2><p>了结</p>`, 2.6); else if (e.state === 'failed') this.notice(`${e.name}　未成`, 'bad'); });
     b.on('drop:pickup', (e) => {
-      if (e.kind === 'gold') this.pickSum('gold', '灵石', e.amount); else if (e.kind === 'ember') this.pickSum('ember', '余烬', e.amount); else if (e.kind === 'gem') this.pick(this.gemIco(e.name), e.name, 'q-rare');
+      if (e.kind === 'ember') this.pickSum('ember', '余烬', e.amount);
       else if (e.kind === 'item') { if (e.ember > 0) this.pickSum('ember', '余烬', e.ember); else if (e.worn) { const it = Object.values(this.sim().hero.equip).find((i) => i.uid === e.uid); this.pick(it ? itemIcon(it) : '', `已穿上　${e.name}`, 'q-' + e.quality); if (e.quality === 'legendary' || e.quality === 'set') this.legendary(it, e.name); } else { const it = this.sim().hero.bag.find((i) => i?.uid === e.uid) ?? undefined, big = e.upgrade && !!it && upgradeScore(this.sim(), it) >= this.upAt; if (e.quality === 'legendary' || e.quality === 'set') this.legendary(it, e.name); else if (!big) this.pick(it ? itemIcon(it) : '', e.name, 'q-' + e.quality); if (big && it) this.stronger(it); } }
       if (this.ui.any) this.ui.invalidate();
     });
@@ -103,7 +102,6 @@ export class Hud {
     b.on('cinematic', (e) => { const c = DB.cinematics.get(e.id); if (e.phase === 'end') this.input.tempo.film(); if (e.phase === 'start' && c) this.cinematic.play(c, () => {}); }); b.on('ui:open', (e) => this.openArg(e.panel, e.arg)); b.on('object:interact', (e) => { if (e.kind === 'npc') this.talk(e.def); });
     b.on('player:death', (e) => { this.deadEl.innerHTML = `<h1>身死道未消</h1><p>${e.by ? `殁于 <b>${esc(e.by)}</b>` : ''}</p><p class="soul"></p>`; }); b.on('game:save', (e) => { if (e.ok) pulse(this.saveEl, 'on'); else this.notice('存档写入失败：浏览器存储已满或被禁用', 'bad'); }); b.on('area:enter', () => { this.boss.classList.remove('on'); this.bId = 0; this.tT = 0; for (const x of this.barks) x.e.remove(); this.barks = []; });
   }
-  private gemIco(name: string): string { for (const g of DB.gems.values()) { const t = g.tiers.indexOf(name); if (t >= 0) return gemIcon(g.id, t); } return ''; }
   /** 世界层请求开面板 */
   private openArg(p: string, arg?: string): void { if (p === 'dialogue') { const d = arg ? DB.dialogues.get(arg) : undefined; if (d?.id.startsWith('ask:')) this.ui.open('quests', 'case:' + d.id.slice(4)); else if (d) this.dialogue.play(d); return; } if (p === 'npc') { if (arg) this.talk(arg); return; } if (p === 'waypoints' || p === 'waypoint') { this.ui.open('map', 'world'); return; } this.ui.open(p === 'char' ? 'bag' : p, arg); }
   /** 与 NPC 说话：有新话先说话，说完开铺；没有就直接开铺，纯闲人则闲谈；不在镇上不开铺，只把方才那句再说一遍。 */
@@ -125,7 +123,7 @@ export class Hud {
   private sums = new Map<string, { e: HTMLElement; n: number; tm: number }>();
   private pickSum(id: 'gold' | 'ember', name: string, n: number): void { let q = this.sums.get(id); if (!q?.e.isConnected) { q = { e: add(this.feed, 'div', id), n: 0, tm: 0 }; this.sums.set(id, q); } q.n += n; const e = q.e; e.innerHTML = `${matIcon(id)}<span>${name} +${num(q.n)}</span>`; clearTimeout(q.tm); q.tm = window.setTimeout(() => e.remove(), 2600); }
   /** 更强的装备到手：屏侧卡片，12 秒内按一键换上，不打断战斗 */
-  private stronger(it: ItemInstance): void { const s = this.sim(); cmpBegin(s); const c = compare(s, it); if (!c) return; const pc = (x: number, n: string): string => (Math.abs(x) < 0.005 ? '' : `<em class="${x > 0 ? 'up' : 'dn'}">${n} ${x > 0 ? '+' : '−'}${Math.abs(Math.round(x * 100))}%</em>`); this.better = { uid: it.uid, t: 12 }; this.betterEl.innerHTML = `<div class="cell has q-${it.quality}">${itemIcon(it)}</div><div><small>更强</small><b class="q-${it.quality}">${esc(it.name)}</b><p>${pc(c.damage, '伤害')}${pc(c.toughness, '坚韧')}</p></div><span class="k">${glyph('wear')}换上</span>`; this.betterEl.classList.add('on'); pulse(this.betterEl, 'pop'); }
+  private stronger(it: ItemInstance): void { const s = this.sim(); const c = compareItem(s, it); if (!c) return; const pc = (x: number, n: string): string => (Math.abs(x) < 0.005 ? '' : `<em class="${x > 0 ? 'up' : 'dn'}">${n} ${x > 0 ? '+' : '−'}${Math.abs(Math.round(x * 100))}%</em>`); this.better = { uid: it.uid, t: 12 }; this.betterEl.innerHTML = `<div class="cell has q-${it.quality}">${itemIcon(it)}</div><div><small>更强</small><b class="q-${it.quality}">${esc(it.name)}</b><p>${pc(c.damage, '伤害')}${pc(c.toughness, '坚韧')}</p></div><span class="k">${glyph('wear')}换上</span>`; this.betterEl.classList.add('on'); pulse(this.betterEl, 'pop'); }
   /** 换装键：行囊里所有更强的都换上，余烬够就顺手强化 */
   wear(): void {
     const s = this.sim(); if (s.player.dead) return; const n = equipBest(s), r = temperAll(s), k = r.ok ? r.count : 0; this.notice(n || k ? [n ? `换上 ${n} 件更强的` : '', k ? `强化 ${k} 次` : ''].filter(Boolean).join('，') : '身上已是最好的', n || k ? 'good' : 'info'); this.ui.snd(n ? 'equip' : k ? 'stamp' : 'error'); this.better = null; cls(this.betterEl, 'on', false);

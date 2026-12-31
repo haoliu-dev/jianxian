@@ -2,11 +2,12 @@ import type { ItemInstance, ItemQuality, ItemSlot, SlotId } from '../data/types'
 import type { DropKind } from '../core/events';
 import { SLOTS } from '../data/types';
 import { DB, need } from '../data/registry';
-import { TIER, goldDrop } from '../data/curves';
+import { TIER } from '../data/curves';
 import { clamp, dx, dz, hyp } from '../core/math';
 import type { Actor } from './actor';
 import type { Sim } from './sim';
 import { rollItem } from './itemgen';
+import { refreshHero } from './hero';
 import { isUpgrade, upgradeScore } from './itemeval';
 import { fire } from './powers';
 import { EMBER, LOOT, PICKUP } from '../data/loot_tables';
@@ -29,8 +30,6 @@ export function rollQuality(sim: Sim, boost: number): ItemQuality {
   const h = sim.hero, w = qualityWeights(sim, boost); const forced = h.pity >= LOOT.pity.cap; const q = sim.rng.weighted(forced ? (['legendary', 'set'] as ItemQuality[]) : ORDER, (e) => w[e]); if (q === 'legendary' || q === 'set') h.pity = 0; else h.pity++; return q;
 }
 export function dropItem(sim: Sim, lv: number, q: ItemQuality, x: number, z: number, i: number, source?: string, slot?: ItemSlot): void { const it = rollItem(sim, lv, { quality: q, ...(source ? { source } : {}), ...(slot ? { slot } : {}) }); spawnDrop(sim, { kind: 'item', item: it, quality: it.quality, name: it.name }, x, z, i); if (it.legendary) { sim.count('legendary'); sim.hero.seen['leg:' + it.legendary] = true; } if (it.setPiece) sim.hero.seen['set:' + it.setPiece] = true; }
-/** 掉一颗寻常宝石：阶数随等级与秘境层数。 */
-export function dropGem(sim: Sim, lv: number, x: number, z: number, i: number): void { const g = sim.rng.pick([...DB.gems.values()]); const t = Math.max(0, Math.min(6, Math.floor((lv - LOOT.gem.from) / 14) + Math.floor((sim.diff.layer - 1) / 6))); spawnDrop(sim, { kind: 'gem', key: `${g.id}:${t}`, amount: 1, name: g.tiers[t]! }, x, z, i); }
 const lvK = (lv: number): number => 1 + lv / 12;
 /** 喷出 n 团余烬，总量 k×(1+等级/12)。 */
 export function dropEmber(sim: Sim, lv: number, k: number, n: number, x: number, z: number, i: number): void { const each = Math.max(1, Math.round((k * lvK(lv) * sim.diff.gold) / n)); for (let j = 0; j < n; j++) spawnDrop(sim, { kind: 'ember', amount: each, name: '余烬' }, x, z, i + j); }
@@ -39,14 +38,12 @@ function dropRelief(sim: Sim, lv: number, x: number, z: number, i: number): void
 /** 怪物死亡掉落。首只精英必给一件宝品兵刃：第一次变强要来得早、看得见。 */
 export function dropFor(sim: Sim, m: Actor): void {
   const rng = sim.rng, T = TIER[m.tier], h = sim.hero, k = T.drops * (m.def?.dropMult ?? 1), L = LOOT.tier[m.tier], E = LOOT.ember[m.tier]; let i = 0; const lv = Math.max(1, m.level);
-  if (rng.chance(Math.min(1, 0.3 * k))) { const n = m.tier === 'trash' || m.tier === 'minion_of_gold' ? 1 : m.tier === 'blue' ? 2 : m.tier === 'gold' ? 4 : 8; for (let j = 0; j < n; j++) spawnDrop(sim, { kind: 'gold', amount: Math.max(1, Math.round((goldDrop(lv) * rng.range(0.6, 1.5) * Math.sqrt(k) * sim.diff.gold) / n)), name: '灵石' }, m.x, m.z, i++); }
   // 气血珠：血少时更慷慨
   const low = 1 - sim.player.life / sim.player.maxLife; if (rng.chance(Math.min(1, (0.035 + low * 0.07) * Math.min(6, k)))) spawnDrop(sim, { kind: 'orb', name: '精血' }, m.x, m.z, i++);
   const want = LOOT.chance * k * sim.diff.loot * LOOT.early(h.level); const n = Math.max(L.min, Math.min(L.max, Math.floor(want) + (rng.chance(want % 1) ? 1 : 0))); const floor = LOOT.floor[m.tier];
   for (let j = 0; j < n || (j === 0 && m.elite && !h.seen.firstElite); j++) { let q = rollQuality(sim, L.boost); if (j === 0 && q === 'magic' && (floor || !h.seen.firstElite)) q = floor ?? (m.elite ? 'rare' : q); dropItem(sim, lv, q, m.x, m.z, i++, m.defId, m.elite && !h.seen.firstElite ? 'weapon' : undefined); if (m.elite) h.seen.firstElite = true; }
   if (++h.dry >= LOOT.dry.kills(h.level)) dropRelief(sim, lv, m.x, m.z, i++);
   if (m.boss) for (const id of m.boss.def.drops?.legendary ?? []) if (rng.chance(0.35) && DB.legendaries.has(id)) { const it = rollItem(sim, lv, { legendary: id }); h.seen['leg:' + id] = true; spawnDrop(sim, { kind: 'item', item: it, quality: 'legendary', name: it.name }, m.x, m.z, i++); }
-  if (h.level >= LOOT.gem.from && DB.gems.size && rng.chance(LOOT.gem.chance[m.tier] * Math.sqrt(sim.diff.loot))) dropGem(sim, lv, m.x, m.z, i++);
   if (rng.chance(E.chance)) dropEmber(sim, lv, E.k, E.n, m.x, m.z, i);
 }
 
@@ -73,22 +70,18 @@ function receive(sim: Sim, d: Drop): void {
   const bare = d.item ? emptyFor(sim, d.item) : null;
   if (d.item && bare) { if (stow(sim, d.item)) worn = sim.equipFromBag(h.bag.indexOf(d.item), bare); else ember = dissolve(sim, d.item); }
   else if (d.item) { upgrade = isUpgrade(sim, d.item); const keep = upgrade || ORDER.indexOf(d.item.quality) >= ORDER.indexOf(keepQuality(sim)); if (!keep || !stow(sim, d.item)) ember = dissolve(sim, d.item); }
-  else if (d.kind === 'gold') { h.gold += d.amount; sim.count('gold', d.amount); } else if (d.kind === 'ember') h.ember += d.amount; else if (d.kind === 'orb') { sim.heal(P, P.maxLife * 0.12, 'orb'); fire(sim, P, 'pickupOrb'); }
+  else if (d.kind === 'ember') h.ember += d.amount; else if (d.kind === 'orb') { sim.heal(P, P.maxLife * 0.12, 'orb'); fire(sim, P, 'pickupOrb'); }
   if (worn || upgrade) h.dry = 0;
-  sim.bus.emit('drop:pickup', { id: d.id, kind: d.kind, quality: d.quality, amount: d.amount, name: d.name, x: P.x, z: P.z, chain: n, uid: d.item?.uid ?? 0, upgrade, ember, worn }); if (d.kind === 'gem') { const [gem = '', tier = '0'] = d.key.split(':'); addGem(sim, gem, Number(tier)); }
+  sim.bus.emit('drop:pickup', { id: d.id, kind: d.kind, quality: d.quality, amount: d.amount, name: d.name, x: P.x, z: P.z, chain: n, uid: d.item?.uid ?? 0, upgrade, ember, worn });
 }
 
 // ───── 行囊：永远装得下 ─────
 /** 当前实际保留的最低品质。 */
 export const keepQuality = (sim: Sim): 'rare' | 'legendary' => (sim.hero.keep === 'rare' ? 'rare' : 'legendary');
 export const emberOf = (it: ItemInstance): number => Math.max(1, Math.round(EMBER[it.quality] * lvK(it.ilvl) * (it.ancient ? 2 : 1)));
-/** 化为余烬，镶着的宝石退回宝石囊。返回所得。 */
-export function dissolve(sim: Sim, it: ItemInstance): number { popGems(sim, it); const n = emberOf(it); sim.hero.ember += n; sim.count('salvage'); return n; }
+/** 化为余烬；仙器能力录入万宝录，录过的留较高的数值。返回所得。 */
+export function dissolve(sim: Sim, it: ItemInstance): number { const h = sim.hero, id = it.legendary; if (id) { const v = it.roll ?? 0; if (!(h.codex[id]! >= v)) { h.codex[id] = v; if (h.codexActive.includes(id)) refreshHero(sim); } } const n = emberOf(it); sim.hero.ember += n; sim.count('salvage'); return n; }
 /** 收入行囊；满了先化掉最弱的一件（未上锁、非提升优先）。全部上锁则返回 false。 */
 export function stow(sim: Sim, it: ItemInstance): boolean {
   const b = sim.hero.bag; let i = b.indexOf(null); if (i < 0) { let w = 1e9; b.forEach((x, j) => { if (!x || x.locked) return; const u = upgradeScore(sim, x), s = (isUpgrade(sim, x) ? 100 : 0) + ORDER.indexOf(x.quality) * 10 + Math.max(-5, u); if (s < w) { w = s; i = j; } }); if (i < 0) return false; dissolve(sim, b[i]!); sim.bus.emit('item:salvage', { count: 1 }); } b[i] = it; return true;
 }
-/** 取下所有宝石放回宝石囊。 */
-export function popGems(sim: Sim, it: ItemInstance): void { it.sockets?.forEach((g, i) => { if (!g) return; it.sockets![i] = null; addGem(sim, g.gem, g.tier); }); }
-/** 入宝石囊；同阶满三枚自动合成，可连锁。 */
-export function addGem(sim: Sim, gem: string, tier: number): void { const g = sim.hero.gems, k = `${gem}:${tier}`; g[k] = (g[k] ?? 0) + 1; if (g[k] < 3 || tier >= 7) return; g[k] -= 3; if (!g[k]) delete g[k]; sim.bus.emit('gem:fuse', { gem, tier: tier + 1 }); addGem(sim, gem, tier + 1); }

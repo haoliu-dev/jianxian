@@ -55,7 +55,7 @@ export interface RuneDef {
   power?: PowerDef;
 }
 
-/** 「能力」：所有长期生效的东西的统一表达（被动/仙器/套装/宝石/状态/词缀/境界）。 */
+/** 「能力」：所有长期生效的东西的统一表达（被动/仙器/套装/状态/词缀/境界）。 */
 export interface PowerDef {
   mods?: StatMod[];
   triggers?: TriggerDef[];

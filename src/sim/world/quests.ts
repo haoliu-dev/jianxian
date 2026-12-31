@@ -1,12 +1,12 @@
 import type { DialogueDef, QuestDef, QuestStep } from '../../data/types';
 import { DB, need } from '../../data/registry';
-import { goldDrop, xpNeed } from '../../data/curves';
+import { xpNeed } from '../../data/curves';
 import { clamp, dirOf, dx, dz, hyp } from '../../core/math';
 import { Rng } from '../../core/rng';
 import type { Actor } from '../actor';
 import type { Sim, WorldObject } from '../sim';
 import { grantXp } from '../hero';
-import { dropGem, dropItem, spawnDrop } from '../loot';
+import { dropItem, spawnDrop } from '../loot';
 import { addObject, monsterOf, removeObjects, spawnUnit, spawnWave, walkTo } from './spawn';
 import type { Guide } from '../world_api';
 import type { World } from './world';
@@ -119,8 +119,8 @@ export class Quests {
     const s = this.sim; if (r.step.target === 'bamboo_bloom') this.w.field.wilt(); removeObjects(s, r.objs); for (const id of r.units) { const a = s.byId.get(id); if (!a || a.dead || !a.good) continue; if (a.kind === 'minion') { const n = DB.npcs.get(a.defId); if (n) { s.despawn(a); const g = this.w.addNpc(n.id, a.x, a.z, a.facing); if (g) g.mass = 2; /* 到站的人常停在窄桥上：挤得开，不当柱子 */ } else s.despawn(a); } }
   }
   private reward(q: QuestDef): void {
-    const s = this.sim, h = s.hero, R = q.rewards, p = s.player, k = R.scaled ? xpNeed(h.level) : 1; if (R.xp) grantXp(s, Math.round(R.xp * k)); const gold = Math.round((R.gold ?? 0) * (R.scaled ? goldDrop(h.level) : 1)); if (gold) { h.gold += gold; s.count('gold', gold); }
-    if (R.item) dropItem(s, Math.max(h.level, 1), R.item, p.x, p.z + 1, 0); for (let i = 0; i < (R.gems ?? 0); i++) dropGem(s, Math.max(15, h.level), p.x, p.z + 1, i + 1); s.bus.emit('notice', { text: `「${q.name}」了结${gold ? `　灵石 +${gold}` : ''}`, tone: 'epic' });
+    const s = this.sim, h = s.hero, R = q.rewards, p = s.player, k = R.scaled ? xpNeed(h.level) : 1; if (R.xp) grantXp(s, Math.round(R.xp * k)); const ember = R.ember ?? 0; h.ember += ember;
+    if (R.item) dropItem(s, Math.max(h.level, 1), R.item, p.x, p.z + 1, 0); s.bus.emit('notice', { text: `「${q.name}」了结${ember ? `　余烬 +${ember}` : ''}`, tone: 'epic' });
   }
   fail(r: Run, restart = true): void {
     const s = this.sim, f = r.step.fail; if (f) { s.bus.emit('voice', { id: 'narrator', name: '', text: f.text }); if (f.spawn) spawnWave(s, f.spawn, s.player.x, s.player.z, { r0: 5, r1: 9 }); } this.state(r.quest.id)!.progress = 0; this.emit(r.quest, 'progress');
@@ -224,7 +224,7 @@ export class Quests {
         // 逃 3–4 秒，停下喘 1.1 秒：追得上，但得追
         r.flee -= dt; if (a.stunned || a.rooted || a.staggerT > 0) return; if (r.flee < 0) { a.wantX = a.wantZ = 0; if (r.flee < -1.1) { r.flee = s.rng.range(2.6, 4); r.nav.path = null; } return; }
         if (!r.nav.path) { let best: Pt | null = null, bs = -1e9; for (let i = 0; i < 14; i++) { const u = dirOf(a.x - P.x, a.z - P.z) + s.rng.range(-1.7, 1.7), L = s.rng.range(9, 17); const g = s.map.grid.nearest(a.x + dx(u) * L, a.z + dz(u) * L, 0.6, 4); if (!g) continue; const v = hyp(g.x - P.x, g.z - P.z) - hyp(g.x - r.home.x, g.z - r.home.z) * 0.55; if (v > bs) { bs = v; best = g; } } r.nav.path = best ? s.map.grid.findPath(a.x, a.z, best.x, best.z, 0.4, 6000) : null; }
-        const p = r.nav.path?.at(-1); if (p && walkTo(s, a, r.nav, p.x, p.z, a.stats.get('moveSpeed') * (1 - a.slow), dt)) r.nav.path = null; if (s.tick % 90 === 0) spawnDrop(s, { kind: 'gold', amount: 1, name: '灵石' }, a.x, a.z); break;
+        const p = r.nav.path?.at(-1); if (p && walkTo(s, a, r.nav, p.x, p.z, a.stats.get('moveSpeed') * (1 - a.slow), dt)) r.nav.path = null; if (s.tick % 90 === 0) spawnDrop(s, { kind: 'ember', amount: 1, name: '余烬' }, a.x, a.z); break;
       }
       case 'interact': if (st.time && r.on) { r.t += dt; if (r.t > st.time) this.fail(r); } break;
       case 'kill': {

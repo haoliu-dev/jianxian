@@ -7,8 +7,6 @@ import type { Element } from './common';
  */
 export type CoreStat =
   // 生存
-  | 'main'            // 道基：主属性，每点 +0.2% 伤害
-  | 'vit'             // 体魄：每点 +10 气血（基础随等级）
   | 'maxLife' | 'lifeRegen' | 'armor' | 'resAll' | 'damageReduction' | 'dodgeChance' | 'blockChance' | 'blockAmount'
   | 'thorns' | 'ccReduction' | 'eliteReduction' | 'meleeReduction' | 'shieldPower'
   // 进攻
@@ -20,7 +18,8 @@ export type CoreStat =
   | 'areaSize' | 'projectileSpeed' | 'extraProjectiles' | 'pierce' | 'statusDuration' | 'knockback'
   // 资源
   | 'maxResource' | 'resourceRegen' | 'resourceCost' | 'resourceGain' | 'cooldown' // cooldown=冷却缩减
-  | 'lifeOnHit' | 'lifeOnKill' | 'lifeSteal' | 'resourceOnCrit' | 'resourceOnKill'
+  | 'lifeOnKill' | 'lifeSteal' | 'resourceOnCrit' | 'resourceOnKill'
+  | 'mastery'         // 专精：本命机制强几成（剑修饮血、符修咒力、体修反震）
   // 杂项
   | 'moveSpeed' | 'dodgeCharges' | 'dodgeRecharge' | 'potionCharges'
   | 'momentumGain'

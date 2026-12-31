@@ -14,7 +14,7 @@ const R_STAT = { physical: 'res:physical', fire: 'res:fire', lightning: 'res:lig
 /** 进攻方乘区（不含暴击、不含目标条件）。UI 的技能伤害显示也用它。 */
 export function offense(a: Actor, skill: string, tags: readonly string[], el: Element): number {
   const s = a.stats; let tag = 0; for (const t of tags) tag += s.get(`tag:${t}` as StatId);
-  return s.get('weaponDamage') * (1 + s.get('main') * 0.002) * (1 + s.get('damage')) * (1 + s.get(D_STAT[el])) * (1 + tag + s.get(`skill:${skill}` as StatId));
+  return s.get('weaponDamage') * (1 + s.get('damage')) * (1 + s.get(D_STAT[el])) * (1 + tag + s.get(`skill:${skill}` as StatId));
 }
 /** 一次直接命中。返回实际伤害，0=未命中。 */
 export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?: number; z?: number; dir?: number; melee?: boolean; mult?: number } = {}): number {
@@ -63,7 +63,6 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
     react(sim, t, (spec.stagger ?? W.stagger) * (crit ? 1.4 : 1) * (blocked ? 0.35 : 1), w, blocked, Math.max(1, Math.sqrt(F.target)));
     if (spec.statuses) for (const s of spec.statuses) if (sim.rng.chance((s.chance ?? 1))) { const had = s.or && t.status(s.id); sim.addStatus(a, t, s.id, s.duration, s.stacks ?? 1); if (had) sim.addStatus(a, t, s.or!); }
   }
-  if (as.get('lifeOnHit') > 0 && a.kind === 'player') sim.heal(a, as.get('lifeOnHit') * (src.combo === 0 ? 1 : 0.3), 'hit', true);
   if (a.kind === 'player') sim.innate.hit(ctx, t, dmg, src.combo);
   if (as.get('lifeSteal') > 0) sim.heal(a, dmg * as.get('lifeSteal'), 'hit', true);
   if (ctx.depth === 0) {

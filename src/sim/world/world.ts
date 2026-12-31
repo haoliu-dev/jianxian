@@ -140,7 +140,7 @@ export class World extends BasicWorld {
   override heat(): number { return this.cs.heat(); }
   override drizzle(): boolean { return this.sim.map?.def.kind === 'town' && !!this.sim.hero.seen['flag:drizzle']; }
   /** 开铺子的镇民出了镇：只说任务里的话，镇上的闲话留到镇上说。 */
-  private away(npc: string): boolean { return this.sim.map?.def.kind !== 'town' && !!DB.npcs.get(npc)?.services?.some((k) => k === 'smith' || k === 'waypoint' || k === 'rift'); }
+  private away(npc: string): boolean { return this.sim.map?.def.kind !== 'town' && !!DB.npcs.get(npc)?.services?.some((k) => k === 'waypoint' || k === 'rift'); }
   override dialogueFor(npc: string): DialogueDef | null { const c = this.cs.scripted(npc); return this.q.scripted(npc) ?? (c ? DB.dialogues.get(c) ?? null : null) ?? (this.away(npc) ? null : super.dialogueFor(npc)); }
   override hasNews(npc: string): boolean { return !!this.q.scripted(npc) || !!this.cs.scripted(npc) || (!this.away(npc) && super.hasNews(npc)); }
   override finishDialogue(d: DialogueDef, choice: number): string | null {

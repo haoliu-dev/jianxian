@@ -1,58 +1,88 @@
 import { describe, expect, it } from 'vitest';
+import { ATTRS, ATTR_IDS, MAINS, SUBS, span } from '../src/data/attrs';
 import { DB, need } from '../src/data/registry';
-import { CLASS_IDS, type ItemQuality } from '../src/data/types';
-import { LOOT, SOCKET_CAP } from '../src/data/loot_tables';
+import { CLASS_IDS, SLOTS, type ItemQuality, type ItemSlot, type SlotId } from '../src/data/types';
+import { LOOT, TEMPER } from '../src/data/loot_tables';
 import * as C from '../src/sim/crafting';
-import { ANCIENT, affixRange, rollItem } from '../src/sim/itemgen';
-import { addGem, emberOf, rollQuality } from '../src/sim/loot';
+import { ANCIENT, SUB_COUNT, attrAt, rollItem } from '../src/sim/itemgen';
+import { compareItem, dormant, equipBest, equipBestView, evaluate, withEquip } from '../src/sim/itemeval';
+import { emberOf, rollQuality } from '../src/sim/loot';
 import { serialize } from '../src/sim/save';
 import { refreshHero } from '../src/sim/hero';
 import { Arena } from './helpers/arena';
 import type { Sim } from '../src/sim/sim';
 
-const rich = (cls: 'sword' | 'talisman' | 'monk' = 'sword', lv = 60): Sim => { const s = new Arena(cls, null, lv).sim; s.hero.gold = 1e9; s.hero.ember = 1e6; return s; };
-const wallet = (s: Sim): number[] => [s.hero.gold, s.hero.ember];
-const paid = (a: number[], b: number[]): C.Cost => ({ gold: a[0]! - b[0]!, ember: a[1]! - b[1]! });
-const full = (c: C.Cost): C.Cost => ({ gold: 0, ember: 0, ...c });
+const rich = (cls: 'sword' | 'talisman' | 'monk' = 'sword', lv = 60): Sim => { const s = new Arena(cls, null, lv).sim; s.hero.ember = 1e6; s.hero.bag.fill(null); return s; };
 const bag0 = { at: 'bag', i: 0 } as const;
-const put = (s: Sim, q: ItemQuality, o: object = {}): ReturnType<typeof rollItem> => { const it = rollItem(s, 60, { quality: q, ...o }); s.hero.bag[0] = it; return it; };
+const put = (s: Sim, q: ItemQuality, o: object = {}, i = 0): ReturnType<typeof rollItem> => { const it = rollItem(s, 60, { quality: q, ...o }); s.hero.bag[i] = it; return it; };
+const part = (k: SlotId): ItemSlot => k.replace(/\d$/, '') as ItemSlot;
 /** 失败的命令不得改变任何存档内容。 */
 const refuses = (s: Sim, f: () => { ok: boolean }): void => { const snap = (): string => JSON.stringify({ ...serialize(s), savedAt: 0 }); const b = snap(); expect(f().ok).toBe(false); expect(snap()).toBe(b); };
 
 describe('物品生成', () => {
-  it('每派×每品质×各物等：词缀数、互斥、门派、区间、命名', () => {
+  it('每派×每品质×各物等：主属性合部位、副属性条数对且不重复、都在区间里', () => {
     for (const cls of CLASS_IDS) { const s = rich(cls); for (const lv of [1, 8, 15, 25, 40, 60]) for (const q of ['magic', 'rare', 'legendary', 'set'] as const) for (let n = 0; n < 40; n++) {
-      const it = rollItem(s, lv, { quality: q }), b = need(DB.itemBases, it.base); expect(!b.cls || b.cls === cls, it.name).toBe(true); expect(it.name).toBeTruthy(); const g = it.affixes.map((a) => need(DB.affixes, a.id).group); expect(new Set(g).size, it.name).toBe(g.length);
-      for (const a of it.affixes) { const d = need(DB.affixes, a.id); expect(!d.cls || d.cls === cls, `${it.name} ${a.id}`).toBe(true); expect(a.value).toBeGreaterThanOrEqual(Math.min(a.min, a.max) - 1e-9); expect(a.value).toBeLessThanOrEqual(Math.max(a.min, a.max) + 1e-9); expect(a.value, a.id).not.toBe(0); }
+      const it = rollItem(s, lv, { quality: q }), b = need(DB.itemBases, it.base); expect(!b.cls || b.cls === cls, it.name).toBe(true); expect(it.name).toBeTruthy(); expect(it.affixes.length, it.name).toBe(SUB_COUNT[it.quality]);
+      if (b.slot === 'weapon') { expect(it.main).toBeUndefined(); expect(it.damage![1]).toBeGreaterThan(it.damage![0]); } else expect(MAINS[b.slot]).toContain(it.main!.id); const ids = it.affixes.map((a) => a.id); expect(new Set([...ids, it.main?.id]).size, it.name).toBe(ids.length + 1);
+      for (const a of [...it.affixes, ...(it.main ? [it.main] : [])]) { expect(a.value).toBeGreaterThan(0); expect(a.value).toBeGreaterThanOrEqual(a.min - 1e-3); expect(a.value).toBeLessThanOrEqual(a.max + 1e-3); }
       if (it.legendary) { const l = need(DB.legendaries, it.legendary); expect(l.minLevel ?? 0).toBeLessThanOrEqual(lv); expect(l.cls ?? cls).toBe(cls); expect(l.notFor ?? []).not.toContain(cls); if (l.roll) { expect(it.roll).toBeGreaterThanOrEqual(l.roll.min); expect(it.roll).toBeLessThanOrEqual(l.roll.max); } }
     } }
   });
+  it('九种属性条条改变强度或手感，物等越高越好', () => { const s = rich(); for (const id of ATTR_IDS) { const d = ATTRS[id]; for (const main of [true, false]) if (main ? d.main : d.sub) { const [a] = span(id, main, 1), [b] = span(id, main, 60); expect(b, id).toBeGreaterThan(a); } for (const m of d.mods(0.1, 'sword')) { const v = withEquip(s, { boots: { ...rollItem(s, 60, { quality: 'rare', slot: 'boots' }), main: undefined, affixes: [] } }), w = withEquip(s, { boots: { ...rollItem(s, 60, { quality: 'rare', slot: 'boots' }), main: undefined, affixes: [attrAt(id, !d.sub, 60, 1)] } }); expect(w.player.stats.get(m.stat), id).toBeGreaterThan(v.player.stats.get(m.stat)); } } });
   it('宝品命名足够多样', () => { const s = rich(); const n = new Set<string>(); for (let i = 0; i < 500; i++) n.add(rollItem(s, 60, { quality: 'rare' }).name); expect(n.size).toBeGreaterThan(250); });
-  it('上古：全数值区间 ×1.3，特效取上半区间', () => { const s = rich(); for (const l of DB.legendaries.values()) { if (l.cls && l.cls !== 'sword') continue; const it = rollItem(s, 60, { legendary: l.id, ancientChance: 1 }); expect(it.ancient).toBe(true); for (const a of it.affixes) { const d = need(DB.affixes, a.id), [, hi] = affixRange(d, 60); expect(a.max / hi, a.id).toBeGreaterThan(ANCIENT * 0.9); expect(a.max / hi).toBeLessThan(ANCIENT * 1.1 + (hi < 5 ? 0.3 : 0)); } if (l.roll) expect(it.roll).toBeGreaterThanOrEqual((l.roll.min + l.roll.max) / 2 - (l.roll.step ?? 0.01)); } });
+  it('上古：数值区间 ×1.3，特效取上半区间', () => { const s = rich(); for (const l of DB.legendaries.values()) { if (l.cls && l.cls !== 'sword') continue; const it = rollItem(s, 60, { legendary: l.id, ancientChance: 1 }); expect(it.ancient).toBe(true); for (const a of it.affixes) expect(a.max / span(a.id, false, 60)[1], a.id).toBeCloseTo(ANCIENT, 1); if (l.roll) expect(it.roll).toBeGreaterThanOrEqual((l.roll.min + l.roll.max) / 2 - (l.roll.step ?? 0.01)); } });
   it('怜悯：连续无橙青至上限必出，出后清零', () => { const s = rich(); s.hero.pity = LOOT.pity.cap; expect(['legendary', 'set']).toContain(rollQuality(s, 1)); expect(s.hero.pity).toBe(0); });
+  it('堆到极限也不失控：满身上古满值、强化到顶，暴击率 ≤75%、冷却 ≤40%、移速 ≤35%', () => {
+    const s = rich('sword', 60); for (const p of DB.paragon.values()) s.hero.paragon[p.id] = p.max; for (const k of SLOTS) s.hero.temper[k] = C.temperCap(s);
+    for (const [id, stat, cap] of [['crit', 'critChance', 0.75], ['cdr', 'cooldown', 0.4], ['move', 'moveSpeed', 0.35]] as const) {
+      s.hero.equip = {}; refreshHero(s); const base = s.player.stats.get(stat); for (const k of SLOTS) { const it = rollItem(s, 60, { quality: 'legendary', slot: part(k), ancientChance: 1 }), sl = part(k); delete it.legendary; const main = MAINS[sl].includes(id); if (main) it.main = attrAt(id, true, 60, 1, 1.18 * ANCIENT); else it.main = undefined; it.affixes = !main && SUBS[sl].includes(id) ? [attrAt(id, false, 60, 1, ANCIENT)] : []; s.hero.equip[k] = it; } refreshHero(s);
+      const v = s.player.stats.get(stat); expect(v, id).toBeGreaterThan(base); expect(id === 'move' ? v / base - 1 : v, id).toBeLessThanOrEqual(cap); }
+  });
 });
 
-describe('炼器命令', () => {
-  it('分解：给余烬、退宝石；上锁与穿戴中拒绝', () => {
+describe('行囊里的强化', () => {
+  it('跟部位走、主属性立刻涨 3%、每 5 级副属性再涨 5%，满级/缺料/空位拒绝', () => {
+    const s = rich('sword', 30); s.hero.temper = {}; put(s, 'rare', { slot: 'weapon' }); s.equipFromBag(0); s.hero.equip.weapon!.affixes = [attrAt('critdmg', false, 60, 0.5)]; refreshHero(s); const wd = s.player.stats.get('weaponDamage'), cd = s.player.stats.get('critDamage'), v = C.temperView(s, 'weapon'), e = s.hero.ember;
+    expect(v.ember).toBeGreaterThan(0); expect(C.temper(s, 'weapon').ok).toBe(true); expect(e - s.hero.ember).toBe(v.ember); expect(s.player.stats.get('weaponDamage') / wd).toBeCloseTo(1 + TEMPER.main, 5); expect(s.player.stats.get('critDamage')).toBeCloseTo(cd, 9);
+    for (let i = 0; i < 4; i++) C.temper(s, 'weapon'); expect(s.player.stats.get('critDamage') - cd).toBeCloseTo(s.hero.equip.weapon!.affixes[0]!.value * TEMPER.sub, 5);
+    s.hero.equip.weapon = { ...s.hero.equip.weapon!, uid: 9e6 }; refreshHero(s); expect(s.player.stats.get('weaponDamage') / wd).toBeCloseTo(1 + TEMPER.main * 5, 5); refuses(s, () => C.temper(s, 'belt')); s.hero.temper.weapon = C.temperCap(s); refuses(s, () => C.temper(s, 'weapon')); s.hero.temper = {}; s.hero.ember = 0; refuses(s, () => C.temper(s, 'weapon')); refuses(s, () => C.temperAll(s));
+  });
+  it('一键强化：预览说多少就花多少、涨多少，花到不够为止', () => {
+    const s = rich('monk', 30); s.hero.ember = 900; for (const k of SLOTS) s.hero.equip[k] = rollItem(s, 30, { quality: 'rare', slot: part(k) }); refreshHero(s); const v = C.temperAllView(s), a = evaluate(s); expect(v.count).toBeGreaterThan(5); expect(v.damage + v.toughness).toBeGreaterThan(0); expect(v.ember).toBeLessThanOrEqual(900);
+    const r = C.temperAll(s), b = evaluate(s); expect(r.ok && r.count).toBe(v.count); expect(s.hero.ember).toBe(900 - v.ember); expect(b.damage / a.damage - 1).toBeCloseTo(v.damage, 6); expect(b.toughness / a.toughness - 1).toBeCloseTo(v.toughness, 6); refuses(s, () => C.temperAll(s));
+  });
+});
+
+describe('拆解与撤回', () => {
+  it('给余烬；上锁与穿戴中拒绝；仙器能力自动录进万宝录，只收更高的', () => {
     for (const q of ['magic', 'rare', 'legendary'] as const) { const s = rich(); const it = put(s, q), e = s.hero.ember, r = C.salvage(s, bag0); expect(r.ok && r.ember).toBe(emberOf(it)); expect(s.hero.bag[0]).toBeNull(); expect(s.hero.ember - e).toBe(emberOf(it)); }
-    const s = rich(); const it = put(s, 'rare', { slot: 'weapon' }); it.sockets = [{ gem: 'gem_fire', tier: 3 }]; it.locked = true; refuses(s, () => C.salvage(s, bag0)); refuses(s, () => C.salvage(s, { at: 'equip', slot: 'weapon' })); C.toggleLock(s, bag0); expect(C.salvage(s, bag0).ok).toBe(true); expect(C.gemCount(s, 'gem_fire', 3)).toBe(1);
+    const s = rich(), it = put(s, 'rare', { slot: 'weapon' }); it.locked = true; refuses(s, () => C.salvage(s, bag0)); refuses(s, () => C.salvage(s, { at: 'equip', slot: 'weapon' })); C.toggleLock(s, bag0); expect(C.salvage(s, bag0).ok).toBe(true);
+    put(s, 'legendary', { legendary: 'leg_wuming' }).roll = 1.5; const r = C.salvage(s, bag0); expect(r.ok && r.codex).toBe(true); expect(s.hero.codex.leg_wuming).toBe(1.5); put(s, 'legendary', { legendary: 'leg_wuming' }).roll = 1.4; const q = C.salvage(s, bag0); expect(q.ok && q.codex).toBe(false); expect(s.hero.codex.leg_wuming).toBe(1.5);
   });
-  it('强化：跟部位走、立刻变强、到顶/缺料/空位拒绝、一键均匀铺开', () => {
-    const s = rich('sword', 30); s.hero.temper = {}; put(s, 'rare', { slot: 'weapon' }); s.equipFromBag(0); const wd = s.player.stats.get('weaponDamage'), w = wallet(s), c = C.temperCost(s, 'weapon'); expect(C.temper(s, 'weapon').ok).toBe(true); expect(paid(w, wallet(s))).toEqual(c); expect(s.player.stats.get('weaponDamage') / wd).toBeCloseTo(1.03, 5);
-    s.hero.equip.weapon = rollItem(s, 30, { quality: 'rare', slot: 'weapon' }); refreshHero(s); const n = s.player.stats.get('weaponDamage'); s.hero.temper = {}; refreshHero(s); expect(n / s.player.stats.get('weaponDamage')).toBeCloseTo(1.03, 5); refuses(s, () => C.temper(s, 'belt'));
-    s.hero.equip.belt = rollItem(s, 30, { quality: 'rare', slot: 'belt' }); const r = C.temperAll(s), cap = C.temperCap(s); const worn = Object.keys(s.hero.equip).length; expect(r.ok && r.count).toBe(cap * worn); refuses(s, () => C.temper(s, 'weapon')); refuses(s, () => C.temperAll(s)); expect(C.temperReady(s)).toBeNull(); s.hero.temper = {}; s.hero.ember = 0; refuses(s, () => C.temper(s, 'weapon'));
+  it('一键拆解：只拆标着可拆的，预览与实得相同；关行囊前可整批撤回，万宝录也退回', () => {
+    const s = rich(); for (const k of SLOTS) s.hero.equip[k] = rollItem(s, 60, { quality: 'legendary', slot: part(k), ancientChance: 1 }); refreshHero(s); for (let i = 0; i < 6; i++) s.hero.bag[i] = rollItem(s, 20, { quality: 'magic' }); s.hero.bag[6] = rollItem(s, 20, { quality: 'magic' }); s.hero.bag[6].locked = true;
+    s.hero.codex.leg_wuming = 1.2; const l = put(s, 'legendary', { legendary: 'leg_wuming', ancientChance: 0 }, 7); l.ilvl = 60; l.roll = 1.5; const before = JSON.stringify([s.hero.bag.filter(Boolean).map((x) => x!.uid).sort(), s.hero.codex, s.hero.ember]), p = C.salvagePlan(s); expect(p.items.length).toBeGreaterThanOrEqual(6); expect(p.items.map((x) => x.i)).not.toContain(6); for (const x of p.items) expect(x.reason).toBeTruthy();
+    const e = s.hero.ember, r = C.salvageAll(s); expect(r.ok && [r.count, r.ember]).toEqual([p.items.length, p.ember]); expect(s.hero.ember - e).toBe(p.ember); expect(C.undoInfo(s)!.count).toBe(p.items.length); expect(C.undoSalvage(s).ok).toBe(true); expect(JSON.stringify([s.hero.bag.filter(Boolean).map((x) => x!.uid).sort(), s.hero.codex, s.hero.ember])).toBe(before);
+    C.salvageAll(s); C.endSalvage(s); expect(C.undoInfo(s)).toBeNull(); refuses(s, () => C.undoSalvage(s));
   });
-  it('洗炼：出两候选、只能一直洗同一条、涨价、可保留原词缀、缺料拒绝', () => {
-    const s = rich(); const it = put(s, 'rare'); const old = { ...it.affixes[1]! }, c0 = C.reforgeCost(it), w = wallet(s); const r = C.reforge(s, bag0, 1); expect(paid(w, wallet(s))).toEqual(full(c0)); if (!r.ok) throw new Error(r.reason); expect(r.options.length).toBe(2); refuses(s, () => C.reforge(s, bag0, 1)); expect(C.reforgePick(s, bag0, -1).ok).toBe(true); expect(it.affixes[1]!.value).toBe(old.value);
-    refuses(s, () => C.reforge(s, bag0, 0)); expect(C.reforgeCost(it).gold!).toBeGreaterThan(c0.gold!); const r2 = C.reforge(s, bag0, 1); if (!r2.ok) throw new Error(r2.reason); C.reforgePick(s, bag0, 1); expect(it.affixes[1]!.id).toBe(r2.options[1]!.id); const g = it.affixes.map((a) => need(DB.affixes, a.id).group); expect(new Set(g).size).toBe(g.length); s.hero.ember = 0; refuses(s, () => C.reforge(s, bag0, 1)); refuses(s, () => C.reforgePick(s, bag0, 0));
+  it('余烬已花掉就不能撤回，并说明缘由', () => { const s = rich(); s.hero.ember = 0; put(s, 'rare'); C.salvage(s, bag0); s.hero.ember = 0; expect(C.undoInfo(s)!.blocked).toBeTruthy(); refuses(s, () => C.undoSalvage(s)); });
+});
+
+describe('换不换：一句结论', () => {
+  it('更强、更弱、相当；弱的可拆，强的不可拆', () => {
+    const s = rich(); s.hero.equip.chest = rollItem(s, 40, { quality: 'rare', slot: 'chest' }); refreshHero(s); const up = compareItem(s, rollItem(s, 60, { quality: 'legendary', slot: 'chest', ancientChance: 1 }))!; expect([up.verdict, up.salvageable]).toEqual(['better', false]); expect(up.toughness).toBeGreaterThan(0.05);
+    const bad = compareItem(s, rollItem(s, 5, { quality: 'magic', slot: 'chest' }))!; expect([bad.verdict, bad.salvageable]).toEqual(['worse', true]); expect(bad.reason).toContain(s.hero.equip.chest.name); const same = compareItem(s, { ...s.hero.equip.chest, uid: 9e6 })!; expect([same.verdict, same.salvageable]).toEqual(['same', true]); expect(same.perStat.every((x) => !x.deltaText)).toBe(true);
+    delete s.hero.equip.head; refreshHero(s); expect(compareItem(s, rollItem(s, 5, { quality: 'magic', slot: 'head' }))!.verdict).toBe('better');
   });
-  it('开孔与镶嵌：至上限为止，换石退旧石，镶嵌即改属性', () => {
-    const s = rich(); s.hero.equip.chest = { ...rollItem(s, 60, { quality: 'rare', slot: 'chest' }), sockets: [] }; const E = { at: 'equip', slot: 'chest' } as const; expect(C.drill(s, E).ok).toBe(true); expect(C.drill(s, E).ok).toBe(true); expect(s.hero.equip.chest.sockets!.length).toBe(SOCKET_CAP.chest); refuses(s, () => C.drill(s, E));
-    s.hero.gems = { 'gem_jade:7': 1, 'gem_jade:0': 1 }; refreshHero(s); const g = need(DB.gems, 'gem_jade').effects.find((e) => e.slots.includes('chest'))!; const v = s.player.stats.get(g.stat); expect(C.socket(s, E, 0, 'gem_jade', 7).ok).toBe(true); expect(s.player.stats.get(g.stat)).toBeGreaterThan(v); expect(C.gemCount(s, 'gem_jade', 7)).toBe(0); C.socket(s, E, 0, 'gem_jade', 0); expect(C.gemCount(s, 'gem_jade', 7)).toBe(1); expect(C.unsocket(s, E, 0).ok).toBe(true); expect(s.player.stats.get(g.stat)).toBe(v); refuses(s, () => C.unsocket(s, E, 0)); refuses(s, () => C.socket(s, E, 0, 'gem_fire', 3));
+  it('没录过的仙器能力、正在凑的套装，不标可拆', () => {
+    const s = rich(); for (const k of SLOTS) s.hero.equip[k] = rollItem(s, 60, { quality: 'rare', slot: part(k) }); refreshHero(s); const l = rollItem(s, 5, { legendary: 'leg_wuming', ancientChance: 0 }); expect(compareItem(s, l)!.salvageable).toBe(false); s.hero.codex.leg_wuming = 1; const c = compareItem(s, { ...l, uid: 9e6 })!; expect(c.verdict === 'worse' || c.verdict === 'same' ? c.salvageable : true).toBe(true);
+    const S = need(DB.sets, 'set_duanyue').pieces, a = rollItem(s, 5, { setPiece: S[0]!.id }), b = rollItem(s, 5, { setPiece: S[1]!.id }); s.hero.bag[0] = a; expect(compareItem(s, a)!.salvageable || compareItem(s, a)!.verdict !== 'worse').toBe(true); s.hero.bag[1] = b; refreshHero(s); expect(compareItem(s, a)!.salvageable).toBe(false);
   });
-  it('宝石自动三合一：入囊即合、可连锁、顶阶不合', () => { const s = rich(); s.hero.gems = { 'gem_fire:0': 2, 'gem_fire:1': 2, 'gem_fire:7': 2 }; const e: number[] = []; s.bus.on('gem:fuse', (x) => e.push(x.tier)); addGem(s, 'gem_fire', 0); expect(s.hero.gems).toEqual({ 'gem_fire:2': 1, 'gem_fire:7': 2 }); expect(e).toEqual([1, 2]); addGem(s, 'gem_fire', 7); expect(C.gemCount(s, 'gem_fire', 7)).toBe(3); });
-  it('万宝录：提取销毁原物、只收更好的、三位各限部位与门派', () => {
-    const s = rich(); const it = put(s, 'legendary', { legendary: 'leg_wuming' }); it.roll = 1.5; expect(C.extract(s, bag0).ok).toBe(true); expect([s.hero.bag[0], s.hero.codex.leg_wuming]).toEqual([null, 1.5]); put(s, 'legendary', { legendary: 'leg_wuming' }).roll = 1.4; refuses(s, () => C.extract(s, bag0)); expect(C.setCodex(s, 0, 'leg_wuming').ok).toBe(true); expect(s.player.powers.has('codex:leg_wuming')).toBe(true); refuses(s, () => C.setCodex(s, 1, 'leg_wuming')); refuses(s, () => C.setCodex(s, 0, 'leg_duanzhang')); s.hero.codex.leg_lihuo = 1; refuses(s, () => C.setCodex(s, 0, 'leg_lihuo')); expect(C.setCodex(s, 0, null).ok).toBe(true); expect(s.player.powers.has('codex:leg_wuming')).toBe(false); put(s, 'rare'); refuses(s, () => C.extract(s, bag0));
-  });
+  it('仙器认的招式没装上：说出是哪一招', () => { const s = rich(); const l = [...DB.legendaries.values()].find((x) => x.cls === 'sword' && x.needs && !s.hero.slots.some((q) => q?.skill === x.needs))!; const it = rollItem(s, 60, { legendary: l.id }); expect(dormant(s, it)).toContain(need(DB.skills, l.needs!).name); });
+  it('一键换上：预览与结果一致，换下的留在行囊', () => { const s = rich(); for (let i = 0; i < 30; i++) s.hero.bag[i] = rollItem(s, 60, { quality: 'rare' }); const n = s.hero.bag.filter(Boolean).length + Object.keys(s.hero.equip).length, a = evaluate(s), v = equipBestView(s); expect(equipBest(s)).toBe(v.count); expect(evaluate(s).damage / a.damage - 1).toBeCloseTo(v.damage, 6); expect(s.hero.bag.filter(Boolean).length + Object.keys(s.hero.equip).length).toBe(n); });
+});
+
+describe('万宝录与道行', () => {
+  it('三位各限部位与门派', () => { const s = rich(); s.hero.codex = { leg_wuming: 1.5, leg_lihuo: 1 }; expect(C.setCodex(s, 0, 'leg_wuming').ok).toBe(true); expect(s.player.powers.has('codex:leg_wuming')).toBe(true); refuses(s, () => C.setCodex(s, 1, 'leg_wuming')); refuses(s, () => C.setCodex(s, 0, 'leg_duanzhang')); refuses(s, () => C.setCodex(s, 0, 'leg_lihuo')); expect(C.setCodex(s, 0, null).ok).toBe(true); expect(s.player.powers.has('codex:leg_wuming')).toBe(false); });
   it('道行：四系轮流得点，不能透支或超上限，可重置', () => { const s = rich(); s.hero.paragonLevel = 10; expect(C.PARAGON_GROUPS.map((g) => C.paragonPoints(s, g).total)).toEqual([3, 3, 2, 2]); const p = [...DB.paragon.values()].find((x) => x.group === 'offense')!; const r = C.spendParagon(s, p.id, 99); expect(r.ok && r.added).toBe(3); refuses(s, () => C.spendParagon(s, p.id)); s.hero.paragonLevel = 1e6; C.spendParagon(s, p.id, 1e6); expect(s.hero.paragon[p.id]).toBe(p.max); C.resetParagon(s); expect(s.hero.paragon).toEqual({}); });
 });

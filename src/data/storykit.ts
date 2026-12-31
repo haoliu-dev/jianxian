@@ -1,5 +1,5 @@
 /** 剧情数据的书写辅助。只供 content/story 使用。 */
-import { goldDrop, xpNeed } from './curves';
+import { xpNeed } from './curves';
 import type { DialogueDef } from './types';
 
 /** 台词速记：'>' 开头为主角，'#' 开头为旁白，'@id|' 开头为他人，其余归 npc。 */
@@ -23,5 +23,5 @@ export const quip = (id: string, npc: string, when: DialogueDef['when'], line: s
 /** 关键对话。choices 一项 = 出手，两项 = 抉择。 */
 export const key = (id: string, npc: string, lines: string[], choices: NonNullable<DialogueDef['choices']>, x: Extra = {}): DialogueDef => scene(id, npc, lines, { key: true, choices, ...x });
 
-/** 主线奖励：该级升级所需的 f 倍经验、n 份基准灵石。 */
-export const pay = (lv: number, f: number, n: number) => ({ xp: Math.round(xpNeed(lv) * f), gold: Math.round(goldDrop(lv) * n) });
+/** 主线奖励：该级升级所需的 f 倍经验、n 份基准余烬。 */
+export const pay = (lv: number, f: number, n: number) => ({ xp: Math.round(xpNeed(lv) * f), ember: Math.round((1 + lv / 12) * n * 0.4) });
