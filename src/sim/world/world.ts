@@ -88,6 +88,8 @@ export class World extends BasicWorld {
     if (!this.hooked) { this.hooked = true; s.bus.on('actor:aggro', (e) => this.hail(e)); s.bus.on('cinematic', (e) => { if (e.phase === 'end') { this.film = 0; this.cs.scrolled(e.id); } if (e.phase === 'end' && e.id === 'interlude_2') this.settle(); }); }
     // 旧存档里步骤数变少了的任务，停在最后一步
     for (const [id, S] of Object.entries(s.hero.quests)) { const q = DB.quests.get(id); if (q && !S.done && S.step >= q.steps.length) { S.step = q.steps.length - 1; S.progress = 0; } }
+    // 渡石都立在进门几步：旧存档走过的地方一并点亮
+    for (const a of DB.areas.values()) if (a.waypoint && a.id !== def.id && s.hero.seen['area:' + a.id]) s.hero.seen['wp:' + a.id] = true;
     if (def.kind === 'town') s.hero.seen['flag:drizzle'] = !!s.hero.seen['flag:paper_told'] && s.rng.chance(0.25);
     if (s.debug.noSpawn) return; this.settle(); this.home.enter(); this.cs.enter(); if (this.save.portal && def.kind === 'town') this.portalObject(); this.refreshGates(); const runs = this.q.runs; this.q.auto(); for (const [id, S] of Object.entries(s.hero.quests)) if (!S.done && !runs.has(id)) this.q.wake(id); this.maybeBoss();
     if (first) { const t = DB.areaTexts.get(def.id); if (t?.first) this.voice('narrator', '', t.first); }
@@ -221,7 +223,7 @@ export class World extends BasicWorld {
   }
 
   // ═════ Sim 钩子 ═════
-  onKill(a: Actor): void { this.rf.kill(a); for (const r of this.q.runs.values()) if (r.unit === a && r.step.voice) this.cs.drop(r.step.voice, a); this.q.kill(a); this.ev.kill(a); if (a.id === this.bossId && a.id) { this.rewardChest('boss', a.x, a.z); const s = this.sim, k = s.map.marker('boss')!, g = s.map.grid.nearest(k.x + 4, k.z + 2, 1, 6) ?? k; this.homeGate(g.x, g.z); } }
+  onKill(a: Actor): void { this.rf.kill(a); for (const r of this.q.runs.values()) if (r.unit === a && r.step.voice) this.cs.drop(r.step.voice, a); this.q.kill(a); this.ev.kill(a); if (a.id === this.bossId && a.id) { this.unlock(); this.rewardChest('boss', a.x, a.z); const s = this.sim, k = s.map.marker('boss')!, g = s.map.grid.nearest(k.x + 4, k.z + 2, 1, 6) ?? k; this.homeGate(g.x, g.z); } }
   /** 下一步在镇上：就地开门，免走回头路。 */
   /** 没打架时站过的最后一处；撞上精英头目就记作还魂点，倒下后几步路便能再打。 */
   private calm = { x: 0, z: 0 }; private foeMark = 0;
@@ -246,7 +248,7 @@ export class World extends BasicWorld {
     if (this.gateQ && !this.telling) { const g = this.gateQ; this.gateQ = null; this.homeGate(g.x, g.z); }
     if (this.pend && (this.pend.t -= dt) <= 0 && !this.sim.player.dead && (this.sim.combatT <= 0 || this.pend.t < -6)) { const id = this.pend.id; this.pend = null; this.asking = id; this.sim.bus.emit('ui:open', { panel: 'dialogue', arg: id }); }
     const s = this.sim, P = s.player; if ((this.lineT -= dt) <= 0 && this.lines.length) { const l = this.lines.shift()!; const T = l.time ?? 1.5 + l.text.length * 0.1; this.lineT = T; s.bus.emit('voice', { ...l, text: l.text.replace(/^#/, ''), time: T }); }
-    if (s.debug.noSpawn || !this.fog) return; if (s.tick % 10 === 0) { this.rescue(); this.fog.reveal(P.x, P.z); const w = s.map.marker('waypoint'); if (w && hyp(w.x - P.x, w.z - P.z) < 5) this.unlock(); }
+    if (s.debug.noSpawn || !this.fog) return; if (s.tick % 10 === 0) { this.rescue(); this.fog.reveal(P.x, P.z); const w = s.map.marker('waypoint'); if (w && hyp(w.x - P.x, w.z - P.z) < 12) this.unlock(); }
     if (this.chan) this.tickRecall(this.chan, dt);
     if (!s.guard) { this.q.tick(dt); this.ev.tick(dt); this.rf.tick(dt); this.field.tick(); this.tickTraps(); this.cs.tick(); if (s.tick % 10 === 0) this.signs(); } this.stroll(dt); this.barks(dt);
   }

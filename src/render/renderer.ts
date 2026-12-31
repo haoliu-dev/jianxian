@@ -84,7 +84,7 @@ export class Renderer {
     const undo = this.warming ? this.showAll() : null; this.gl.info.reset(); this.post.render(this.scene, this.rig.cam); undo?.(); this.numbers.render(this.gl, this.rig.cam, real, this.w / this.h); this.drawCalls = this.gl.info.render.calls; this.triangles = this.gl.info.render.triangles;
   }
   /** 首领战要装进画面的：首领自己，外加长在它身边的头颅。隐身换形时沿用上一刻的位置，镜头不来回收放。 */
-  private framed(sim: Sim): readonly Framed[] { const b = sim.actors.find((a) => a.boss?.started && !a.dead); if (!b) return NOBODY; if (b.hidden) return this.rig.foes; const parts = b.def?.radius && b.def.radius > 1.2 ? sim.actors.filter((a) => !a.good && !a.dead && !a.hidden && a !== b && a.def?.id.startsWith('nine_head') && Math.hypot(a.x - b.x, a.z - b.z) < 9) : NOBODY; return [b, ...parts]; }
+  private framed(sim: Sim): readonly Framed[] { const C = sim.cine; if (C) { const b = sim.actors.find((a) => !a.dead && !a.good && !a.hidden && (a.boss || a.tier === 'miniboss') && Math.hypot(a.x - C.x, a.z - C.z) < 2); if (b) return [b]; } const b = sim.actors.find((a) => a.boss?.started && !a.dead); if (!b) return NOBODY; if (b.hidden) return this.rig.foes; const parts = b.def?.radius && b.def.radius > 1.2 ? sim.actors.filter((a) => !a.good && !a.dead && !a.hidden && a !== b && a.def?.id.startsWith('nine_head') && Math.hypot(a.x - b.x, a.z - b.z) < 9) : NOBODY; return [b, ...parts]; }
   /** 屏幕像素 → 地面点与悬停敌人。 */
   pick(sim: Sim, px: number, py: number, out: { x: number; z: number; hover: number }): void {
     const ray = this.rig.screenRay((px / (this.box.w || innerWidth)) * 2 - 1, 1 - (py / (this.box.h || innerHeight)) * 2); this.rig.ground(ray, (x, z) => sim.map.height(x, z), out); let best = 0, bs = 1; const o = ray.origin, d = ray.direction;
