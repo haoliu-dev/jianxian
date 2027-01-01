@@ -2,7 +2,7 @@ import { DB, need } from '../data/registry';
 import { SLOT_CATS, type SetDef } from '../data/types';
 import { CODEX_SLOTS } from '../sim/crafting';
 import { resourceInfo, setVariant } from '../sim/hero';
-import { asked, bestCodex, bestPassive, fillCodex, fillPassive, paragonIdle, spreadParagon, untried } from '../sim/nudge';
+import { asked, bestCodex, bestPassive, fillCodex, fillPassive, leaning, paragonIdle, spreadParagon, untried } from '../sim/nudge';
 import { equipBestView, suitView } from '../sim/itemeval';
 import type { Sim } from '../sim/sim';
 import { passiveSlots } from '../sim/world_api';
@@ -15,7 +15,7 @@ import { hex, icon, itemIcon, legendaryIcon, passiveIcon, skillIcon } from './ic
 export interface Tip { id: string; ic: string; color?: string; small: string; title: string; text: string; key: string; time?: number; /** 交战中也亮 */ hot?: boolean; /** 刚学的，插到最前 */ fresh?: boolean; /** 不等喘息，立刻提 */ now?: boolean; /** 换招：一次只提一招，打过一阵才提下一招 */ move?: string; go(): Tip | null | void; /** 还作数吗：面板里已经自己办了就收 */ ok?(): boolean }
 const SLOT_KEY: readonly GlyphId[] = ['primary', 'core', 'guard', 'ultimate', 'dodge'];
 /** 每键第二招一句话：和头一招差在哪 */
-export const BLURB: Record<string, string> = { sw_flying: '飞剑刺远处', sw_rain: '远处落剑雨', sw_array: '脚下布阵，挡飞矢', sw_heaven: '腾空砸下，震飞一片', ta_bolt: '指哪劈哪，不会落空', ta_frost: '冰锥向四周炸开', ta_seal: '大印落身边，震晕近敌', ta_storm: '留一片雷池，电个不停', mo_palm: '掌风打一条直线', mo_sweep: '旋身扫一圈', mo_roar: '一声吼晕身边敌人', mo_avatar: '化金身，八秒伤害大涨' };
+export const BLURB: Record<string, string> = { sw_flying: '飞剑刺远处', sw_rain: '远处落剑雨', sw_array: '脚下布阵，挡飞矢', sw_heaven: '腾空砸下，震飞一片', ta_bolt: '指哪劈哪，不会落空', ta_frost: '冰锥向四周炸开', ta_seal: '大印砸过去，震晕一片', ta_storm: '留一片雷池，电个不停', mo_palm: '掌风打一条直线', mo_sweep: '旋身扫一圈', mo_roar: '一声吼晕身边敌人', mo_avatar: '化金身，八秒伤害大涨' };
 const CAT = { primary: '普攻', core: '范围', guard: '护身', ultimate: '绝技', mobility: '身法' } as const;
 
 /** 提过一招后，要再打这么多秒才提下一招；两张不同的卡之间也留一口气 */
@@ -46,7 +46,7 @@ export class Nudge {
   clear(): void { this.cur = null; this.q = []; this.shown = false; cls(this.el, 'on', false); }
   push(t: Tip): void { if (this.cur?.id === t.id || this.q.some((x) => x.id === t.id)) return; this.q.push(t); }
   /** 学到新招，当场就提 */
-  learnt(ids: readonly string[]): void { for (const id of ids) { const d = DB.skills.get(id), slot = d ? SLOT_CATS.indexOf(d.category) : -1, on = this.sim().hero.slots[slot]?.skill; if (d && on && on !== id && BLURB[id]) { const c = this.cur; if (c?.move && !c.fresh) this.cur = null; this.q = this.q.filter((x) => !x.move || x.fresh); this.q.unshift(this.move(slot, id, true)); } } }
+  learnt(ids: readonly string[]): void { for (const id of ids) { const d = DB.skills.get(id), slot = d ? SLOT_CATS.indexOf(d.category) : -1, on = this.sim().hero.slots[slot]?.skill; if (d && on && on !== id && BLURB[id] && !leaning(this.sim(), slot, id)) { const c = this.cur; if (c?.move && !c.fresh) this.cur = null; this.q = this.q.filter((x) => !x.move || x.fresh); this.q.unshift(this.move(slot, id, true)); } } }
   private move(slot: number, id: string, fresh: boolean): Tip {
     const s = this.sim(), d = need(DB.skills, id); return { id: 'mv:' + id, ic: skillIcon(d), color: hex(d.color), small: `${fresh ? '新招' : '没试过的招'}　${CAT[d.category]}`, title: d.name, text: BLURB[id] ?? '', key: '换上', time: 16, hot: true, fresh, move: id, ok: () => this.sim().hero.slots[slot]?.skill !== id, go: () => this.swap(slot, id, s.hero.slots[slot]?.skill ?? '') };
   }

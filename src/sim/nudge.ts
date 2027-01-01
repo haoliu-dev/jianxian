@@ -10,9 +10,14 @@ import { passiveSlots } from './world_api';
 
 /** 一招至多主动提三回，再不换就不催了 */
 const ASK = 3;
+/** 身上的仙器、套装、万宝录正吃着这一键现在的招，换掉就白费了，不劝换成 to */
+export function leaning(sim: Sim, slot: number, to: string): boolean {
+  const h = sim.hero, on = h.slots[slot]?.skill; if (!on || on === to) return false;
+  return [...Object.values(h.equip).map((i) => i.legendary), ...h.codexActive].some((id) => !!id && DB.legendaries.get(id)?.needs === on) || [...DB.sets.values()].some((S) => S.cls === h.cls && S.bonuses.some((b) => b.needs?.includes(on) && !b.needs.includes(to) && sim.player.powers.has(`set:${S.id}:${b.count}`)));
+}
 /** 学会了却从没装过的另一招（每键的头一招不算），新学的在前 */
 export function untried(sim: Sim): { slot: number; skill: string } | null {
-  const h = sim.hero; for (const [slot] of SLOT_CATS.entries()) for (const d of variantsOf(sim, slot).slice(1).reverse()) if (isUnlocked(sim, d.id) && h.slots[slot] && h.slots[slot]!.skill !== d.id && !h.seen['use:' + d.id] && (h.stats['ask:' + d.id] ?? 0) < ASK) return { slot, skill: d.id }; return null;
+  const h = sim.hero; for (const [slot] of SLOT_CATS.entries()) for (const d of variantsOf(sim, slot).slice(1).reverse()) if (isUnlocked(sim, d.id) && h.slots[slot] && h.slots[slot]!.skill !== d.id && !h.seen['use:' + d.id] && !leaning(sim, slot, d.id) && (h.stats['ask:' + d.id] ?? 0) < ASK) return { slot, skill: d.id }; return null;
 }
 export function asked(sim: Sim, skill: string): void { const S = sim.hero.stats; S['ask:' + skill] = (S['ask:' + skill] ?? 0) + 1; }
 

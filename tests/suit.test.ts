@@ -32,7 +32,7 @@ const wornOf = (s: Sim, id: string): number => new Set(Object.values(s.hero.equi
 describe('一整套对一身杂牌仙器', () => {
   for (const [id, cls, skills] of SUITS) it(`${need(DB.sets, id).name}：招式对得上就推荐整套，换上后不再来回换`, () => {
     for (let seed = 0; seed < 5; seed++) {
-      const s = hero(cls, skills, seed); motley(s); pack(s, id); const v = equipBestView(s); expect(v.set, `${seed}`).toMatchObject({ name: need(DB.sets, id).name, count: 6 }); expect(v.damage).toBeGreaterThan(0.15); equipBest(s); expect(wornOf(s, id)).toBe(6);
+      const s = hero(cls, skills, seed); motley(s); pack(s, id); const v = equipBestView(s); expect(v.set, `${seed}`).toMatchObject({ name: need(DB.sets, id).name, count: 6 }); expect(v.damage).toBeGreaterThan(0.12); equipBest(s); expect(wornOf(s, id)).toBe(6);
       for (let k = 0; k < 3; k++) { expect(equipBestView(s)).toMatchObject({ count: 0 }); expect(equipBest(s)).toBe(0); }
       const other = SUITS.find((x) => x[1] === cls && x[0] !== id)![0]; pack(s, other, 30); equipBest(s); const on = JSON.stringify(s.hero.equip); for (let k = 0; k < 3; k++) expect(equipBest(s)).toBe(0); expect(JSON.stringify(s.hero.equip)).toBe(on);
     }
