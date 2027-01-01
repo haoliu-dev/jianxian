@@ -55,7 +55,7 @@ export default defineContent({
   ],
   // 秘境守关 rg_corpse：葛玄同留在烬里的影子。两阶段，招更少更快，一分钟上下见分晓
   bosses: [GE, {
-    ...GE, id: 'rg_corpse', base: 'boss_corpse_immortal', quiet: true, name: '烬中影·葛玄同', title: '还在点名', model: 'boss_corpse_immortal', life: 240, damage: 1.5, xp: 30, tint: 0x8a4a3a, glow: 0xff6a30, gap: [0.3, 0.6], intro: { time: 1.6 }, enrage: 120, drops: { guaranteed: 1 },
+    ...GE, id: 'rg_corpse', base: 'boss_corpse_immortal', quiet: true, name: '烬中影·葛玄同', title: '还在点名', model: 'boss_corpse_immortal', life: 135, damage: 1.5, xp: 30, tint: 0x8a4a3a, glow: 0xff6a30, gap: [0.3, 0.6], intro: { time: 1.6 }, enrage: 120, drops: { guaranteed: 1 },
     phases: [{ at: 1 }, { at: 0.5, transition: { time: 1.4, anim: 'cast_up' }, onEnter: [{ kind: 'status', to: 'self', id: 'cicada_wings' }], power: SPEED(0.15)! }],
     skills: [...pick('ge_staff_swing1', 'ge_staff_swing2', 'ge_staff_smash', 'ge_staff_thrust', 'ge_staff_late', 'ge_bell_toll', 'ge_talisman_volley', 'ge_soul_hook_grab', 'ge_hook_slam', 'ge_wing_dive_charge2', 'ge_wing_dive_charge3'), { ...S.ge_talisman_storm!, phases: [1] }, { ...S.ge_wing_dive_charge!, phases: [1] }],
   }],

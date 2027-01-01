@@ -1,4 +1,5 @@
 import type { MonsterSkillDef } from '../../data/types';
+import { BOLD } from '../../data/curves';
 import { angDiff, dirOf, dx, dz, hyp, turnTo } from '../../core/math';
 import type { Actor, AIState } from '../actor';
 import type { Sim } from '../sim';
@@ -21,7 +22,7 @@ function crown(sim: Sim, a: Actor, lead: { min: number; name?: string }): void {
   const l = squad(sim, a); for (const o of l) o.ai!.mem.led = 1; if (l.length < lead.min || l.some((o) => o.elite) || sim.actors.some((o) => !o.dead && o.pack === a.pack && o.status('pack_lead') && hyp(o.x - a.x, o.z - a.z) < 14)) return;
   const k = l[0]!; sim.addStatus(k, k, 'pack_lead'); if (!lead.name) return; k.scale *= 1.22; k.height *= 1.22; k.stats.setBase('maxLife', k.maxLife * 2.2); k.life = k.maxLife; k.name = lead.name; sim.addStatus(k, k, 'gang_leader');
 }
-export function newAI(sim: Sim, a: Actor): AIState { return { mode: a.def?.ambush ? 'ambush' : 'idle', t: 0, think: sim.rng.next() * 0.2, homeX: a.x, homeZ: a.z, side: sim.rng.chance(0.5) ? 1 : -1, cds: (a.def?.skills ?? []).map((s) => (s.initialCooldown ?? 0) + sim.rng.next() * 0.4), goalX: a.x, goalZ: a.z, wander: sim.rng.range(1, 5), path: null, pathT: 0, target: 0, mem: {} }; }
+export function newAI(sim: Sim, a: Actor): AIState { return { mode: a.def?.ambush ? 'ambush' : 'idle', t: 0, think: sim.rng.next() * 0.2, homeX: a.x, homeZ: a.z, side: sim.rng.chance(0.5) ? 1 : -1, cds: (a.def?.skills ?? []).map((s) => (s.initialCooldown ?? 0) * (a.elite && sim.diff.layer >= BOLD ? 0.4 : 1) + sim.rng.next() * 0.4), goalX: a.x, goalZ: a.z, wander: sim.rng.range(1, 5), path: null, pathT: 0, target: 0, mem: {} }; }
 const F = { x: 0, z: 0 };
 export function tickAI(sim: Sim, a: Actor, dt: number): void {
   const ai = a.ai!, d = a.def!; a.wantX = a.wantZ = 0; if (a.dead || a.spawnT > 0 || a.boss?.pin) return; for (let i = 0; i < ai.cds.length; i++) ai.cds[i]! -= dt; ai.t += dt;

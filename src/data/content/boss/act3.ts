@@ -58,7 +58,7 @@ export default defineContent({
     id: 'wx_seal', name: '玉玺', act: 0, role: 'minion', surface: 'pottery', deathStyle: 'burst', life: 1.5, damage: 1, xp: 0, speed: 0, radius: 0.85, height: 1.6, mass: 999, poise: 999, corpse: false, immune: ['cc', 'poison', 'burn'], dropMult: 0, ai: { brain: 'inert', aggro: 40 }, skills: [], onDeath: [call('wx_seal_return', { pct: 0.012, poise: 0.36 })],
   }],
   // 烬渊守关：打到这里的人都见过它，教学招一概跳过
-  bosses: [WX, { ...WX, id: 'rg_wuxiang', base: 'boss_wuxiang', quiet: true, name: '烬中影·无相', title: '还没认出自己', model: 'boss_wuxiang', life: 260, damage: 1.2, xp: 40, intro: { time: 1.6 }, enrage: 240, drops: { guaranteed: 1 } }],
+  bosses: [WX, { ...WX, id: 'rg_wuxiang', base: 'boss_wuxiang', quiet: true, name: '烬中影·无相', title: '还没认出自己', model: 'boss_wuxiang', life: 100, damage: 1.2, xp: 40, intro: { time: 1.6 }, enrage: 240, drops: { guaranteed: 1 } }],
   statuses: [
     { id: 'wx_half', name: '分了一半', desc: '一半心火在灯里：气血上限少一成，殿里那盏灯踩上能续命', kind: 'debuff', duration: 2, power: { mods: [{ stat: 'maxLife', kind: 'more', value: -0.1 }] } },
     { id: 'wx_keen', name: '心火全留', desc: '伤害加一成；头一波火海少一盏灯，「照你」多一招', kind: 'buff', duration: 2, power: { mods: [{ stat: 'weaponDamage', kind: 'more', value: 0.1 }] }, fx: 'buff_red' },

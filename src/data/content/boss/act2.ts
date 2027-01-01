@@ -68,6 +68,6 @@ export default defineContent({
     { ...HEAD, id: 'nine_stump', name: '断颈', life: 6.5, damage: 1, tint: 0x8a3038, glow: 0xff4050, resist: { fire: -0.6 }, lore: '肉芽在动。', skills: [] },
   ],
   // 烬渊守关：招式与九首机制照旧，圈场随地形收窄
-  bosses: [NINE, { ...NINE, id: 'rg_infant', base: 'boss_nine_infant', quiet: true, name: '烬中影·阿蘅', title: '还在数孩子', model: 'boss_nine_infant', life: 110, damage: 1.3, xp: 40, intro: { time: 1.6 }, drops: { guaranteed: 1 } }],
+  bosses: [NINE, { ...NINE, id: 'rg_infant', base: 'boss_nine_infant', quiet: true, name: '烬中影·阿蘅', title: '还在数孩子', model: 'boss_nine_infant', life: 80, damage: 1.3, xp: 40, intro: { time: 1.6 }, drops: { guaranteed: 1 } }],
   voices: [{ id: 'mb_moth', name: '灯婆', intro: ['后生，借个火。', '我家的灯……怎么都灭了。'], taunts: ['冷不冷？来，凑近些。', '亮的都是好东西。'], end: ['这盏……真亮。'] }],
 });

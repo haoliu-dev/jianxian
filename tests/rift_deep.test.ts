@@ -5,6 +5,7 @@ import { DB } from '../src/data/registry';
 import { makeCtx } from '../src/sim/actions';
 import { cushion, strike } from '../src/sim/combat';
 import { behaviors } from '../src/sim/behaviors/items';
+import { behaviors as elites } from '../src/sim/behaviors/elites';
 import { castMonster } from '../src/sim/ai';
 import { Sim } from '../src/sim/sim';
 
@@ -55,5 +56,10 @@ describe('烬渊越深越险，不越厚', () => {
   it('烬渊里余伤每跳最多掉一成', () => {
     const s = rift(50), p = s.player, m = s.spawnMonster('bandit_blade', p.x + 9, p.z, { tier: 'gold' }); m.stats.setBase('weaponDamage', p.maxLife * 5); let most = 0, n = 0; s.bus.on('hit', (e) => { if (e.target === p.id && e.dot) { n++; most = Math.max(most, e.amount / p.maxLife); } });
     p.invuln = 0; for (let i = 0; i < 3; i++) s.addStatus(m, p, 'burn', 3); for (let i = 0; i < 90; i++) s.step(IDLE); expect(n).toBeGreaterThan(1); expect(most).toBeLessThanOrEqual(0.1001);
+  });
+  it('三十层起怪敢一起上；旋烬的刃座立在身侧，不压在贴身打的人脚下', () => {
+    expect(rift(29).director.maxRanged).toBe(3); const s = rift(30), p = s.player; expect(s.director.maxRanged).toBe(5);
+    const m = s.spawnMonster('bandit_blade', p.x + 1, p.z, { tier: 'gold', affixes: ['sentry'] }); elites.elite_sentry!(s, makeCtx(m, 'affix:sentry', [], 0, p.x, p.z, p), {});
+    expect(s.zones.length).toBe(2); for (const z of s.zones) expect(Math.hypot(z.x - m.x, z.z - m.z)).toBeGreaterThan(2);
   });
 });

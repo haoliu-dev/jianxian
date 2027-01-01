@@ -2,7 +2,7 @@ import type { ActorId, ActorKind, Tier, EventBus } from '../core/events';
 import type { ClassId, EliteAffixDef, ItemInstance, MonsterDef, PackDef, ProjectileEffect, PropDef, SlotId, SummonEffect, ZoneEffect, Surface } from '../data/types';
 import { land, tickGuard, type Guard } from './world/landing';
 import { DB, need } from '../data/registry';
-import { MOMENTUM, SLOW, STOP, TIER, diffAt, type Diff, monsterDamage, riftBulk, riftElite, eliteLife, monsterLife, monsterXp } from '../data/curves';
+import { BOLD, MOMENTUM, SLOW, STOP, TIER, diffAt, type Diff, monsterDamage, riftBulk, riftElite, eliteLife, monsterLife, monsterXp } from '../data/curves';
 import { Rng } from '../core/rng';
 import { clamp, dirOf, dx, dz, hyp, turnTo } from '../core/math';
 import { AreaMap, FlowField, generateArea, type Marker, type PackSpawn } from '../world';
@@ -57,7 +57,7 @@ export class Sim {
     this.trial = null;
     const def = this.world.areaOf(id), from = this.map?.def.id ?? null; if (this.map) { collectDrops(this); this.bus.emit('area:leave', { area: this.map.def.id }); } const kept = this.world.swap(id, seed); this.areaSeed = seed; this.map = kept?.map ?? generateArea(def, seed); this.flow = kept?.flow ?? new FlowField(this.map.grid);
     this.actors = []; this.byId.clear(); this.projectiles = []; this.zones = []; this.telegraphs = []; this.drops = []; this.objects = []; this.timers = []; if (kept) { this.objects = kept.objects; this.drops = kept.drops; } this.director.clear(); this.control.reset(); this.ward.reset(); this.innate.reset(); this.respawnT = 0; this.combatT = 0; this.intensity = 0; this.musicT = 0; /* 头一步就换好本区的曲子与混响：备混响要算十几毫秒，让它落在载入画面后面 */
-    this.diff = diffAt(def.kind === 'rift' ? this.world.rift().running?.layer ?? 1 : 1);
+    this.diff = diffAt(def.kind === 'rift' ? this.world.rift().running?.layer ?? 1 : 1); this.director.maxRanged = this.diff.layer >= BOLD ? 5 : 3;
     const old = this.player as Actor | undefined; const p = new Actor(this.nextId(), 'player', this.hero.cls, null, this.hero.name, true); p.surface = 'flesh'; p.mass = 1.6; p.radius = 0.42; this.player = p; this.add(p); refreshHero(this); applySeals(this); p.life = old && !old.dead ? Math.min(p.maxLife, (old.life / old.maxLife) * p.maxLife) : p.maxLife; p.resource = resourceInfo(this.hero.cls).start; this.hero.potions = Math.round(p.stats.get('potionCharges'));
     if (kept) for (const a of kept.actors) this.add(a);
     const s = this.world.arrive(at, from); p.teleport(s.x, s.z); p.facing = p.pfacing = s.dir; this.checkpoint = { x: s.x, z: s.z }; if (!kept) { this.buildObjects(); if (!this.debug.noSpawn) for (const k of this.map.packs) this.spawnPack(k); }

@@ -60,6 +60,8 @@ export const riftElite = FLAT.elite;
 export const riftWorth = (life: number, tough: boolean): number => Math.max(1, (riftBulk(life) / 1.25) * (tough ? 1.3 : 1));
 /** 十六层以前又厚又重地涨；往后气血慢慢长，伤害涨得更快：深层的墙是挨不起，不是磨不动。 */
 const STEEP = 15, DEEP = { life: 1.07, damage: 1.1 };
+/** 烬渊从这一层起怪敢一起上：同时放远招的从三只放到五只，精英与守关见面就出头一招 */
+export const BOLD = 30;
 export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1), a = Math.min(n, STEEP), b = n - a; return { layer, life: 1.16 ** a * DEEP.life ** b, damage: 1.065 ** a * DEEP.damage ** b, loot: Math.min(1.6, 1 + n * 0.03), xp: 1.07 ** n, gold: 1.07 ** n, legendary: 1 + n * 0.15 }; };
 
 /** 打死大家伙的慢放：k 倍速，持续 t 真实秒 */
