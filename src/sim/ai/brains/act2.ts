@@ -20,7 +20,7 @@ export const brains: Record<string, Brain> = {
   koi(b) {
     const { sim, a, ai, t } = b, m = sim.map as unknown as Parameters<typeof wet>[0], under = !!a.status('koi_diving');
     if (!under) { const can = wet(m, a.x, a.z); if (sim.time > (ai.mem.land ?? 0) && can && b.dist < 14) { sim.addStatus(a, a, 'koi_diving'); a.hidden = true; ai.mem.dry = 0; ai.cds[0] = Math.max(ai.cds[0]!, 0.8); sim.bus.emit('fx', { id: 'koi_splash', x: a.x, z: a.z, y: 0, dir: 0, scale: 0.8, actor: a.id }); return; } melee(b); return; }
-    a.hidden = true; ai.mem.dry = (ai.mem.dry ?? 0) + b.dt; if (ai.mem.dry! > 9) { a.hidden = false; sim.removeStatus(a, 'koi_diving'); ai.mem.land = sim.time + 5; return; }
+    a.hidden = true; ai.mem.dry = (ai.mem.dry ?? 0) + b.dt; if (ai.mem.dry! > (a.elite ? 4 : 9)) { a.hidden = false; sim.removeStatus(a, 'koi_diving'); ai.mem.land = sim.time + 5; return; }
     const w = a.id * 1.7 + sim.time * 0.8, gx = t.x + dx(w) * 3.6, gz = t.z + dz(w) * 3.6, u = dirOf(gx - a.x, gz - a.z); if (wet(m, a.x + dx(u) * 0.8, a.z + dz(u) * 0.8)) b.goto(gx, gz, 1.1); else b.hold();
   },
 };

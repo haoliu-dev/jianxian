@@ -90,11 +90,12 @@ export const floorOf = (b: BossState): number => b.def.phases[b.phase + 1]?.at ?
 const bankCap = (b: BossState): number => 0.2 * (floorOf(b) - (b.def.phases[b.phase + 2]?.at ?? 0));
 /** 烬渊里主角一下挨得太重时压一压。重招(都有预警)六成血以内照实，超出的只算一成；轻击三成以内照实，超出的算两成；没亮过圈、线的轻击最多四成。
  *  到第 SAFE 层为止，满血挨任何一下都站得住；再往下就有一下打死人的招了 */
-const SAFE = { layer: 40, most: 0.9, blind: 0.4 };
+const SAFE = { layer: 40, most: 0.9, blind: 0.4, /** 灼烧、中毒这类余伤每跳最多几成：叠满也给人走开的工夫 */ dot: 0.1 };
 export const cushion = (k: number, heavy: boolean, layer: number, shown = true): number => { const v = heavy ? (k > 0.6 ? 0.6 + (k - 0.6) * 0.1 : k) : k > 0.3 ? 0.3 + (k - 0.3) * 0.2 : k; if (!heavy && !shown) return Math.min(SAFE.blind, v); return layer <= SAFE.layer ? Math.min(SAFE.most, v) : v; };
 export function damage(sim: Sim, a: Actor, t: Actor, amount: number, i: DmgInfo, force: number): void {
   if (t.dead || amount <= 0) return; if (t.kind === 'player' && sim.debug.god) amount = 0;
   if (t.kind === 'player' && !i.dot && sim.diff.layer > 1) amount = cushion(amount / t.maxLife, i.weight === 'heavy' || i.weight === 'massive', sim.diff.layer, i.shown) * t.maxLife;
+  if (t.kind === 'player' && i.dot && sim.diff.layer > 1) amount = Math.min(amount, t.maxLife * SAFE.dot);
   let left = amount;
   if (t.shield > 0) { const s = Math.min(t.shield, left); t.shield -= s; left -= s; if (t.shield <= 0) { sim.bus.emit('shield:break', { target: t.id, x: t.x, z: t.z }); fire(sim, t, 'shieldBreak', { target: a, depth: i.depth }); } }
   // 一下掉掉四分之一以上：给一口气的工夫，免得满血被一串大招连着带走

@@ -9,6 +9,7 @@ import { castMonster } from '../src/sim/ai';
 import { Sim } from '../src/sim/sim';
 
 const rift = (layer: number): Sim => { const s = new Sim(new EventBus(), 'deep'); s.newHero('monk'); s.hero.level = 60; s.debug.freezeAI = true; s.hero.seen['area:qingming_road'] = true; const w = s.world as unknown as { rf: { open(l: number): { seed: number } } }; s.enterArea('rift', w.rf.open(layer).seed); for (const m of [...s.actors]) if (m.kind === 'monster') s.despawn(m); return s; };
+const IDLE = { moveX: 0, moveZ: 0, smart: false, smartPressed: false, aimX: 0, aimZ: 0, hover: 0, held: [false, false, false, false, false], pressed: [false, false, false, false, false], dash: false, drink: false } as never;
 describe('烬渊越深越险，不越厚', () => {
   it('每层都更难；十六层往后血比以前涨得慢，伤害涨得比血快', () => {
     for (let l = 1; l < 80; l++) { const a = diffAt(l), b = diffAt(l + 1); expect(b.life).toBeGreaterThan(a.life); expect(b.damage).toBeGreaterThan(a.damage); }
@@ -44,5 +45,15 @@ describe('烬渊越深越险，不越厚', () => {
     const base = hit(1); expect(base).toBeGreaterThan(0); expect(hit(1, 8) / base).toBeCloseTo(1, 1); s.addStatus(p, p, 'mo_slip', 20);
     expect(hit(1) / base).toBeCloseTo(1, 1); expect(hit(1, 8) / base).toBeCloseTo(8, 1); expect(hit(4, 8) / base).toBeLessThan(1.6);
     for (const b of DB.sets.get('set_budong')!.bonuses) for (const t of b.power.triggers ?? []) for (const d of t.do) if ((d as { fn?: string }).fn === 'it_thorns_nova') expect((d as { args: { slip?: number } }).args.slip, t.on).toBe(t.on === 'cast' ? 8 : undefined);
+  });
+  it('几只吸魂精英轮着来：身上同时只牵一根魂索', () => {
+    const s = new Sim(new EventBus(), 'leech'); s.debug.noSpawn = true; s.newHero('monk'); s.enterArea('qingming_road', 3); const p = s.player, hits: { t: number; id: number }[] = [];
+    for (let i = 0; i < 3; i++) s.spawnMonster('bandit_blade', p.x + 1 + i, p.z, { tier: 'blue', affixes: ['leech', 'frost'] });
+    s.bus.on('hit', (e) => { if (e.target === p.id) p.life = p.maxLife; if (e.skill === 'affix:leech') hits.push({ t: s.time, id: e.source }); }); for (let t = 0; t < 900; t++) s.step(IDLE);
+    expect(new Set(hits.map((h) => h.id)).size).toBeGreaterThan(1); for (let i = 1; i < hits.length; i++) expect(hits[i]!.t - hits[i - 1]!.t).toBeGreaterThan(0.4);
+  });
+  it('烬渊里余伤每跳最多掉一成', () => {
+    const s = rift(50), p = s.player, m = s.spawnMonster('bandit_blade', p.x + 9, p.z, { tier: 'gold' }); m.stats.setBase('weaponDamage', p.maxLife * 5); let most = 0, n = 0; s.bus.on('hit', (e) => { if (e.target === p.id && e.dot) { n++; most = Math.max(most, e.amount / p.maxLife); } });
+    p.invuln = 0; for (let i = 0; i < 3; i++) s.addStatus(m, p, 'burn', 3); for (let i = 0; i < 90; i++) s.step(IDLE); expect(n).toBeGreaterThan(1); expect(most).toBeLessThanOrEqual(0.1001);
   });
 });

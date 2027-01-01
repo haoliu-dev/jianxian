@@ -73,7 +73,7 @@ export const behaviors: Record<string, Behavior> = {
   },
   /** 灯蛾死后余烬：主角的火，也是别的蛾子眼里的灯 */
   moth_kindle(sim, c, a) { if (!c.target?.good || !sim.rng.chance(Number(a.chance))) return; const p = sim.player; runEffects(sim, [{ kind: 'zone', visual: 'moth_flame', anchor: 'origin', shape: circle(Number(a.r)), duration: Number(a.time), interval: 0.35, tag: 'flame', maxActive: 7, damage: dmg(0.3, 'fire', { stagger: 0, knock: 0 }) }], { ...c, src: p, target: undefined, skill: 'moth_flame', depth: 2 }); },
-  koi_surface(sim, c) { const s = c.src; s.hidden = false; sim.removeStatus(s, 'koi_diving'); s.ai!.mem.land = sim.time + 4.2; emit(sim, 'koi_splash', s.x, s.z, 0, 1.1, s.id); },
+  koi_surface(sim, c) { const s = c.src; s.hidden = false; sim.removeStatus(s, 'koi_diving'); s.ai!.mem.land = sim.time + (s.elite ? 8 : 4.2); emit(sim, 'koi_splash', s.x, s.z, 0, 1.1, s.id); },
   /** 半空挨刀：掉在岸上扑腾，落点的水花也没了 */
   koi_beach(sim, c, a) { const s = c.src; if (s.dead || s.status('flopping')) return; sim.removeStatus(s, 'koi_airborne'); if (s.dash) s.dash = null; sim.cancelAction(s, true); for (const g of sim.telegraphs) if (g.src === s) g.dead = true; s.vy = 2; sim.addStatus(s, s, 'flopping', Number(a.time)); s.ai!.mem.land = sim.time + Number(a.time) + 2; emit(sim, 'koi_scales', s.x, s.z, 0, 1, s.id); coins(sim, s, 2); bark(sim, s, 'koi_beach', 7); sim.slowmo(0.4, 0.1); },
 
