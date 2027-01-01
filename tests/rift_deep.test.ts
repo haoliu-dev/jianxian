@@ -32,6 +32,12 @@ describe('烬渊越深越险，不越厚', () => {
     const s = rift(25), P = s.player, L = ['heaven_colossus', 'snow_ape', 'lamp_moth', 'gold_toad', 'crab_general', 'fallen_immortal', 'mushroom_spirit', 'stone_guardian'].filter((k) => DB.monsters.has(k)); expect(L.length).toBeGreaterThan(5);
     for (const tier of ['gold', 'blue'] as const) { const v = L.map((k) => s.spawnMonster(k, P.x + 3, P.z, { tier }).maxLife); expect(Math.max(...v) / Math.min(...v), tier).toBeLessThan(3.2); }
   });
+  it('抽到哪张地貌都不倒霉：厚皮小怪在烬渊压平，剩下的厚度折成进度；主线里照旧', () => {
+    const s = rift(25), P = s.player, life = (q: Sim, k: string): number => q.spawnMonster(k, P.x + 3, P.z, { tier: 'trash' }).maxLife; expect(life(s, 'heaven_colossus') / life(s, 'bandit_blade')).toBeLessThan(5); expect(life(s, 'heaven_colossus') / life(s, 'bandit_blade')).toBeGreaterThan(2.5);
+    const m = new Sim(new EventBus(), 'plain'); m.newHero('monk'); m.debug.freezeAI = true; m.enterArea('qingming_road'); const D = (k: string): number => DB.monsters.get(k)!.life; expect(life(m, 'heaven_colossus') / life(m, 'bandit_blade')).toBeCloseTo(D('heaven_colossus') / D('bandit_blade'), 1);
+    const R = (s.world as unknown as { rf: { run: { kills: number }; kill(a: unknown): void } }).rf, pts = (k: string): number => { const b = R.run.kills; R.kill(s.spawnMonster(k, P.x + 3, P.z, { tier: 'trash' })); return R.run.kills - b; };
+    expect(pts('bandit_blade')).toBe(1); expect(pts('paper_doll')).toBe(1); expect(pts('heaven_colossus')).toBeGreaterThan(3);
+  });
   it('不动：让过招之后，主动出手的反震只震到一个时重八倍；没让招、挨打带出的都不加', () => {
     const s = rift(1), p = s.player; p.stats.setBase('thorns', 100);
     const hit = (n: number, slip?: number): number => { const ms = Array.from({ length: n }, () => s.spawnMonster('snow_ape', p.x + 1, p.z, { tier: 'gold' })); s.step({ moveX: 0, moveZ: 0, smart: false, smartPressed: false, aimX: 0, aimZ: 0, hover: 0, held: [false, false, false, false, false], pressed: [false, false, false, false, false], dodge: false, potion: false, stand: false, interact: null, assist: false }); for (const m of ms) { m.stats.setBase('maxLife', 1e9); m.life = 1e9; } behaviors.it_thorns_nova!(s, makeCtx(p, 'x', [], 0, p.x, p.z), { mult: 1, r: 5, ...(slip ? { slip } : {}) }); const v = 1e9 - ms[0]!.life; for (const m of ms) s.despawn(m); return v; };

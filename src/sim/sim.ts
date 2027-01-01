@@ -2,7 +2,7 @@ import type { ActorId, ActorKind, Tier, EventBus } from '../core/events';
 import type { ClassId, EliteAffixDef, ItemInstance, MonsterDef, PackDef, ProjectileEffect, PropDef, SlotId, SummonEffect, ZoneEffect, Surface } from '../data/types';
 import { land, tickGuard, type Guard } from './world/landing';
 import { DB, need } from '../data/registry';
-import { MOMENTUM, SLOW, STOP, TIER, diffAt, type Diff, monsterDamage, eliteLife, monsterLife, monsterXp } from '../data/curves';
+import { MOMENTUM, SLOW, STOP, TIER, diffAt, type Diff, monsterDamage, riftBulk, riftElite, eliteLife, monsterLife, monsterXp } from '../data/curves';
 import { Rng } from '../core/rng';
 import { clamp, dirOf, dx, dz, hyp, turnTo } from '../core/math';
 import { AreaMap, FlowField, generateArea, type Marker, type PackSpawn } from '../world';
@@ -34,8 +34,8 @@ export const DT = 1 / 60;
 export interface WorldObject { id: number; kind: 'breakable' | 'chest' | 'shrine' | 'lore' | 'checkpoint' | 'exit' | 'npc' | 'waypoint' | 'custom'; def: string; x: number; z: number; dir: number; radius: number; used: boolean; life: number; label: string; data: string; prop: number; scale: number; /** 用完要收走的物件：开始消散的时刻 */ goneAt?: number }
 export interface SimDebug { god: boolean; freezeAI: boolean; noSpawn: boolean }
 
-/** 会缩起来挨不着打的胎子，在烬渊当了精英就少给些血，免得比别的多磨一倍 */
-const SHY: Record<string, number> = { mushroom_spirit: 0.5, stone_guardian: 0.7 };
+/** 会缩、会飞、会躲、挨不着打的胎子，在烬渊当了精英就少给些血，免得比别的多磨一倍 */
+const SHY: Record<string, number> = { mushroom_spirit: 0.4, stone_guardian: 0.7, crab_general: 0.65, boar_brute: 0.8, heaven_colossus: 0.5, gold_toad: 0.7, mirror_spirit: 0.4, snake_archer: 0.6, koi_spirit: 0.8, fallen_immortal: 0.45, snow_ape: 0.8, moth_spirit: 0.75, crane_swordsman: 0.85, weasel_spirit: 0.85 };
 export class Sim {
   time = 0; tick = 0; readonly rng: Rng; map!: AreaMap; flow!: FlowField; private flowT = 0; areaSeed = 1;
   actors: Actor[] = []; readonly byId = new Map<ActorId, Actor>(); goods: Actor[] = []; player!: Actor; hero = new Hero();
@@ -85,7 +85,7 @@ export class Sim {
     a.life = a.maxLife; a.teleport(x, z); a.facing = a.pfacing = this.rng.range(-3.1, 3.1); a.ai = newAI(this, a); if (d.ambush && kind === 'monster') a.hidden = !d.ambush.statue; const b = DB.bosses.get(d.id); if (b) a.boss = { def: b, phase: 0, trans: 0, started: false, signAt: 0, signed: false, bank: 0 }; else if (d.signs) a.mini = { def: { phases: [{ at: 1, sign: d.signs[0] }, { at: 0.5, sign: d.signs[1] }] }, phase: 0, signAt: 0, signed: false, bank: 0 }; this.add(a); return a;
   }
   /** 按等级写基础属性，保持当前气血比例。 */
-  setMonsterLevel(a: Actor, lv: number): void { const d = a.def!, T = TIER[a.tier], s = a.stats, k = a.level ? a.life / a.maxLife : 1; a.level = lv; s.setBase('maxLife', monsterLife(lv) * (a.tier === 'blue' || a.tier === 'gold' ? Math.pow(d.life, 0.12) * (d.shield ? 0.6 : (d.armor ?? 0) >= 0.3 ? 0.8 : 1.15) : a.tier === 'minion_of_gold' ? Math.pow(d.life, 0.4) : d.life) * T.life * eliteLife(a.tier, lv) * this.diff.life * (a.elite && this.diff.layer > 1 ? SHY[d.id] ?? 1 : 1) * a.lifeK); s.setBase('weaponDamage', monsterDamage(lv) * d.damage * T.damage * this.diff.damage); s.setBase('armor', (d.armor ?? 0.15) * 50 * lv); a.life = a.maxLife * k; }
+  setMonsterLevel(a: Actor, lv: number): void { const d = a.def!, T = TIER[a.tier], s = a.stats, k = a.level ? a.life / a.maxLife : 1, R = this.map?.def.kind === 'rift'; a.level = lv; s.setBase('maxLife', monsterLife(lv) * (a.tier === 'blue' || a.tier === 'gold' ? (R ? riftElite : Math.pow(d.life, 0.12)) * (d.shield ? 0.6 : (d.armor ?? 0) >= 0.3 ? 0.8 : 1.15) : a.tier === 'minion_of_gold' ? Math.pow(R ? riftBulk(d.life) : d.life, 0.4) : R && a.tier === 'trash' ? riftBulk(d.life) : d.life) * T.life * eliteLife(a.tier, lv) * this.diff.life * (a.elite && this.diff.layer > 1 ? SHY[d.id] ?? 1 : 1) * a.lifeK); s.setBase('weaponDamage', monsterDamage(lv) * d.damage * T.damage * this.diff.damage); s.setBase('armor', (d.armor ?? 0.15) * 50 * lv); a.life = a.maxLife * k; }
   monsterLevel(): number { const [lo, hi] = this.map.def.level; return this.hero.level >= 60 ? 60 : clamp(this.hero.level, lo, hi); }
   private eliteName(a: Actor): string { const X = ['裂喉', '噬灯', '无舌', '拾骨', '夜啼', '蚀月', '哭丧', '啮魂', '断指', '烬瞳']; return a.affixes.map((f) => DB.eliteAffixes.get(f)?.name ?? '').slice(0, 2).join('·') + ' ' + (a.tier === 'gold' ? this.rng.pick(X) + '·' : '') + a.def!.name; }
   rollAffixes(n: number, kind: 'blue' | 'gold'): string[] { const pool = [...DB.eliteAffixes.values()].filter((a) => (a.minLevel ?? 0) <= this.hero.level && (!a.kinds || a.kinds.includes(kind))); const out: EliteAffixDef[] = []; while (out.length < n) { const c = pool.filter((p) => !out.includes(p) && !out.some((o) => o.excludes?.includes(p.id) || p.excludes?.includes(o.id))); if (!c.length) break; out.push(this.rng.pick(c)); } return out.map((o) => o.id); }

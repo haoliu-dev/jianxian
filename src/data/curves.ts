@@ -52,6 +52,12 @@ export const eliteLife = (tier: Tier, lv: number) => tier === 'blue' || tier ===
 
 /** 秘境层数：唯一的难度。主线恒为 1 层；层数同时抬高挑战与奖励，没有上限。 */
 export interface Diff { layer: number; life: number; damage: number; loot: number; xp: number; gold: number; legendary: number }
+/** 烬渊里压平怪的底血：抽到哪张地貌都差不多费力。山贼那样的小怪照旧，巨灵原本是它的二十一倍，压到三倍多，看着仍是大块头 */
+const FLAT = { from: 1.5, pow: 0.4, elite: 0.88 };
+export const riftBulk = (life: number): number => (life <= FLAT.from ? life : FLAT.from * (life / FLAT.from) ** FLAT.pow);
+export const riftElite = FLAT.elite;
+/** 打倒一只小怪算几分进度：压平后还剩多厚就算多少，带盾、披甲的再加三成；最少一分 */
+export const riftWorth = (life: number, tough: boolean): number => Math.max(1, (riftBulk(life) / 1.25) * (tough ? 1.3 : 1));
 /** 十六层以前又厚又重地涨；往后气血慢慢长，伤害涨得更快：深层的墙是挨不起，不是磨不动。 */
 const STEEP = 15, DEEP = { life: 1.07, damage: 1.1 };
 export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1), a = Math.min(n, STEEP), b = n - a; return { layer, life: 1.16 ** a * DEEP.life ** b, damage: 1.065 ** a * DEEP.damage ** b, loot: Math.min(1.6, 1 + n * 0.03), xp: 1.07 ** n, gold: 1.07 ** n, legendary: 1 + n * 0.15 }; };
