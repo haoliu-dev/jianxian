@@ -4,7 +4,7 @@ import { EventBus } from '../src/core/events';
 import { ATTRS } from '../src/data/attrs';
 import { need, DB } from '../src/data/registry';
 import type { ItemInstance } from '../src/data/types';
-import { evaluate } from '../src/sim/itemeval';
+import { bare } from '../src/sim/itemeval';
 import { SUB_COUNT } from '../src/sim/itemgen';
 import { SAVE_VERSION, deserialize, serialize, type SaveData } from '../src/sim/save';
 import { Sim } from '../src/sim/sim';
@@ -17,12 +17,12 @@ const near = (v: number, want: number, what: string): void => { expect(v / want,
  * 以后招式再大改，同样拿旧规则重量，不放宽 5%。 */
 describe('旧存档换算', () => {
   for (const { name, damage, toughness, save } of saves) it(`${name}：强弱不变，件件是新样式`, () => {
-    const old = save.hero as unknown as { equip: Record<string, ItemInstance>; ember: number; codex: object }, s = open(save), h = s.hero, e = evaluate(s); near(e.damage, damage, '伤害'); expect(e.toughness / toughness, '坚韧').toBeGreaterThan(0.95); expect(e.toughness / toughness, '坚韧').toBeLessThan(name === 'monk 60 级' ? 1.35 : 1.05);
+    const old = save.hero as unknown as { equip: Record<string, ItemInstance>; ember: number; codex: object }, s = open(save), h = s.hero, e = bare(s); near(e.damage, damage, '伤害'); expect(e.toughness / toughness, '坚韧').toBeGreaterThan(0.95); expect(e.toughness / toughness, '坚韧').toBeLessThan(name === 'monk 60 级' ? 1.35 : 1.05);
     expect(Object.keys(h.equip).sort()).toEqual(Object.keys(old.equip).sort()); expect(h.ember).toBeGreaterThan(old.ember); expect(h.codex).toEqual(old.codex);
     for (const [k, it] of Object.entries(h.equip)) { const o = old.equip[k]!; expect([it.uid, it.base, it.quality, it.legendary, it.roll, it.setPiece]).toEqual([o.uid, o.base, o.quality, o.legendary, o.roll, o.setPiece]); expect(k === 'weapon' ? !!it.damage && !it.main : !!it.main).toBe(true); }
     for (const it of [...Object.values(h.equip), ...h.bag]) if (it) { expect(it.affixes.length, it.name).toBe(SUB_COUNT[it.quality]); const ids = it.affixes.map((a) => a.id); expect(new Set([it.main?.id, ...ids]).size, it.name).toBe(ids.length + 1); for (const a of [...(it.main ? [it.main] : []), ...it.affixes]) { expect(a.id in ATTRS, a.id).toBe(true); expect(a.value).toBeGreaterThan(0); expect(a.value).toBeLessThanOrEqual(a.max + 1e-9); expect(a.value).toBeGreaterThanOrEqual(a.min - 1e-9); } expect(Object.keys(it).filter((k) => /armor|implicits|sockets|reforge/.test(k))).toEqual([]); expect(need(DB.itemBases, it.base)).toBeTruthy(); }
     // 存一次再读：不再换算第二遍
-    const d = serialize(s); expect(d.version).toBe(SAVE_VERSION); const t = open(d); expect(t.hero.equip).toEqual(h.equip); expect(t.hero.ember).toBe(h.ember); expect(evaluate(t).damage).toBeCloseTo(e.damage, 3);
+    const d = serialize(s); expect(d.version).toBe(SAVE_VERSION); const t = open(d); expect(t.hero.equip).toEqual(h.equip); expect(t.hero.ember).toBe(h.ember); expect(bare(t).damage).toBeCloseTo(e.damage, 3);
     // 强化等级原样读回，两位数、超过升级上限的也不动
     d.hero.temper = { weapon: 37, head: 25 }; expect(open(d).hero.temper).toEqual({ weapon: 37, head: 25 });
   });

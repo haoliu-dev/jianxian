@@ -7,7 +7,7 @@ import type { ItemInstance, ItemSlot, RolledAffix, SlotId, StatId, StatMod } fro
 import { QUALITY_NAME } from '../data/types';
 import { weaponLevel } from '../data/curves';
 import { DB } from '../data/registry';
-import { evaluate, withEquip, type Power } from './itemeval';
+import { bare, withEquip, type Power } from './itemeval';
 import { ANCIENT, SUB_COUNT, attrAt, mainK, subPool } from './itemgen';
 import { setPower } from './powers';
 import type { Sim } from './sim';
@@ -43,7 +43,7 @@ function before(sim: Sim, old: Partial<Record<SlotId, OldItem>>): Power {
   const h = sim.hero, v = withEquip(sim, {}), a = v.player, s = a.stats; let main = 10 + h.level * 3, vit = 0;
   for (const [slot, it] of Object.entries(old) as [SlotId, OldItem][]) { const g = given(it, slot, h.temper[slot] ?? 0); main += g.main; vit += g.vit; setPower(a, 'gear:' + slot, { mods: g.mods }); }
   const P = h.paragon, more: StatMod[] = [...DB.paragon.values()].filter((p) => P[p.id] && !['dx_main', 'dx_vit', 'dx_loh'].includes(p.id)).map((p) => ({ stat: p.stat, value: p.per * P[p.id]!, ...(p.kind ? { kind: p.kind } : {}) })); main += 5 * (P.dx_main ?? 0); vit += 4 * (P.dx_vit ?? 0); if (P.dx_loh) more.push({ stat: 'lifeRegen', value: 4 * P.dx_loh }); setPower(a, 'paragon', { mods: more });
-  const w = old.weapon?.damage, avg = w ? ((w[0] + w[1]) / 2) * (1 + 0.03 * (h.temper.weapon ?? 0)) : 8; s.setBase('weaponDamage', avg * (1 + main * 0.002)); s.setBase('maxLife', 110 + (h.level - 1) * 26 + vit * 10); s.setBase('armor', 10 + h.level * 5); return evaluate(v);
+  const w = old.weapon?.damage, avg = w ? ((w[0] + w[1]) / 2) * (1 + 0.03 * (h.temper.weapon ?? 0)) : 8; s.setBase('weaponDamage', avg * (1 + main * 0.002)); s.setBase('maxLife', 110 + (h.level - 1) * 26 + vit * 10); s.setBase('armor', 10 + h.level * 5); return bare(v);
 }
 const place = (a: OldAffix): number => { const q = (Math.abs(a.value) - Math.abs(a.min)) / (Math.abs(a.max) - Math.abs(a.min)); return Number.isFinite(q) ? Math.min(1, Math.max(0, q)) : 0.5; };
 /** 折成新样式：旧词条归到继任的属性，掷得好的仍然好；不够的按该部位可出的补齐。 */
@@ -57,7 +57,7 @@ function convert(o: OldItem): ItemInstance {
 const HURT = new Set<AttrId>(['atk', 'crit', 'critdmg', 'aspd']), LIVE = new Set<AttrId>(['life']);
 /** 在区间里挪动身上几件的数值，使伤害与坚韧对上原来的；区间不够，余下的摊给兵刃伤害与气血。 */
 function fit(sim: Sim, goal: Power): void {
-  const worn = Object.values(sim.hero.equip), all = worn.flatMap((i) => (i.main ? [i.main, ...i.affixes] : i.affixes)), now = (): Power => evaluate(withEquip(sim, {})), lines = (g: Set<AttrId>): RolledAffix[] => all.filter((a) => g.has(a.id));
+  const worn = Object.values(sim.hero.equip), all = worn.flatMap((i) => (i.main ? [i.main, ...i.affixes] : i.affixes)), now = (): Power => bare(withEquip(sim, {})), lines = (g: Set<AttrId>): RolledAffix[] => all.filter((a) => g.has(a.id));
   const slide = (l: RolledAffix[], k: keyof Power): void => { let lo = 0, hi = 1; for (let i = 0; i < 9; i++) { const q = (lo + hi) / 2; for (const a of l) a.value = Math.round((a.min + (a.max - a.min) * q) * 1000) / 1000; if (now()[k] < goal[k]) lo = q; else hi = q; } };
   for (let i = 0; i < 2; i++) { slide(lines(LIVE), 'toughness'); slide(lines(HURT), 'damage'); }
   const w = sim.hero.equip.weapon?.damage; if (w) { const k = goal.damage / now().damage; w[0] = Math.max(1, Math.round(w[0] * k)); w[1] = Math.max(1, Math.round(w[1] * k)); }
