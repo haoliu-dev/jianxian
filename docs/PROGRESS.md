@@ -108,3 +108,4 @@
 - 12-31 20:31 **第 10.2 版试玩交付**: 5188=trial-10.2=e103c43 (742+132 测试、registry、手柄、k4、prod 60fps max 33ms 报错 0)。在做: skills 查体修新招 45 层后偏慢、量万剑归宗占比(进 10.3)。下一步: 通关后复评。
 - 12-31 20:35 **用户要求全部停下，等恢复命令。** 已停: skills、replay_critic、5188 试玩服务、安静时段与磁盘监看、两个定时任务(每小时看门狗、4 小时汇报)。线上版本 trial-10.2=e103c43, 成品在 .tmp/demo。
   恢复时: 1) 起 5188; 2) 重开两个监看和两个定时任务; 3) skills 接着查体修新招 45 层后偏慢(同一存档只换招对比)、量万剑归宗占比, 停下时还没有代码改动; 4) replay_critic 从头做 10.2 通关后复评, 写 docs/REVIEW_H.md。
+- 01-01 用户要求发布到 GitHub Pages: https://haoliu-dev.github.io/jianxian/ = trial-10.2(e103c43)。做法: dist 原样(base 已是相对路径)加 .nojekyll 推到 gh-pages 分支, 推上去即自动启用; 本地副本在 .tmp/pages/jianxian。其余工作仍按用户要求暂停。
