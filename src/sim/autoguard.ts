@@ -47,6 +47,7 @@ export class AutoGuard {
   /** 主角刚挨了敌人一下。护身下一刻才张开，这一下照常受伤。 */
   hurt(sim: Sim, src: Actor, dmg: number, ctx: Ctx): void {
     const p = sim.player; if (!sim.hero.guardAuto || p.dead || ctx.zone || dmg < p.maxLife * TINY || !sim.hero.slots[SLOT.guard]) return;
+    const by = src.def?.ai.brain === 'inert' ? sim.byId.get(src.owner) : undefined; if (by && !by.dead) src = by; // 飞来的箭也算场上的东西：要找的是射箭的人
     this.wait = WAIT; this.far = hyp(src.x - p.x, src.z - p.z); this.dir = this.far > 0.15 ? dirOf(src.x - p.x, src.z - p.z) : p.facing;
   }
   /** 紧跟在玩家操作之后：短按已经由操作层当场放出，这里只看按了多久。 */

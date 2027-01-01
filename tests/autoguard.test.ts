@@ -27,6 +27,10 @@ describe('护身自动施放', () => {
     expect(a.hurt(b, { melee: true, coef: 5 })).toBeCloseTo(off.hurt(c, { melee: true, coef: 5 })); expect(a.p.life).toBeCloseTo(off.p.life); a.run(0.4); off.run(0.4);
     expect(a.p.status(WARD[id]!)).toBeTruthy(); expect(off.p.status(WARD[id]!)).toBeFalsy(); expect(ready(a, id)).toBe(false); expect(ev).toHaveLength(1); expect(ev[0]!.auto).toBe(true); expect(ev[0]!.dir).toBeCloseTo(Math.atan2(3, 0)); expect(a.p.action).toBeNull(); expect(guarded(a.sim)).toBe(false);
   });
+  it('被飞来的箭射中，镇岳印砸向射箭的人，不砸在箭上', () => {
+    const a = at('ta_seal', 'talisman'), at2: number[][] = []; a.bus.on('fx', (e) => { if (e.id === 'seal_mark') at2.push([e.x, e.z]); }); const b = a.dummy(6, 0), o = a.sim.spawnMonster('snake_arrow', a.ox + 0.8, a.oz, { owner: b.id });
+    a.hurt(o, { melee: true, coef: 5 }); a.run(0.4); expect(at2).toHaveLength(1); expect(Math.hypot(at2[0]![0]! - b.x, at2[0]![1]! - b.z)).toBeLessThan(0.3);
+  });
   it('地上的余伤、中毒一类和蹭破皮的小伤不动用护身', () => {
     const a = at('mo_iron', 'monk'), b = a.dummy(2, 0); a.sim.ward.hurt(a.sim, b, a.p.maxLife * 0.5, { ...makeCtx(b, 'z', [], 0, 0, 0), zone: true }); a.run(0.3); expect(ready(a, 'mo_iron')).toBe(true);
     a.sim.ward.hurt(a.sim, b, a.p.maxLife * 0.01, makeCtx(b, 'z', [], 0, 0, 0)); a.run(0.3); expect(ready(a, 'mo_iron')).toBe(true); a.sim.ward.hurt(a.sim, b, a.p.maxLife * 0.05, makeCtx(b, 'z', [], 0, 0, 0)); a.run(0.3); expect(ready(a, 'mo_iron')).toBe(false);

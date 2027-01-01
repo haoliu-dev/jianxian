@@ -45,12 +45,12 @@ function iceSpike(size: number, tint: number, glow: number, bright: number): Pro
   };
 }
 const FOUR = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
-/** 四方大印同落，围住自己。R 与判定半径一致 */
+/** 四方大印同落，镇住所指之处。R 与判定半径一致；印身收小、落地即沉，不挡脚下的红圈和印间的妖怪 */
 function sealFall(k: number, R: number, trail: number, plate: number, glow: number): ProjectileVisual {
   return {
-    draw(f, p, x, y, z, dt) { const g = f.groundY(x, z), s = p.def.radius * p.ctx.size * k, h = Math.max(0, y - g - 0.9); for (const [sx, sz] of FOUR) { const qx = x + sx * p.def.radius * p.ctx.size * 0.66, qz = z + sz * p.def.radius * p.ctx.size * 0.66; f.solid('seal', qx, g + h, qz, 0, 0.35, 0, s * 0.42, 0xd8ffe8, 1.2); f.sprite('streak', qx, g + h + s * 1.3, qz, s * 0.8, trail, 0.4, 1); } per(dt, 50, () => f.emit({ tex: 'smoke', x, y: g + h + s, z, spread: s * 1.1, size: [0.3, 0.7], grow: 0.5, life: [0.2, 0.4], color: 0x1a1812, add: 0, alpha: 0.4 })); f.glow(x, g + h + 0.5, z, trail, 30, 9); },
+    draw(f, p, x, y, z, dt) { const g = f.groundY(x, z), s = p.def.radius * p.ctx.size * k, h = Math.max(0, y - g - 0.9); for (const [sx, sz] of FOUR) { const qx = x + sx * p.def.radius * p.ctx.size * 0.66, qz = z + sz * p.def.radius * p.ctx.size * 0.66; f.solid('seal', qx, g + h, qz, 0, 0.35, 0, s * 0.25, 0xd8ffe8, 1.2); f.sprite('streak', qx, g + h + s * 0.8, qz, s * 0.55, trail, 0.4, 1); } per(dt, 50, () => f.emit({ tex: 'smoke', x, y: g + h + s, z, spread: s * 1.1, size: [0.3, 0.7], grow: 0.5, life: [0.2, 0.4], color: 0x1a1812, add: 0, alpha: 0.4 })); f.glow(x, g + h + 0.5, z, trail, 30, 9); },
     hit(f, x, _y, z) {
-      const y = f.groundY(x, z); f.linger(0.55, (t) => { for (const [sx, sz] of FOUR) f.solid('seal', x + sx * R * 0.66, y - Math.max(0, t - 0.7) * R * 2, z + sz * R * 0.66, 0, 0.35, 0, R * k * 0.42, 0xd8ffe8, 1.2); }); f.shader('ring', { x, z, scale: R * 1.25, life: 0.42, color: trail, color2: 0xfff0c8, bright: 1.5, params: [0.24, 1, 0, 0] }); f.decal('crack', x, z, R * 0.95, 0x040302, 0.8, 0.6); f.decal('seal', x, z, R * 0.62, plate, 0.85, 2.6, 0.35, 1, 1.5); f.decal('circle', x, z, R, glow, 0.5, 1.4, 0, 1, 1);
+      const y = f.groundY(x, z); f.linger(0.34, (t) => { for (const [sx, sz] of FOUR) f.solid('seal', x + sx * R * 0.66, y - Math.max(0, t - 0.45) * R * 1.1, z + sz * R * 0.66, 0, 0.35, 0, R * k * 0.25, 0xd8ffe8, 1.2); }); f.shader('ring', { x, z, scale: R * 1.25, life: 0.42, color: trail, color2: 0xfff0c8, bright: 1.5, params: [0.24, 1, 0, 0] }); f.decal('crack', x, z, R * 0.95, 0x040302, 0.8, 0.6); f.decal('seal', x, z, R * 0.62, plate, 0.85, 2.6, 0.35, 1, 1.5); f.decal('circle', x, z, R, glow, 0.5, 1.4, 0, 1, 1);
       rocks(f, x, y, z, Math.round(7 * R), R * 0.8); dust(f, x, y, z, Math.round(5 * R), R); f.light(x, y + 1.5, z, trail, 60, 7 + R, 0.24);
     },
   };
