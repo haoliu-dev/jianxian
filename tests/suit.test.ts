@@ -12,11 +12,11 @@ import { DT, Sim } from '../src/sim/sim';
 import { giftText, nextGift } from '../src/sim/world/seals';
 
 const SLOTS: SlotId[] = ['weapon', 'offhand', 'head', 'chest', 'bracer', 'belt', 'boots', 'amulet', 'ring1', 'ring2'];
-/** 每套配得上的招式，和一套完全用不上它的招式（不动不挑范围招，只有护身换掉才少一档） */
-const SUITS: [string, ClassId, string[]][] = [
-  ['set_lingxiao', 'sword', ['sw_flying', 'sw_rain', 'sw_wheel', 'sw_heaven']], ['set_duanyue', 'sword', ['sw_flow', 'sw_wave', 'sw_array', 'sw_focus']],
-  ['set_leibu', 'talisman', ['ta_bolt', 'ta_chain', 'ta_seal', 'ta_storm']], ['set_zhiyi', 'talisman', ['ta_fire', 'ta_chain', 'ta_doll', 'ta_rain']],
-  ['set_budong', 'monk', ['mo_fist', 'mo_sweep', 'mo_iron', 'mo_avatar']], ['set_xiangmo', 'monk', ['mo_fist', 'mo_quake', 'mo_roar', 'mo_drag']],
+/** 每套配得上的招式、六件换下十件随机仙器实打的伤害倍数（builds 5 card，改招式或套装后重测），和一套完全用不上它的招式（不动不挑范围招，只有护身换掉才少一档） */
+const SUITS: [string, ClassId, string[], number][] = [
+  ['set_lingxiao', 'sword', ['sw_flying', 'sw_rain', 'sw_wheel', 'sw_heaven'], 1.8], ['set_duanyue', 'sword', ['sw_flow', 'sw_wave', 'sw_array', 'sw_focus'], 2.12],
+  ['set_leibu', 'talisman', ['ta_bolt', 'ta_chain', 'ta_seal', 'ta_storm'], 1.57], ['set_zhiyi', 'talisman', ['ta_fire', 'ta_chain', 'ta_doll', 'ta_rain'], 1.2],
+  ['set_budong', 'monk', ['mo_fist', 'mo_sweep', 'mo_iron', 'mo_avatar'], 2.15], ['set_xiangmo', 'monk', ['mo_fist', 'mo_quake', 'mo_roar', 'mo_drag'], 2.0],
 ];
 function hero(cls: ClassId, skills: string[], seed: number): Sim {
   const s = new Sim(new EventBus(), 'suit' + seed); s.newHero(cls); s.debug.noSpawn = true; s.hero.level = 60; s.enterArea('qixia_town'); for (const k of skills) setVariant(s, k); refreshHero(s); return s;
@@ -30,17 +30,20 @@ const pack = (s: Sim, id: string, at = 0, ilvl = 60): void => need(DB.sets, id).
 const wornOf = (s: Sim, id: string): number => new Set(Object.values(s.hero.equip).filter((x) => x.set === id).map((x) => x.setPiece)).size;
 
 describe('一整套对一身杂牌仙器', () => {
-  for (const [id, cls, skills] of SUITS) it(`${need(DB.sets, id).name}：招式对得上就推荐整套，换上后不再来回换`, () => {
-    for (let seed = 0; seed < 5; seed++) {
-      const s = hero(cls, skills, seed); motley(s); pack(s, id); const v = equipBestView(s); expect(v.set, `${seed}`).toMatchObject({ name: need(DB.sets, id).name, count: 6 }); expect(v.damage).toBeGreaterThan(0.12); equipBest(s); expect(wornOf(s, id)).toBe(6);
+  for (const [id, cls, skills, real] of SUITS) it(`${need(DB.sets, id).name}：招式对得上就推荐整套，卡上写的伤害与实打差不过两成，换上后不再来回换`, () => {
+    let sum = 0; for (let seed = 0; seed < 5; seed++) {
+      const s = hero(cls, skills, seed); motley(s); pack(s, id); const v = equipBestView(s); expect(v.set, `${seed}`).toMatchObject({ name: need(DB.sets, id).name, count: 6 }); expect(v.damage).toBeGreaterThan(0.03); sum += Math.log(1 + suitView(s, id)!.damage); equipBest(s); expect(wornOf(s, id)).toBe(6);
       for (let k = 0; k < 3; k++) { expect(equipBestView(s)).toMatchObject({ count: 0 }); expect(equipBest(s)).toBe(0); }
       const other = SUITS.find((x) => x[1] === cls && x[0] !== id)![0]; pack(s, other, 30); equipBest(s); const on = JSON.stringify(s.hero.equip); for (let k = 0; k < 3; k++) expect(equipBest(s)).toBe(0); expect(JSON.stringify(s.hero.equip)).toBe(on);
     }
+    const k = Math.exp(sum / 5) / real; expect(k).toBeGreaterThan(0.8); expect(k).toBeLessThan(1.2);
   });
   it('整套明显更差时不推荐：招式对不上，实打只有杂牌的八成', () => {
-    for (let seed = 0; seed < 5; seed++) {
+    for (let seed = 0; seed < 12; seed++) {
       const a = hero('talisman', ['ta_fire', 'ta_frost', 'ta_seal', 'ta_rain'], seed); motley(a); pack(a, 'set_leibu'); pack(a, 'set_zhiyi', 10); const v = equipBestView(a); expect(v.set?.count ?? 0).toBeLessThan(6); equipBest(a); expect(wornOf(a, 'set_leibu')).toBeLessThan(4); expect(wornOf(a, 'set_zhiyi')).toBeLessThan(4);
       const b = hero('talisman', SUITS[2]![2], seed); motley(b); pack(b, 'set_zhiyi'); expect(equipBestView(b).set?.count ?? 0).toBeLessThan(6); equipBest(b); expect(wornOf(b, 'set_zhiyi')).toBeLessThan(4);
+      const c = hero('talisman', SUITS[3]![2], seed); motley(c); pack(c, 'set_leibu'); expect(suitView(c, 'set_leibu')!.better).toBe(false); equipBest(c); expect(wornOf(c, 'set_leibu')).toBeLessThan(6);
+      const d = hero('monk', SUITS[5]![2], seed); motley(d); pack(d, 'set_budong'); expect(suitView(d, 'set_budong')!.better).toBe(false); equipBest(d); expect(wornOf(d, 'set_budong'), '六件那档在睡，不为它多占两个部位').toBeLessThanOrEqual(4); expect(equipBest(d)).toBe(0);
     }
   });
 });

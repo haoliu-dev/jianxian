@@ -4,7 +4,7 @@ vi.mock('../src/ui/glyph', () => ({ glyph: () => '' }));
 vi.mock('../src/ui/dom', () => ({ add: () => ({ style: { setProperty: () => {} }, innerHTML: '' }), cls: () => {}, pulse: () => {}, esc: (t: string) => t }));
 import { EventBus } from '../src/core/events';
 import { DB } from '../src/data/registry';
-import { refreshHero } from '../src/sim/hero';
+import { refreshHero, setVariant } from '../src/sim/hero';
 import { equipBest, wearSuit } from '../src/sim/itemeval';
 import { rollItem } from '../src/sim/items';
 import { Sim } from '../src/sim/sim';
@@ -27,7 +27,7 @@ describe('提示卡的节奏', () => {
     const { s, run } = make(7); run(5); const l = [...DB.legendaries.values()].find((x) => !x.needs && (!x.cls || x.cls === 'sword') && !x.notFor?.includes('sword'))!; expect(run(10, true)).toEqual([]); s.hero.codex[l.id] = 1; expect(run(30, true)).toContain('cx');
   });
   it('一套凑齐：头目战里不出，打完补上；一键全穿，穿完就收', () => {
-    const { s, cur, N, run } = make(); for (const d of DB.skills.values()) s.hero.seen['use:' + d.id] = true; run(3); const S = [...DB.sets.values()].find((x) => x.cls === 'sword')!;
+    const { s, cur, N, run } = make(); for (const d of DB.skills.values()) s.hero.seen['use:' + d.id] = true; setVariant(s, 'sw_wheel'); run(3); const S = [...DB.sets.values()].find((x) => x.cls === 'sword')!;
     for (const p of S.pieces) for (let i = 0; i < 4000; i++) { const it = rollItem(s, 60, { quality: 'set' }); if (it.set === S.id && it.setPiece === p.id) { s.hero.bag[s.hero.bag.indexOf(null)] = it; break; } } s.hero.gearVer++;
     expect(s.hero.bag.filter((x) => x?.set === S.id).length).toBe(S.pieces.length); N.full(S.id); expect(run(10, true, true)).toEqual([]); run(3); expect(cur()).toBe(`suit:${S.id}:${S.pieces.length}`); N.go(); expect(Object.values(s.hero.equip).filter((x) => x.set === S.id).length).toBe(S.pieces.length); expect(run(10).filter((x) => x.startsWith('suit:'))).toEqual([]);
   });
