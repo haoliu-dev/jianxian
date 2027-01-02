@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sidestep } from '../src/render/numbers';
 import { corpseFade, inWay, markLife, objectScale, VEIL } from '../src/render/clear';
 import { DB } from '../src/data/registry';
 import { DT } from '../src/sim/sim';
@@ -28,4 +29,10 @@ describe('大家伙不挡主角', () => {
   it('站在镜头与主角之间的才淡，身后、身旁、离远的照旧', () => { expect(at(0, 1.2)).toBe(true); expect(at(0.8, 1.2)).toBe(true); expect(at(0, -1.5)).toBe(false); expect(at(2.5, 1)).toBe(false); expect(at(0, 7)).toBe(false); });
   it('个头越高，站远些也挡得住', () => { expect(at(0, 3.5, 1.8)).toBe(false); expect(at(0, 3.5, 7)).toBe(true); });
   it('再怎么淡也认得出是谁', () => { expect(VEIL.most).toBeLessThan(0.8); });
+});
+describe('伤害数字让开头顶的“走开”', () => {
+  const z = { l: -0.05, r: 0.05, b: 0.2, t: 0.28 };
+  it('碰不着的不动', () => { expect(sidestep(-0.02, 0.02, -0.2, 0.03, z)).toBe(0); expect(sidestep(0.1, 0.2, 0.24, 0.03, z)).toBe(0); });
+  it('撞上了往近的一侧挪，挪完不重叠', () => { for (const c of [-0.03, 0, 0.03]) { const l = c - 0.04, r = c + 0.04, d = sidestep(l, r, 0.22, 0.03, z); expect(r + d <= z.l + 1e-9 || l + d >= z.r - 1e-9, String(c)).toBe(true); expect(Math.sign(d)).toBe(c < 0 ? -1 : 1); } });
+  it('飘近的时候慢慢滑开，不突然跳', () => { let last = 0; for (let y = 0; y < 0.24; y += 0.004) { const d = sidestep(-0.01, 0.07, y, 0.03, z); expect(Math.abs(d - last)).toBeLessThan(0.01); last = d; } expect(last).toBeGreaterThan(0.05); });
 });

@@ -50,7 +50,7 @@ describe('新手教程', () => {
     const T = new Tutorial(e as unknown as HTMLElement, bus, { device, wasd: false } as unknown as Input, () => a.sim as Sim), cur = (): string => (T as unknown as { cur: { id: string } | null }).cur?.id ?? '', seen = (): string[] => Object.keys(JSON.parse(store.get('jinxiaolu.hints') ?? '{}'));
     /** 走 sec 秒，返回依次露面的每一条 */
     const run = (sec: number, fight = false, each?: (t: number) => void): string[] => { const l: string[] = []; for (let i = 0; i < sec * 20; i++) { a.sim.combatT = fight ? 3 : 0; each?.(i / 20); T.update(0.05); const c = cur(); expect(on.has('on')).toBe(!!c); if (c && l.at(-1) !== c) l.push(c); } return l; };
-    return { a, bus, T, cur, seen, run, learn: () => { a.sim.hero.slots[ULT] = { skill: { sword: 'sw_heaven', talisman: 'ta_rain', monk: 'mo_quell' }[cls] }; } };
+    return { a, bus, T, cur, seen, run, text: () => e.innerHTML, learn: () => { a.sim.hero.slots[ULT] = { skill: { sword: 'sw_heaven', talisman: 'ta_rain', monk: 'mo_quell' }[cls] }; } };
   };
   const aggro = (b: EventBus): void => b.emit('actor:aggro', { actor: 1, def: 'x', tier: 'trash', x: 0, z: 0 } as never), quest = (b: EventBus): void => b.emit('quest:update', { state: 'started' } as never);
   it('开局十几秒升一级、次次打断，也在两分钟内讲完四个键，同一条不反复', () => {
@@ -68,4 +68,7 @@ describe('新手教程', () => {
   it('能量满了立刻讲绝技，不等别的；做到了就收', () => { const g = make(); (g.T as unknown as { seen: Record<string, number> }).seen = { move: 1, attack: 1, dodge: 1 }; g.learn(); g.a.sim.hero.momentum = 100; expect(g.run(3, true)).toEqual(['ultimate']); g.bus.emit('skill:cast', { kind: 'player', skill: 'sw_heaven' } as never); g.run(0.5, true); expect(g.cur()).toBe(''); });
   it('手机上同一套顺序，短句里也有这几条', () => { const g = make('monk', 'touch'); aggro(g.bus); const l = g.run(40, true).filter((x) => x !== 'move'); expect(l).toEqual(['attack', 'dodge']); });
   it('识破转瞬即过：被打断就算了，不留到以后补讲', () => { const g = make(); g.T.hold = true; g.bus.emit('fx', { id: 'riposte_ready' } as never); g.run(1, true); g.T.hold = false; expect(g.run(10, true)).not.toContain('riposte'); });
+  it('开打第一句按本派讲左右两键，电脑手机都是', () => {
+    for (const [c, k, t] of [['sword', '剑气', '剑气'], ['talisman', '冻住', '冻敌人'], ['monk', '硬扛', '硬扛']] as const) for (const dev of ['kbm', 'touch']) { const g = make(c, dev); aggro(g.bus); for (let i = 0; i < 400 && g.cur() !== 'attack'; i++) g.run(0.05, true); expect(g.text(), `${c} ${dev}`).toContain(dev === 'kbm' ? k : t); }
+  });
 });

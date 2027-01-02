@@ -14,7 +14,7 @@ export const wordOf = (h: Hint, cls: ClassId): string => (h.why === 'up' ? (cls 
 /** 气势量表：级名、三格、倍率；格下细线是还剩多久掉一级，外圈注满便变身；变身后整条变成倒计时。数据全来自 Might.gauge */
 export class MightBar {
   private root: HTMLElement; private nm: HTMLElement; private cells: HTMLElement[]; private box: HTMLElement; private clock: HTMLElement; private x: HTMLElement; private key: HTMLElement; private lv = 0; private formed = false; private t = 0; private want: Hint | null = null; private cur: Hint | null = null;
-  /** 设置里可关 */ hints = true; /** 现在该按哪一格，-1 没有 */ get slot(): number { return this.cur?.slot ?? -1; } /** 为什么，一两个字；没有提示为空 */ word = '';
+  /** 设置里可关 */ hints = true; /** 现在该按哪一格，-1 没有 */ get slot(): number { return this.cur?.slot ?? -1; } /** 该走出红圈：这一句不在量表旁，写在主角头顶(hud) */ get flee(): boolean { return this.cur?.why === 'walk'; } /** 为什么，一两个字；没有提示为空 */ word = '';
   constructor(parent: HTMLElement) {
     this.root = add(parent, 'div', 'mgt'); this.nm = add(this.root, 'b'); this.box = add(this.root, 'div', 'cells'); this.cells = [0, 1, 2].map(() => add(add(this.box, 'i'), 'u')); this.clock = add(this.box, 's'); this.x = add(this.root, 'em'); this.key = add(this.root, 'span', 'hk');
     this.root.dataset.tip = 't:气势越高伤害越重。换着键打、打中就涨；停手才掉，挨打不掉';
@@ -26,6 +26,6 @@ export class MightBar {
     if (form !== this.formed) { this.formed = form; pulse(this.root, 'up'); } else if (g.level > this.lv && !form) pulse(this.root, 'up'); this.lv = g.level;
     const to = this.hints ? g.hint : null, hot = (h: Hint | null): boolean => !!h && URGENT.has(h.why), same = (a: Hint | null, b: Hint | null): boolean => a?.why === b?.why && a?.slot === b?.slot;
     if (same(to, this.cur)) this.t = 0; else { if (!same(to, this.want)) { this.want = to; this.t = 0; } this.t += dt; if (hot(to) || hot(this.cur) || this.t > STEADY) { this.cur = to; this.t = 0; } }
-    const c = this.cur; this.word = c ? wordOf(c, s.hero.cls) : ''; cls(this.key, 'on', !!c); cls(this.key, 'bad', c?.why === 'walk'); if (c) html(this.key, `${c.slot >= 0 ? glyph(KEYS[c.slot]!) : ''}<span>${this.word}</span>`);
+    const c = this.cur; this.word = c ? wordOf(c, s.hero.cls) : ''; const key = !!c && c.slot >= 0; cls(this.key, 'on', key); if (key) html(this.key, `${glyph(KEYS[c.slot]!)}<span>${this.word}</span>`);
   }
 }
