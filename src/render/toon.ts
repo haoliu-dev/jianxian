@@ -46,6 +46,19 @@ function addGhost(s: THREE.Mesh): void {
   const o = s.clone() as THREE.Mesh; o.name = s.name + '_ghost'; o.material = ghost; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; o.renderOrder = GHOST.mark; if ((s as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).bind((s as THREE.SkinnedMesh).skeleton, (s as THREE.SkinnedMesh).bindMatrix); s.parent!.add(o);
 }
 
+/** 金刚法相：体修身后那尊金身，和主角共用一副骨头，所以同步出拳。foot 立在哪、w 显出几成；from 主角脚下 */
+export const DHARMA = { foot: { value: new THREE.Vector4(0, 0, 0, 0) }, from: { value: new THREE.Vector3() }, mat: new THREE.MeshBasicMaterial({ color: 0xffffff, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }) };
+DHARMA.mat.visible = false; DHARMA.mat.customProgramCacheKey = () => 'herodharma';
+DHARMA.mat.onBeforeCompile = (s) => {
+  Object.assign(s.uniforms, { uFoot: DHARMA.foot, uFrom: DHARMA.from });
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uFoot; uniform vec3 uFrom; varying vec3 vGN; varying vec3 vGV; varying float vH;').replace('#include <project_vertex>', 'vec4 wp = modelMatrix * vec4(transformed, 1.); wp.xyz = uFoot.xyz + (wp.xyz - uFrom) * 1.28; vH = wp.y - uFoot.y; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition; vGN = normalize(normalMatrix * objectNormal); vGV = -mvPosition.xyz;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uFoot; varying vec3 vGN; varying vec3 vGV; varying float vH;').replace('#include <opaque_fragment>', 'float e = smoothstep(.4, .95, 1. - abs(dot(normalize(vGN), normalize(vGV)))), a = mix(.2, .8, e) * uFoot.w * smoothstep(0., 1.4, vH); gl_FragColor = vec4(mix(vec3(.95, .42, .04), vec3(1.9, 1.05, .22), e) * a, a);');
+};
+export function addDharma(scene: THREE.Object3D): void {
+  if (scene.userData.dharma) return; scene.userData.dharma = true; const all: THREE.SkinnedMesh[] = []; scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !/_(ghost|line)$/.test(o.name)) all.push(o as THREE.SkinnedMesh); });
+  for (const s of all) { const o = s.clone() as THREE.SkinnedMesh; o.name = s.name + '_dharma'; o.material = DHARMA.mat; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; o.renderOrder = GHOST.mark; o.bind(s.skeleton, s.bindMatrix); s.parent!.add(o); }
+}
+
 /** 给主角换上材质、描边与遮挡剪影。模型有缓存，换人再换回来拿到的是同一份：只穿一次，
  *  否则上回加的描边壳会被当成衣服再上一层材质，整个人发白；手里的剑也会被一起描边。 */
 export function dressHero(scene: THREE.Object3D, toon: boolean, patch: (m: THREE.Material) => THREE.Material): void {

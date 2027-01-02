@@ -13,5 +13,6 @@ export const behaviors: Record<string, Behavior> = {
   ta_thunder(sim, _c, a) { sim.innate.thunder(Number(a.r), Number(a.coef)); },
   /** 金身未到时再按一次：当场把挨的还出去（状态一结束就会走 mo_release） */
   mo_recall(sim, c) { sim.removeStatus(c.src, 'mo_iron'); },
-  mo_release(sim) { sim.innate.release(); },
+  /** k 没挨打也算挨了几条命，wide 多震几米（化境用） */
+  mo_release(sim, _c, a) { sim.innate.release(Number(a.k ?? 0), Number(a.wide ?? 0)); },
 };

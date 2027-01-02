@@ -95,9 +95,9 @@ export class Innate {
     if (p.status('mo_iron')) { this.stored += part / (1 - GOLD.cut); s.bus.emit('fx', { id: 'gold_spark', x: p.x, z: p.z, y: 1, dir: 0, scale: 1, actor: p.id }); }
   }
   /** 体修·金身：把记下的还给四周。到时、再按一次都算 */
-  release(): void {
-    const s = this.sim, p = s.player, v = this.stored; this.stored = 0; s.control.recasts.delete('mo_iron'); if (p.dead || s.hero.cls !== 'monk') return; s.count('goldback');
-    const big = s.might.level >= 3, r = (GOLD.r + (p.flags.goldWide ?? 0)) * (big ? MIGHT.big : 1), coef = Math.min(GOLD.cap, GOLD.base + GOLD.per * v) * (1 + GOLD.mast * this.mastery) * (1 + (p.flags.goldUp ?? 0)), k = Math.min(1, v / 0.3);
+  release(least = 0, wide = 0): void {
+    const s = this.sim, p = s.player, v = Math.max(least, this.stored); this.stored = 0; s.control.recasts.delete('mo_iron'); if (p.dead || s.hero.cls !== 'monk') return; s.count('goldback');
+    const big = s.might.level >= 3, r = (GOLD.r + (p.flags.goldWide ?? 0) + wide) * (big ? MIGHT.big : 1), coef = Math.min(GOLD.cap, GOLD.base + GOLD.per * v) * (1 + GOLD.mast * this.mastery) * (1 + (p.flags.goldUp ?? 0)), k = Math.min(1, v / 0.3);
     runEffects(s, [{ kind: 'fx', id: 'vajra', anchor: 'self', scale: r * (0.8 + 0.3 * k) }, { kind: 'strike', anchor: 'self', shape: { kind: 'circle', r }, damage: { coef, element: 'holy', weight: big || k > 0.5 ? 'massive' : 'heavy', knock: 2.4 } }, { kind: 'momentum', amount: GOLD.energy }, { kind: 'shake', strength: 0.35 + 0.35 * k }], { src: p, skill: 'mo_iron', tags: ['melee', 'core'], x: p.x, z: p.z, dir: p.facing, aimX: p.x, aimZ: p.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } });
     if (k > 0.25) s.might.feat(1); if (k > 0.25 || big) s.might.flourish(); fire(s, p, 'release', { x: p.x, z: p.z, amount: v });
   }

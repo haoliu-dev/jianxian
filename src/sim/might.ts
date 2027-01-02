@@ -19,7 +19,7 @@ export const ZEAL = { r: 6, trash: 1, elite: 4, boss: 8, hit: 0.5, hits: 1.5, ra
 /** 化境：三级之后接着打组合，外圈注满就变身。name 名字，status 变身期间挂在身上的状态——四招换成什么样写在它的 power.skills 里，样子写在它的 fx 里 */
 export interface FormDef { name: string; status: string }
 /** 哪派已经有化境；没有的那派外圈不出现、也注不进 */
-export const FORMS: Partial<Record<ClassId, FormDef>> = { sword: { name: '万剑随身', status: 'form_sword' }, talisman: { name: '雷火天师', status: 'form_talisman' } };
+export const FORMS: Partial<Record<ClassId, FormDef>> = { sword: { name: '万剑随身', status: 'form_sword' }, talisman: { name: '雷火天师', status: 'form_talisman' }, monk: { name: '金刚法相', status: 'form_avatar' } };
 /** fill 三级时换键每涨一级的量折成外圈几成；saw 满级时一次本派绝活（识破、碎符、金身反击）注几成，没到顶时减半，gap 秒内接连几次只算一次；time 变身几秒，每个漂亮动作 add 秒、最长 max 秒；一口气打倒 kills 只也算一个；leak 停手时外圈每秒退几成；after 收势后落回几级；收势后 rest 秒回气：换键注外圈只有 tired 成，绝活照常，变身才不会成了常态；赶路时回气快三倍 */
 export const FORM = { fill: 0.6, saw: 0.27, gap: 3, time: 6, add: 1, max: 8, kills: 5, leak: 0.35, after: 2, rest: 12, tired: 0.12 };
 /** 一波打完去找下一波：没在交手、r 米内也没人了，气势和外圈原样留 keep 秒，之后外圈每秒退 leak 成、气势照旧一级一级掉 */
@@ -96,7 +96,7 @@ export class Might {
   /** 亲手打中：slot 为哪个键，combo 为这次出手打中的第几个 */
   struck(c: Ctx, t: Actor, slot: number, combo: number): void {
     const cls = this.sim.hero.cls;
-    if (cls === 'monk') { this.idle = 0; if (slot === SLOT.mobility) this.more = Math.min(ZEAL.more, this.more + ZEAL.ram); else if (!combo && this.more < ZEAL.hits) this.more = Math.min(ZEAL.hits, this.more + ZEAL.hit); return; }
+    if (cls === 'monk') { this.idle = 0; if (slot === SLOT.mobility) this.more = Math.min(ZEAL.more, this.more + ZEAL.ram); else if (!combo && this.more < ZEAL.hits) this.more = Math.min(ZEAL.hits, this.more + ZEAL.hit); if (!c.zone && this.seen !== c.gained) { this.seen = c.gained; if (slot !== this.last && this.level >= 3) this.add(EDGE.swap); this.last = slot; } return; }
     if (c.zone || this.seen === c.gained) return; this.seen = c.gained; const ice = cls === 'talisman' && held(t), fresh = ice || slot !== this.last, K = cls === 'talisman' ? ARRAY : EDGE; this.last = slot;
     if (fresh) return this.add(K.swap * (ice ? ARRAY.held : 1)); // 换着键打，一路到三级，满了注外圈
     if (this.v < 2) this.add(Math.min(K.same, 2 - this.v)); else if (this.level < 3) this.idle = 0; // 老按一个键：至多二级，三级照样会掉
