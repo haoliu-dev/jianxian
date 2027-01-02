@@ -39,7 +39,7 @@ export default defineContent({
     },
     {
       id: 'ta_blink', cls: 'talisman', name: '风遁', flavor: '你看见的，是一瞬之前的我。', icon: 'ta_blink', color: VIOLET, category: 'mobility', tags: ['mobility'], unlock: 1, targeting: 'point', range: 8, repeat: false,
-      desc: (s) => `瞬移至多 ${effs(s, 'blink')[0]!.range} 米，可越过障碍；原地留一张符，踩上来的连同旁边的都被定住 1 秒。`,
+      desc: (s) => `瞬移至多 ${effs(s, 'blink')[0]!.range} 米，可越过障碍；原地留符，踩上的连同旁边的定住 1 秒。头目定不住，沾了符也能用火碎。`,
       stages: [{ anim: 'cast_up', speed: 'none', duration: 0.26, cancelAt: 0.12, moveCancelAt: 0.12, timeline: [{ at: 0, do: [{ kind: 'blink', range: 8, onLeave: [snare()] }] }] }],
     },
   ],
@@ -58,6 +58,7 @@ export default defineContent({
     { id: 'taunt', name: '嘲讽', desc: '只会攻击嘲讽者', kind: 'cc', duration: 3, cc: 'taunt', fx: 'taunt' },
     { id: 'ta_weak', name: '虚弱', desc: '造成的伤害降低 15%', kind: 'debuff', duration: 4, power: { mods: [{ stat: 'damage', value: -0.15 }] } },
     { id: 'ta_bind', name: '定身', desc: '动弹不得；吃到火就碎符', kind: 'cc', duration: 3, cc: 'stun', fx: 'bind_talisman' },
+    { id: 'ta_snag', name: '沾符', desc: '踩了风遁的符，吃到火就碎符', kind: 'debuff', duration: 3, fx: 'bind_talisman' },
     { id: 'ta_numb', name: '寒僵', desc: '寒意攒满，动弹不得；吃到火就碎符', kind: 'debuff', duration: 1.5, fx: 'freeze' },
   ],
 });

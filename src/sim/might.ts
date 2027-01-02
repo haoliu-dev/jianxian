@@ -121,5 +121,5 @@ export class Might {
     return { name, level: n, title: F || !n ? name : `${name}·${NUM[n]}`, mult: this.mult, next: n >= 3 ? 1 : this.v - n, left: F ? this.formT / this.of0 : this.v > 0 ? Math.max(0, 1 - this.idle / hold) : 0, over: FORMS[this.sim.hero.cls] ? this.over : -1, rest: this.weary > 0 && this.formT <= 0, form: F ? { left: this.formT, of: this.of0 } : null, hint: this.hint() };
   }
 }
-/** 冻住、定住、寒僵：吃到火就碎符 */
-export const held = (t: Actor): boolean => t.frozen || !!t.status('ta_bind') || !!t.status('ta_numb');
+/** 冻住、定住、寒僵、踩了风遁的符：吃到火就碎符 */
+export const held = (t: Actor): boolean => t.frozen || !!t.status('ta_bind') || !!t.status('ta_numb') || !!t.status('ta_snag');

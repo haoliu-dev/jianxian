@@ -128,7 +128,7 @@ export class Innate {
   private crack(t: Actor, near = true): void {
     const s = this.sim, p = s.player; t.hexCd = s.time + SHARD.gap; s.count('hexburst'); s.bus.emit('fx', { id: 'hex_burst', x: t.x, z: t.z, y: 0, dir: 0, scale: 1.2, actor: t.id });
     const up = (1 + SHARD.mast * this.mastery) * (1 + (p.flags.hexUp ?? 0)), c = (): Ctx => ({ src: p, skill: 'hex', tags: [], x: t.x, z: t.z, dir: Math.atan2(t.x - p.x, t.z - p.z), aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 2, gain: 0, gained: { n: 1 } });
-    for (const id of ['freeze', 'ta_bind', 'ta_numb']) if (!t.dead && t.status(id)) s.removeStatus(t, id);
+    for (const id of ['freeze', 'ta_bind', 'ta_numb', 'ta_snag']) if (!t.dead && t.status(id)) s.removeStatus(t, id);
     if (!t.dead) strike(s, c(), t, { coef: SHARD.coef * up, element: 'fire', weight: 'heavy', knock: 0.3 }); if (near) for (const o of s.enemiesIn(p, t.x, t.z, SHARD.r + (p.flags.hexWide ?? 0))) if (o !== t) strike(s, c(), o, { coef: SHARD.near * up, element: 'fire', weight: 'medium', knock: 0 });
   }
 }
