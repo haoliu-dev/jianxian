@@ -6,7 +6,7 @@ import { evaluate } from '../itemeval';
 import { ancientChance } from '../itemgen';
 import { dropEmber, dropItem } from '../loot';
 import { guardOf, spawnGuard } from './guardian';
-import { giveGift, nextGift, offerSeals, sealDue } from './seals';
+import { giftBetter, giveGift, nextGift, offerSeals, sealDue } from './seals';
 import { addObject, monsterOf, spawnWave } from './spawn';
 import type { Sim } from '../sim';
 import type { RiftOffer } from '../world_api';
@@ -79,12 +79,12 @@ export class Rift {
   }
   private clear(a: Actor): void {
     const r = this.run!, s = this.w.sim, lv = s.hero.level, D = s.diff; r.phase = 'done'; s.bus.emit('boss:end', { def: a.defId, victory: true }); s.count('rifts'); const S = s.hero.stats, best = S.rift_best ?? 0, gift = r.layer > best ? nextGift(s) : null, top = Math.max(best, r.layer); S.rift_best = top; this.w.save.pick = Math.min(r.layer + 1, deepest(top)); this.w.q.event('rift');
-    const n = sureLeft(D.sure, r.falls); for (let i = 0; i < n; i++) dropItem(s, lv, 'legendary', a.x, a.z, i); dropEmber(s, lv, 20, 12, a.x, a.z, n);
+    const n = sureLeft(D.sure, r.falls); if (n) giftBetter(s, a.x, a.z); for (let i = 1; i < n; i++) dropItem(s, lv, 'legendary', a.x, a.z, i); dropEmber(s, lv, 20, 12, a.x, a.z, n);
     if (guardOf(r.layer)) { if (gift) giveGift(s, gift, a.x, a.z); if (sealDue(s, top) && offerSeals(s).length) s.after(1.6, () => { s.bus.emit('seal:offer', { layer: r.layer, seals: [...s.hero.seals.offer] }); s.bus.emit('ui:open', { panel: 'seals' }); }); }
     const g = s.map.grid.nearest(a.x + 3, a.z + 2, 1, 8) ?? a; addObject(s, { kind: 'exit', def: 'portal', x: g.x, z: g.z, radius: 1, label: '再下一层，或离开', data: 'rift' }); s.bus.emit('notice', { text: top > best ? `第 ${r.layer} 层已过，最深可入第 ${deepest(top)} 层` : `第 ${r.layer} 层已过`, tone: 'epic' });
   }
   /** 倒下：路上捡的都留着，这一局还能接着打，只是守渊者少给四分之一 */
-  fall(): void { const r = this.run, s = this.w.sim; if (!r || r.phase === 'done' || !this.inside) return; const had = sureLeft(s.diff.sure, r.falls++), n = sureLeft(s.diff.sure, r.falls); if (had) s.bus.emit('notice', { text: n ? `守渊者少给 ${had - n} 件仙器，还剩 ${n} 件` : '守渊者不再给保底的仙器', tone: 'bad' }); }
+  fall(): void { const r = this.run, s = this.w.sim; if (!r || r.phase === 'done' || !this.inside) return; const had = sureLeft(s.diff.sure, r.falls++), n = sureLeft(s.diff.sure, r.falls); if (had > n) s.bus.emit('notice', { text: n ? `守渊者少给 ${had - n} 件仙器，还剩 ${n} 件` : '守渊者不再给保底的仙器', tone: 'bad' }); }
   /** 刷满之前怪不会断。 */
   tick(dt: number): void {
     const r = this.run, s = this.w.sim; if (!r || r.phase === 'done' || !this.inside) return; r.time += dt; if (r.phase === 'guard') { if (r.guardian && s.byId.has(r.guardian) || s.player.dead) return; r.guardian = 0; if (r.call <= 0) this.call(r); else if ((r.call -= dt) <= 0) this.summon(r); return; }

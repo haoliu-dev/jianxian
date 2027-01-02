@@ -3,6 +3,7 @@ import { EventBus } from '../src/core/events';
 import { diffAt, sureLeft } from '../src/data/curves';
 import { DB } from '../src/data/registry';
 import { SEALS } from '../src/data/seals';
+import { isUpgrade } from '../src/sim/itemeval';
 import { emptyIntent } from '../src/sim/player';
 import { deserialize, serialize } from '../src/sim/save';
 import { DT, Sim } from '../src/sim/sim';
@@ -37,12 +38,15 @@ describe('秘境：难度自己挑', () => {
   }, 60_000);
   it('越深给得越多，一层比一层多，没有封顶；怪也一层比一层难', () => {
     const s = hero(99); let p = s.world.riftAt(1); for (let L = 2; L <= 100; L++) { const o = s.world.riftAt(L); expect(o.sure).toBeGreaterThanOrEqual(p.sure); for (const k of ['ancient', 'fine', 'ember'] as const) expect(o[k], `${k} ${L}`).toBeGreaterThan(p[k]); expect(o.grade).toBeGreaterThanOrEqual(p.grade); expect(o.ancient).toBeLessThan(1); expect(diffAt(L).xp).toBeGreaterThan(diffAt(L - 1).xp); p = o; }
-    expect([1, 10, 20, 30, 40].map((L) => s.world.riftAt(L).sure)).toEqual([1, 2, 3, 6, 10]);
-    for (const n of [1, 2, 3, 6, 10, 33]) { for (let f = 0; f < 4; f++) expect(sureLeft(n, f + 1)).toBeLessThanOrEqual(sureLeft(n, f)); expect(sureLeft(n, 0)).toBe(n); expect(sureLeft(n, 1)).toBeLessThan(n); expect(sureLeft(n, 4)).toBe(0); }
+    expect([1, 14, 15, 30, 45, 100].map((L) => s.world.riftAt(L).sure)).toEqual([1, 1, 2, 3, 4, 4]); expect(diffAt(100).legendary).toBeLessThanOrEqual(1.5);
+    for (const n of [1, 2, 3, 4]) { for (let f = 0; f < 4; f++) expect(sureLeft(n, f + 1)).toBeLessThanOrEqual(sureLeft(n, f)); expect(sureLeft(n, 0)).toBe(n); expect(sureLeft(n, 3)).toBeGreaterThan(0); expect(sureLeft(n, 4)).toBe(0); }
   });
   it('倒下就地再战，路上捡的不丢；每倒一次守渊者少给四分之一，倒四次就没有保底了', () => {
-    const s = hero(29); go(s, 30); const n = diffAt(30).sure, legs: string[] = []; s.bus.on('drop:spawn', (e) => { if (e.quality === 'legendary') legs.push('x'); }); const ember = s.hero.ember; for (let k = 0; k < n + 1; k++) { s.world.onHeroDeath(); expect(s.world.rf.run!.falls).toBe(k + 1); } expect(s.map.def.id).toBe('rift'); expect(s.hero.ember).toBe(ember); s.player.dead = true; s.respawn(); s.guard = null; expect(s.map.def.id).toBe('rift'); expect(s.player.dead).toBe(false); s.rng.chance = () => false; slay(s); expect(s.hero.stats.rift_best).toBe(30); expect(legs.length).toBe(0);
+    const s = hero(29); go(s, 30); const n = diffAt(30).sure, legs: string[] = []; s.bus.on('drop:spawn', (e) => { if (e.quality === 'legendary') legs.push('x'); }); const ember = s.hero.ember; expect(n).toBe(3); for (let k = 0; k < 4; k++) { s.world.onHeroDeath(); expect(s.world.rf.run!.falls).toBe(k + 1); } expect(s.map.def.id).toBe('rift'); expect(s.hero.ember).toBe(ember); s.player.dead = true; s.respawn(); s.guard = null; expect(s.map.def.id).toBe('rift'); expect(s.player.dead).toBe(false); s.rng.chance = () => false; slay(s); expect(s.hero.stats.rift_best).toBe(30); expect(legs.length).toBe(0);
   });
+  it('守渊者必给的头一件：换上更强，或是没有的；件数不随层数堆', () => {
+    for (const best of [3, 19, 44]) { const s = hero(best), L = best + 1; for (let k = 0; k < 4; k++) { go(s, L); s.actors.forEach((a) => { if (a.kind === 'monster') a.noLoot = true; }); const r = s.world.rf.run!; r.kills = 1e4; s.world.rf.kill(s.actors.find((a) => a.kind === 'monster' && !a.dead)!); for (let i = 0; i < 600 && !r.guardian; i++) s.step(emptyIntent()); s.drops = []; const g = s.byId.get(r.guardian)!; g.dead = true; s.world.rf.kill(g); const L1 = s.drops.filter((d) => d.item); expect(L1.length).toBeGreaterThanOrEqual(1); expect(L1.length).toBeLessThanOrEqual(5); const it = L1[0]!.item!, h = s.hero, had = [...h.bag, ...Object.values(h.equip)].some((i) => i?.legendary === it.legendary); expect(isUpgrade(s, it) || !had, `${L} ${it.name}`).toBe(true); s.combatT = 0; run(s, 3); while (h.seals.offer.length) s.world.pickSeal(h.seals.offer[0]!); } }
+  }, 60_000);
 });
 
 describe('秘境：从哪儿进，回哪儿去', () => {

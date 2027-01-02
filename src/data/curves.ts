@@ -62,11 +62,11 @@ export const riftWorth = (life: number, tough: boolean): number => Math.max(1, (
 const STEEP = 15, DEEP = { life: 1.045, damage: 1.1 };
 /** 烬渊从这一层起怪敢一起上：同时放远招的从三只放到五只，精英与守关见面就出头一招 */
 export const BOLD = 30;
-/** 守渊者必给的件数里，倒下 falls 次还剩几件：每倒一次去掉四分之一，往多里算 */
-export const sureLeft = (sure: number, falls: number): number => Math.max(0, sure - Math.ceil((sure * falls) / 4));
-/** 奖励只在质量上涨，没有封顶：必给的越来越多，上古与词条一层比一层高，永远到不了满 */
-const prize = (layer: number): Pick<Diff, 'sure' | 'ancient' | 'fine'> => { const n = Math.max(0, layer - 1); return { sure: 1 + Math.round((layer / 13) ** 2), ancient: 1 - 0.92 * 0.992 ** n, fine: 1 - 1 / (1 + n * 0.02) }; };
-export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1), a = Math.min(n, STEEP), b = n - a, rich = (1 + n * 0.07) * 1.04 ** n; return { layer, life: 1.16 ** a * DEEP.life ** b, damage: 1.065 ** a * DEEP.damage ** b, xp: rich, gold: rich, legendary: 1.045 ** n, ...prize(layer) }; };
+/** 倒下 falls 次还剩几件必给的：每倒一次去掉四分之一，零头算玩家的，倒四次才扣光 */
+export const sureLeft = (sure: number, falls: number): number => Math.max(0, sure - Math.floor((sure * falls) / 4));
+/** 奖励涨在质量，不涨件数：必给的从一件到四件为止，路上掉仙器的几率最多抬到一倍半；上古、词条、余烬、经验一层比一层高，没有封顶 */
+const prize = (layer: number): Pick<Diff, 'sure' | 'ancient' | 'fine'> => { const n = Math.max(0, layer - 1); return { sure: Math.min(4, 1 + Math.floor(layer / 15)), ancient: 1 - 0.92 * 0.992 ** n, fine: 1 - 1 / (1 + n * 0.02) }; };
+export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1), a = Math.min(n, STEEP), b = n - a, rich = (1 + n * 0.07) * 1.04 ** n; return { layer, life: 1.16 ** a * DEEP.life ** b, damage: 1.065 ** a * DEEP.damage ** b, xp: rich, gold: rich, legendary: Math.min(1.5, 1 + n * 0.02), ...prize(layer) }; };
 
 /** 打死大家伙的慢放：k 倍速，持续 t 真实秒 */
 export const SLOW = { gold: { k: 0.25, t: 0.3 }, miniboss: { k: 0.2, t: 0.45 } } as const;

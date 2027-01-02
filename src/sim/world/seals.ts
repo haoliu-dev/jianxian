@@ -1,10 +1,10 @@
 import { SEAL, SEALS, type SealDef } from '../../data/seals';
 import { DB } from '../../data/registry';
-import type { ItemInstance, LegendaryDef } from '../../data/types';
+import { SLOTS, type ItemInstance, type ItemSlot, type LegendaryDef } from '../../data/types';
 import { resetSeals } from '../behaviors/seals';
-import { finer } from '../itemeval';
+import { finer, isUpgrade } from '../itemeval';
 import { liftFrom, rollItem } from '../itemgen';
-import { spawnDrop } from '../loot';
+import { dropItem, spawnDrop } from '../loot';
 import { removePowers, setPower } from '../powers';
 import type { Sim } from '../sim';
 import type { Result } from '../crafting';
@@ -53,8 +53,17 @@ export function wearSeal(sim: Sim, id: string): Result { const S = sim.hero.seal
 
 /** 当前流派用得上的：改的正是装着的技能，或与技能无关的通用件。 */
 function fits(sim: Sim, l: LegendaryDef): number { const on = sim.hero.slots.map((s) => s?.skill), p = l.power(l.roll?.min ?? 0), ref = [...(p.skills ?? []).map((s) => s.skill), ...(p.triggers ?? []).flatMap((t) => [t.if?.skill ?? []].flat())].filter((s) => DB.skills.has(s)); return !ref.length ? (l.cls ? 2 : 1) : ref.some((s) => on.includes(s)) ? 3 : 0; }
+/** 本门能用、还没得过的仙器 */
+function lacking(sim: Sim): LegendaryDef[] { const h = sim.hero, have = new Set([...h.bag, ...Object.values(h.equip), ...sim.drops.map((d) => d.item)].map((i) => i?.legendary).filter(Boolean).concat(Object.keys(h.codex))); return [...DB.legendaries.values()].filter((l) => (!l.cls || l.cls === h.cls) && !l.notFor?.includes(h.cls) && !have.has(l.id) && (l.minLevel ?? 0) <= h.level); }
+/** 守渊者必给的头一件：换上就更强的仙器。各部位轮着掷，头一件更强的就是它；掷不出就给一件没有的；全都有了，照身上那件仙器做成上古。 */
+export function giftBetter(sim: Sim, x: number, z: number): void {
+  const h = sim.hero, give = (it: ItemInstance): void => { if (it.legendary) { sim.count('legendary'); h.seen['leg:' + it.legendary] = true; } if (it.setPiece) h.seen['set:' + it.setPiece] = true; spawnDrop(sim, { kind: 'item', item: it, quality: it.quality, name: it.name }, x, z, 0); };
+  for (let k = 0; k < 3; k++) for (const s of sim.rng.shuffle([...SLOTS])) { const it = rollItem(sim, h.level, { quality: 'legendary', slot: s.replace(/\d$/, '') as ItemSlot }); if (isUpgrade(sim, it)) return give(it); }
+  if (lacking(sim).length) return giftLegendary(sim, x, z); const old = sim.rng.shuffle(Object.values(h.equip).filter((i) => i.legendary && !i.ancient))[0]; if (!old) return dropItem(sim, h.level, 'legendary', x, z, 0);
+  const it = rollItem(sim, h.level, { legendary: old.legendary!, ancientChance: 1 }); liftFrom(it, old); give(it);
+}
 /** 首通保底：掉一件还没有的仙器，先挑正合当前技能的。 */
 export function giftLegendary(sim: Sim, x: number, z: number): void {
-  const h = sim.hero, have = new Set([...h.bag, ...Object.values(h.equip), ...sim.drops.map((d) => d.item)].map((i) => i?.legendary).filter(Boolean).concat(Object.keys(h.codex))); const pool = sim.rng.shuffle([...DB.legendaries.values()].filter((l) => (!l.cls || l.cls === h.cls) && !l.notFor?.includes(h.cls) && !have.has(l.id) && (l.minLevel ?? 0) <= h.level)); const l = pool.sort((a, b) => fits(sim, b) - fits(sim, a))[0];
+  const h = sim.hero, pool = sim.rng.shuffle(lacking(sim)); const l = pool.sort((a, b) => fits(sim, b) - fits(sim, a))[0];
   const it = rollItem(sim, h.level, l ? { legendary: l.id } : { quality: 'legendary' }); spawnDrop(sim, { kind: 'item', item: it, quality: it.quality, name: it.name }, x, z, 0);
 }
