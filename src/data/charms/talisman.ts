@@ -2,31 +2,31 @@ import type { CharmDef, Effect } from '../types';
 import { append, effs } from '../patch';
 /** 符修十二个：普攻、战技、绝技、闪避各三，头一个白送。 */
 export const TALISMAN: readonly CharmDef[] = [
-  { id: 'lihuo', cls: 'talisman', key: 'primary', name: '离火', base: true, icon: 'ta_fire', text: '火符弹射三次，每次迸出火星',
+  { id: 'lihuo', cls: 'talisman', key: 'primary', name: '离火', base: true, icon: 'ta_fire', tag: '清怪', text: '火符弹射三次，每次迸出火星',
     power: (k) => ({ skills: [{ skill: 'ta_fire', apply: (s) => { for (const q of effs(s, 'projectile')) q.bounce = (q.bounce ?? 0) + 2; } }], triggers: [{ on: 'hit', if: { skill: 'ta_fire' }, icd: 0.08, do: [{ kind: 'fx', id: 'ember_burst', anchor: 'origin', scale: 1.4 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 2 }, damage: { coef: 0.14 * k, element: 'fire', weight: 'light' } }] }] }) },
-  { id: 'yinlei', cls: 'talisman', key: 'primary', name: '引雷', icon: 'shock', text: '每打中四次，天雷落在最后那个目标头上',
+  { id: 'yinlei', cls: 'talisman', key: 'primary', name: '引雷', icon: 'shock', tag: '打头目', text: '每打中四次，天雷落在最后那个目标头上',
     power: (k) => ({ triggers: [{ on: 'hit', if: { skill: 'ta_fire', element: 'fire' }, count: 4, do: [{ kind: 'fx', id: 'thunder_strike', anchor: 'origin', scale: 3 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 3 }, damage: { coef: 1.1 * k, element: 'lightning', weight: 'heavy' } }] }] }) },
-  { id: 'wulei', cls: 'talisman', key: 'primary', name: '五雷', icon: 'ta_chain', text: '火符化雷，在敌群里连跳五次，照样能碎符',
+  { id: 'wulei', cls: 'talisman', key: 'primary', name: '五雷', icon: 'ta_chain', tag: '打成群', text: '火符化雷，在敌群里连跳五次，照样能碎符',
     power: (k) => ({ skills: [{ skill: 'ta_fire', apply: (s) => { for (const g of s.stages) for (const t of g.timeline) t.do = t.do.map((e) => (e.kind === 'projectile' && e.damage ? { kind: 'chain', visual: 'chain_arc', jumps: 4, radius: 7, range: 13, rehit: true, ...(e.onHit ? { onHit: e.onHit } : {}), damage: { ...e.damage, coef: e.damage.coef * (e.count ?? 1) * 0.8 * k, element: 'lightning' } } : e)); s.desc = () => '掷出的火符化作一道雷，在敌群里连跳五次。打中冻住、定住的敌人便是碎符。'; } }] }) },
 
-  { id: 'bingpo', cls: 'talisman', key: 'core', name: '冰魄', base: true, icon: 'freeze', text: '碎符时迸出六枚冰棱，射向别的敌人',
+  { id: 'bingpo', cls: 'talisman', key: 'core', name: '冰魄', base: true, icon: 'freeze', tag: '清怪', text: '碎符时迸出六枚冰棱，射向别的敌人',
     power: (k) => ({ triggers: [{ on: 'shatter', icd: 0.1, do: [{ kind: 'fx', id: 'frost_burst', anchor: 'origin', scale: 1.4 }, { kind: 'projectile', visual: 'ice_shard', anchor: 'origin', count: 6, spread: 360, speed: 18, radius: 0.45, range: 9, pierce: 1, homing: 260, damage: { coef: 0.5 * k, element: 'cold', weight: 'light' } }] }] }) },
-  { id: 'jinghu', cls: 'talisman', key: 'core', name: '镜湖', icon: 'chill', text: '玄冰落处结成冰面，怪踩上就滑倒，碎符多溅一圈',
+  { id: 'jinghu', cls: 'talisman', key: 'core', name: '镜湖', icon: 'chill', tag: '控场', text: '玄冰落处结成冰面，怪踩上就滑倒，碎符多溅一圈',
     power: (k) => ({ skills: [{ skill: 'ta_frost', apply: (s) => append(s, { kind: 'zone', visual: 'charm_ice', tag: 'charm_ice', anchor: 'self', delay: 0.15, shape: { kind: 'circle', r: 6 }, duration: 5, interval: 0.25, maxActive: 2, onTick: [{ kind: 'call', fn: 'charm_slip', args: { r: 6, coef: 0.5 * k } }] }) }], triggers: [{ on: 'shatter', icd: 0.1, do: [{ kind: 'call', fn: 'charm_ice_crack', args: { r: 4.5, coef: 1.4 * k } }] }] }) },
-  { id: 'zhenyue', cls: 'talisman', key: 'core', name: '镇岳', icon: 'seal', text: '冰上落下大印，三秒里不断震地往里拉',
+  { id: 'zhenyue', cls: 'talisman', key: 'core', name: '镇岳', icon: 'seal', tag: '聚怪', text: '冰上落下大印，三秒里不断震地往里拉',
     power: (k) => ({ skills: [{ skill: 'ta_frost', apply: (s) => append(s, { kind: 'zone', visual: 'seal_ground', anchor: 'self', delay: 0.25, shape: { kind: 'circle', r: 5 }, duration: 3, interval: 0.6, pull: 3, maxActive: 2, damage: { coef: 0.75 * k, element: 'physical', weight: 'medium', stagger: 16 }, onTick: [{ kind: 'fx', id: 'ground_slam', anchor: 'origin', scale: 3.5 }] }) }] }) },
 
-  { id: 'fentian', cls: 'talisman', key: 'ultimate', name: '焚天', base: true, icon: 'ta_rain', text: '落火在地上接着烧，熄灭时再爆一次',
+  { id: 'fentian', cls: 'talisman', key: 'ultimate', name: '焚天', base: true, icon: 'ta_rain', tag: '定点烧', text: '落火在地上接着烧，熄灭时再爆一次',
     power: (k) => ({ skills: [{ skill: 'ta_rain', apply: (s) => { for (const q of effs(s, 'projectile')) if (q.sky) (q.onEnd ??= []).push({ kind: 'zone', visual: 'fire_patch', anchor: 'origin', shape: { kind: 'circle', r: 1.5 }, duration: 2.5, interval: 0.5, damage: { coef: 0.1 * k, element: 'fire', weight: 'light' }, maxActive: 24, onEnd: [{ kind: 'fx', id: 'ember_burst', anchor: 'origin', scale: 2.4 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 2.4 }, damage: { coef: 0.45 * k, element: 'fire', weight: 'medium', knock: 0.3 } }] }); } }] }) },
-  { id: 'jiuxiao', cls: 'talisman', key: 'ultimate', name: '九霄', icon: 'ta_storm', text: '火雨换成雷池，跟着你走，走到哪劈到哪',
+  { id: 'jiuxiao', cls: 'talisman', key: 'ultimate', name: '九霄', icon: 'ta_storm', tag: '边走边打', text: '火雨换成雷池，跟着你走，走到哪劈到哪',
     power: (k) => ({ skills: [{ skill: 'ta_rain', apply: (s) => { s.targeting = 'self'; let n = 0; for (const g of s.stages) for (const t of g.timeline) t.do = t.do.flatMap((e): Effect[] => (e.kind === 'scatter' && n++ ? [{ ...e, anchor: 'self', follow: true }] : e.kind === 'scatter' ? [{ kind: 'zone', visual: 'thunder_sea', anchor: 'self', follow: 'self', shape: { kind: 'circle', r: e.radius }, duration: 6, interval: 0.5, damage: { coef: 0.5 * k, element: 'lightning', weight: 'light' } }, { ...e, anchor: 'self', follow: true, radius: 11, count: Math.round(e.count * 0.57), interval: e.interval * 5, seekEnemies: 0.9, do: [{ kind: 'fx', id: 'thunder_strike', anchor: 'origin', scale: 2.2 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 2.2 }, damage: { coef: 2.3 * k, element: 'lightning', weight: 'medium', knock: 0.3 } }] }] : e.kind === 'fx' && e.id === 'fire_circle' ? [{ ...e, id: 'storm_call', anchor: 'self' }] : [e])); s.desc = () => '召来一池雷，随你移动六秒，不断劈向身边 7 米内的敌人。'; } }] }) },
-  { id: 'niepan', cls: 'talisman', key: 'ultimate', name: '涅槃', icon: 'burn', text: '烧死的敌人会爆开，把火传给旁边的',
+  { id: 'niepan', cls: 'talisman', key: 'ultimate', name: '涅槃', icon: 'burn', tag: '清怪', text: '烧死的敌人会爆开，把火传给旁边的',
     power: (k) => ({ triggers: [{ on: 'kill', if: { element: 'fire' }, icd: 0.1, do: [{ kind: 'fx', id: 'charm_phoenix', anchor: 'origin', scale: 3.5 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 3.5 }, damage: { coef: 0.8 * k, element: 'fire', weight: 'medium', knock: 0.6, statuses: [{ id: 'burn' }] } }] }] }) },
 
-  { id: 'yuedong', cls: 'talisman', key: 'mobility', name: '跃冻', base: true, icon: 'chill', text: '原地留下一圈寒爆，追来的怪全被拖慢',
+  { id: 'yuedong', cls: 'talisman', key: 'mobility', name: '跃冻', base: true, icon: 'chill', tag: '保命', text: '原地留下一圈寒爆，追来的怪全被拖慢',
     power: (k) => ({ skills: [{ skill: 'ta_blink', apply: (s) => { for (const b of effs(s, 'blink')) (b.onLeave ??= []).push({ kind: 'fx', id: 'charm_leapfrost', anchor: 'origin', scale: 4 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 4 }, damage: { coef: 1.6 * k, element: 'cold', weight: 'medium', knock: 0.6, statuses: [{ id: 'chill', duration: 4 }] } }); } }] }) },
-  { id: 'huanying', cls: 'talisman', key: 'mobility', name: '换影', icon: 'ta_doll', text: '原地的残影替你放小号战技，十秒一次',
+  { id: 'huanying', cls: 'talisman', key: 'mobility', name: '换影', icon: 'ta_doll', tag: '爆发', text: '原地的残影替你放小号战技，十秒一次',
     power: (k) => ({ skills: [{ skill: 'ta_blink', apply: (s) => { for (const b of effs(s, 'blink')) (b.onLeave ??= []).push({ kind: 'call', fn: 'charm_echo_core', args: { mult: 0.4 * k, icd: 10 } }); } }] }) },
-  { id: 'safu', cls: 'talisman', key: 'mobility', name: '撒符', icon: 'scroll', text: '沿途撒下五张火符，怪踩上就炸',
+  { id: 'safu', cls: 'talisman', key: 'mobility', name: '撒符', icon: 'scroll', tag: '清怪', text: '沿途撒下五张火符，怪踩上就炸',
     power: (k) => ({ skills: [{ skill: 'ta_blink', apply: (s) => { for (const b of effs(s, 'blink')) { (b.onLeave ??= []).push({ kind: 'call', fn: 'charm_leave' }); (b.onArrive ??= []).push({ kind: 'call', fn: 'charm_mines', args: { n: 5, coef: 1.2 * k } }); } } }] }) },
 ];

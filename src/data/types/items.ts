@@ -10,6 +10,8 @@ export interface CharmDef {
   text: string;
   /** ui/icons 的母题 */
   icon: string;
+  /** 两到四个字：适合什么时候戴。同一个键的三张各不相同 */
+  tag: string;
   /** k 为品级倍率：一品 1，每升一品多一成半 */
   power: (k: number) => PowerDef;
 }

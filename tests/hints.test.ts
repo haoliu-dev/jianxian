@@ -5,7 +5,8 @@ import type { Actor } from '../src/sim/actor';
 import { cdOf, SLOT } from '../src/sim/hero';
 import type { Input } from '../src/input/input';
 import type { Sim } from '../src/sim/sim';
-import { wordOf } from '../src/ui/mightbar';
+import { easy, wordOf } from '../src/ui/mightbar';
+import { CHARMS } from '../src/data/charms';
 import { Tutorial } from '../src/ui/tutorial';
 import { Arena } from './helpers/arena';
 
@@ -43,6 +44,25 @@ describe('该按哪个键', () => {
   it('机器人用的拍子照旧，从不留空', () => { const r = new Ring('sword'); expect(r.a.sim.might.beat()).toEqual({ slot: PRIMARY, why: 'up' }); });
 });
 
+describe('顺手就能放的，轻轻亮边', () => {
+  it('战技转好、能量满且二级以上才亮；没转好、没人、没开打都不亮', () => {
+    for (const c of ['sword', 'talisman', 'monk'] as const) {
+      const r = new Ring(c), dry = (x: Ring): Ring => x.set(DODGE, 0); dry(r); expect(easy(r.a.sim), c).toEqual([]); r.set(CORE, 1); expect(easy(r.a.sim), c).toEqual([CORE]); r.energy(100).level(1); expect(easy(r.a.sim), c).toEqual([CORE]); r.level(2); expect(easy(r.a.sim), c).toEqual([CORE, ULT]);
+      r.a.sim.combatT = 0; expect(easy(r.a.sim), c).toEqual([]); const far = dry(new Ring(c, 11)).set(CORE, 1); expect(easy(far.a.sim), c).toEqual([]);
+    }
+  });
+  it('符修的闪、体修的冲转好也亮，地上有红圈就留一次保命；剑修的闪留着识破，不亮', () => {
+    for (const c of ['talisman', 'monk'] as const) { const r = new Ring(c).set(DODGE, 1); expect(easy(r.a.sim), c).toEqual([DODGE]); r.a.sim.telegraphs.push({} as never); expect(easy(r.a.sim), c).toEqual([]); r.set(DODGE, 2); expect(easy(r.a.sim), c).toEqual([DODGE]); }
+    expect(easy(new Ring('sword').set(DODGE, 2).a.sim)).toEqual([]);
+  });
+});
+describe('特效卷的短标签', () => {
+  it('三十六张都有，两到四个字；同一个键的三张各不相同', () => {
+    expect(CHARMS.length).toBe(36); for (const c of CHARMS) expect(c.tag, c.name).toMatch(/^[\u4e00-\u9fff]{2,4}$/);
+    for (const c of CHARMS) expect(CHARMS.filter((x) => x.cls === c.cls && x.key === c.key && x.tag === c.tag).length, `${c.name} ${c.tag}`).toBe(1);
+  });
+});
+
 describe('新手教程', () => {
   const store = new Map<string, string>(); beforeEach(() => { store.clear(); vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) }); }); afterEach(() => vi.unstubAllGlobals());
   const make = (cls: ClassId = 'sword', device = 'kbm') => {
@@ -70,5 +90,10 @@ describe('新手教程', () => {
   it('识破转瞬即过：被打断就算了，不留到以后补讲', () => { const g = make(); g.T.hold = true; g.bus.emit('fx', { id: 'riposte_ready' } as never); g.run(1, true); g.T.hold = false; expect(g.run(10, true)).not.toContain('riposte'); });
   it('开打第一句按本派讲左右两键，电脑手机都是', () => {
     for (const [c, k, t] of [['sword', '剑气', '剑气'], ['talisman', '冻住', '冻敌人'], ['monk', '硬扛', '硬扛']] as const) for (const dev of ['kbm', 'touch']) { const g = make(c, dev); aggro(g.bus); for (let i = 0; i < 400 && g.cur() !== 'attack'; i++) g.run(0.05, true); expect(g.text(), `${c} ${dev}`).toContain(dev === 'kbm' ? k : t); }
+  });
+  it('化境：解锁时讲一句，头一次收势后讲一句；倒下收场不讲，第二次也不讲', () => {
+    const g = make(), q = (g.T as unknown as { seen: Record<string, number> }); q.seen = { move: 1, attack: 1, dodge: 1, ultimate: 1 }; const off = (): void => g.bus.emit('player:form', { on: false, name: '万剑随身' });
+    g.bus.emit('fx', { id: 'form_open' } as never); expect(g.run(12, true)).toEqual(['form_open']); off(); g.run(2, true); expect(g.cur()).toBe('form'); expect(g.text()).toContain('万剑随身'); expect(g.text()).toContain('回气'); g.run(12, true); off(); expect(g.run(8, true)).toEqual([]);
+    const d = make(); (d.T as unknown as { seen: Record<string, number> }).seen = { move: 1, attack: 1, dodge: 1 }; d.a.p.dead = true; d.bus.emit('player:form', { on: false, name: 'x' }); expect(d.run(5, true)).not.toContain('form');
   });
 });

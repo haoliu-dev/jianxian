@@ -8,7 +8,7 @@ import { glyph } from './glyph';
 import { charmIcon, hex, matIcon } from './icons';
 
 /** 一张提示卡：说一件事，按一个键就办成。go 返回下一张（比如“再按换回”），没有就收 */
-interface Tip { id: string; ic: string; color: string; small: string; /** 手机卡小，只说换下哪张 */ off?: string; title: string; /** 可含标签 */ text: string; key: string; time: number; /** 交战中也亮 */ hot?: boolean; go(): Tip | null; /** 还作数吗：面板里已经自己办了就收 */ ok?(): boolean }
+interface Tip { id: string; ic: string; color: string; small: string; /** 适合什么：清怪、打头目…… */ tag?: string; /** 手机卡小，只说换下哪张 */ off?: string; title: string; /** 可含标签 */ text: string; key: string; time: number; /** 交战中也亮 */ hot?: boolean; go(): Tip | null; /** 还作数吗：面板里已经自己办了就收 */ ok?(): boolean }
 /** 两张不同的卡之间留一口气；强化涨得到这么多才提 */
 const BREATH = 8, WORTH = 0.06;
 
@@ -21,7 +21,7 @@ export class Nudge {
   /** 有东西变了：稍后重新看一眼 */
   touch(wait = 0.8): void { this.dirty = this.dirty > 0 ? Math.min(this.dirty, wait) : wait; }
   private charm(id: string, old: string): Tip {
-    const c = CHARM.get(id)!, was = CHARM.get(old)!; return { id, ic: charmIcon(c), color: hex(KEY_COLOR[c.key]), small: `新特效·${KEY_ZH[c.key]}`, off: was.name, title: c.name, text: `${esc(c.text)}<u>现在　${esc(was.name)}：${esc(was.text)}</u>`, key: '换上', time: 24, hot: true, ok: () => this.sim().hero.fresh.includes(id) && this.sim().hero.cls === c.cls, go: () => { wearCharm(this.sim(), id); this.hud.snd('equip'); return this.back(id, old); } };
+    const c = CHARM.get(id)!, was = CHARM.get(old)!; return { id, ic: charmIcon(c), color: hex(KEY_COLOR[c.key]), small: `新特效·${KEY_ZH[c.key]}`, off: was.name, title: c.name, tag: c.tag, text: `${esc(c.text)}<u>现在　${esc(was.name)}<em class="tg">${esc(was.tag)}</em>：${esc(was.text)}</u>`, key: '换上', time: 24, hot: true, ok: () => this.sim().hero.fresh.includes(id) && this.sim().hero.cls === c.cls, go: () => { wearCharm(this.sim(), id); this.hud.snd('equip'); return this.back(id, old); } };
   }
   /** 换上之后几秒里再按一下就换回来 */
   private back(id: string, old: string): Tip { const c = CHARM.get(id)!; return { id: 'back:' + id, ic: charmIcon(c), color: hex(KEY_COLOR[c.key]), small: '已换上', title: c.name, text: '打几下试试，不顺手就换回去', key: '换回', time: 9, hot: true, ok: () => wornOf(this.sim().hero)[c.key] === id, go: () => { wearCharm(this.sim(), old); this.hud.snd('equip'); this.hud.say(`换回了「${CHARM.get(old)!.name}」`); return null; } }; }
@@ -36,7 +36,7 @@ export class Nudge {
     const on = !!this.cur && !busy && (!fight || !!this.cur.hot); this.shown = on; cls(this.el, 'on', on); if (!on) return; this.age += dt; if ((this.t -= dt) <= 0) { this.snooze.add(this.cur!.id); this.close(); }
   }
   private close(): void { this.cur = null; this.shown = false; this.rest = BREATH; cls(this.el, 'on', false); this.touch(); }
-  private set(x: Tip): void { this.cur = x; this.t = x.time; this.age = 0; this.el.style.setProperty('--nc', x.color); this.el.innerHTML = `<div class="cell">${x.ic}</div><div><small>${esc(x.small)}${x.off ? `<i>换下${esc(x.off)}</i>` : ''}</small><b>${esc(x.title)}</b><p>${x.text}</p></div><span class="k">${glyph('wear')}${esc(x.key)}</span>`; pulse(this.el, 'pop'); }
+  private set(x: Tip): void { this.cur = x; this.t = x.time; this.age = 0; this.el.style.setProperty('--nc', x.color); this.el.innerHTML = `<div class="cell">${x.ic}</div><div><small>${esc(x.small)}${x.off ? `<i>换下${esc(x.off)}</i>` : ''}</small><b>${esc(x.title)}${x.tag ? `<em class="tg">${esc(x.tag)}</em>` : ''}</b><p>${x.text}</p></div><span class="k">${glyph('wear')}${esc(x.key)}</span>`; pulse(this.el, 'pop'); }
   /** 按下换上键。刚冒出来的一瞬不认，免得误换 */
   go(): boolean { if (!this.shown || !this.cur) return false; if (this.age < 0.35) return true; const n = this.cur.go(); if (n) this.set(n); else this.close(); return true; }
 }

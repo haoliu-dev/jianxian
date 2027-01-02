@@ -11,10 +11,13 @@ interface Hint { id: string; text: () => string; ok?: () => boolean; max?: numbe
 const BRIEF: Record<string, string | ((c: ClassId) => string)> = {
   move: '左手按在哪，都能推着走', use: '走近了，点{interact}', attack: (c) => ({ sword: '按住{primary}连打，{core}放剑气', talisman: '按住{primary}连打，{core}冻敌人', monk: '按住{primary}连打，{core}能硬扛' })[c], aim: (c) => `按住${c === 'sword' ? '{core}' : '{ultimate}'}拖动，可以瞄准`, elite: '精英：先看血条下的词缀',
   dodge: (c) => (c === 'monk' ? '亮圈要落招，{core}能顶' : '亮圈要落招，快{dodge}'), potion: '血少了，点{potion}', ultimate: '能量满了，放{ultimate}', shatter: '碎符！先冻住，再用火打', vajra: '金身把挨的打还了回去', ward: '护体自动替你挡了一下',
+  form_open: (c) => `化境开了：靠${FEAT[c]}注满外圈`, form: (c) => `化境收了，回气后靠${FEAT[c]}再攒`,
   might: (c) => ({ sword: '剑势涨了，换着键打更快', talisman: '符阵涨了，先冻再换键打', monk: '战意涨了，换着键打才到顶' })[c], riposte: '识破！快放{core}或{ultimate}', scroll: '更高的灵卷自己附上', charm: '改一个键的打法，点右上卡片', skills: '学到新招，{bag}里能看', six: '本命点亮一重，自动生效', quest: '跟着金圈走，迷路点{guide}',
 };
 /** 开打第一句：本派左右两键各管什么 */
 const FIRST: Record<ClassId, string> = { sword: '出剑，{core} 放剑气', talisman: '扔火符，{core} 冻住身边敌人', monk: '出拳，{core} 开金身硬扛' };
+/** 各派最能注外圈的那一手 */
+export const FEAT: Record<ClassId, string> = { sword: '识破后接战技', talisman: '连碎三只', monk: '金身挨够再按一次' };
 /** 不急的，打完再讲 */
 const CALM = new Set(['quest', 'scroll', 'charm', 'skills', 'six', 'use', 'aim']);
 /** 先讲谁：数小的先。四个键排在最前，指路在后；没写的算 5 */
@@ -39,6 +42,8 @@ export class Tutorial {
     bus.on('fx', (e) => { if (e.id === 'hex_burst') this.push({ id: 'shatter', text: () => '碎符！先 {core} 冻住，再用火打，疼得多', max: 8 }); if (e.id === 'vajra') this.push({ id: 'vajra', text: () => '金身把挨的打还了回去，挨得越重还得越重', max: 8 }); if (e.id.startsWith('ward_')) this.push({ id: 'ward', text: () => '护体自动替你挡了一下，不用按', max: 8 }); });
     bus.on('fx', (e) => { if (e.id === 'might_up') this.push({ id: 'might', text: () => ({ sword: '剑势涨了，伤害更重。换着键打涨得快', talisman: '符阵涨了，伤害更重。先冻住再打涨得快', monk: '战意涨了，伤害更重。人多涨得快，换键打才到顶' })[this.sim().hero.cls], max: 10 }); });
     bus.on('fx', (e) => { if (e.id !== 'riposte_ready') return; const n = this.seen.riposte ?? 0; if (n >= SHORT) { if (!this.cur) this.push({ id: 'riposte', text: () => '识破！', max: 0.9, many: true }); } else this.push({ id: 'riposte', text: () => '识破！下一招必定暴击，快放 {core}', max: 4, many: true }); if (this.cur && this.cur.id !== 'riposte' && this.queue.some((q) => q.id === 'riposte')) { this.pause(); this.wait = 0; /* 剑只亮两秒，正讲的先让一让 */ } }); bus.on('drop:pickup', (e) => { if (e.kind === 'scroll' && e.up) this.push({ id: 'scroll', text: () => '更高的灵卷自己附上，{bag} 看人物', ok: D('ui:char'), max: 8 }); if (e.kind === 'charm') this.push({ id: 'charm', text: () => '特效卷改一个键的打法，{wear} 当场换上', max: 9 }); }); bus.on('player:level', (e) => { if (e.unlockedSkills.length) this.push({ id: 'skills', text: () => '学到新招，{skills} 功法里看', ok: D('ui:skills'), max: 9 }); if (e.unlockedSix.length) this.push({ id: 'six', text: () => '本命点亮了一重，自动生效', max: 8 }); });
+    bus.on('fx', (e) => { if (e.id === 'form_open') this.push({ id: 'form_open', text: () => `化境开了：到三级后靠${FEAT[this.sim().hero.cls]}注外圈，满了就变身`, max: 9 }); });
+    bus.on('player:form', (e) => { if (e.on || this.sim().player.dead) return; /* 解锁那句还没轮到就已经变过身了：并成这一句 */ if (this.queue.some((q) => q.id === 'form_open')) { this.queue = this.queue.filter((q) => q.id !== 'form_open'); this.mark('form_open'); } this.push({ id: 'form', text: () => `方才是化境·${e.name}。气势回二级，回气后靠${FEAT[this.sim().hero.cls]}再攒`, max: 9 }); });
     bus.on('quest:update', (e) => { if (e.state === 'started') this.push({ id: 'quest', text: () => '跟着金圈走，迷路按 {guide}', ok: D('guide'), max: 9 }); });
   }
   private brief(q: Hint): string { const l = q.text(), b = l.length < 6 ? l : BRIEF[q.id]; return typeof b === 'function' ? b(this.sim().hero.cls) : (b ?? l); }
