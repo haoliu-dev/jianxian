@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DB, need } from '../src/data/registry';
 import type { ClassId, Effect, PowerDef } from '../src/data/types';
-import { cdOf, refreshHero, skillDef, SLOT } from '../src/sim/hero';
+import { cdOf, cooldownOf, refreshHero, skillDef, SLOT } from '../src/sim/hero';
 import { removePower, setPower } from '../src/sim/powers';
 import { emptyIntent } from '../src/sim/player';
 import type { FxModule } from '../src/render/fx/system';
@@ -19,18 +19,18 @@ const cd = (a: Arena, id: string): number => cdOf(a.sim, id).t;
 const CASES: Record<string, (r: string) => void> = {
   // ── 剑修 c/d ──
   sw_flow_c(r) { const a = arena(r); slotRune(a, r); removePower(a.p, 'passive:innate'); a.dummy(0, 2.6); for (let i = 0; i < 3; i++) a.cast('sw_flow', 0, 20); expect(a.p.status('sw_listen')).toBeTruthy(); a.hits = []; a.cast('sw_wave', 0, 20, { wait: 0.6 }); expect(a.p.status('sw_listen')).toBeUndefined(); a.cast('sw_wave', 0, 20, { wait: 0.6 }); const c = coefs(a, 'sw_wave'); near(c[0]! / c[1]!, 1.35); },
-  sw_flow_d(r) { const a = arena(r); const z = a.p.z; a.cast('sw_flow', 0, 20); near(a.p.z - z, 2); const m = a.dummy(0, 3); const h = a.hurt(m); a.run(1); near(h / a.hurt(m), 0.9); },
+  sw_flow_d(r) { const a = arena(r).edges(); slotRune(a, r); const b = new Arena('sword').edges(); const z = a.p.z; a.cast('sw_flow', 0, 20); near(a.p.z - z, 2); a.p.teleport(a.ox, a.oz); for (const x of [a, b]) { x.dummy(0, 1.6); x.sim.innate.edge = 0; x.cast('sw_flow', 0, 1.6); } near(a.sim.innate.edge / b.sim.innate.edge, 1.5); },
   sw_flying_c(r) { const a = arena(r); const m = a.dummy(0, 5); for (let i = 0; i < 4; i++) a.cast('sw_flying', 0, 5, { wait: 0.3 }); expect(m.status('sw_needle')!.stacks).toBe(4); a.cast('sw_flying', 0, 5, { wait: 0.3 }); expect(m.status('sw_needle')).toBeUndefined(); near(Math.max(...coefs(a, 'sw_flying')), 4.5); },
   sw_wave_c(r) { const a = arena(r); a.dummy(0, 5); a.dummy(0, 14); a.cast('sw_wave', 0, 10, { wait: 0.8 }); const c = coefs(a, 'sw_wave'); near(c[1]! / c[0]!, 1.5 * 0.85); },
   sw_wave_d(r) { const a = arena(r); for (let i = 0; i < 7; i++) a.dummy(0, 3 + i); a.p.resource = 25; a.cast('sw_wave', 0, 10, { wait: 0.6, free: false }); near(a.p.resource, 20); },
   sw_rain_c(r) { const a = arena(r); a.cast('sw_rain', 0, 12, { wait: 0.2 }); a.p.teleport(a.ox, a.oz + 20); a.dummy(0, 21); a.run(3.2); expect(a.by('sw_rain').length).toBeGreaterThan(3); },
   sw_rain_d(r) { const a = arena(r); a.dummy(0, 6); a.cast('sw_array', 0, 12); const b = cd(a, 'sw_array'); const t = a.sim.time; a.cast('sw_rain', 0, 6, { wait: 1.6 }); expect(a.by('sw_rain').length).toBeGreaterThanOrEqual(8); near(b - cd(a, 'sw_array'), 2 + (a.sim.time - t), 0.03); },
   sw_dash_c(r) { const a = arena(r); const z = a.p.z; a.dummy(0, 4); a.cast('sw_dash', 0, 8); const c = cdOf(a.sim, 'sw_dash').charges; a.cast('sw_dash', 0, 30, { free: false }); near(a.p.z + 100, z + 100, 0.005); expect(cdOf(a.sim, 'sw_dash').charges).toBe(c); expect(a.by('sw_dash').length).toBe(2); },
-  sw_wheel_c(r) { const a = arena(r); a.dummy(0, 4.6); a.cast('sw_wheel', 0, 2, { wait: 1 }); const c = coefs(a, 'sw_wheel'); expect(c.length).toBeGreaterThan(2); near(c[1]!, 0.25); },
-  sw_wheel_d(r) { const a = arena(r); slotRune(a, r); a.p.stats.setBase('critChance', 1); a.dummy(0, 2); a.cast('sw_wheel', 0, 2, { wait: 7.5 }); expect(a.sim.zones.length).toBe(1); a.run(3); expect(a.sim.zones.length).toBe(0); },
+  sw_wheel_c(r) { const a = arena(r), b = new Arena('sword'); expect([cdOf(a.sim, 'sw_wheel').max, cdOf(b.sim, 'sw_wheel').max]).toEqual([2, 1]); near(cooldownOf(a.sim, 'sw_wheel') / cooldownOf(b.sim, 'sw_wheel'), 1.2); },
+  sw_wheel_d(r) { const a = arena(r); slotRune(a, r); const t = a.dummy(0, 3); a.sim.telegraphs.push({ id: 9e5, shape: { kind: 'circle', r: 2 }, x: a.p.x, z: a.p.z, dir: 0, t: 0, time: 0.4, src: t, skill: 'x', lethal: false, quiet: false, follow: false, forward: 0, dead: false }); a.cast('sw_wheel', 0, 3); expect(a.p.status('sw_riposte')).toBeTruthy(); expect(cd(a, 'sw_wheel')).toBeLessThan(3.1); a.run(4); a.cast('sw_wheel', 0, 3); expect(cd(a, 'sw_wheel')).toBeGreaterThan(5.5); },
   sw_array_c(r) { const a = arena(r); a.cast('sw_array', 0, 5); const z = a.sim.zones[0]!; const c = cdOf(a.sim, 'sw_array').charges; a.p.teleport(a.ox + 6, a.oz); a.cast('sw_array', 6, 0, { free: false }); near(z.x - a.ox, 6); expect(cdOf(a.sim, 'sw_array').charges).toBe(c); expect(a.sim.zones.length).toBe(1); },
   sw_array_d(r) { const a = arena(r); slotRune(a, r); const t = a.dummy(0, 3); a.dummy(1, 3, { life: 10 }); a.cast('sw_array', 0, 5, { wait: 1 }); expect(a.hits.some((h) => h.target === t.id && Math.abs(a.coef(h) - 1.2) < 0.05)).toBe(true); },
-  sw_focus_c(r) { const a = arena(r); slotRune(a, r); const m = a.dummy(0, 8); const h0 = a.hurt(m); a.run(1); const it = emptyIntent(); it.aimZ = a.oz + 8; it.aimX = a.ox; it.held[SLOT.ultimate] = true; a.sim.hero.momentum = 100; for (let i = 0; i < 12; i++) { it.pressed[SLOT.ultimate] = i === 0; a.sim.step(it); } expect(a.p.action).toBeTruthy(); const h1 = a.hurt(m); near(h1 / h0, 0.6); a.sim.addStatus(m, a.p, 'stun', 1); expect(a.p.stunned).toBe(false); },
+  sw_focus_c(r) { const a = arena(r); slotRune(a, r); const m = a.dummy(0, 8); const h0 = a.hurt(m); a.run(1); const it = emptyIntent(); it.aimZ = a.oz + 8; it.aimX = a.ox; it.held[SLOT.ultimate] = true; a.sim.hero.momentum = 100; for (let i = 0; i < 12; i++) { it.pressed[SLOT.ultimate] = i === 0; a.sim.step(it); } expect(a.p.action).toBeTruthy(); expect(h0).toBeGreaterThan(0); expect(a.p.invuln).toBeGreaterThan(0); a.p.invuln = 0; a.sim.addStatus(m, a.p, 'stun', 1); expect(a.p.stunned).toBe(false); },
   sw_focus_d(r) { const a = arena(r); a.dummy(0, 4); a.cast('sw_focus', 0, 8); expect(a.by('sw_focus')[0]!.crit).toBe(true); },
   sw_heaven_c(r) { const a = arena(r); for (let i = 0; i < 7; i++) a.dummy(i * 0.6 - 2, 6, { life: 10 }); const t = a.sim.time; a.cast('sw_heaven', 0, 6, { wait: 0.1 }); expect(a.sim.time).toBeGreaterThan(t); near(a.p.stats.get('momentumGain'), 0.6, 1e-6); },
   sw_heaven_d(r) { const a = arena(r); a.cast('sw_heaven', 0, 6); expect(skillDef(a.sim, 'sw_wave').cost).toBe(0); a.run(6.2); expect(skillDef(a.sim, 'sw_wave').cost).toBe(25); },
@@ -113,7 +113,7 @@ describe('27 技能 × 5 形态', () => {
     const miss = new Set<string>(); const walk = (w: string, x: unknown): void => { if (Array.isArray(x)) { for (const e of x) walk(w, e); return; } if (!x || typeof x !== 'object') return; const e = x as Effect; const chk = (k: Parameters<typeof has>[0], id: string): void => { if (!has(k, id)) miss.add(`${w} ${k}:${id}`); }; if (e.kind === 'fx') chk('recipes', e.id); if (e.kind === 'chain') chk('recipes', e.visual); if (e.kind === 'projectile') chk('projectiles', e.visual); if (e.kind === 'zone') chk('zones', e.visual); if (e.kind === 'status') { const st = need(DB.statuses, e.id); if (st.fx) chk('attach', st.fx); if (st.power) walk(w, (st.power as PowerDef).triggers); } for (const v of Object.values(x)) walk(w, v); };
     for (const s of [...DB.skills.values()].filter((k) => k.cls === cls)) for (const r of [null, ...s.runes.map((k) => k.id)]) {
       const a = new Arena(cls, null); a.sim.hero.runes[s.id] = r; refreshHero(a.sim); const d = skillDef(a.sim, s.id); expect(d.desc(d), `${s.id} ${r}`).not.toMatch(/NaN|undefined|null/); walk(`${s.id}/${r}`, d.stages); walk(`${s.id}/${r}`, d.recast?.action); const rp = s.runes.find((k) => k.id === r)?.power; if (rp) walk(r!, rp.triggers);
-      a.sim.debug.freezeAI = false; for (const [x, z] of [[0, 3], [1.4, 4], [-1.5, 3.4]] as const) a.dummy(x, z).stats.setBase('moveSpeed', 0); a.sim.debug.god = true; a.cast(s.id, 0, 3.4, { hold: s.id === 'sw_focus' || r === 'mo_sweep_a' ? 0.8 : 0, wait: s.id === 'ta_doll' ? 3 : 1.8 }); if (s.id !== 'mo_iron') expect(a.hits.filter((h) => h.byPlayer).length, `${s.id} ${r}`).toBeGreaterThan(r === 'ta_blink_a' ? -1 : 0);
+      a.sim.debug.freezeAI = false; for (const [x, z] of [[0, 3], [1.4, 4], [-1.5, 3.4]] as const) a.dummy(x, z).stats.setBase('moveSpeed', 0); a.sim.debug.god = true; a.cast(s.id, 0, 3.4, { hold: s.id === 'sw_focus' || r === 'mo_sweep_a' ? 0.8 : 0, wait: s.id === 'ta_doll' ? 3 : 1.8 }); if (s.id !== 'mo_iron') expect(a.hits.filter((h) => h.byPlayer).length, `${s.id} ${r}`).toBeGreaterThan(r === 'ta_blink_a' || (s.id === 'sw_wheel' && !/[ab]$/.test(r ?? '')) ? -1 : 0);
     }
     expect([...miss]).toEqual([]);
   });
@@ -128,10 +128,10 @@ describe('手感', () => {
   it('顿帧中按下的技能不会被吞', () => { const a = new Arena('monk'); a.p.hitstop = 8; const it = emptyIntent(); it.aimX = a.ox; it.aimZ = a.oz + 3; it.pressed[0] = true; a.sim.step(it); a.idle(10); expect(a.p.action?.id).toBe('mo_fist'); });
 });
 
-it('六招护身都真的在保护自己：放完以后同一下打得更轻，或有护盾挡着', () => {
+it('别派的护身真的在保护自己；剑修的护身只有闪，不减伤也没有护盾', () => {
   for (const [cls, id] of [['sword', 'sw_wheel'], ['sword', 'sw_array'], ['talisman', 'ta_doll'], ['talisman', 'ta_seal'], ['monk', 'mo_iron'], ['monk', 'mo_roar']] as const) {
     const a = new Arena(cls), t0 = a.p.stats.get('damageReduction'); a.cast(id, 0, 3, { wait: 0.8 });
-    expect(a.p.stats.get('damageReduction') - t0 >= 0.29 || a.p.shield / a.p.maxLife >= 0.3, id).toBe(true);
+    if (cls === 'sword') expect([a.p.stats.get('damageReduction'), a.p.shield], id).toEqual([t0, 0]); else expect(a.p.stats.get('damageReduction') - t0 >= 0.29 || a.p.shield / a.p.maxLife >= 0.3, id).toBe(true);
   }
 });
 

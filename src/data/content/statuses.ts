@@ -15,13 +15,13 @@ export default defineContent({
     { id: 'landing_ward', name: '护体灵光', desc: '站稳之前妖怪看不见你，也伤不到你；一动手脚，片刻后散去', kind: 'buff', duration: 10, icon: 'spring', fx: 'roar_ward' },
     { id: 'shrine_blood', name: '血祭', desc: '伤害提高 40%', kind: 'buff', duration: 30, power: { mods: [{ stat: 'damage', value: 0.4 }] }, fx: 'buff_red', icon: 'blood' },
     { id: 'shrine_wind', name: '御风', desc: '移动速度提高 25%，攻击速度提高 20%', kind: 'buff', duration: 30, power: { mods: [{ stat: 'moveSpeed', kind: 'inc', value: 0.25 }, { stat: 'attackSpeed', kind: 'inc', value: 0.2 }] }, fx: 'buff_jade', icon: 'wind' },
-    { id: 'shrine_guard', name: '不坏', desc: '受到的伤害降低 35%，每秒回复 1.5% 气血', kind: 'buff', duration: 30, power: { mods: [{ stat: 'damageReduction', value: 0.35 }], triggers: [{ on: 'interval', every: 1, do: [{ kind: 'heal', pct: 0.015 }] }] }, fx: 'buff_gold', icon: 'guard' },
+    { id: 'shrine_guard', name: '不坏', desc: '气血上限提高 30%，每秒回复 2% 气血', kind: 'buff', duration: 30, power: { mods: [{ stat: 'maxLife', kind: 'inc', value: 0.3 }], triggers: [{ on: 'interval', every: 1, do: [{ kind: 'heal', pct: 0.02 }] }] }, fx: 'buff_gold', icon: 'guard' },
     { id: 'shrine_spring', name: '涌泉', desc: '技能消耗降低 50%，冷却缩减 25%', kind: 'buff', duration: 30, power: { mods: [{ stat: 'resourceCost', value: 0.5 }, { stat: 'cooldown', value: 0.25 }] }, fx: 'buff_blue', icon: 'spring' },
   ],
   shrines: [
     { id: 'blood', name: '血祭坛', desc: '伤害提高 40%，持续 30 秒', duration: 30, status: 'shrine_blood', color: 0xc8321e },
     { id: 'wind', name: '御风坛', desc: '移动与攻击加快，持续 30 秒', duration: 30, status: 'shrine_wind', color: 0x5fb8a0 },
-    { id: 'guard', name: '不坏坛', desc: '减伤并持续回血，持续 30 秒', duration: 30, status: 'shrine_guard', color: 0xc9a35a },
+    { id: 'guard', name: '不坏坛', desc: '气血上限提高并持续回血，持续 30 秒', duration: 30, status: 'shrine_guard', color: 0xc9a35a },
     { id: 'spring', name: '涌泉坛', desc: '消耗减半、冷却加快，持续 30 秒', duration: 30, status: 'shrine_spring', color: 0x6fb4ff },
   ],
 });

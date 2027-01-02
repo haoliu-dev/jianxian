@@ -145,6 +145,8 @@ export class Sim {
   private momFuel = 0; private setHits = 0;
   /** 'all' 与 'dodge'(当前身法) 之外按技能 id；绝技没有冷却，不受影响。 */
   reduceCooldown(skill: string, sec: number, pct: number, reset: boolean): void { const h = this.hero; const red = (c: { charges: number; t: number; max: number }) => { if (c.charges >= c.max) return; c.t = reset ? 0.001 : c.t - sec - c.t * pct; if (c.t <= 0) c.t = 0.001; }; if (skill === 'dodge') { const l = h.slots[SLOT.mobility]; if (l) red(cdOf(this, l.skill)); } else if (skill === 'potion') h.potions = Math.min(h.potions + 1, this.player.stats.get('potionCharges')); else if (skill === 'all') h.cds.forEach(red); else red(cdOf(this, skill)); }
+  /** 剑修识破：四周慢到 k 倍 t 秒，只有主角和他放出去的剑照常快 */ hush(k: number, t: number): void { this.hushK = k; this.hushT = t; this.bus.emit('slowmo', { scale: k, duration: t }); }
+  /** 四周还要慢多久；界面与画面可读 */ hushT = 0; private hushK = 1;
   slowmo(k: number, t: number): void { this.slowK = k; this.slowT = t; this.bus.emit('slowmo', { scale: k, duration: t }); }
   /** 循环层用：当前时间流速。 */
   get timeScale(): number { return this.slowT > 0 ? this.slowK : 1; }
@@ -205,27 +207,27 @@ export class Sim {
   // ═════ 主循环 ═════
   step(intent: Intent): void {
     if (this.world.quiet) intent = this.world.home.stroll(intent);
-    const dt = DT; this.time += dt; this.tick++; this.hero.playTime += dt; for (const a of this.actors) { a.px = a.x; a.pz = a.z; a.py = a.y; a.pfacing = a.facing; }
+    const pd = DT, dt = this.hushT > 0 ? DT * this.hushK : DT; /* pd 主角的时间，dt 四周的时间 */ if (this.hushT > 0) this.hushT -= DT; this.time += dt; this.tick++; this.hero.playTime += pd; for (const a of this.actors) { a.px = a.x; a.pz = a.z; a.py = a.y; a.pfacing = a.facing; }
     if (this.cine) { if (this.time > this.cine.until) this.cine = null; else this.player.invuln = Math.max(this.player.invuln, 0.1); }
     if (this.timers.length) { const due: (() => void)[] = []; this.timers = this.timers.filter((t) => (t.at <= this.time ? (due.push(t.fn), false) : true)); for (const f of due) f(); }
-    const P = this.player; if (P.dead) { P.wantX = P.wantZ = 0; if (this.respawnT > 0 && (this.respawnT -= dt) <= 0) this.respawn(); } else if (this.cine) this.control.watch(this, P, intent, dt); else { this.control.tick(this, P, intent, dt); this.ward.tick(this, P, intent, dt); } if (!P.dead) tickGuard(this, intent, dt);
+    const P = this.player; if (P.dead) { P.wantX = P.wantZ = 0; if (this.respawnT > 0 && (this.respawnT -= dt) <= 0) this.respawn(); } else if (this.cine) this.control.watch(this, P, intent, pd); else { this.control.tick(this, P, intent, pd); this.ward.tick(this, P, intent, pd); } if (!P.dead) tickGuard(this, intent, dt);
     if ((this.flowT -= dt) <= 0) { this.flowT = 0.15; this.flow.compute(P.x, P.z); }
     const list = this.actors; for (let i = 0; i < list.length; i++) { const a = list[i]!; if (a === P || !a.ai || this.debug.freezeAI) continue; if (!a.boss && a.kind === 'monster' && Math.abs(a.x - P.x) + Math.abs(a.z - P.z) > 60) { a.wantX = a.wantZ = 0; continue; } if (a.boss) tickBoss(this, a, dt); else if (a.def?.base) tickMiniboss(this, a); if (a.hitstop <= 0) tickAI(this, a, dt); }
-    let fighting = false;
+    let fighting = false; const dt0 = dt;
     for (let i = 0; i < list.length; i++) {
-      const a = list[i]!; if (a.dead) { this.tickCorpse(a, dt); continue; } if (this.time > a.expire) { this.expire(a); continue; }
+      const a = list[i]!, dt = a === P ? pd : dt0; if (a.dead) { this.tickCorpse(a, dt); continue; } if (this.time > a.expire) { this.expire(a); continue; }
       const held = a.hitstop > 0; if (held) { a.hitstop--; if (a !== P) continue; } else if (a === P) a.stopFuel = Math.min(STOP.cap, a.stopFuel + STOP.rate * dt); if (a.ai && a.kind === 'monster' && a.ai.mode !== 'idle' && a.ai.mode !== 'ambush') fighting = true;
       a.hurtT += dt; if (a.spawnT > 0) a.spawnT -= dt; if (a.invuln > 0) a.invuln -= dt; if (a.staggerT > 0) a.staggerT -= dt; tickPoise(a, dt); if (a.shove) bowl(this, a); if (a === P && a.dash?.iframe && a.dash.visual !== 'leap') barge(this, a); if (a.comboT > 0 && !a.action) a.comboT -= dt; if (a.shield > 0 && (a.shieldT -= dt) <= 0) a.shield = 0;
       if (a.stunned && a.action) finish(this, a, true); if (!held) { tickAction(this, a, dt); tickDash(this, a, dt); } if (a.action?.def.iframe) { const [f, t] = a.action.def.iframe; if (a.action.t >= f && a.action.t <= t) a.invuln = Math.max(a.invuln, 0.03); }
       this.move(a, dt); if (a.statuses.length) tickStatuses(this, a, dt); if (a.triggers.length) tickIntervals(this, a, dt); if ((this.tick + a.id) % 6 === 0 && (a.hasDynamic || a.auras.length)) updatePowers(this, a);
     }
     this.separate(); this.refreshLists();
-    for (const p of this.projectiles) if (!p.dead) tickProjectile(this, p, dt); if (this.projectiles.some((p) => p.dead)) this.projectiles = this.projectiles.filter((p) => !p.dead);
-    for (const z of this.zones) if (z.life > 0) tickZone(this, z, dt); for (const z of this.zones) if (z.life <= 0) { this.bus.emit('zone:end', { id: z.id, visual: z.def.visual, x: z.x, z: z.z }); if (z.def.onEnd && (!z.ctx.src.dead || z.ctx.force)) runEffects(this, z.def.onEnd, { ...z.ctx, x: z.x, z: z.z }); } if (this.zones.some((z) => z.life <= 0)) this.zones = this.zones.filter((z) => z.life > 0);
+    for (const p of this.projectiles) if (!p.dead) tickProjectile(this, p, p.ctx.src === P ? pd : dt); if (this.projectiles.some((p) => p.dead)) this.projectiles = this.projectiles.filter((p) => !p.dead);
+    for (const z of this.zones) if (z.life > 0) tickZone(this, z, z.ctx.src === P ? pd : dt); for (const z of this.zones) if (z.life <= 0) { this.bus.emit('zone:end', { id: z.id, visual: z.def.visual, x: z.x, z: z.z }); if (z.def.onEnd && (!z.ctx.src.dead || z.ctx.force)) runEffects(this, z.def.onEnd, { ...z.ctx, x: z.x, z: z.z }); } if (this.zones.some((z) => z.life <= 0)) this.zones = this.zones.filter((z) => z.life > 0);
     for (const g of this.telegraphs) { g.t += g.follow && g.src.hitstop > 0 ? 0 : dt; if (g.follow && g.src.action) { const r = g.src.action, aim = r.ms?.telegraph?.anchor === 'aim'; g.dir = g.src.facing; g.x = aim ? r.aimX : g.src.x + dx(g.dir) * g.forward; g.z = aim ? r.aimZ : g.src.z + dz(g.dir) * g.forward; } if (g.t >= g.time || (g.src.dead && g.follow)) g.dead = true; } if (this.telegraphs.some((g) => g.dead)) this.telegraphs = this.telegraphs.filter((g) => !g.dead);
     // 兜底：被击退或闪进死角的，挪回走得通的地方。主角走不到的怪同理，免得隔墙干瞪眼、任务差一只
     if (this.tick % 30 === 0) for (const a of this.actors) if (!a.dead && !a.dash && a.mass < 1e5 && (this.map.grid.dist(a.x, a.z) < Math.min(0.1, a.radius * 0.4) || (a.kind === 'monster' && !a.boss && !a.hidden && this.map.grid.dist(a.x, a.z) < 0.46 && hyp(a.x - P.x, a.z - P.z) < 30 && !Number.isFinite(this.flow.distance(a.x, a.z))))) { const g = this.map.grid.nearest(a.x, a.z, Math.max(0.5, a.radius), 14); if (g) { a.x = g.x; a.z = g.z; } }
-    this.trial?.tick(dt); this.world.tick(dt); if (!P.dead) this.tickPlayerMeta(P, dt); tickDrops(this, dt); if (this.tick % 30 === 0 && this.actors.some((a) => a.dead && a !== P && a.deadT > 14)) this.reap();
+    this.trial?.tick(dt); this.world.tick(dt); if (!P.dead) this.tickPlayerMeta(P, pd); tickDrops(this, dt); if (this.tick % 30 === 0 && this.actors.some((a) => a.dead && a !== P && a.deadT > 14)) this.reap();
     this.combatT = fighting ? 3 : Math.max(0, this.combatT - dt); if ((this.musicT -= dt) <= 0) { this.musicT = 0.5; const near = this.enemiesIn(P, P.x, P.z, 16).filter((e) => e.ai?.mode !== 'idle'); const boss = near.find((e) => e.boss); const want = this.combatT > 0 ? clamp(0.35 + near.reduce((s, e) => s + (e.elite ? 0.25 : 0.05), 0), 0, 1) : 0; this.intensity += (want - this.intensity) * 0.4; this.bus.emit('music:state', { track: boss?.boss ? boss.boss.def.music : this.map.def.music, ambience: this.map.def.ambience, mode: this.trial ? 'trial' : boss ? 'boss' : this.combatT > 0 ? 'combat' : 'explore', intensity: this.intensity }); }
   }
   private reap(): void { this.actors = this.actors.filter((a) => { if (a.dead && a !== this.player && a.deadT > 14) { this.byId.delete(a.id); return false; } return true; }); }

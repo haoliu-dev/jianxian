@@ -11,6 +11,7 @@ import { damage, strike, type DmgInfo } from '../src/sim/combat';
 import { react, unbrace } from '../src/sim/impact';
 import { runEffects } from '../src/sim/effects';
 import { makeCtx } from '../src/sim/actions';
+import { behaviors } from '../src/sim/behaviors/sword';
 import type { Actor } from '../src/sim/actor';
 import { generateArea } from '../src/world';
 import { guardOf, spawnGuard } from '../src/sim/world/guardian';
@@ -77,14 +78,14 @@ describe('幕二敌人', () => {
   });
   it('九婴掷蛊：只砸站远的人，站着不动三下全中，横走几步一下不中', () => {
     // 在它自己的场地里试：山道太窄，横走两秒就顶着墙站住了
-    const go = (dist: number, step: number): number => { const { bus, sim } = make(); sim.enterArea('gumu_nest', 5); const m = sim.map.marker('boss')!, g = sim.map.grid.nearest(m.x, m.z, 0.6, 9)!, a = sim.spawnMonster('boss_nine_infant', g.x, g.z, { tier: 'boss', pack: 77 }); a.ai!.mode = 'chase'; run(sim, 6); a.ai!.cds.fill(999); let n = 0; bus.on('hit', (e) => { if (e.target === sim.player.id && e.skill === 'nine_lull') n++; }); sim.player.teleport(a.x, a.z - dist); castMonster(sim, a, skill(a, 'nine_lull'), sim.player); for (let i = 0; i < 60 * 5; i++) { const it = emptyIntent(); it.moveX = step; sim.step(it); } return n; };
+    const go = (dist: number, step: number): number => { const { bus, sim } = make(); sim.enterArea('gumu_nest', 5); const m = sim.map.marker('boss')!, g = sim.map.grid.nearest(m.x, m.z, 0.6, 9)!, a = sim.spawnMonster('boss_nine_infant', g.x, g.z, { tier: 'boss', pack: 77 }); a.ai!.mode = 'chase'; run(sim, 6); a.ai!.cds.fill(999); sim.player.stats.setBase('maxLife', 1e6); sim.player.life = 1e6; let n = 0; bus.on('hit', (e) => { if (e.target === sim.player.id && e.skill === 'nine_lull') n++; }); sim.player.teleport(a.x, a.z - dist); castMonster(sim, a, skill(a, 'nine_lull'), sim.player); for (let i = 0; i < 60 * 5; i++) { const it = emptyIntent(); it.moveX = step; sim.step(it); } return n; };
     expect(go(10, 0)).toBe(3); expect([go(10, 1), go(10, -1)]).toEqual([0, 0]); expect(DB.bosses.get('boss_nine_infant')!.skills.find((k) => k.id === 'nine_lull')!.range![0]).toBeGreaterThan(7.2);
   });
   it('九婴缝颈：不管她，头长回来、人回不了血；打散，母身敞开；自动护身顶不住，亲手放的顶得住', () => {
     const go = (how: 'none' | 'break' | 'auto' | 'hand') => {
       const { bus, sim } = make(), a = put(sim, 'boss_nine_infant', 9, { tier: 'boss' }), p = sim.player; run(sim, 6); a.ai!.cds.fill(999); const st = a.def!.skills.findIndex((k) => k.id === 'nine_stitch'), heads = () => sim.actors.filter((o) => o.owner === a.id && !o.dead && o.defId.startsWith('nine_head'));
       expect(a.status('nine_scar')).toBeFalsy(); for (let i = 0; i < 2; i++) { kill(sim, heads()[0]!); run(sim, 0.2); kill(sim, sim.actors.find((o) => o.owner === a.id && !o.dead && o.defId === 'nine_stump')!); run(sim, 0.2); } expect(heads().length).toBe(1); expect(a.status('nine_scar')).toBeTruthy(); run(sim, 2.5); for (const h of heads()) h.ai!.cds.fill(999);
-      let blow = 0; bus.on('hit', (e) => { if (e.target === p.id && e.skill === 'nine_stitch') blow += e.amount / p.maxLife; }); sim.debug.god = false; p.life = p.maxLife; sim.hero.potionCd = 0; castMonster(sim, a, a.def!.skills[st]!, p); run(sim, 2.6); if (how === 'break') unbrace(sim, a); if (how === 'auto' || how === 'hand') { sim.addStatus(p, p, 'sw_ward', 5); sim.ward.auto = how === 'auto'; } run(sim, 0.6);
+      let blow = 0; bus.on('hit', (e) => { if (e.target === p.id && e.skill === 'nine_stitch') blow += e.amount / p.maxLife; }); sim.debug.god = false; p.life = p.maxLife; sim.hero.potionCd = 0; castMonster(sim, a, a.def!.skills[st]!, p); run(sim, 2.6); if (how === 'break') unbrace(sim, a); if (how === 'hand') sim.innate.sawAt = sim.time; else if (how === 'auto') behaviors.sw_shift!(sim, makeCtx(p, 'sw_wheel', ['guard', 'dash'], 0, p.x, p.z), { dur: 0, range: 8, free: 0.1 }); run(sim, 0.6);
       const l = p.life; sim.heal(p, 10, 'hit'); return { heads: heads().length, venom: !!p.status('life_seal'), potion: sim.hero.potionCd > 5, open: !!a.status('nine_open') && a.stats.get('damageReduction') === 0, heals: p.life > l || l >= p.maxLife, sim, a, blow };
     };
     expect(go('none')).toMatchObject({ heads: 3, venom: true, potion: true, open: false, heals: false }); expect(go('auto')).toMatchObject({ heads: 3, venom: true }); expect(go('hand')).toMatchObject({ heads: 1, venom: false, potion: false });
@@ -96,7 +97,7 @@ describe('幕二敌人', () => {
     const b = go('break'); expect(b).toMatchObject({ heads: 1, venom: false, potion: false, open: true, heals: true }); run(b.sim, 5); expect(b.a.status('nine_open')).toBeFalsy();
   });
   it('葛玄同收魂：挨实了气脉封住，头一回四秒、之后八秒；亲手开护身或打散就没事，自动护身顶不住', () => {
-    const go = (how: 'none' | 'break' | 'auto' | 'hand'): number[] => { const { sim } = make(), a = put(sim, 'boss_corpse_immortal', 9, { tier: 'boss' }), p = sim.player; run(sim, 6); sim.debug.god = false; p.stats.setBase('maxLife', 1e5); return [0, 1].map(() => { for (const o of sim.actors) o.ai?.cds.fill(999); sim.removeStatus(p, 'life_seal'); p.life = 1e5; p.invuln = 0; sim.hero.potionCd = 0; castMonster(sim, a, skill(a, 'ge_reap'), p); run(sim, 2.6); if (how === 'break') unbrace(sim, a); if (how === 'auto' || how === 'hand') { sim.addStatus(p, p, 'sw_ward', 5); sim.ward.auto = how === 'auto'; } run(sim, 0.6); p.life = Math.min(p.life, 9e4); const t = p.status('life_seal')?.t ?? 0, l = p.life; sim.heal(p, 10, 'hit'); expect(p.life > l).toBe(!t); expect(sim.hero.potionCd > 3).toBe(!!t); run(sim, 3); return Math.ceil(t); }); };
+    const go = (how: 'none' | 'break' | 'auto' | 'hand'): number[] => { const { sim } = make(), a = put(sim, 'boss_corpse_immortal', 9, { tier: 'boss' }), p = sim.player; run(sim, 6); sim.debug.god = false; p.stats.setBase('maxLife', 1e5); return [0, 1].map(() => { for (const o of sim.actors) o.ai?.cds.fill(999); sim.removeStatus(p, 'life_seal'); p.life = 1e5; p.invuln = 0; sim.hero.potionCd = 0; castMonster(sim, a, skill(a, 'ge_reap'), p); run(sim, 2.6); if (how === 'break') unbrace(sim, a); if (how === 'hand') sim.innate.sawAt = sim.time; else if (how === 'auto') behaviors.sw_shift!(sim, makeCtx(p, 'sw_wheel', ['guard', 'dash'], 0, p.x, p.z), { dur: 0, range: 8, free: 0.1 }); run(sim, 0.6); p.life = Math.min(p.life, 9e4); const t = p.status('life_seal')?.t ?? 0, l = p.life; sim.heal(p, 10, 'hit'); expect(p.life > l).toBe(!t); expect(sim.hero.potionCd > 3).toBe(!!t); run(sim, 3); return Math.ceil(t); }); };
     expect(go('none')).toEqual([4, 8]); expect(go('auto')).toEqual([4, 8]); expect(go('hand')).toEqual([0, 0]); expect(go('break')).toEqual([0, 0]);
   });
   it('九婴：断首再生，火灼则永断，三首尽封母身敞开，转阶段醒更多', () => {
@@ -140,7 +141,7 @@ describe('幕三敌人', () => {
   it('无相：血红双圈没躲没护住就喝不了药，护住了不罚；纳火普攻敲不动，放着不管他会补血', () => {
     const o = wx(), p = o.sim.player; o.sim.debug.god = false; o.sim.hero.potions = 4; p.stats.setBase('maxLife', 1e6); p.life = 5e5; const ember = (): void => { o.cast('wx_ember'); for (let i = 0; i < 60 * 6 && !p.status('wx_brand'); i++) { p.x = o.a.x + 2; p.z = o.a.z; run(o.sim, 1 / 60); } };
     ember(); expect(p.status('wx_brand')).toBeTruthy(); expect(o.sim.usePotion()).toBe(false); p.invuln = 99; run(o.sim, 10.2); expect(o.sim.hero.potionCd).toBeLessThanOrEqual(0); p.life = 5e5; expect(o.sim.usePotion()).toBe(true);
-    const g = wx(), q = g.sim.player; g.sim.debug.god = false; q.stats.setBase('maxLife', 1e6); q.life = 5e5; g.a.life = g.a.maxLife * 0.8; q.x = g.a.x + 2; q.z = g.a.z; g.sim.addStatus(q, q, 'mo_iron', 20); g.cast('wx_draw'); const L = g.a.life; run(g.sim, 3.4); expect(q.status('wx_brand')).toBeFalsy(); expect(g.a.life).toBeLessThanOrEqual(L);
+    const g = wx(), q = g.sim.player; g.sim.debug.god = false; q.stats.setBase('maxLife', 1e6); q.life = 5e5; g.a.life = g.a.maxLife * 0.8; q.x = g.a.x + 2; q.z = g.a.z; g.cast('wx_draw'); const L = g.a.life; for (let i = 0; i < 204; i++) { g.sim.innate.sawAt = g.sim.time; run(g.sim, 1 / 60); } expect(q.status('wx_brand')).toBeFalsy(); expect(g.a.life).toBeLessThanOrEqual(L);
     const n = wx(), r = n.sim.player; n.sim.debug.god = false; r.stats.setBase('maxLife', 1e6); r.life = 5e5; n.a.life = n.a.maxLife * 0.8; r.x = n.a.x + 2; r.z = n.a.z; n.cast('wx_draw'); const K = n.a.life; run(n.sim, 3.4); expect(r.status('wx_brand')).toBeTruthy(); expect((n.a.life - K) / n.a.maxLife).toBeCloseTo(0.12, 2);
   });
   it('无相二形：打空韧性碎一张脸，那套就不再用；三张全碎大破绽，随后脸又长回来', () => {

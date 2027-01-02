@@ -51,7 +51,7 @@ function one(sim: Sim, e: Effect, ctx: Ctx): void {
   (EXEC[e.kind] as (s: Sim, e: Effect, c: Ctx) => void)(sim, e, ctx);
 }
 /** 瞬移的落脚处：越过岩壁落进封死的密室就出不来了，那样的话沿来路往回收，收到走得到的地方为止。 */
-function landingSpot(sim: Sim, a: Actor, x: number, z: number): { x: number; z: number } | null {
+export function landingSpot(sim: Sim, a: Actor, x: number, z: number): { x: number; z: number } | null {
   const g = sim.map.grid, first = g.nearest(x, z, a.radius, 8); for (let k = 1; k > 0.05; k -= 0.15) { const q = g.nearest(a.x + (x - a.x) * k, a.z + (z - a.z) * k, a.radius, 8); if (q && (sim.world.foothold(q.x, q.z, 0) || sim.flow.distance(q.x, q.z) < 1e8)) return q; } return first;
 }
 const at = (c: Ctx, x: number, z: number, extra: Partial<Ctx> = {}): Ctx => ({ ...c, x, z, ...extra });
@@ -127,7 +127,8 @@ const EXEC: Exec = {
   },
   heal(sim, e, c) { const list = e.to === 'allies' ? sim.alliesIn(c.src, c.x, c.z, e.radius ?? 8) : [c.src]; for (const t of list) sim.heal(t, (e.pct ?? 0) * t.maxLife + (e.flat ?? 0), 'skill'); },
   resource(sim, e, c) { sim.addResource(c.src, e.amount); },
-  shield(sim, e, c) { const a = c.src; a.shield = Math.max(a.shield, a.maxLife * e.pct * (1 + a.stats.get('shieldPower'))); a.shieldT = Math.max(a.shieldT, e.duration); },
+  /** 剑修身上一点护盾也不留 */
+  shield(sim, e, c) { const a = c.src; if (a.kind === 'player' && sim.hero.cls === 'sword') return; a.shield = Math.max(a.shield, a.maxLife * e.pct * (1 + a.stats.get('shieldPower'))); a.shieldT = Math.max(a.shieldT, e.duration); },
   momentum(sim, e, c) { if (c.src.kind === 'player' && !c.tags.includes('ultimate')) sim.addMomentum(e.amount); },
   cooldown(sim, e, c) { if (c.src.kind === 'player') sim.reduceCooldown(e.skill, e.reduce ?? 0, e.pct ?? 0, e.reset ?? false); },
   repeat(sim, e, c) { for (let i = 0; i < e.count; i++) { const cc = e.turnPer ? { ...c, dir: c.dir + e.turnPer * DEG * i } : c; if (i === 0) runEffects(sim, e.do, cc); else sim.after(e.interval * i, () => { if (!c.src.dead || c.force) runEffects(sim, e.do, cc); }); } },
