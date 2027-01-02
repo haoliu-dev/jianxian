@@ -8,7 +8,8 @@ import type { Actor } from './actor';
 import type { Sim } from './sim';
 import { mainK, rollItem } from './itemgen';
 import { refreshHero } from './hero';
-import { compareItem, isUpgrade, suitUp, tellSuits, upgradeScore } from './itemeval';
+import { compareItem, fitsClass, isUpgrade, suitUp, tellSuits, upgradeScore } from './itemeval';
+import { AWAY, awayClass, judgeOf } from './switch';
 import { fire } from './powers';
 import { EMBER, LOOT, PICKUP } from '../data/loot_tables';
 
@@ -29,7 +30,9 @@ export function qualityWeights(sim: Sim, boost: number): Record<ItemQuality, num
 export function rollQuality(sim: Sim, boost: number): ItemQuality {
   const h = sim.hero, w = qualityWeights(sim, boost); const forced = h.pity >= LOOT.pity.cap; const q = sim.rng.weighted(forced ? (['legendary', 'set'] as ItemQuality[]) : ORDER, (e) => w[e]); if (q === 'legendary' || q === 'set') h.pity = 0; else h.pity++; return q;
 }
-export function dropItem(sim: Sim, lv: number, q: ItemQuality, x: number, z: number, i: number, source?: string, slot?: ItemSlot): void { const it = rollItem(sim, lv, { quality: q, ...(source ? { source } : {}), ...(slot ? { slot } : {}) }); spawnDrop(sim, { kind: 'item', item: it, quality: it.quality, name: it.name }, x, z, i); if (it.legendary) { sim.count('legendary'); sim.hero.seen['leg:' + it.legendary] = true; } if (it.setPiece) sim.hero.seen['set:' + it.setPiece] = true; }
+export function dropItem(sim: Sim, lv: number, q: ItemQuality, x: number, z: number, i: number, source?: string, slot?: ItemSlot): void {
+  /* 换过人的，一成归另两派（只玩一派的一件不少；说好给几件的奖励也不分）：不落地、不弹卡，闲下来再替他们比 */ if (source && !slot && Object.keys(sim.hero.kits).length && sim.rng.chance(AWAY)) { const { cls, as } = awayClass(sim), got = rollItem(as, lv, { quality: q, ...(source ? { source } : {}) }); got.isNew = false; sim.hero.mail.push({ cls, it: got }); if (got.legendary) sim.hero.seen['leg:' + got.legendary] = true; if (got.setPiece) sim.hero.seen['set:' + got.setPiece] = true; return; }
+  const it = rollItem(sim, lv, { quality: q, ...(source ? { source } : {}), ...(slot ? { slot } : {}) }); spawnDrop(sim, { kind: 'item', item: it, quality: it.quality, name: it.name }, x, z, i); if (it.legendary) { sim.count('legendary'); sim.hero.seen['leg:' + it.legendary] = true; } if (it.setPiece) sim.hero.seen['set:' + it.setPiece] = true; }
 const lvK = (lv: number): number => 1 + lv / 12;
 /** 喷出 n 团余烬，总量 k×(1+等级/12)。 */
 export function dropEmber(sim: Sim, lv: number, k: number, n: number, x: number, z: number, i: number): void { const each = Math.max(1, Math.round((k * lvK(lv) * sim.diff.gold) / n)); for (let j = 0; j < n; j++) spawnDrop(sim, { kind: 'ember', amount: each, name: '余烬' }, x, z, i + j); }
@@ -76,7 +79,7 @@ export function tickDrops(sim: Sim, dt: number): void {
 export function collectDrops(sim: Sim): void { for (const d of sim.drops) if (d.kind !== 'orb') receive(sim, d); sim.drops = []; }
 const chains = new WeakMap<Sim, { kind: DropKind; n: number; at: number }>();
 /** 这件能填上的空部位；没有则 null。 */
-function emptyFor(sim: Sim, it: ItemInstance): SlotId | null { const b = need(DB.itemBases, it.base), E = sim.hero.equip; if (b.cls && b.cls !== sim.hero.cls) return null; return (b.slot === 'ring' ? (['ring1', 'ring2'] as const) : [b.slot as SlotId]).find((s) => !E[s]) ?? null; }
+function emptyFor(sim: Sim, it: ItemInstance): SlotId | null { const b = need(DB.itemBases, it.base), E = sim.hero.equip; if (!fitsClass(it, sim.hero.cls)) return null; return (b.slot === 'ring' ? (['ring1', 'ring2'] as const) : [b.slot as SlotId]).find((s) => !E[s]) ?? null; }
 function receive(sim: Sim, d: Drop): void {
   const h = sim.hero, P = sim.player; let upgrade = false, ember = 0, worn = false; const c = chains.get(sim), n = c && c.kind === d.kind && sim.time - c.at < PICKUP.chain ? c.n + 1 : 0; chains.set(sim, { kind: d.kind, n, at: sim.time });
   const bare = d.item ? emptyFor(sim, d.item) : null;
@@ -96,5 +99,5 @@ export const emberOf = (it: ItemInstance): number => Math.max(1, Math.round(EMBE
 export function dissolve(sim: Sim, it: ItemInstance): number { const h = sim.hero, id = it.legendary; if (id) { const v = it.roll ?? 0; if (!(h.codex[id]! >= v)) { h.codex[id] = v; if (h.codexActive.includes(id)) refreshHero(sim); } } const n = emberOf(it); sim.hero.ember += n; sim.count('salvage'); return n; }
 /** 收入行囊；满了先化掉最弱的一件（未上锁、非提升优先，可拆的先走，能成套的留到最后）。全部上锁则返回 false。 */
 export function stow(sim: Sim, it: ItemInstance): boolean {
-  const b = sim.hero.bag; let i = b.indexOf(null); if (i < 0) { let w = 1e9; b.forEach((x, j) => { if (!x || x.locked) return; const u = upgradeScore(sim, x), s = (isUpgrade(sim, x) ? 100 : compareItem(sim, x)?.salvageable === false ? 50 : 0) + ORDER.indexOf(x.quality) * 10 + Math.max(-5, u); if (s < w) { w = s; i = j; } }); if (i < 0) return false; dissolve(sim, b[i]!); sim.bus.emit('item:salvage', { count: 1 }); } b[i] = it; return true;
+  const b = sim.hero.bag; let i = b.indexOf(null); if (i < 0) { let w = 1e9; b.forEach((x, j) => { if (!x || x.locked) return; const o = judgeOf(sim, x), u = upgradeScore(o, x), s = (isUpgrade(o, x) ? 100 : compareItem(o, x)?.salvageable === false ? 50 : 0) + ORDER.indexOf(x.quality) * 10 + Math.max(-5, u); if (s < w) { w = s; i = j; } }); if (i < 0) return false; dissolve(sim, b[i]!); sim.bus.emit('item:salvage', { count: 1 }); } b[i] = it; return true;
 }

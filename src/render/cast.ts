@@ -2,6 +2,7 @@ import type { MonsterDef } from '../data/types/monsters';
 import { DB } from '../data/registry';
 import type { Sim } from '../sim/sim';
 import { monsterOf } from '../sim/world/spawn';
+import { switchOpen } from '../sim/switch';
 import { guardOf } from '../sim/world/guardian';
 
 /** 本区可能登场的全部角色，按登场把握从高到低排：在场者、怪包、头目、任务与事件点名的、他们各自的随从与变身。
@@ -25,7 +26,7 @@ export function castOf(sim: Sim): MonsterDef[] {
   for (const q of DB.quests.values()) if (!h.quests[q.id]?.done) for (const s of q.steps) if (s.area === area.id) { if (s.kind === 'kill' || s.kind === 'chase' || s.kind === 'boss') { const t = monsterOf(s.target); if (s.target !== 'any') { if (s.tier === 'miniboss') mini(t); else add(DB.monsters.get(t)); } } if (DB.npcs.has(s.target)) npc(s.target); walk([s.waves, s.onStart?.spawn, s.fail?.spawn, s.drop?.from]); for (const t of [s.dialogue, s.onStart?.dialogue, s.onDone?.dialogue]) if (t) talk(t); }
   for (const p of new Set(sim.map.props.map((x) => x.def))) walk(DB.props.get(p)?.hatch);
   for (const e of area.events ?? []) { const d = DB.events.get(e); if (d) walk(d.params); if (d?.script === 'ev_thief' && !d.params?.model) add(DB.monsters.get('paper_doll')); }
-  for (const s of DB.skills.values()) if (s.cls === h.cls && h.level + 5 >= s.unlock) walk(s);
+  for (const s of DB.skills.values()) if ((s.cls === h.cls || switchOpen(h)) && h.level + 5 >= s.unlock) walk(s);
   if (area.kind !== 'town' && sim.world.trial()) add(DB.monsters.get('heart_' + h.cls)); // 天劫在野外就能起，心魔用主角的模子
   return [...out.values()];
 }

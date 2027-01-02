@@ -1,5 +1,5 @@
 import type { ItemInstance, SlotId } from '../data/types';
-import { getItem, moveItem, toggleLock, type ItemRef } from '../sim/crafting';
+import { getItem, LENT, moveItem, toggleLock, type ItemRef } from '../sim/crafting';
 import { compareItem } from '../sim/itemeval';
 import type { Sim } from '../sim/sim';
 import type { Ui, View } from './core';
@@ -25,7 +25,7 @@ export class Items {
   }
   private done(r: { ok: boolean; reason?: string }): void { if (r.ok) this.ui.snd('equip'); else { this.ui.snd('error'); this.onMsg(r.reason ?? '不能如此', 'bad'); } this.ui.refresh(); }
   private equip(ref: ItemRef, it: ItemInstance): void {
-    const s = this.sim(); if (ref.at === 'equip') { this.done(s.unequip(ref.slot) ? { ok: true } : { ok: false, reason: '行囊已满' }); return; }
+    const s = this.sim(); if (ref.at === 'equip') { this.done(s.unequip(ref.slot) ? { ok: true } : { ok: false, reason: it.lent ? LENT : '行囊已满' }); return; }
     const c = compareItem(s, it); this.done(c ? moveItem(s, ref, { at: 'equip', slot: c.slot }) : { ok: false, reason: '非本门之物' });
   }
   private act(rs: string, how: 'ok' | 'alt' | 'cmp' | 'shift' | 'ctrl'): void {

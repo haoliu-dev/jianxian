@@ -7,13 +7,18 @@ import { SLOTS } from '../data/types';
 import { MAX_LEVEL } from '../data/curves';
 import { DB, need } from '../data/registry';
 import { TEMPER, temperCapAt, temperK } from '../data/loot_tables';
-import { refreshHero } from './hero';
-import { compareItem, evaluate, statLines, withEquip, type Power } from './itemeval';
+import { refreshHero, type Hero } from './hero';
+import { compareItem, evaluate, fitsClass, statLines, withEquip, type Power } from './itemeval';
 import { dissolve, emberOf } from './loot';
+import { judgeOf } from './switch';
 import type { Sim } from './sim';
 
 export type ItemRef = { at: 'bag'; i: number } | { at: 'equip'; slot: SlotId };
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; reason: string };
+/** 折算件碰不得时的话 */
+export const LENT = '从别派那身折来的，不能拿下来';
+/** 折算件被换下时，取回本派原来在这个部位的那件 */
+export function unshelf(h: Hero, slot: SlotId): ItemInstance | null { const it = h.shelf[slot] ?? null; delete h.shelf[slot]; return it && it.uid !== 0 ? it : null; }
 const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 const ORDER: ItemQuality[] = ['magic', 'rare', 'legendary', 'set'];
 
@@ -33,7 +38,7 @@ function scrap(sim: Sim, i: number): { ember: number; codex: boolean } {
 export function salvage(sim: Sim, r: ItemRef): Result<{ ember: number; codex: boolean }> { const it = getItem(sim, r); if (!it) return no('没有物品'); if (it.locked) return no('物品已上锁'); if (r.at === 'equip') return no('请先卸下'); const got = scrap(sim, r.i); changed(sim, r); sim.bus.emit('item:salvage', { count: 1 }); return { ok: true, ...got }; }
 export interface SalvagePlan { items: { i: number; uid: number; ember: number; reason: string }[]; ember: number }
 /** 哪些可拆、为什么、共得多少。 */
-export function salvagePlan(sim: Sim): SalvagePlan { const items = sim.hero.bag.flatMap((it, i) => { const c = it && compareItem(sim, it); return it && c?.salvageable ? [{ i, uid: it.uid, ember: emberOf(it), reason: c.reason }] : []; }); return { items, ember: items.reduce((a, x) => a + x.ember, 0) }; }
+export function salvagePlan(sim: Sim): SalvagePlan { const items = sim.hero.bag.flatMap((it, i) => { const c = it && compareItem(judgeOf(sim, it), it); return it && c?.salvageable ? [{ i, uid: it.uid, ember: emberOf(it), reason: c.reason }] : []; }); return { items, ember: items.reduce((a, x) => a + x.ember, 0) }; }
 export function salvageAll(sim: Sim): Result<{ count: number; ember: number; codex: string[] }> { const { items } = salvagePlan(sim); if (!items.length) return no('没有可拆的'); const codex: string[] = []; let ember = 0; for (const { i } of items) { const id = sim.hero.bag[i]!.legendary, got = scrap(sim, i); ember += got.ember; if (got.codex) codex.push(id!); } sim.hero.gearVer++; sim.bus.emit('item:salvage', { count: items.length }); return { ok: true, count: items.length, ember, codex }; }
 /** 本次开行囊以来拆掉的；没有则 null。blocked 是撤不回的缘由。 */
 export function undoInfo(sim: Sim): { count: number; ember: number; blocked: string | null } | null { const l = undos.get(sim); if (!l?.length) return null; const ember = l.reduce((a, x) => a + x.ember, 0); return { count: l.length, ember, blocked: sim.hero.ember < ember ? '拆得的余烬已经花掉了' : sim.hero.bag.filter((x) => !x).length < l.length ? '行囊放不下' : null }; }
@@ -44,7 +49,7 @@ export function undoSalvage(sim: Sim): Result<{ count: number }> {
 }
 /** 关闭行囊时调用，之后不能再撤回。 */
 export const endSalvage = (sim: Sim): void => { undos.delete(sim); };
-export function toggleLock(sim: Sim, r: ItemRef): boolean { const it = getItem(sim, r); if (!it) return false; it.locked = !it.locked; return it.locked; }
+export function toggleLock(sim: Sim, r: ItemRef): boolean { const it = getItem(sim, r); if (!it || it.lent) return false; it.locked = !it.locked; return it.locked; }
 
 // ───── 强化：跟部位不跟装备，只花余烬 ─────
 /** 满级后不设上限：余烬越往上越贵，花到哪儿算哪儿，永远用得上。 */
@@ -97,4 +102,4 @@ const SLOT_ORDER: ItemSlot[] = ['weapon', 'offhand', 'head', 'chest', 'bracer', 
 /** 按品质→部位→物等排序。 */
 export function sortItems(sim: Sim): void { const l = sim.hero.bag, part = l.filter((x): x is ItemInstance => !!x).sort((a, b) => ORDER.indexOf(b.quality) - ORDER.indexOf(a.quality) || Number(!!b.ancient) - Number(!!a.ancient) || SLOT_ORDER.indexOf(slotOf(a)) - SLOT_ORDER.indexOf(slotOf(b)) || b.ilvl - a.ilvl || a.uid - b.uid); for (let i = 0; i < l.length; i++) l[i] = part[i] ?? null; }
 /** 两处互换（行囊/已穿戴）。放进装备位时校验部位与门派。 */
-export function moveItem(sim: Sim, a: ItemRef, b: ItemRef): Result { const x = getItem(sim, a), y = getItem(sim, b); if (!x) return no('没有物品'); const fits = (it: ItemInstance | null, r: ItemRef): string | null => { if (!it || r.at !== 'equip') return null; const d = need(DB.itemBases, it.base); if (d.cls && d.cls !== sim.hero.cls) return '非本门之物'; return (r.slot.startsWith('ring') ? 'ring' : r.slot) === d.slot ? null : '部位不符'; }; const bad = fits(x, b) ?? fits(y, a); if (bad) return no(bad); x.isNew = false; setItem(sim, a, y); setItem(sim, b, x); if (b.at === 'equip') sim.bus.emit('item:equip', { slot: b.slot, quality: x.quality }); return { ok: true }; }
+export function moveItem(sim: Sim, a: ItemRef, b: ItemRef): Result { const x = getItem(sim, a), y = getItem(sim, b); if (!x) return no('没有物品'); if (x.lent || (a.at === 'equip' && y?.lent)) return no(LENT); const fits = (it: ItemInstance | null, r: ItemRef): string | null => { if (!it || r.at !== 'equip') return null; const d = need(DB.itemBases, it.base); if (!fitsClass(it, sim.hero.cls)) return '非本门之物'; return (r.slot.startsWith('ring') ? 'ring' : r.slot) === d.slot ? null : '部位不符'; }; const bad = fits(x, b) ?? fits(y, a); if (bad) return no(bad); x.isNew = false; setItem(sim, a, y?.lent && b.at === 'equip' ? unshelf(sim.hero, b.slot) : y); setItem(sim, b, x); if (b.at === 'equip') sim.bus.emit('item:equip', { slot: b.slot, quality: x.quality }); return { ok: true }; }

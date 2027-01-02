@@ -1,5 +1,5 @@
 import { DB, need } from '../data/registry';
-import type { Actor } from './actor';
+import type { Actor, StatusInst } from './actor';
 import type { Sim } from './sim';
 import { damage, mitigate, offense } from './combat';
 import { fire, removePower, setPower } from './powers';
@@ -31,6 +31,8 @@ export function addStatus(sim: Sim, src: Actor, t: Actor, id: string, duration?:
   if (hostile) sim.innate.cursed(src, t, id);
   if (hostile) fire(sim, src, 'statusApply', { target: t, x: t.x, z: t.z, skill: id, depth: 1 });
 }
+/** 换人时把世界给的状态原样带过去：不重新触发，也不续时 */
+export function carryStatus(t: Actor, s: StatusInst): void { t.statuses.push(s); if (s.def.power) setPower(t, 'status:' + s.def.id, s.def.power, s.stacks); refreshCC(t); }
 export function removeStatus(sim: Sim, t: Actor, id: string): void {
   const i = t.statuses.findIndex((s) => s.def.id === id); if (i < 0) return; const s = t.statuses[i]!; t.statuses.splice(i, 1); if (s.def.power) removePower(t, 'status:' + id); t.stats.remove('buff:' + id); if (t.form && id === 'form_' + t.form) t.form = '';
   refreshCC(t); sim.bus.emit('status:remove', { target: t.id, status: id });

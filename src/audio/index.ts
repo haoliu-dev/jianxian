@@ -19,6 +19,8 @@ export interface GameAudio {
   setListener(x: number, z: number, rightX?: number, rightZ?: number): void;
   update(dt: number): void;
   setClass(cls: string): void;
+  /** 先备好另一派的音效，换人时不必等 */
+  warmClass(cls: string): void;
   /** 进区时预解码这些怪的音色；至多等 4 秒，没解锁就先记着。 */
   prepare(defs: readonly string[]): Promise<void>;
   setVolume(bus: Bus, v: number): void;
@@ -80,7 +82,7 @@ export function createAudio(bus: EventBus, opts: { base?: string } = {}): GameAu
   offs.push(
     bus.on('music:state', (e) => { ctx.trial = e.mode === 'trial'; lastMusic = e; music?.apply(e); }),
     bus.on('actor:spawn', (e) => { if (eng && e.kind === 'monster') { const p = eng.manifest.audio[voiceOf(e.def) + '_attack']?.pack; if (p) void eng.loadPack(p); if (e.tier === 'boss' || e.tier === 'miniboss') void eng.loadPack('boss'); } }),
-    bus.on('boss:start', () => music?.phase(0)), bus.on('boss:phase', (e) => music?.phase(e.phase)),
+    bus.on('player:class', (e) => { ctx.cls = e.to; const p = CLASS_PACK[e.to]; if (p && eng) void eng.loadPack(p); }), bus.on('boss:start', () => music?.phase(0)), bus.on('boss:phase', (e) => music?.phase(e.phase)),
     bus.on('player:lowlife', (e) => { low = e.on; beat = 0; refreshTone(); }),
     bus.on('player:death', () => { low = false; refreshTone(); void music?.stinger('death'); }),
     bus.on('boss:end', (e) => { if (e.victory) void music?.stinger('victory'); }),
@@ -97,6 +99,7 @@ export function createAudio(bus: EventBus, opts: { base?: string } = {}): GameAu
       if (slow > 0 && (slow -= dt) <= 0) { eng.timeScale = 1; refreshTone(); }
     },
     setClass(cls) { ctx.cls = cls; const p = CLASS_PACK[cls]; if (p && eng) void eng.loadPack(p); },
+    warmClass(cls) { const p = CLASS_PACK[cls]; if (p && eng) void eng.loadPack(p); },
     setVolume(b, v) { vol[b] = v; eng?.setVolume(b, v); },
     getVolume(b) { return eng?.getVolume(b) ?? vol[b] ?? 0.8; },
     play(id, o) { eng?.play({ id, ...o }); },

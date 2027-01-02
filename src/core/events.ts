@@ -8,7 +8,7 @@
  *  - 'sfx' 数据表里显式写的声音 id（见 docs/EXTEND.md 音效 id 约定）。
  *  - 'music:state' 决定探索/战斗分层；intensity 0..1 每 0.5s 更新一次。
  */
-import type { Element, HitWeight, ItemQuality, SlotId, Surface } from '../data/types/common';
+import type { ClassId, Element, HitWeight, ItemQuality, SlotId, Surface } from '../data/types/common';
 
 export type ActorId = number;
 export type ActorKind = 'player' | 'monster' | 'minion' | 'npc';
@@ -83,6 +83,8 @@ export interface EventMap {
   'player:realm': { realm: number; phase: 'ready' | 'start' | 'success' | 'fail' };
   /** 连斩计数（3 秒内连续击杀），归零时 count=0 且带 best。 */
   'player:streak': { count: number; best: number; bonusXp: number };
+  /** 换了门派：人已经换好。better 是离开这段时间替他存下、正穿在身上的件数 */
+  'player:class': { from: ClassId; to: ClassId; better: number; x: number; z: number };
   'player:loadout': { reason: 'skill' | 'rune' | 'equip' | 'passive' | 'level' };
 
   // ───── 掉落/物品 ─────

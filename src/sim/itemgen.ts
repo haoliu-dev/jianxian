@@ -41,6 +41,8 @@ export function rollItem(sim: Sim, ilvl: number, o: RollOpts = {}): ItemInstance
 }
 /** 兵刃伤害：k 为同级标准的几倍（掷点 0.94–1.06）。 */
 export function weaponRoll(it: ItemInstance, k: number): [number, number] { const avg = weaponBase(it.ilvl) * (need(DB.itemBases, it.base).damageMult ?? 1) * mainK(it) * k; return [Math.max(1, Math.round(avg * 0.8)), Math.max(2, Math.round(avg * 1.2))]; }
+/** 换底材不换强弱：单击随快慢折算，秒伤不变 */
+export const weaponScale = (d: readonly [number, number], a: ItemBaseDef, b: ItemBaseDef): [number, number] => { const k = (b.damageMult ?? 1) / (a.damageMult ?? 1); return [Math.max(1, Math.round(d[0] * k)), Math.max(2, Math.round(d[1] * k))]; };
 /** 照着手上那件做它的上古：词条一样，掷点一样，数值按上古抬高，只高不低。 */
 export function liftFrom(it: ItemInstance, old: ItemInstance): void { const up = (r: RolledAffix, main: boolean): RolledAffix => attrAt(r.id, main, it.ilvl, r.max > r.min ? Math.min(1, Math.max(0, (r.value - r.min) / (r.max - r.min))) : 1, main ? mainK(it) : ANCIENT); if (old.main) it.main = up(old.main, true); it.affixes = old.affixes.map((r) => up(r, false)); }
 /** 仙器特效 roll。上古取上半区间。 */

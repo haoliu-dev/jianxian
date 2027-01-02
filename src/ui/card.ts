@@ -1,7 +1,8 @@
 import type { ItemInstance, ItemSlot, SlotId } from '../data/types';
 import { DB, need } from '../data/registry';
-import { SLOT_NAME } from '../data/types';
-import { compareItem, dormant, statLines, type Compare, type StatLine } from '../sim/itemeval';
+import { CLASS_IDS, SLOT_NAME } from '../data/types';
+import { CLASS_ZH } from '../sim/switch';
+import { fitsClass, compareItem, dormant, statLines, type Compare, type StatLine } from '../sim/itemeval';
 import { emberOf } from '../sim/loot';
 import { slotOf, temperView } from '../sim/crafting';
 import type { Sim } from '../sim/sim';
@@ -29,10 +30,10 @@ function detail(sim: Sim, it: ItemInstance, l: StatLine[]): string {
 }
 /** 装备卡。第一行就是结论。worn=这件穿在哪个部位；more=展开详情 */
 export function itemCard(sim: Sim, it: ItemInstance, o: { worn?: SlotId; more?: boolean; btns?: string; hint?: boolean } = {}): string {
-  const b = need(DB.itemBases, it.base), c = o.worn ? null : compareItem(sim, it), l = o.worn ? statLines(sim, it, o.worn) : c ? c.perStat : statLines(sim, it), z = o.worn ? dormant(sim, it) : c?.dormant, pw = power(it), old = c ? sim.hero.equip[c.slot] : undefined;
+  const c = o.worn ? null : compareItem(sim, it), l = o.worn ? statLines(sim, it, o.worn) : c ? c.perStat : statLines(sim, it), z = o.worn ? dormant(sim, it) : c?.dormant, pw = power(it), old = c ? sim.hero.equip[c.slot] : undefined;
   let h = `<div class="icard${o.more ? ' wide' : ''} q-${it.quality}${it.ancient ? ' anc' : ''}">${o.more ? '<div class="ic-two"><div>' : ''}`;
-  if (c) { const [t, k] = VERDICT[c.verdict]; h += `<div class="ic-v ${k}">${t}${c.salvageable ? '<small>可拆</small>' : ''}</div><div class="ic-d">${pctDiff('伤害', c.damage)}${pctDiff('坚韧', c.toughness)}</div>`; } else if (!o.worn) h += `<div class="ic-v dn">${{ sword: '剑修', talisman: '符修', monk: '体修' }[b.cls!]}所用</div>`;
-  h += `<div class="ic-n"><div class="cell has q-${it.quality}">${itemIcon(it)}</div><div><b>${esc(it.name)}</b><small>${SLOT_NAME[slotOf(it)]}${it.ancient ? '　上古' : ''}${it.locked ? '　已锁' : ''}</small></div></div>`;
+  if (c) { const [t, k] = VERDICT[c.verdict]; h += `<div class="ic-v ${k}">${t}${c.salvageable ? '<small>可拆</small>' : ''}</div><div class="ic-d">${pctDiff('伤害', c.damage)}${pctDiff('坚韧', c.toughness)}</div>`; } else if (!o.worn) h += `<div class="ic-v dn">${CLASS_IDS.filter((x) => fitsClass(it, x)).map((x) => CLASS_ZH[x]).join('、')}所用</div>`;
+  h += `<div class="ic-n"><div class="cell has q-${it.quality}">${itemIcon(it)}</div><div><b>${esc(it.name)}</b><small>${SLOT_NAME[slotOf(it)]}${it.ancient ? '　上古' : ''}${it.locked ? '　已锁' : ''}${it.lent ? `　折自${CLASS_ZH[it.lent.from]}的「${esc(it.lent.name)}」` : ''}</small></div></div>`;
   if (pw) h += `<p class="ic-l">${pw}</p>`; if (z) h += `<p class="ic-z">${z}</p>`; h += stats(l) + (o.more ? '' : setLine(sim, it, false));
   if (c && c.verdict !== 'better') h += `<p class="ic-r">${c.reason}</p>`; if (o.more) h += `</div><div>${setLine(sim, it, true)}${detail(sim, it, l)}</div></div>`;
   return `${h}${o.btns ?? ''}${o.hint === false ? '' : `<div class="ic-f">${old ? `<span>对比　${esc(old.name)}</span>` : c ? '<span>原来空着</span>' : '<span></span>'}${o.more ? '' : `<span class="ic-k"><span class="padonly">${glyph('subL')}</span><kbd class="kbmonly">Alt</kbd>按住看详情</span>`}</div>`}</div>`;

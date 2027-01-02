@@ -12,6 +12,9 @@ import type { WorldSave } from './world/world';
 import { removePower, removePowers, setPower, skillVer } from './powers';
 
 export interface Loadout { skill: string; rune: string | null }
+export type Worn = Partial<Record<SlotId, ItemInstance>>;
+/** 一派自有的那份，换下去时收着。没有 slots = 还没上过场，只是替他存了几件装备；got 是存了更强装备的部位 */
+export interface Kit { equip: Worn; slots?: (Loadout | null)[]; passives?: (string | null)[]; paragon?: Record<string, number>; codexActive?: (string | null)[]; got?: SlotId[] }
 export interface SkillCd { charges: number; t: number; max: number }
 /** 五格下标 */
 export const SLOT = { primary: 0, core: 1, guard: 2, ultimate: 3, mobility: 4 } as const satisfies Record<SkillCategory, number>;
@@ -48,12 +51,18 @@ export class Hero {
   stats: Record<string, number> & { damage: number; maxHit: number; kills: number; deaths: number } = { damage: 0, maxHit: 0, kills: 0, deaths: 0 };
   /** 护身自动施放：挨打时自己张开。旧存档没有这一项，按开启算 */
   guardAuto = true;
+  /** 换下去的另两派各自的一份，见 switch.ts */
+  kits: Partial<Record<ClassId, Kit>> = {};
+  /** 本派自己的、眼下被折算件顶下来的 */
+  shelf: Worn = {};
+  /** 归另两派、还没来得及比的掉落 */
+  mail: { cls: ClassId; it: ItemInstance }[] = [];
   // 运行时
   /** 每次重算递增，供装备评估缓存。 */
   gearVer = 0;
   cds = new Map<string, SkillCd>(); potions = 4; potionCd = 0; streak = 0; streakT = 0; bestStreak = 0;
 }
-export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'slots', 'momentum', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'dry', 'seals', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats', 'guardAuto'] as const;
+export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'slots', 'momentum', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'dry', 'seals', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats', 'guardAuto', 'kits', 'shelf', 'mail'] as const;
 
 const RESOURCE: Record<ClassId, { name: string; max: number; regen: number; start: number; color: number }> = {
   sword: { name: '剑意', max: 100, regen: 0, start: 40, color: 0x6fb4ff }, talisman: { name: '灵力', max: 200, regen: 17, start: 200, color: 0x5fb8a0 }, monk: { name: '血怒', max: 100, regen: -2.5, start: 0, color: 0xc8321e },

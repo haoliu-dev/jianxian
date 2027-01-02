@@ -1,14 +1,23 @@
 import { rebind, type Action, type Input } from '../../input/input';
+import type { ClassId } from '../../data/types';
+import type { Sim } from '../../sim/sim';
+import { switchOpen, switchView } from '../../sim/switch';
 import { btn, slider, type Ui, type View } from '../core';
 import { keyName, padGlyph } from '../glyph';
 import type { Settings } from '../settings';
 
-export interface MenuHooks { get<K extends keyof Settings>(k: K): Settings[K]; set<K extends keyof Settings>(k: K, v: Settings[K]): void; reset(): void; toTitle(): void; resetTutorial(): void; /** 全屏开关；浏览器不支持时 can 为假 */ screen(): { can: boolean; on: boolean; toggle(): void } }
+export interface MenuHooks { get<K extends keyof Settings>(k: K): Settings[K]; set<K extends keyof Settings>(k: K, v: Settings[K]): void; reset(): void; toTitle(): void; resetTutorial(): void; /** 换成另一派；换不成返回缘由 */ swap(c: ClassId): Promise<string | null>; /** 全屏开关；浏览器不支持时 can 为假 */ screen(): { can: boolean; on: boolean; toggle(): void } }
 
-export function menuView(ui: Ui, h: MenuHooks): View {
+/** 换人：三派各一行，能换的点了就换。数据全在 sim/switch.ts 的 switchView */
+export function swapView(ui: Ui, sim: () => Sim, h: MenuHooks, msg: (t: string, tone: 'info' | 'good' | 'bad') => void): View {
+  let busy = false; return { id: 'swap', title: '换人', kind: 'center', modal: true, cls: 'pause bare swap', first: '.mb:not(.on)',
+    render: () => { const s = sim(), l = switchView(s), bar = l.find((r) => !r.on)?.bar; return `<h2>换人</h2><p class="dimt">${bar ?? '同一份进度，换一派来打'}</p><div class="mbs">${l.map((r) => `<button class="mb c-${r.cls}${r.on ? ' on' : ''}${!r.on && r.bar ? ' dis' : ''}" data-act="to:${r.cls}">${r.name}<small>${s.hero.level} 级${r.on ? '　正在场上' : r.better ? `　多了 ${r.better} 件更强的` : ''}</small></button>`).join('')}</div>`; },
+    act: { to: (c) => { if (busy) return false; if (c === sim().hero.cls) { ui.closeAll(); return false; } busy = true; void h.swap(c as ClassId).then((bad) => { if (bad) { ui.snd('error'); msg(bad, 'bad'); ui.refresh(); } else ui.closeAll(); }).finally(() => { busy = false; }); return false; } }, hints: () => [['ok', '换他上'], ['back', '返回']] };
+}
+export function menuView(ui: Ui, h: MenuHooks, sim: () => Sim): View {
   return { id: 'menu', title: '暂停', kind: 'center', modal: true, cls: 'pause bare', first: '.mb',
-    render: () => `<h2>暂歇</h2><div class="mbs">${[['resume', '回到游戏'], ['p:bag', '行囊'], ['p:skills', '功法'], ['p:quests', '任务'], ['p:map', '舆图'], ['settings', '设置'], ...(h.screen().can ? [['full', h.screen().on ? '退出全屏' : '全屏']] : []), ['quit', '存档并回到标题']].map(([a, n]) => `<button class="mb" data-act="${a}">${n}</button>`).join('')}</div>`,
-    act: { resume: () => { ui.closeAll(); return false; }, p: (id) => { ui.closeAll(); ui.open(id); return false; }, settings: () => { ui.open('settings'); return false; }, full: () => { h.screen().toggle(); return false; }, quit: () => { ui.closeAll(); h.toTitle(); return false; } }, hints: () => [['ok', '选定'], ['back', '回到游戏']] };
+    render: () => `<h2>暂歇</h2><div class="mbs">${[['resume', '回到游戏'], ...(switchOpen(sim().hero) ? [['swap', '换人']] : []), ['p:bag', '行囊'], ['p:skills', '功法'], ['p:quests', '任务'], ['p:map', '舆图'], ['settings', '设置'], ...(h.screen().can ? [['full', h.screen().on ? '退出全屏' : '全屏']] : []), ['quit', '存档并回到标题']].map(([a, n]) => `<button class="mb" data-act="${a}">${n}</button>`).join('')}</div>`,
+    act: { resume: () => { ui.closeAll(); return false; }, p: (id) => { ui.closeAll(); ui.open(id); return false; }, swap: () => { ui.open('swap'); return false; }, settings: () => { ui.open('settings'); return false; }, full: () => { h.screen().toggle(); return false; }, quit: () => { ui.closeAll(); h.toTitle(); return false; } }, hints: () => [['ok', '选定'], ['back', '回到游戏']] };
 }
 
 const KB: [string, [Action, string][]][] = [

@@ -5,7 +5,7 @@ import { Renderer } from './render/renderer';
 import { dropGround } from './render/terrain';
 import type { Quality } from './render/globals';
 import { TitleStage, type Look } from './render/title_stage';
-import type { ClassId } from './data/types';
+import { CLASS_IDS, type ClassId } from './data/types';
 import { DB, need } from './data/registry';
 import { applyScale } from './ui/theme';
 import { DEFAULTS, loadSettings, storeSettings, type Settings } from './ui/settings';
@@ -13,7 +13,8 @@ import { titleView } from './ui/title';
 import { portrait } from './ui/portrait';
 import { Input, type Action } from './input/input';
 import { Hud } from './ui/hud';
-import { prepareIcons } from './ui/icons';
+import { prepareIcons, warmIcons } from './ui/icons';
+import { switchOpen } from './sim/switch';
 import { refreshGlyphs } from './ui/glyph';
 import { FullScreen } from './ui/screen';
 import type { Bot } from './sim/bot';
@@ -36,13 +37,17 @@ export class Game {
   constructor(private o: GameOpts) {
     this.settings = loadSettings(); if (o.quality) this.settings.quality = o.quality;
     this.sim = new Sim(this.bus, o.seed ?? Date.now()); this.view = new Renderer(o.canvas, this.bus, this.settings.quality); this.input = new Input(o.canvas, this.bus); this.audio = createAudio(this.bus);
-    this.stage = new TitleStage(this.view.gl); const hooks = { get: <K extends keyof Settings>(k: K): Settings[K] => this.settings[k], set: <K extends keyof Settings>(k: K, v: Settings[K]): void => this.set(k, v), reset: () => { this.settings = structuredClone(DEFAULTS); this.applyAll(); storeSettings(this.settings); }, toTitle: () => void this.toTitle(), resetTutorial: () => this.hud.tutorial.reset(), screen: () => this.screen };
+    this.stage = new TitleStage(this.view.gl); const hooks = { get: <K extends keyof Settings>(k: K): Settings[K] => this.settings[k], set: <K extends keyof Settings>(k: K, v: Settings[K]): void => this.set(k, v), reset: () => { this.settings = structuredClone(DEFAULTS); this.applyAll(); storeSettings(this.settings); }, toTitle: () => void this.toTitle(), resetTutorial: () => this.hud.tutorial.reset(), screen: () => this.screen, swap: (c: ClassId) => this.swap(c) };
     this.hud = new Hud(o.ui, () => this.sim, this.bus, this.input, this.view.rig, hooks, () => this.doll()); this.title = titleView(this.hud.ui, { play: (n, d) => void this.play(n, d), create: (n, c, name) => void this.create(n, c, name), stage: (c) => this.stage.show(c) });
     this.screen = new FullScreen(o.ui, this.hud.ui, this.input, { want: () => this.settings.full, save: (on) => this.set('full', on) });
     this.input.onAction = (a) => this.action(a); this.input.onWheel = (d) => { if (this.inPlay && !this.input.blocked) this.view.rig.zoom(d * 0.9); }; this.applyAll();
     addEventListener('beforeunload', () => this.save()); addEventListener('pagehide', () => this.save()); o.canvas.addEventListener('webglcontextlost', () => this.ctxLost()); o.canvas.addEventListener('webglcontextrestored', () => void this.ctxBack()); document.addEventListener('visibilitychange', () => { this.last = performance.now(); if (document.hidden) this.save(); else if (this.lost) this.ctxLost(); });
     this.sim.onExit = (a, at) => void this.enter(a, undefined, at); this.bus.on('checkpoint', () => this.save());
   }
+  /** 换人：先等那一派的身子、图标备齐（平时早已备好），再在一帧里换过去。换不成返回缘由。 */
+  async swap(c: ClassId): Promise<string | null> { const s = this.sim, bar = this.loading ? '这会儿换不得人' : s.switchBar(c); if (bar) return bar; await Promise.all([this.view.standby(c), prepareIcons(c)]); if (this.loading || this.sim !== s) return '这会儿换不得人'; const r = s.switchClass(c); if (!r.ok) return r.reason; this.saveT = Math.max(this.saveT, 27); return null; }
+  /** 能换人了：另两派的图标、音效趁空备好。身子随下次进区一起备（现载会顿一下）；等不及当场就换的，在换人界面后面备 */
+  private standby(): void { for (const c of CLASS_IDS) if (c !== this.sim.hero.cls) { this.audio.warmClass(c); warmIcons(c); } }
   private set<K extends keyof Settings>(k: K, v: Settings[K]): void { this.settings[k] = v; this.apply(k); storeSettings(this.settings); }
   private applyAll(): void { for (const k of Object.keys(this.settings) as (keyof Settings)[]) this.apply(k); }
   private apply(k: keyof Settings): void {
@@ -67,7 +72,7 @@ export class Game {
   private async play(slot: number, d: SaveData): Promise<void> { if (this.loading) return; this.slot = slot; deserialize(this.sim, d); /* 渊里那局打完才存的档，人改回进来的地方：地形种子也得是那边的 */ await this.begin(this.sim.hero.area === d.hero.area ? d.areaSeed : undefined); }
   private async create(slot: number, cls: ClassId, name: string): Promise<void> { if (this.loading) return; this.slot = slot; this.sim.newHero(cls, name); await this.begin(this.o.seed); if (DB.cinematics.has('opening')) this.bus.emit('cinematic', { id: 'opening', phase: 'start' }); }
   private async begin(seed?: number): Promise<void> { this.sim.hero.keep = this.settings.keep; this.audio.setClass(this.sim.hero.cls); this.loading = true; const area = this.sim.hero.area && DB.areas.has(this.sim.hero.area) ? this.sim.hero.area : START; this.o.progress(0.02, DB.areas.get(area)?.name ?? ''); await new Promise((r) => setTimeout(r, 30)); this.stage.leave(); this.hud.ui.show(null); await this.enter(area, seed, 'cp'); }
-  async enter(area: string, seed?: number, at?: string): Promise<void> { this.loading = true; this.inPlay = false; const name = DB.areas.get(area)?.name ?? '', l0 = assets.loaded; let top = 0; const prog = (k: number): void => { top = Math.max(top, Math.min(k, 0.99)); this.o.progress(top, name); }; prog(0.05); const tick = setInterval(() => prog(0.05 + (0.68 * (assets.loaded - l0)) / Math.max(assets.total - l0, 24)), 90); await new Promise((r) => setTimeout(r, 30)); this.sim.enterArea(area, seed, at); try { await Promise.all([this.view.load(this.sim, prog, (c) => this.audio.prepare(c.map((d) => d.id))), prepareIcons(this.sim.hero.cls)]); } finally { clearInterval(tick); } this.loading = false; this.inPlay = true; this.acc = 0; this.last = performance.now(); this.hud.show(true); this.hud.arrived(); this.save(true); await this.smooth(); this.o.progress(1, name); }
+  async enter(area: string, seed?: number, at?: string): Promise<void> { this.loading = true; this.inPlay = false; const name = DB.areas.get(area)?.name ?? '', l0 = assets.loaded; let top = 0; const prog = (k: number): void => { top = Math.max(top, Math.min(k, 0.99)); this.o.progress(top, name); }; prog(0.05); const tick = setInterval(() => prog(0.05 + (0.68 * (assets.loaded - l0)) / Math.max(assets.total - l0, 24)), 90); await new Promise((r) => setTimeout(r, 30)); this.sim.enterArea(area, seed, at); try { await Promise.all([this.view.load(this.sim, prog, (c) => this.audio.prepare(c.map((d) => d.id))), prepareIcons(this.sim.hero.cls)]); } finally { clearInterval(tick); } this.loading = false; this.inPlay = true; this.acc = 0; this.last = performance.now(); this.hud.show(true); this.hud.arrived(); this.save(true); await this.smooth(); this.o.progress(1, name); if (switchOpen(this.sim.hero)) this.standby(); }
   /** 开头几帧要铺界面、算路标，比平时重：在载入画面后面走完，等连着两帧顺了再拉开，最多等四分之一秒。 */
   private smooth(): Promise<void> { return new Promise((ok) => { const t0 = performance.now(); let last = t0, good = 0; const end = setTimeout(ok, 400), f = (n: number): void => { good = n - last < 22 ? good + 1 : 0; last = n; if (good > 1 || n - t0 > 250) { clearTimeout(end); ok(); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }); }
   save(quiet = false): void { if (this.o.noSave || !this.inPlay || !this.sim.map) return; const ok = saveSlot(this.sim, this.slot); if (!quiet || !ok) this.bus.emit('game:save', { slot: this.slot, ok }); }

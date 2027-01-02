@@ -387,6 +387,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'player:realm': (e) => `realm_${e.phase}`,
   'player:streak': (e) => (e.count === 0 ? null : e.count === 10 || e.count === 20 ? 'streak1' : e.count === 40 ? 'streak2' : e.count >= 70 && e.count % 35 === 0 ? 'streak3' : null),
   'player:loadout': null,
+  'player:class': (e) => at('portal_arrive', e),
 
   'drop:spawn': (e) => at('drop_toss', { x: e.fromX, z: e.fromZ }, e.kind === 'ember' ? 0.5 : 1),
   'drop:land': (e) => (e.kind === 'item' ? at(e.ancient ? 'land_ancient' : LAND[e.quality ?? 'magic'], e) : e.kind === 'orb' ? null : at('land_material', e)),

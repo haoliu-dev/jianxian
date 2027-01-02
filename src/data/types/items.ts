@@ -60,4 +60,6 @@ export interface ItemInstance {
   legendary?: string; roll?: number;
   set?: string; setPiece?: string;
   isNew?: boolean; locked?: boolean;
+  /** 换门派时由别派那身折来的：只穿不拿，不能卸、不能拆。name 是原来那件 */
+  lent?: { from: ClassId; name: string };
 }

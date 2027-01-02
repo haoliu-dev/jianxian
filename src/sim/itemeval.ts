@@ -1,4 +1,4 @@
-import type { DamageSpec, Effect, ItemInstance, RolledAffix, SetDef, SkillDef, SlotId } from '../data/types';
+import type { ClassId, DamageSpec, Effect, ItemInstance, RolledAffix, SetDef, SkillDef, SlotId } from '../data/types';
 import { DB, need } from '../data/registry';
 import { armorDR } from '../data/curves';
 import { attrName, type AttrId } from '../data/attrs';
@@ -125,13 +125,15 @@ function why(verdict: Compare['verdict'], old: ItemInstance | undefined, damage:
 const lifts = (it: ItemInstance, on: ItemInstance): boolean => !!it.ancient && !on.ancient && !!it.setPiece && it.setPiece === on.setPiece;
 /** 留着还有用：能力没录过，或是能成套的那件（同一件有几份只留最好的）。 */
 function wanted(sim: Sim, it: ItemInstance): boolean {
-  const h = sim.hero, worn = Object.values(h.equip); if (it.legendary) return !(it.legendary in h.codex) && !worn.some((x) => x.legendary === it.legendary);
+  const h = sim.hero, worn = Object.values(h.equip).filter((x) => !x.lent); if (it.legendary) return !(it.legendary in h.codex) && !worn.some((x) => x.legendary === it.legendary);
   if (!it.set || worn.some((x) => x.setPiece === it.setPiece && !lifts(it, x))) return false; const l = [...worn, ...h.bag].filter((x): x is ItemInstance => x?.set === it.set);
   return new Set(l.map((x) => x.setPiece)).size >= 2 && !l.some((x) => x !== it && x.setPiece === it.setPiece && finer(x, it));
 }
 /** 同一件套装部件哪份更好：物等、上古、掷点，再相同看先后。 */
 export function finer(a: ItemInstance, b: ItemInstance): boolean { const q = (x: ItemInstance): number => x.ilvl * (x.ancient ? ANCIENT : 1) + [x.main, ...x.affixes].reduce((n, r) => n + (r && r.max > r.min ? (r.value - r.min) / (r.max - r.min) : 0), 0), d = q(a) - q(b); return d ? d > 0 : a.uid < b.uid; }
-const mine = (sim: Sim, it: ItemInstance): boolean => { const c = need(DB.itemBases, it.base).cls; return !c || c === sim.hero.cls; };
+/** 这件某派穿不穿得：底材、仙器能力、套装都得对 */
+export const fitsClass = (it: ItemInstance, c: ClassId): boolean => { const L = it.legendary ? DB.legendaries.get(it.legendary) : undefined; return [need(DB.itemBases, it.base).cls, L?.cls, it.set ? DB.sets.get(it.set)?.cls : undefined].every((x) => !x || x === c) && !L?.notFor?.includes(c); };
+const mine = (sim: Sim, it: ItemInstance): boolean => fitsClass(it, sim.hero.cls);
 /** 换上这件怎么样；非本门之物为 null。戒指不指定部位时取更合适的一侧。同一身装备只算一次。 */
 export const compareItem = (sim: Sim, it: ItemInstance, to?: SlotId): Compare | null => (mine(sim, it) ? judge(sim, it, to).c : null);
 /** 换上它的综合提升（0.1 = 强一成）；非本门之物为 -1。 */
@@ -142,7 +144,7 @@ interface Picks { l: { i: number; slot: SlotId }[]; v: Sim; now: Power; set?: { 
 const sizes = (l: Iterable<ItemInstance | null>, id: string): number => new Set([...l].flatMap((x) => (x?.set === id ? [x.setPiece] : []))).size;
 /** 从现在这身出发，先穿齐某一套（可不给），再反复取当前提升最大的一件，直到没有更强的。在替身上推演，不动真身。 */
 function climb(sim: Sim, set?: string, whole = false): Picks {
-  const l: Picks['l'] = [], v = withEquip(sim, {}), h = v.hero, put = (i: number, slot: SlotId): void => { const it = h.bag[i]!; l.push({ i, slot }); h.bag[i] = h.equip[slot] ?? null; h.equip[slot] = it; }; h.bag = [...sim.hero.bag];
+  const l: Picks['l'] = [], v = withEquip(sim, {}), h = v.hero, put = (i: number, slot: SlotId): void => { const it = h.bag[i]!; l.push({ i, slot }); /* 折算件换下就没了，原来那件回到手里 */ h.bag[i] = (h.equip[slot]?.lent ? h.shelf[slot] : h.equip[slot]) ?? null; h.equip[slot] = it; }; h.bag = [...sim.hero.bag];
   if (set) { h.bag.forEach((it, i) => { if (it?.set !== set) return; const slot = need(DB.itemBases, it.base).slot as SlotId, on = h.equip[slot]; if (!on || on.setPiece !== it.setPiece || finer(it, on)) put(i, slot); }); refreshHero(v);
     // 高档认的招没装上，多穿的件数白占部位：穿到用得上的那一档为止，换回损失最小的几件
     if (!whole) for (let n = sizes(Object.values(h.equip) as ItemInstance[], set) - need(DB.sets, set).bonuses.reduce((m, b) => (usable(sim, b) ? Math.max(m, b.count) : m), 2); n > 0; n--) { const r = l.filter(({ i, slot }) => h.bag[i] && h.equip[slot]?.set === set && h.bag[i]!.set !== set).map((x) => ({ x, s: score(evaluate(withEquip(v, { [x.slot]: h.bag[x.i]! })), book(sim).now) })).sort((a, b) => b.s - a.s)[0]; if (!r) break; put(r.x.i, r.x.slot); refreshHero(v); } }

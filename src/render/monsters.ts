@@ -34,6 +34,8 @@ export class Monsters {
   readonly group = new THREE.Group(); private crowds = new Map<string, Crowd>(); private loading = new Map<string, Promise<void>>(); private anims = new Map<number, Anim>(); private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private UP = new THREE.Vector3(0, 1, 0); private FWD = new THREE.Vector3(0, 0, 1); private ax = new THREE.Vector3(); hover = 0; visible = 0;
   /** 进区前预载；缺模型用占位体，保证不出现空气怪。 */
   async preload(cast: readonly MonsterDef[]): Promise<void> { await Promise.all(cast.slice(0, CAST_MAX).map(async (d) => { const id = modelId(d); await this.load(d.id, d, id); await Promise.all((FORMS[id] ?? []).filter((x) => assets.has(id + x)).map((x) => this.load(d.id, d, id + x))); })); }
+  /** 换了人，这一派的随从、心魔与冒牌货补进来：分帧烘好再放上场 */
+  async fill(cast: readonly MonsterDef[]): Promise<void> { this.mirrored = ''; for (const d of cast.slice(0, CAST_MAX)) { const id = modelId(d); if (this.crowds.has(id) || this.loading.has(id)) continue; const m = await assets.model(bodyOf(id), !bodyOf(id).startsWith('hero_')); if (!m || this.crowds.has(id)) continue; const mine = bodyOf(id).startsWith('hero_'), c = new Crowd(mine ? { ...m, scene: copyOf(id, m.scene) } : m, d.role === 'boss' || mine ? 4 : 110, true); await c.settle(); if (this.crowds.has(id)) { c.dispose(); continue; } this.crowds.set(id, c); this.group.add(c.group); } }
   /** 进区预热：每种怪(含描边、投影)在载入画面底下真画一只，着色器与贴图从此就绪，刷出来时不再顿 */
   warm(x: number, y: number, z: number): void { this.m.makeTranslation(x, y, z); for (const c of this.crowds.values()) { if (!c.count) c.push(this.m, 0, 0, 0, 0, 0, 0, 0, null, 0, true); c.end(); } }
   /** 同一定义的多副面孔：Boss 逐阶段蜕壳换形，山贼有男有女 */
