@@ -31,9 +31,9 @@ function quell(s: SkillDef): void {
 }
 export default defineContent({
   statuses: [{
-    id: 'form_avatar', name: '金刚法相', desc: '身量大一倍，拳拳震地', kind: 'buff', duration: 99, hidden: true, icon: 'mo_avatar', fx: 'dharma_aura',
+    id: 'form_avatar', name: '金刚法相', desc: '身量大一倍，拳拳震地，挨打化成护体', kind: 'buff', duration: 99, hidden: true, icon: 'mo_avatar', fx: 'dharma_aura',
     power: {
-      flags: { harden: 0.35 }, mods: [{ stat: 'cd:mo_iron', value: 0.5 }, { stat: 'ccReduction', value: 1 }, { stat: 'momentumGain', value: 0.6 }], triggers: [{ on: 'hit', icd: 0.3, do: [{ kind: 'heal', pct: 0.01 }] }],
+      flags: { harden: 0.35, soak: 0.4 }, mods: [{ stat: 'cd:mo_iron', value: 0.5 }, { stat: 'ccReduction', value: 1 }, { stat: 'momentumGain', value: 0.6 }],
       skills: [{ skill: 'mo_fist', apply: fist }, { skill: 'mo_iron', apply: palm }, { skill: 'mo_charge', apply: charge }, { skill: 'mo_quell', apply: quell }],
     },
   }],

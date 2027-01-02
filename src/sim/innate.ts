@@ -13,6 +13,8 @@ const SLOTS = ['primary', 'core', 'ultimate', 'mobility'] as const;
 export const DRINK = { per: 0.01, low: 0.005, high: 0.015, stop: 2, core: 0.04, ult: 0.1, gap: 0.6, edge: 0.4, /** 剑势零到三级时，回血打几折 */ sip: [0.5, 0.65, 0.8, 1] as const };
 /** 剑修·识破：敌招 see 秒内要落到身上时闪开，剑势直接三级，四周慢到 slow 倍 time 秒，身上无敌 safe 秒，keep 秒内下一招必定暴击、暴击伤害另加 crit；held 秒内算「顶住了」蓄势 */
 export const RIPOSTE = { see: 0.5, keep: 2, crit: 1, slow: 0.25, time: 0.8, safe: 0.9, held: 0.9 };
+/** 体修化境：挨的打有 flags.soak 成化成护盾，最多攒到气血 max 成，留 keep 秒 */
+export const SOAK = { max: 0.2, keep: 4 };
 /** 符修·碎符：冻住、定住的吃到火，自己受 coef、旁边 r 米内受 near，同一个敌人 gap 秒内只碎一次；energy 为一次攒多少能量 */
 export const SHARD = { coef: 4, near: 2, r: 3, gap: 1, mast: 0.8, energy: 5 };
 /** 符修·寒意：头目冻不住，该冻几秒就积几秒 × per，迟缓一次积 chill；满 full 僵直 time 秒，之后 rest 秒不再积；久不添 keep 秒后慢慢散 */
@@ -91,7 +93,7 @@ export class Innate {
 
   /** 主角挨了一下：体修涨战意，开着金身就记下来 */
   hurt(i: DmgInfo, part: number): void {
-    const s = this.sim, p = s.player; if (s.hero.cls !== 'monk') return; if (!i.dot && part > 0.004) s.might.hurt();
+    const s = this.sim, p = s.player; if (s.hero.cls !== 'monk') return; if (!i.dot && part > 0.004) { s.might.hurt(); if (p.flags.soak) { p.shield = Math.max(p.shield, Math.min(SOAK.max * p.maxLife, p.shield + part * p.flags.soak * p.maxLife)); p.shieldT = Math.max(p.shieldT, SOAK.keep); } }
     if (p.status('mo_iron')) { this.stored += part / (1 - GOLD.cut); s.bus.emit('fx', { id: 'gold_spark', x: p.x, z: p.z, y: 1, dir: 0, scale: 1, actor: p.id }); }
   }
   /** 体修·金身：把记下的还给四周。到时、再按一次都算 */

@@ -130,6 +130,10 @@ describe('化境', () => {
     const a = new Arena('talisman', null, 30).mights(); a.sim.might.enter(); a.run(0.6); const ms = [a.dummy(0, 3), a.dummy(4, 0), a.dummy(0, -9)], left = a.sim.might.formT; a.hits = []; a.cast('ta_frost', 0, 3, { wait: 0.9 }); const burst = a.hits.filter((h) => h.skill === 'hex').map((h) => h.target);
     for (const m of ms) { expect(burst).toContain(m.id); expect(m.status('freeze')).toBeFalsy(); } expect(a.sim.might.formT).toBeGreaterThan(left - 0.9); expect(a.sim.might.formT).toBeLessThanOrEqual(left + 1); a.cast('ta_blink', 6, 0, { wait: 0.2 }); expect(a.sim.zones.filter((z) => z.def.tag === 'ta_pool' && z.life > 0)).toHaveLength(2); // 30 级已有双生
   });
+  it('金刚法相：挨的打一部分化成护盾、有上限；打中敌人不回血', () => {
+    const a = new Arena('monk', null, 20), t = a.dummy(0, 2), p = a.p, hurt = (k: number): void => a.sim.innate.hurt({ dot: false } as never, k); hurt(0.1); expect(p.shield).toBe(0); a.sim.might.enter(); hurt(0.1); expect(p.shield / p.maxLife).toBeCloseTo(0.04, 3); for (let i = 0; i < 20; i++) hurt(0.1); expect(p.shield / p.maxLife).toBeCloseTo(0.2, 3);
+    t.stats.setBase('maxLife', 1e9); t.life = 1e9; p.stats.setBase('lifeRegen', 0); p.life = p.maxLife * 0.5; const b = p.life; a.cast('mo_fist', 0, 2, { wait: 0.5 }); expect(a.by('mo_fist').length).toBeGreaterThan(0); expect(p.life - b).toBeLessThan(p.maxLife * 0.005);
+  });
   it('金刚法相：一掌拍下当场反震，不用先挨打；只有他扛打', () => {
     const a = new Arena('monk', null, 30).mights(), m = a.dummy(0, 7); m.mass = 999; const h = a.hurt(m); a.p.life = a.p.maxLife; a.sim.might.enter(); a.run(0.6); expect(a.hurt(m)).toBeLessThan(h * 0.8); a.hits = []; a.cast('mo_iron', 0, 3, { wait: 0.6 }); expect(a.hits.some((x) => x.target === m.id)).toBe(true); expect(a.p.status('mo_iron')).toBeFalsy(); expect(a.sim.control.recasts.has('mo_iron')).toBe(false);
   });
