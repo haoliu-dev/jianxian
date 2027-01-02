@@ -20,8 +20,8 @@ export const ZEAL = { r: 6, trash: 1, elite: 4, boss: 8, hit: 0.5, hits: 1.5, ra
 export interface FormDef { name: string; status: string }
 /** 哪派已经有化境；没有的那派外圈不出现、也注不进 */
 export const FORMS: Partial<Record<ClassId, FormDef>> = { sword: { name: '万剑随身', status: 'form_sword' }, talisman: { name: '雷火天师', status: 'form_talisman' } };
-/** fill 三级时每涨一级的量折成外圈几成；saw 满级时再识破，外圈一下注几成；time 变身几秒，每个漂亮动作 add 秒、最长 max 秒；一口气打倒 kills 只也算一个；leak 停手时外圈每秒退几成；after 收势后落回几级；收势后 rest 秒内外圈注得只有 tired 成，变身才不会成了常态，赶路时这段歇得快三倍 */
-export const FORM = { fill: 0.7, saw: 0.5, time: 6, add: 1, max: 8, kills: 5, leak: 0.35, after: 2, rest: 12, tired: 0.1 };
+/** fill 三级时换键每涨一级的量折成外圈几成；saw 满级时一次本派绝活（识破、碎符、金身反击）注几成，没到顶时减半，gap 秒内接连几次只算一次；time 变身几秒，每个漂亮动作 add 秒、最长 max 秒；一口气打倒 kills 只也算一个；leak 停手时外圈每秒退几成；after 收势后落回几级；收势后 rest 秒回气：换键注外圈只有 tired 成，绝活照常，变身才不会成了常态；赶路时回气快三倍 */
+export const FORM = { fill: 0.6, saw: 0.27, gap: 3, time: 6, add: 1, max: 8, kills: 5, leak: 0.35, after: 2, rest: 12, tired: 0.12 };
 /** 一波打完去找下一波：没在交手、r 米内也没人了，气势和外圈原样留 keep 秒，之后外圈每秒退 leak 成、气势照旧一级一级掉 */
 export const MARCH = { r: 9, keep: 7, leak: 0.1 };
 /** 进场：慢放 slow 倍 time 秒，r 米内全震退 push 米；收势余波 out 米震退 back 米 */
@@ -34,7 +34,7 @@ export interface Hint { slot: number; why: 'up' | 'burst' | 'dodge' | 'hold' | '
 export interface Gauge {
   /** 剑势 / 符阵 / 战意；变身时是化境的名字 */ name: string; level: number; /** “剑势·三”；零级只有名字 */ title: string; mult: number;
   /** 离下一级走了多少 0–1；到顶为 1 */ next: number; /** 还剩多久会掉一级 1–0；没东西可掉为 0 */ left: number;
-  /** 外圈注了几成 0–1；这派还没有化境时为 -1 */ over: number; /** 变身还剩几秒；没变身为 null */ form: { left: number; of: number } | null; hint: Hint | null;
+  /** 外圈注了几成 0–1；这派还没有化境时为 -1 */ over: number; /** 收势后正在回气，换键注得慢 */ rest: boolean; /** 变身还剩几秒；没变身为 null */ form: { left: number; of: number } | null; hint: Hint | null;
 }
 /** 三派打对打法时，相对面板的平均倍率（给秘境估难度用）。数字由 tools/sim/styles.ts 量出来，改了三派的强弱要重量 */
 export const playK = (sim: Sim): { damage: number; toughness: number } => ({ damage: { sword: 1.8, talisman: 1.8, monk: 1.8 }[sim.hero.cls], toughness: 1 });
@@ -42,7 +42,7 @@ type Shared = Ctx['gained'] & { /** 这次出手锁定的倍率 */ might?: numbe
 
 export class Might {
   /** 0–3，可带小数 */ v = 0; private idle = 0; private last = -1; private seen: object | null = null; /** 体修：打出来、挨出来的那份点数 */ private more = 0;
-  /** 外圈 0–1 */ over = 0; /** 变身还剩几秒，0 没变身 */ formT = 0; private of0 = 1; /** 这回变身已过几秒：从头算起有上限，续不成没完没了 */ private ran = 0; private fell = 0; /** 没人可打已有几秒 */ private calm = 0; /** 收势后还有几秒注得慢 */ private weary = 0;
+  /** 外圈 0–1 */ over = 0; /** 变身还剩几秒，0 没变身 */ formT = 0; private of0 = 1; /** 这回变身已过几秒：从头算起有上限，续不成没完没了 */ private ran = 0; private fell = 0; /** 没人可打已有几秒 */ private calm = 0; /** 收势后还有几秒回气 */ private weary = 0; private featAt = -9;
   constructor(private sim: Sim) {}
   reset(): void { this.calm = this.weary = 0; this.v = this.idle = this.more = this.over = this.fell = 0; this.last = -1; this.seen = null; if (this.formT > 0) this.leave(true); this.v = 0; }
   get level(): number { return Math.min(3, Math.floor(this.v + 1e-6)); }
@@ -55,12 +55,14 @@ export class Might {
     const b = this.level; this.idle = 0; if (this.formT > 0) return; v *= 1 + (this.sim.player.flags.mightUp ?? 0);
     const spill = this.v + v - 3; this.v = Math.min(3, this.v + v); if (this.level > b) this.rang(); if (spill > 0 && b >= 3) this.pour(spill * FORM.fill);
   }
-  /** 一步到顶 */
-  top(): void { const b = this.level; this.idle = 0; if (this.formT > 0) return; this.v = 3; if (b < 3) this.rang(); else this.pour(FORM.saw); }
+  /** 直接到三级，外圈不动 */
+  top(): void { const b = this.level; this.idle = 0; if (this.formT > 0) return; this.v = 3; if (b < 3) this.rang(); }
+  /** 本派绝活：涨 v 级；外圈一口气注 saw 成（没到顶时注一半），回气时也不打折 */
+  feat(v: number): void { const b = this.level, s = this.sim; if (this.formT > 0) return; if (b < 3) this.add(v); this.idle = 0; if (s.time - this.featAt < FORM.gap) return; this.featAt = s.time; this.pour(FORM.saw * (b < 3 ? 0.5 : 1), true); }
   private rang(): void { const p = this.sim.player; this.sim.count('might:' + this.level); this.sim.bus.emit('fx', { id: 'might_up', x: p.x, z: p.z, y: 0, dir: p.facing, scale: this.level, actor: p.id }); }
 
   // ───── 化境 ─────
-  private pour(k: number): void { if (!FORMS[this.sim.hero.cls] || this.formT > 0) return; this.over = Math.min(1, this.over + k * (this.weary > 0 ? FORM.tired : 1)); if (this.over >= 1) this.enter(); }
+  private pour(k: number, feat = false): void { if (!FORMS[this.sim.hero.cls] || this.formT > 0) return; this.over = Math.min(1, this.over + k * (this.weary > 0 && !feat ? FORM.tired : 1)); if (this.over >= 1) this.enter(); }
   enter(): void {
     const s = this.sim, p = s.player, F = FORMS[s.hero.cls]; if (!F || p.dead) return; this.over = 0; this.fell = this.ran = 0; this.v = 3; this.formT = this.of0 = FORM.time + (p.flags.formLong ?? 0); s.addStatus(p, p, F.status, FORM.max * 99); s.count('form'); s.bus.emit('player:form', { on: true, name: F.name }); s.slowmo(SHOW.slow, SHOW.time); this.wave('on', SHOW.r, SHOW.push); fire(s, p, 'form', { x: p.x, z: p.z });
   }
@@ -116,7 +118,7 @@ export class Might {
   }
   get gauge(): Gauge {
     const n = this.level, F = this.form, name = F?.name ?? NAME[this.sim.hero.cls], hold = MIGHT.hold + (this.sim.player.flags.mightHold ?? 0);
-    return { name, level: n, title: F || !n ? name : `${name}·${NUM[n]}`, mult: this.mult, next: n >= 3 ? 1 : this.v - n, left: F ? this.formT / this.of0 : this.v > 0 ? Math.max(0, 1 - this.idle / hold) : 0, over: FORMS[this.sim.hero.cls] ? this.over : -1, form: F ? { left: this.formT, of: this.of0 } : null, hint: this.hint() };
+    return { name, level: n, title: F || !n ? name : `${name}·${NUM[n]}`, mult: this.mult, next: n >= 3 ? 1 : this.v - n, left: F ? this.formT / this.of0 : this.v > 0 ? Math.max(0, 1 - this.idle / hold) : 0, over: FORMS[this.sim.hero.cls] ? this.over : -1, rest: this.weary > 0 && this.formT <= 0, form: F ? { left: this.formT, of: this.of0 } : null, hint: this.hint() };
   }
 }
 /** 冻住、定住、寒僵：吃到火就碎符 */

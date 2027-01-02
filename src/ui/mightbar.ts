@@ -16,7 +16,7 @@ export class MightBar {
   update(s: Sim, dt: number): void {
     const g = s.might.gauge, form = !!g.form; text(this.nm, g.title); text(this.x, `×${g.mult}`); this.root.dataset.lv = form ? '4' : String(g.level);
     this.cells.forEach((u, i) => css(u, 'transform', `scaleX(${(i < g.level ? 1 : i === g.level ? g.next : 0).toFixed(3)})`));
-    css(this.box, '--left', (g.level || g.next ? g.left : 0).toFixed(3)); css(this.box, '--over', Math.max(0, g.over).toFixed(3)); cls(this.box, 'near', g.over > 0.02 && !form); cls(this.root, 'form', form); if (g.form) css(this.clock, 'transform', `scaleX(${(g.form.left / g.form.of).toFixed(3)})`);
+    css(this.box, '--left', (g.level || g.next ? g.left : 0).toFixed(3)); css(this.box, '--over', Math.max(0, g.over).toFixed(3)); cls(this.box, 'near', g.over > 0.02 && !form); cls(this.root, 'form', form); cls(this.root, 'rest', g.rest); if (g.form) css(this.clock, 'transform', `scaleX(${(g.form.left / g.form.of).toFixed(3)})`);
     if (form !== this.formed) { this.formed = form; pulse(this.root, 'up'); } else if (g.level > this.lv && !form) pulse(this.root, 'up'); this.lv = g.level;
     const to = this.hints && g.hint ? g.hint.slot : -1; if (to === this.slot) this.t = 0; else if (to !== this.want) { this.want = to; this.t = 0; } else if ((this.t += dt) > (g.hint?.why === 'dodge' ? 0 : STEADY)) this.slot = to;
     cls(this.key, 'on', this.slot >= 0); if (this.slot >= 0) html(this.key, glyph(KEYS[this.slot]!));

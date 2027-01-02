@@ -59,7 +59,7 @@ export class Innate {
   }
   /** 识破：剑势三级、四周慢、下一招必定暴击 */
   private ready(p: Actor): void {
-    const s = this.sim; this.sawAt = s.time; s.might.top(); s.might.flourish(); p.invuln = Math.max(p.invuln, RIPOSTE.safe); s.hush(RIPOSTE.slow, RIPOSTE.time); s.addStatus(p, p, 'sw_riposte', RIPOSTE.keep); s.count('riposte_ready'); s.bus.emit('fx', { id: 'riposte_ready', x: p.x, z: p.z, y: 0, dir: p.facing, scale: 1, actor: p.id });
+    const s = this.sim; this.sawAt = s.time; s.might.feat(3); s.might.flourish(); p.invuln = Math.max(p.invuln, RIPOSTE.safe); s.hush(RIPOSTE.slow, RIPOSTE.time); s.addStatus(p, p, 'sw_riposte', RIPOSTE.keep); s.count('riposte_ready'); s.bus.emit('fx', { id: 'riposte_ready', x: p.x, z: p.z, y: 0, dir: p.facing, scale: 1, actor: p.id });
     if (p.flags.sawEnergy) s.addMomentum(p.flags.sawEnergy, true); fire(s, p, 'saw', { x: p.x, z: p.z });
   }
   /** 识破后的那一招：第一下命中时兑现，同一次出手的每一剑都必定暴击 */
@@ -99,7 +99,7 @@ export class Innate {
     const s = this.sim, p = s.player, v = this.stored; this.stored = 0; s.control.recasts.delete('mo_iron'); if (p.dead || s.hero.cls !== 'monk') return; s.count('goldback');
     const big = s.might.level >= 3, r = (GOLD.r + (p.flags.goldWide ?? 0)) * (big ? MIGHT.big : 1), coef = Math.min(GOLD.cap, GOLD.base + GOLD.per * v) * (1 + GOLD.mast * this.mastery) * (1 + (p.flags.goldUp ?? 0)), k = Math.min(1, v / 0.3);
     runEffects(s, [{ kind: 'fx', id: 'vajra', anchor: 'self', scale: r * (0.8 + 0.3 * k) }, { kind: 'strike', anchor: 'self', shape: { kind: 'circle', r }, damage: { coef, element: 'holy', weight: big || k > 0.5 ? 'massive' : 'heavy', knock: 2.4 } }, { kind: 'momentum', amount: GOLD.energy }, { kind: 'shake', strength: 0.35 + 0.35 * k }], { src: p, skill: 'mo_iron', tags: ['melee', 'core'], x: p.x, z: p.z, dir: p.facing, aimX: p.x, aimZ: p.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } });
-    if (k > 0.25) s.might.add(1); if (k > 0.25 || big) s.might.flourish(); fire(s, p, 'release', { x: p.x, z: p.z, amount: v });
+    if (k > 0.25) s.might.feat(1); if (k > 0.25 || big) s.might.flourish(); fire(s, p, 'release', { x: p.x, z: p.z, amount: v });
   }
 
   /** 符修刚给敌人添了一种状态：头目的迟缓积寒意 */
@@ -118,7 +118,7 @@ export class Innate {
   /** 这一下打得碎吗：冻住、定住、僵住的敌人吃到火 */
   brittle(c: Ctx, t: Actor, el: string): boolean { return this.sim.hero.cls === 'talisman' && c.depth < 2 && el === 'fire' && this.sim.time >= t.hexCd && held(t); }
   /** 碎符：控着的敌人炸开，连旁边的一起伤 */
-  shatter(t: Actor): void { if (this.sim.player.dead) return; this.crack(t); this.sim.addMomentum(SHARD.energy); this.sim.might.add(1); this.sim.might.flourish(); fire(this.sim, this.sim.player, 'shatter', { x: t.x, z: t.z, target: t }); }
+  shatter(t: Actor): void { if (this.sim.player.dead) return; this.crack(t); this.sim.addMomentum(SHARD.energy); this.sim.might.feat(1); this.sim.might.flourish(); fire(this.sim, this.sim.player, 'shatter', { x: t.x, z: t.z, target: t }); }
   /** 化境：r 米内人人挨一道雷，控着的一起碎开；一次碎多少个都只算一回 */
   thunder(r: number, coef: number): void {
     const s = this.sim, p = s.player; if (p.dead) return; let one: Actor | null = null; s.bus.emit('fx', { id: 'storm_all', x: p.x, z: p.z, y: 0, dir: p.facing, scale: r, actor: p.id });
