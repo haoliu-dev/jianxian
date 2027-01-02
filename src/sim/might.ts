@@ -2,12 +2,13 @@ import type { ClassId } from '../data/types';
 import { ENERGY } from '../data/curves';
 import type { Actor, Ctx } from './actor';
 import { cdOf, SLOT } from './hero';
+import { runEffects } from './effects';
 import { fire } from './powers';
 import type { Sim } from './sim';
 
 /** 三派气势：都是 0–3 级、同一把倍率尺，到顶还有化境一档 form。怎么攒各派不同，倍率只在 strike 里乘这一次（见 Might.of）。
  *  hold 停手几秒掉一级；big 三级时战技、绝技的范围放大几倍 */
-export const MIGHT = { mult: [1, 1.3, 1.7, 2.4] as const, form: 6, hold: 3, big: 1.25 };
+export const MIGHT = { mult: [1, 1.3, 1.7, 2.4] as const, form: 7, hold: 3, big: 1.25 };
 /** 剑修·剑势：换了键打中涨 swap 级，同一个键连着打中涨 same 级、至多到二级，也留不住三级（一次出手只算一次）；识破一步到顶 */
 export const EDGE = { swap: 0.4, same: 0.13 };
 /** 符修·符阵：换了键打中涨 swap 级，同一个键涨 same，至多到二级；打在冻住、定住的身上不论哪个键都算换了键，再乘 held */
@@ -18,9 +19,11 @@ export const ZEAL = { r: 6, trash: 1, elite: 4, boss: 8, hit: 0.5, hits: 1.5, ra
 /** 化境：三级之后接着打组合，外圈注满就变身。name 名字，status 变身期间挂在身上的状态——四招换成什么样写在它的 power.skills 里，样子写在它的 fx 里 */
 export interface FormDef { name: string; status: string }
 /** 哪派已经有化境；没有的那派外圈不出现、也注不进 */
-export const FORMS: Partial<Record<ClassId, FormDef>> = {};
-/** fill 三级时每涨一级的量折成外圈几成；time 变身几秒，每个漂亮动作 add 秒、最长 max 秒；一口气打倒 kills 只也算一个；leak 停手时外圈每秒退几成；after 收势后落回几级 */
-export const FORM = { fill: 0.12, time: 8, add: 1, max: 12, kills: 5, leak: 0.35, after: 2 };
+export const FORMS: Partial<Record<ClassId, FormDef>> = { sword: { name: '万剑随身', status: 'form_sword' } };
+/** fill 三级时每涨一级的量折成外圈几成；saw 满级时再识破，外圈一下注几成；time 变身几秒，每个漂亮动作 add 秒、最长 max 秒；一口气打倒 kills 只也算一个；leak 停手时外圈每秒退几成；after 收势后落回几级 */
+export const FORM = { fill: 0.24, saw: 0.25, time: 8, add: 1, max: 12, kills: 5, leak: 0.35, after: 2 };
+/** 进场：慢放 slow 倍 time 秒，r 米内全震退 push 米；收势余波 out 米震退 back 米 */
+const SHOW = { slow: 0.25, time: 0.5, r: 9, push: 4.5, out: 7, back: 2.5 };
 const NAME: Record<ClassId, string> = { sword: '剑势', talisman: '符阵', monk: '战意' }, NUM = ['', '一', '二', '三'] as const;
 
 /** 现在该按哪个键、为什么：up 升级，burst 趁级高放绝技，dodge 敌招要落了、闪开直接到顶，hold 开金身硬扛，freeze 先冻住再炸 */
@@ -37,7 +40,7 @@ type Shared = Ctx['gained'] & { /** 这次出手锁定的倍率 */ might?: numbe
 
 export class Might {
   /** 0–3，可带小数 */ v = 0; private idle = 0; private last = -1; private seen: object | null = null; /** 体修：打出来、挨出来的那份点数 */ private more = 0;
-  /** 外圈 0–1 */ over = 0; /** 变身还剩几秒，0 没变身 */ formT = 0; private of0 = 1; private fell = 0;
+  /** 外圈 0–1 */ over = 0; /** 变身还剩几秒，0 没变身 */ formT = 0; private of0 = 1; /** 这回变身已过几秒：从头算起有上限，续不成没完没了 */ private ran = 0; private fell = 0;
   constructor(private sim: Sim) {}
   reset(): void { this.v = this.idle = this.more = this.over = this.fell = 0; this.last = -1; this.seen = null; if (this.formT > 0) this.leave(true); this.v = 0; }
   get level(): number { return Math.min(3, Math.floor(this.v + 1e-6)); }
@@ -51,24 +54,26 @@ export class Might {
     const spill = this.v + v - 3; this.v = Math.min(3, this.v + v); if (this.level > b) this.rang(); if (spill > 0 && b >= 3) this.pour(spill * FORM.fill);
   }
   /** 一步到顶 */
-  top(): void { const b = this.level; this.idle = 0; if (this.formT > 0) return; this.v = 3; if (b < 3) this.rang(); else this.pour(FORM.fill); }
+  top(): void { const b = this.level; this.idle = 0; if (this.formT > 0) return; this.v = 3; if (b < 3) this.rang(); else this.pour(FORM.saw); }
   private rang(): void { const p = this.sim.player; this.sim.count('might:' + this.level); this.sim.bus.emit('fx', { id: 'might_up', x: p.x, z: p.z, y: 0, dir: p.facing, scale: this.level, actor: p.id }); }
 
   // ───── 化境 ─────
   private pour(k: number): void { if (!FORMS[this.sim.hero.cls] || this.formT > 0) return; this.over = Math.min(1, this.over + k); if (this.over >= 1) this.enter(); }
   enter(): void {
-    const s = this.sim, p = s.player, F = FORMS[s.hero.cls]; if (!F || p.dead) return; this.over = 0; this.fell = 0; this.v = 3; this.formT = this.of0 = FORM.time; s.addStatus(p, p, F.status, FORM.max * 99); s.count('form'); s.bus.emit('player:form', { on: true, name: F.name }); fire(s, p, 'form', { x: p.x, z: p.z });
+    const s = this.sim, p = s.player, F = FORMS[s.hero.cls]; if (!F || p.dead) return; this.over = 0; this.fell = this.ran = 0; this.v = 3; this.formT = this.of0 = FORM.time + (p.flags.formLong ?? 0); s.addStatus(p, p, F.status, FORM.max * 99); s.count('form'); s.bus.emit('player:form', { on: true, name: F.name }); s.slowmo(SHOW.slow, SHOW.time); this.wave('on', SHOW.r, SHOW.push); fire(s, p, 'form', { x: p.x, z: p.z });
   }
+  /** 进出场的一圈劲风，只推不伤 */
+  private wave(k: 'on' | 'off', r: number, dist: number): void { const s = this.sim, p = s.player; s.bus.emit('fx', { id: `form_${k}_${s.hero.cls}`, x: p.x, z: p.z, y: 0, dir: p.facing, scale: r, actor: p.id }); const c: Ctx = { src: p, skill: 'form', tags: [], x: p.x, z: p.z, dir: p.facing, aimX: p.x, aimZ: p.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }; runEffects(s, [{ kind: 'knock', shape: { kind: 'circle', r }, dist, dir: 'away' }, { kind: 'shake', strength: k === 'on' ? 0.9 : 0.35 }], c); }
   /** 漂亮动作：变身中续一秒 */
-  flourish(): void { if (this.formT <= 0) return; this.formT = Math.min(FORM.max, this.formT + FORM.add); this.of0 = Math.max(this.of0, this.formT); this.sim.count('form_more'); }
+  flourish(): void { if (this.formT <= 0) return; this.formT = Math.min(FORM.max + (this.sim.player.flags.formLong ?? 0) - this.ran, this.formT + FORM.add); this.of0 = Math.max(this.of0, this.formT); this.sim.count('form_more'); }
   /** 又倒下一只 */
   felled(): void { if (this.formT > 0 && ++this.fell >= FORM.kills) { this.fell = 0; this.flourish(); } }
   /** quiet 换区、换人、倒下时收场，不放余波 */
-  private leave(quiet = false): void { const s = this.sim, F = FORMS[s.hero.cls]; this.formT = 0; this.over = 0; this.v = Math.min(this.v, FORM.after); this.idle = 0; if (!F) return; s.removeStatus(s.player, F.status); s.bus.emit('player:form', { on: false, name: F.name }); if (!quiet) fire(s, s.player, 'formEnd', { x: s.player.x, z: s.player.z }); }
+  private leave(quiet = false): void { const s = this.sim, F = FORMS[s.hero.cls]; this.formT = 0; this.over = 0; this.v = Math.min(this.v, FORM.after); this.idle = 0; if (!F) return; s.removeStatus(s.player, F.status); s.bus.emit('player:form', { on: false, name: F.name }); if (!quiet) this.wave('off', SHOW.out, SHOW.back); if (!quiet) fire(s, s.player, 'formEnd', { x: s.player.x, z: s.player.z }); }
 
   tick(p: Actor, dt: number): void {
     if (p.dead) { this.reset(); return; } const s = this.sim, hold = MIGHT.hold + (p.flags.mightHold ?? 0);
-    if (this.formT > 0) { this.v = 3; this.idle = 0; if ((this.formT -= dt) <= 0) this.leave(); return; }
+    if (this.formT > 0) { this.v = 3; this.idle = 0; this.ran += dt; if ((this.formT -= dt) <= 0) this.leave(); return; }
     this.idle += dt; if (this.idle > 1.2 && this.over > 0) this.over = Math.max(0, this.over - FORM.leak * dt);
     if (s.hero.cls === 'monk' && this.crowd(p, dt, hold)) return; // 只有停手、脱离才掉，一次一级；挨打不掉
     if (this.v > 0 && this.idle > hold) { this.idle = 0; this.v = Math.max(0, Math.ceil(this.v - 1e-6) - 1); }

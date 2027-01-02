@@ -54,7 +54,7 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   const heavyDeath = spec.knock ?? (w === 'light' ? 0.4 : w === 'medium' ? 0.8 : 1.6);
   const fling = byPlayer && !t.elite && t.mass < 3 ? (w === 'massive' ? 1.7 : w === 'heavy' ? 1.35 : 0.55) : 1; // 小打把怪按在原地，重打才轰出去
   const kb = heavyDeath * fling * F.knock * (1 + as.get('knockback')) * TIER[t.tier].kb / Math.max(0.4, t.mass) * (blocked ? 0.3 : 1);
-  if (kb > 0.02 && t.mass < 100 && !t.flags.harden && !(t.kind === 'player' && (t.action?.def.poise || !spec.knock))) { push(t, dx(dir), dz(dir), kb); if (byPlayer && kb > 0.9 && !t.elite) t.shove = 2; }
+  if (kb > 0.02 && t.mass < 100 && !t.flags.harden && !t.flags.steady && !(t.kind === 'player' && (t.action?.def.poise || !spec.knock))) { push(t, dx(dir), dz(dir), kb); if (byPlayer && kb > 0.9 && !t.elite) t.shove = 2; }
   const up = spec.up ?? (w === 'massive' && byPlayer ? 0.55 : 0); if (up && t.mass < 3 && !t.elite && t.y <= 0) { t.vy = Math.sqrt(2 * 22 * up); t.staggerT = Math.max(t.staggerT, 0.55); }
   const ice = byPlayer && sim.innate.brittle(ctx, t, el); if (spec.most && t.kind === 'player') dmg = Math.min(dmg, t.maxLife * spec.most); damage(sim, a, t, dmg, src, heavyDeath * (crit ? 1.5 : 1) + up * 2); if (t.kind === 'player') sim.ward.hurt(sim, dmg, ctx);
   if (!t.dead) {

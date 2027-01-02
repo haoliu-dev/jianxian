@@ -4,7 +4,7 @@ import { COLD, DRINK, GOLD, RIPOSTE, SHARD } from '../src/sim/innate';
 import { damage } from '../src/sim/combat';
 import { makeCtx, startAction } from '../src/sim/actions';
 import type { Actor } from '../src/sim/actor';
-import { MIGHT } from '../src/sim/might';
+import { FORM, MIGHT } from '../src/sim/might';
 import { WARD } from '../src/sim/ward';
 import { pickRiposte } from '../src/sim/aim';
 import { skillDef } from '../src/sim/hero';
@@ -16,7 +16,7 @@ const life = (a: Arena, k: number): void => { a.p.life = a.p.maxLife * k; };
 const share = (a: Arena): number => a.p.life / a.p.maxLife;
 
 /** 气势拉满 */
-const full = (a: Arena): void => a.sim.might.top();
+const full = (a: Arena): void => { a.sim.might.top(); a.sim.might.over = 0; }; // 停在三级，不让外圈注满变身
 /** 识破兑现了几回 */
 const cashed = (a: Arena): number => a.sim.hero.stats.riposte ?? 0;
 
@@ -111,6 +111,13 @@ describe('气势', () => {
   it('量表给界面的都齐：名字、倍率、还剩多久、该按哪个键', () => {
     for (const [cls, name] of [['sword', '剑势'], ['talisman', '符阵'], ['monk', '战意']] as const) { const a = new Arena(cls, null, 10); a.dummy(0, 2); a.run(0.1); const g = a.sim.might.gauge; expect(g.name).toBe(name); expect(g.title).toBe(name); a.sim.might.top(); expect(a.sim.might.gauge.title).toBe(name + '·三'); expect(a.sim.might.gauge.mult).toBe(MIGHT.mult[3]); }
   });
+});
+
+describe('化境', () => {
+  const on = (): Arena => { const a = new Arena('sword', null, 30).mights(); a.sim.might.enter(); a.run(0.1); return a; };
+  it('三级后接着换键打才注外圈，注满自己变身；停手外圈先退', () => { const a = new Arena('sword', null, 10); a.sim.might.top(); for (let i = 0; i < 8; i++) a.sim.might.add(0.5); expect(a.sim.might.over).toBeGreaterThan(0.3); const v = a.sim.might.over; a.run(2); expect(a.sim.might.over).toBeLessThan(v); expect(a.sim.might.level).toBe(3); for (let i = 0; i < 20; i++) a.sim.might.add(0.5); expect(a.sim.might.gauge.form).toBeTruthy(); expect(a.sim.might.mult).toBe(MIGHT.form); });
+  it('八秒收场，落回二级；漂亮动作续秒，最长十二秒，变身中外圈不涨', () => { const a = on(); a.run(FORM.time + 0.5); expect(a.sim.might.gauge.form).toBeNull(); expect(a.sim.might.level).toBe(FORM.after); expect(a.p.status('form_sword')).toBeFalsy(); const b = on(); for (let i = 0; i < 20; i++) b.sim.might.flourish(); expect(b.sim.might.formT).toBeLessThanOrEqual(FORM.max); let sec = 0; const c = on(); while (c.sim.might.formT > 0 && sec < 40) { c.sim.might.flourish(); c.run(0.5); sec += 0.5; } expect(sec).toBeGreaterThan(FORM.time); expect(sec).toBeLessThanOrEqual(FORM.max + 0.5); b.sim.might.add(50); expect(b.sim.might.over).toBe(0); });
+  it('霸体不减伤、照样挨打；进场把四周震开', () => { const a = new Arena('sword', null, 30), m = a.dummy(0, 2); m.mass = 1; const z = m.z, h = a.hurt(m); a.sim.might.enter(); a.run(1); expect(m.z).toBeGreaterThan(z + 1); a.p.life = a.p.maxLife; expect(a.hurt(m) / h).toBeCloseTo(1, 0); });
 });
 
 describe('护体', () => {

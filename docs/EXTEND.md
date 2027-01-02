@@ -21,7 +21,7 @@
 - 朝向：0 = +Z，π/2 = +X，等于 three 的 `rotation.y`。镜头在 +Z 侧，屏幕上方是 -Z。角度字段用度，时间用秒，百分比用小数。
 - 技能描述 `desc(s)` 从最终定义里取数，不要写死数字。
 - `PowerDef` 是所有长期效果的统一写法（被动、仙器、套装、宝石、状态、词缀、境界）。
-- `flags` 登记：`cheatDeath`(秒，免死冷却)、`setMinus`(套装所需件数 -N)、`taunt`(召唤物嘲讽权重)。`taunted`、`reflect`(反弹投射物)、`cheatHeal`(免死时回复的气血比例)。气势：`mightUp`(涨得多几成)、`mightHold`(停手多几秒才掉)。剑修：`sawEnergy`(识破得多少能量)、`riposteUp`(识破那一招暴击伤害另加)。符修：`hexUp`(碎符伤害多几成)、`hexWide`(碎符多溅几米)。体修：`goldUp`(金身还击多几成)、`goldWide`(还击多几米)、`harden`。加新标志请写到这里。
+- `flags` 登记：`cheatDeath`(秒，免死冷却)、`setMinus`(套装所需件数 -N)、`taunt`(召唤物嘲讽权重)。`taunted`、`reflect`(反弹投射物)、`cheatHeal`(免死时回复的气血比例)。气势：`mightUp`(涨得多几成)、`mightHold`(停手多几秒才掉)、`formLong`(化境多几秒)、`steady`(霸体，不减伤)。剑修：`sawEnergy`(识破得多少能量)、`riposteUp`(识破那一招暴击伤害另加)。符修：`hexUp`(碎符伤害多几成)、`hexWide`(碎符多溅几米)。体修：`goldUp`(金身还击多几成)、`goldWide`(还击多几米)、`harden`。加新标志请写到这里。
 
 ## 例：加一个技能
 ```ts

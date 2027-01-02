@@ -48,7 +48,7 @@ const charging = (t: Actor): boolean => !!t.action?.def.poise && t.action.def.ti
 export function react(sim: Sim, t: Actor, amount: number, w: HitWeight, blocked: boolean, hard = 1): void {
   const heavy = w === 'heavy' || w === 'massive';
   if (t.good || t.kind !== 'monster') { // 主角与随从：照旧看韧性
-    if (t.kind === 'player' && (!heavy || t.flags.harden)) return; if (t.action?.def.poise && !heavy) return; t.staggerAcc += amount; if (t.staggerAcc < (t.def?.poise ?? 40) * TIER[t.tier].poise) return;
+    if (t.kind === 'player' && (!heavy || t.flags.harden || t.flags.steady)) return; if (t.action?.def.poise && !heavy) return; t.staggerAcc += amount; if (t.staggerAcc < (t.def?.poise ?? 40) * TIER[t.tier].poise) return;
     t.staggerAcc = 0; t.staggerT = Math.max(t.staggerT, t.kind === 'player' ? 0.3 : heavy ? 0.5 : 0.28); sim.cancelAction(t, true); sim.bus.emit('stagger', { actor: t.id, def: t.defId, x: t.x, z: t.z, heavy }); return;
   }
   const max = poiseMax(t);
