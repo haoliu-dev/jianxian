@@ -11,8 +11,8 @@ import { emptyIntent, type Intent } from '../../src/sim/player';
 import { deserialize, type SaveData } from '../../src/sim/save';
 import { Sim } from '../../src/sim/sim';
 
-/** 三派强弱总表：同一批存档打同样的怪群与头目。basic＝基本操作（普攻、好了就放，看见圈会闪），own＝本派打法。每格一行，也写成 JSON 供两版对照；10.2 版只有 basic。
- *  用法：node tools/sim/run.mjs balance <输出.json> <存档,存档…> [每格场数=3] [职业|all] [basic|own|all] [场景,…|all]
+/** 三派强弱总表：同一批存档打同样的怪群与头目。basic＝基本操作（普攻、好了就放，看见圈会闪），own＝本派打法，fist＝只按普攻。每格一行，也写成 JSON 供两版对照；10.2 版只有 basic。
+ *  用法：node tools/sim/run.mjs balance <输出.json> <存档,存档…> [每格场数=3] [职业|all] [fist|basic|own|all] [场景,…|all]
  *  场景：f16 f28 野外怪群，b1 b2 b3 三幕头目，r10 r20 r30 满级秘境怪群 */
 /** 基本操作的机器人：近处没怪就走向最近的一只，不沿路漂走 */
 class Basic extends Bot { protected override foe(s: Sim): Actor | undefined { return super.foe(s) ?? s.nearestEnemy(s.player, s.player.x, s.player.z, 45); } }
@@ -46,10 +46,10 @@ export default async function main(a: string[]): Promise<void> {
   const all: Record<string, { t: number; win: number; dead: number; n: number }> = {};
   const med = (l: number[]): number => { const q = [...l].sort((x, y) => x - y); return q.length ? q[q.length >> 1]! : NaN; }, mean = (l: number[]): number => l.reduce((x, y) => x + y, 0) / Math.max(1, l.length);
   for (const id of ids) for (const cls of CLS) { if (oc !== 'all' && oc !== cls) continue; const S = SCENE[id]!, g = rows.filter((r) => r.cls === cls && r.hero[S.door]); if (!g.length) continue;
-    for (const st of old ? ['basic'] : ['basic', 'own']) { if (os !== 'all' && os !== st) continue; const l: Out[] = [];
+    for (const st of old ? ['basic'] : ['fist', 'basic', 'own']) { if (os !== 'all' && os !== st) continue; const l: Out[] = [];
       for (let k = 0; k < n; k++) {
         const s = new Sim(new EventBus(), `bal-${k}`); deserialize(s, JSON.parse(JSON.stringify(g[k % g.length]!.hero[S.door])) as SaveData); s.debug.noSpawn = true; s.enterArea('zhenhun_tomb', 3); if (S.layer) s.diff = diffAt(S.layer); const m = s.map.marker('boss')!, p = s.player; s.objects = s.objects.filter((o) => hyp(o.x - m.x, o.z - m.z) > 40); for (const x of [...s.actors]) if (x !== p && !x.good) s.despawn(x);
-        const bot: Bot = st === 'basic' ? new Basic() : new Own(k + 1); bot.autoEquip = false; const r: Out = { ok: true, t: 0, dead: 0, low: 1, pots: 0, ult: 0, lv: [0, 0, 0, 0] }; (s as { guard?: unknown }).guard = null; s.hero.potions = Math.round(p.stats.get('potionCharges')); r.pots = s.hero.potions; s.hero.cds.clear(); p.life = p.maxLife;
+        const bot: Bot = st === 'own' ? new Own(k + 1) : new Basic(); bot.autoEquip = false; bot.useSkills = st !== 'fist'; const r: Out = { ok: true, t: 0, dead: 0, low: 1, pots: 0, ult: 0, lv: [0, 0, 0, 0] }; (s as { guard?: unknown }).guard = null; s.hero.potions = Math.round(p.stats.get('potionCharges')); r.pots = s.hero.potions; s.hero.cds.clear(); p.life = p.maxLife;
         s.bus.on('player:momentum', (e) => { if (e.delta < 0) r.ult++; }); const might = (s as unknown as { might?: { level: number } }).might; let t = 0;
         const step = (): void => { s.step(bot.next(s)); t++; if (might) r.lv[might.level]!++; r.low = Math.min(r.low, p.life / p.maxLife); };
         if (S.boss) { p.teleport(m.x, m.z + 7); const b = s.spawnMonster(S.boss, m.x, m.z, { tier: 'boss', level: s.hero.level, pack: 1 }); s.wake(b); while (t < 60 * 300 && !p.dead && !b.dead) step(); r.ok = b.dead; }

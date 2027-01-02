@@ -23,6 +23,8 @@ export interface DamageSpec {
   weight?: HitWeight;              // 缺省 medium
   /** 对头目、小头目的倍率 */
   boss?: number;
+  /** 打在玩家身上，一下至多掉气血上限的几成 */
+  most?: number;
   /** 额外暴击率/暴伤（本次）。 */
   crit?: number;
   critDamage?: number;

@@ -15,12 +15,18 @@ export class Bot {
     const it = emptyIntent(), p = sim.player, h = sim.hero, mv = h.slots[SLOT.mobility]; this.t++; if (p.dead) return it; const foe = this.foe(sim);
     if (this.autoEquip && this.t % 60 === 0) { equipBest(sim); temperAll(sim); }
     if (this.dodge && mv && cdOf(sim, mv.skill).charges > 0) for (const g of sim.telegraphs) if (!g.src.good && g.time - g.t < 0.25 && hyp(g.x - p.x, g.z - p.z) < 3.2) { it.dodge = true; it.aimX = p.x + (p.x - g.x) * 5; it.aimZ = p.z + (p.z - g.z) * 5 + 0.5; return it; }
+    if ((this.dodge || this.walk) && this.shelter(sim, it)) return it;
     if ((this.dodge || this.walk) && this.sidestep(sim, it)) return it;
     if (p.life / p.maxLife < 0.4 && h.potions > 0) it.potion = true;
     if (foe) { it.aimX = foe.x; it.aimZ = foe.z; it.hover = foe.id; it.smart = true; if (!sim.control.lock || sim.byId.get(sim.control.lock)?.dead !== false) it.smartPressed = true; if (this.useSkills && this.t % 8 === 0) this.fight(sim, it, foe); const r = p.action; if (r?.def.channel && r.skill) it.held[SLOT[r.skill.category]] = true; /* 按住才转的招，别一松手就停 */ return it; }
     const sp = sim.map.spine; if (!sp.length) return it; if (this.way >= sp.length) this.way = 0; for (let i = this.way; i < Math.min(sp.length, this.way + 40); i++) if (hyp(sp[i]!.x - p.x, sp[i]!.z - p.z) < 6) this.way = i; while (this.way < sp.length - 1 && hyp(sp[this.way]!.x - p.x, sp[this.way]!.z - p.z) < 3.5) this.way++; const g = sp[this.way]!; it.smart = true; it.aimX = g.x; it.aimZ = g.z; it.smartPressed = this.t % 30 === 0;
     if (this.t % 60 === 0) { if (hyp(p.x - this.lx, p.z - this.lz) < 0.6) { if (++this.stuck > 3) { this.way = Math.min(sp.length - 1, this.way + 3); this.stuck = 0; } } else this.stuck = 0; this.lx = p.x; this.lz = p.z; }
     return it;
+  }
+  /** 满场都是火、只留几处生路的招：走到最近的生路里，到了照打 */
+  private shelter(sim: Sim, it: Intent): boolean {
+    const p = sim.player, g = sim.telegraphs.find((t) => !t.src.good && !t.dead && t.holes?.length && t.t > 0.3); if (!g || p.action) return false;
+    const h = [...g.holes!].sort((a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z))[0]!, d = hyp(h.x - p.x, h.z - p.z); if (d < h.r - 0.6) return false; it.moveX = (h.x - p.x) / d; it.moveZ = (h.z - p.z) / d; return true;
   }
   /** 没有身法可用时，像人一样走出脚下的圆形预警。只管招式之间的空当，不打断自己。 */
   private sidestep(sim: Sim, it: Intent): boolean {

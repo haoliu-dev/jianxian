@@ -8,12 +8,12 @@ import type { Sim } from './sim';
 /** 三派气势：都是 0–3 级、同一把倍率尺，到顶还有化境一档 form。怎么攒各派不同，倍率只在 strike 里乘这一次（见 Might.of）。
  *  hold 停手几秒掉一级；big 三级时战技、绝技的范围放大几倍 */
 export const MIGHT = { mult: [1, 1.3, 1.7, 2.4] as const, form: 6, hold: 3, big: 1.25 };
-/** 剑修·剑势：换了键打中涨 swap 级，同一个键连着打中涨 same 级、最多涨到一级，也留不住二三级（一次出手只算一次）；识破一步到顶 */
-export const EDGE = { swap: 0.45, same: 0.12 };
-/** 符修·符阵：换了键打中涨 swap 级，同一个键涨 same，最多到一级；打在冻住、定住的身上不论哪个键都算换了键，再乘 held */
-export const ARRAY = { swap: 0.45, held: 1.6, same: 0.12 };
+/** 剑修·剑势：换了键打中涨 swap 级，同一个键连着打中涨 same 级、至多到二级，也留不住三级（一次出手只算一次）；识破一步到顶 */
+export const EDGE = { swap: 0.4, same: 0.13 };
+/** 符修·符阵：换了键打中涨 swap 级，同一个键涨 same，至多到二级；打在冻住、定住的身上不论哪个键都算换了键，再乘 held */
+export const ARRAY = { swap: 0.4, held: 1.6, same: 0.11 };
 /** 体修·战意：r 米内小怪算 trash 点、精英 elite、头目 boss；打中一次 hit 点（单靠打至多 hits 点）、撞到一个 ram 点、挨一下 hurt 点、开着金身挨一下 iron 点，这部分至多 more 点，每秒散 fade 点。到 at 三个数分别为一二三级；涨得再快每秒也只涨 rise 级 */
-export const ZEAL = { r: 6, trash: 1, elite: 4, boss: 8, hit: 0.5, hits: 2, ram: 1, hurt: 1, iron: 4, more: 8, fade: 0.6, at: [4, 8, 12] as const, rise: 0.75 };
+export const ZEAL = { r: 6, trash: 1, elite: 4, boss: 8, hit: 0.5, hits: 1.5, ram: 1, hurt: 1, iron: 4, more: 8, fade: 0.6, at: [4, 7, 10] as const, rise: 0.75 };
 
 /** 化境：三级之后接着打组合，外圈注满就变身。name 名字，status 变身期间挂在身上的状态——四招换成什么样写在它的 power.skills 里，样子写在它的 fx 里 */
 export interface FormDef { name: string; status: string }
@@ -88,8 +88,8 @@ export class Might {
     const cls = this.sim.hero.cls;
     if (cls === 'monk') { this.idle = 0; if (slot === SLOT.mobility) this.more = Math.min(ZEAL.more, this.more + ZEAL.ram); else if (!combo && this.more < ZEAL.hits) this.more = Math.min(ZEAL.hits, this.more + ZEAL.hit); return; }
     if (c.zone || this.seen === c.gained) return; this.seen = c.gained; const ice = cls === 'talisman' && held(t), fresh = ice || slot !== this.last, K = cls === 'talisman' ? ARRAY : EDGE; this.last = slot;
-    if (fresh) { const v = K.swap * (ice ? ARRAY.held : 1); if (ice || this.level >= 3) this.add(v); else { this.idle = 0; this.add(Math.min(v, Math.max(0, 2.95 - this.v))); } return; } // 换键打到二级为止，三级要靠本派绝活
-    if (this.v < 1) this.add(Math.min(K.same, 1 - this.v)); else if (this.level < 2) this.idle = 0; // 老按一个键：至多一级，二三级照样会掉
+    if (fresh) return this.add(K.swap * (ice ? ARRAY.held : 1)); // 换着键打，一路到三级，满了注外圈
+    if (this.v < 2) this.add(Math.min(K.same, 2 - this.v)); else if (this.level < 3) this.idle = 0; // 老按一个键：至多二级，三级照样会掉
   }
   /** 提示只说此刻真能按的键 */
   private hint(): Hint | null {

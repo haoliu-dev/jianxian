@@ -14,7 +14,7 @@ const IDLE = { moveX: 0, moveZ: 0, smart: false, smartPressed: false, aimX: 0, a
 describe('烬渊越深越险，不越厚', () => {
   it('每层都更难；十六层往后血比以前涨得慢，伤害涨得比血快', () => {
     for (let l = 1; l < 80; l++) { const a = diffAt(l), b = diffAt(l + 1); expect(b.life).toBeGreaterThan(a.life); expect(b.damage).toBeGreaterThan(a.damage); }
-    expect(diffAt(16).life).toBeCloseTo(1.13 ** 15, 5); const a = diffAt(20), b = diffAt(40); expect(b.life / a.life).toBeLessThan(5); expect(b.damage / a.damage).toBeGreaterThan(b.life / a.life);
+    expect(diffAt(16).life).toBeCloseTo(1.115 ** 15, 5); const a = diffAt(20), b = diffAt(40); expect(b.life / a.life).toBeLessThan(5); expect(b.damage / a.damage).toBeGreaterThan(b.life / a.life);
   });
   it('四十层内满血挨多重的一下都不会死，轻击比重招轻得多；再往下就会', () => {
     for (const k of [0.2, 1, 3, 9]) for (const h of [true, false]) expect(cushion(k, h, 40)).toBeLessThanOrEqual(0.9);

@@ -23,7 +23,7 @@ export default defineContent({
     {
       id: 'sw_wave', cls: 'sword', name: '剑气斩', flavor: '剑未至，气已断流。', icon: 'wave', color: BLUE, category: 'core', tags: ['core', 'ranged', 'projectile', 'aoe'], unlock: 1, cooldown: 5, gain: 12, targeting: 'direction', range: 12, repeat: false,
       desc: (s) => `挥出一道宽剑气，贯穿前方所有敌人，造成 ${pct((effs(s, 'projectile')[0] as ProjectileEffect).damage!.coef)} 伤害。`,
-      stages: [{ anim: 'attack3', duration: 0.5, cancelAt: 0.3, moveCancelAt: 0.32, timeline: [{ at: 0.13, do: [{ kind: 'fx', id: 'slash', params: { r: 2.6, arc: 180, tilt: 0, flip: 0, color: BLUE } }, { kind: 'projectile', visual: 'sword_wave', speed: 24, radius: 2.3, range: 13, pierce: -1, thin: 0.1, hitsOnce: true, damage: { coef: 6.5, element: 'physical', weight: 'heavy', knock: 1.4 } }, { kind: 'shake', strength: 0.14 }] }] }],
+      stages: [{ anim: 'attack3', duration: 0.5, cancelAt: 0.3, moveCancelAt: 0.32, timeline: [{ at: 0.13, do: [{ kind: 'fx', id: 'slash', params: { r: 2.6, arc: 180, tilt: 0, flip: 0, color: BLUE } }, { kind: 'projectile', visual: 'sword_wave', speed: 24, radius: 3, range: 13, pierce: -1, thin: 0.06, hitsOnce: true, damage: { coef: 9, element: 'physical', weight: 'heavy', knock: 1.4 } }, { kind: 'shake', strength: 0.14 }] }] }],
     },
     {
       id: 'sw_heaven', cls: 'sword', name: '天外飞仙', flavor: '那一夜坠落的，不止是仙宫。', icon: 'heaven', color: GOLD, category: 'ultimate', tags: ['ultimate', 'aoe', 'burst'], unlock: 4, targeting: 'point', range: 12, repeat: false,
@@ -37,9 +37,9 @@ export default defineContent({
     },
   ],
   passives: [
-    { id: 'sword_innate', cls: 'sword', name: '剑势', desc: '换着键打中便涨剑势，到二级；敌招将落时闪开，直接三级。级越高伤害越重。命中回血。', icon: 'blood', unlock: 0, power: { mods: [{ stat: 'attackSpeed', kind: 'inc', value: -0.06 }] } },
+    { id: 'sword_innate', cls: 'sword', name: '剑势', desc: '连着打中便涨剑势，级越高伤害越重；换着键打涨得快，敌招将落时闪开直接三级。命中回血。', icon: 'blood', unlock: 0, power: { mods: [{ stat: 'attackSpeed', kind: 'inc', value: -0.06 }] } },
     { id: 'sw_six1', cls: 'sword', name: '叠影', desc: '剑气斩收招时再斩出一道。', icon: 'wave', unlock: 8, power: { skills: [{ skill: 'sw_wave', apply: (s) => { const p = effs(s, 'projectile')[0]; if (p) s.stages[0]!.timeline.push({ at: 0.3, do: [{ kind: 'fx', id: 'slash', params: { r: 2.6, arc: 180, tilt: 0.5, flip: 1, color: BLUE } }, { ...p, damage: { ...p.damage!, coef: p.damage!.coef * 0.5 } }] }); } }] } },
-    { id: 'sw_six2', cls: 'sword', name: '照影', desc: '识破后，绝技能量立得三成。', icon: 'flow', unlock: 15, power: { flags: { sawEnergy: 30 } } },
+    { id: 'sw_six2', cls: 'sword', name: '照影', desc: '识破后，绝技能量立得两成。', icon: 'flow', unlock: 15, power: { flags: { sawEnergy: 20 } } },
     { id: 'sw_six3', cls: 'sword', name: '惊鸿', desc: '移形的残影片刻后炸开，伤到身边的敌人。', icon: 'wheel', unlock: 22, power: { skills: [{ skill: 'sw_dash', apply: (s) => { for (const z of effs(s, 'zone')) if (z.tag === 'sword_shade') z.onEnd = [{ kind: 'fx', id: 'ink_burst', anchor: 'origin', scale: 3 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 3 }, damage: { coef: 2.4, element: 'physical', weight: 'heavy', knock: 1.5 } }]; } }] } },
     { id: 'sw_six4', cls: 'sword', name: '回风', desc: '流云第三式斩出一道旋风，卷向前方。', icon: 'flow', unlock: 30, power: { skills: [{ skill: 'sw_flow', apply: (s) => { s.stages[2]!.timeline[0]!.do.push({ kind: 'projectile', visual: 'whirl_blade', speed: 13, radius: 1.3, range: 9, pierce: -1, wall: 'pass', damage: { coef: 1.35, element: 'physical', weight: 'medium', knock: 0.6 } }); } }] } },
     { id: 'sw_six5', cls: 'sword', name: '万仞', desc: '天外飞仙落地后，二十柄飞剑追着敌人落下。', icon: 'heaven', unlock: 40, power: { skills: [{ skill: 'sw_heaven', apply: (s) => { for (const l of effs(s, 'leap') as LeapEffect[]) l.onLand!.push({ kind: 'scatter', anchor: 'self', count: 20, radius: 9, interval: 0.08, seekEnemies: 1, delay: 0.25, do: [{ kind: 'projectile', visual: 'gold_rain_sword', anchor: 'origin', speed: 0, radius: 1.3, range: 0, sky: { height: 13, time: 0.28 }, damage: { coef: 0.9, element: 'physical', weight: 'medium', knock: 0.5 } }] }); } }] } },

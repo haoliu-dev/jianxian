@@ -66,7 +66,7 @@ export const BOLD = 30;
 export const sureLeft = (sure: number, falls: number): number => Math.max(0, sure - Math.floor((sure * falls) / 4));
 /** 奖励涨在质量，不涨件数：必给的从一件到四件为止，路上掉仙器的几率最多抬到一倍半；上古、词条、余烬、经验一层比一层高，没有封顶 */
 const prize = (layer: number): Pick<Diff, 'sure' | 'ancient' | 'fine'> => { const n = Math.max(0, layer - 1); return { sure: Math.min(4, 1 + Math.floor(layer / 15)), ancient: 1 - 0.92 * 0.992 ** n, fine: 1 - 1 / (1 + n * 0.02) }; };
-export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1), a = Math.min(n, STEEP), b = n - a, rich = (1 + n * 0.07) * 1.04 ** n; return { layer, life: 1.13 ** a * DEEP.life ** b, damage: 1.065 ** a * DEEP.damage ** b, xp: rich, gold: rich, legendary: Math.min(1.5, 1 + n * 0.02), ...prize(layer) }; };
+export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1), a = Math.min(n, STEEP), b = n - a, rich = (1 + n * 0.07) * 1.04 ** n; return { layer, life: 1.115 ** a * DEEP.life ** b, damage: 1.065 ** a * DEEP.damage ** b, xp: rich, gold: rich, legendary: Math.min(1.5, 1 + n * 0.02), ...prize(layer) }; };
 
 /** 打死大家伙的慢放：k 倍速，持续 t 真实秒 */
 export const SLOW = { gold: { k: 0.25, t: 0.3 }, miniboss: { k: 0.2, t: 0.45 } } as const;
@@ -74,4 +74,4 @@ export const SLOW = { gold: { k: 0.25, t: 0.3 }, miniboss: { k: 0.2, t: 0.45 } }
 export const STOP = { cap: 8, rate: 5 };
 /** 能量：绞在绝技图标上，满 max 才放得出。普攻、战技、闪避打中各给多少写在招式的 gain 里（一次出手只算一回），斩小怪 kill、精英 elite（绝技斩的不算），另有识破、碎符、金身反击。
  *  rate/burst 是所有来源合计每秒的上限：不堆聚势时放完绝技至少 12 秒才再满，聚势最多把上限抬到 cap 倍。刚学会绝技送 gift。 */
-export const ENERGY = { max: 100, kill: 1.5, elite: 5, rate: 8, burst: 15, cap: 1.5, gift: 50 };
+export const ENERGY = { max: 100, kill: 1.5, elite: 5, rate: 6, burst: 12, cap: 1.3, gift: 50 };

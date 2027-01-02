@@ -6,10 +6,10 @@ export const line = (len: number, width: number): Shape => ({ kind: 'line', len,
 /** 内径到外径的圆环 */
 export const donut = (inner: number, outer: number): Shape => ({ kind: 'ring', r: (inner + outer) / 2, width: outer - inner });
 
-export interface HitOpt { knock?: number; up?: number; st?: StatusApply[]; stagger?: number }
+export interface HitOpt { knock?: number; up?: number; st?: StatusApply[]; stagger?: number; /** 一下至多掉玩家气血上限的几成 */ most?: number }
 const WT = (c: number): HitWeight => (c >= 3 ? 'massive' : c >= 1.6 ? 'heavy' : c >= 0.6 ? 'medium' : 'light');
 export function dmg(coef: number, element: Element = 'physical', o: HitOpt = {}): DamageSpec {
-  return { coef, element, weight: WT(coef), ...(o.knock !== undefined ? { knock: o.knock } : {}), ...(o.up !== undefined ? { up: o.up } : {}), ...(o.stagger !== undefined ? { stagger: o.stagger } : {}), ...(o.st ? { statuses: o.st } : {}) };
+  return { coef, element, weight: WT(coef), ...(o.knock !== undefined ? { knock: o.knock } : {}), ...(o.up !== undefined ? { up: o.up } : {}), ...(o.stagger !== undefined ? { stagger: o.stagger } : {}), ...(o.most ? { most: o.most } : {}), ...(o.st ? { statuses: o.st } : {}) };
 }
 export const fx = (id: string, scale = 1, params?: Record<string, number | string>, o: Partial<Extract<Effect, { kind: 'fx' }>> = {}): Effect => ({ kind: 'fx', id, scale, ...(params ? { params } : {}), ...o });
 /** 以原点结算（用在 telegraph/onEnd/onLand 里） */

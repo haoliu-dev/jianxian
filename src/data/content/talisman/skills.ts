@@ -30,7 +30,7 @@ export default defineContent({
     {
       id: 'ta_frost', cls: 'talisman', name: '玄冰', flavor: '呵气成霜，落指成狱。', icon: 'ta_frost', color: BLUE, category: 'core', tags: ['core', 'aoe'], unlock: 1, cooldown: 6, gain: 12, targeting: 'self', range: 5, repeat: false,
       desc: (s) => { const e = effs(s, 'strike')[0]!, f = e.damage.statuses?.find((q) => q.id === 'freeze'); return `身周 ${radius(e)} 米炸开寒冰，造成 ${pct(e.damage.coef)} 伤害，冻住 ${f?.duration ?? 0} 秒。头目冻不住，攒满寒意会僵住。`; },
-      stages: [{ anim: 'cast_slam', duration: 0.42, cancelAt: 0.24, moveCancelAt: 0.24, timeline: [{ at: 0.07, do: [{ kind: 'fx', id: 'frost_ring', scale: 5 }, { kind: 'strike', shape: { kind: 'circle', r: 5 }, damage: { coef: 5, element: 'cold', weight: 'medium', knock: 0, statuses: [{ id: 'chill', duration: 4 }, { id: 'freeze', duration: 2.5 }] } }, { kind: 'shake', strength: 0.14 }] }] }],
+      stages: [{ anim: 'cast_slam', duration: 0.42, cancelAt: 0.24, moveCancelAt: 0.24, timeline: [{ at: 0.07, do: [{ kind: 'fx', id: 'frost_ring', scale: 5 }, { kind: 'strike', shape: { kind: 'circle', r: 5 }, damage: { coef: 6, element: 'cold', weight: 'medium', knock: 0, statuses: [{ id: 'chill', duration: 4 }, { id: 'freeze', duration: 2.5 }] } }, { kind: 'shake', strength: 0.14 }] }] }],
     },
     {
       id: 'ta_rain', cls: 'talisman', name: '焚天火雨', flavor: '天若有泪，今夜是烫的。', icon: 'ta_rain', color: GOLD, category: 'ultimate', tags: ['ultimate', 'ranged', 'aoe', 'zone', 'projectile'], unlock: 4, targeting: 'point', range: 13, repeat: false,
@@ -44,7 +44,7 @@ export default defineContent({
     },
   ],
   passives: [
-    { id: 'talisman_innate', cls: 'talisman', name: '符阵', desc: '换着键打中便涨符阵，到二级；碎符再涨一级，直上三级。级越高伤害越重。', icon: 'ta_frost', unlock: 0, power: {} },
+    { id: 'talisman_innate', cls: 'talisman', name: '符阵', desc: '连着打中便涨符阵，级越高伤害越重；换着键打涨得快，碎符直接涨一级。', icon: 'ta_frost', unlock: 0, power: {} },
     { id: 'ta_six1', cls: 'talisman', name: '三昧', desc: '离火符一次掷出三道。', icon: 'ta_fire', unlock: 8, power: { skills: [{ skill: 'ta_fire', apply: (s) => { for (const p of effs(s, 'projectile')) { p.count = 3; p.spread = 22; p.visual = 'fire_talisman_s'; p.damage!.coef *= 0.55; } } }] } },
     { id: 'ta_six2', cls: 'talisman', name: '碎玉', desc: '碎符更狠，溅得更远。', icon: 'freeze', unlock: 15, power: { flags: { hexUp: 0.35, hexWide: 1.5 } } },
     { id: 'ta_six3', cls: 'talisman', name: '双生', desc: '风遁的落点也留一张定身的符。', icon: 'ta_blink', unlock: 22, power: { skills: [{ skill: 'ta_blink', apply: (s) => { for (const b of effs(s, 'blink')) (b.onArrive ??= []).push(snare()); } }] } },
