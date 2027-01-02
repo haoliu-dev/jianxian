@@ -7,7 +7,7 @@ import { Sim } from '../src/sim/sim';
 import { emptyIntent } from '../src/sim/player';
 import { castMonster } from '../src/sim/ai';
 import { grantXp, SLOT } from '../src/sim/hero';
-import { damage, strike, type DmgInfo } from '../src/sim/combat';
+import { OWE, damage, strike, type DmgInfo } from '../src/sim/combat';
 import { react, unbrace } from '../src/sim/impact';
 import { runEffects } from '../src/sim/effects';
 import { makeCtx } from '../src/sim/actions';
@@ -52,7 +52,7 @@ describe('幕二敌人', () => {
   });
   it('招牌招没出过就打不穿血线：当场逼出，伤害记账有上限，转阶段后发作；最后一段也要先出过才肯死', () => {
     const { sim } = make(), a = put(sim, 'boss_nine_infant', 9, { tier: 'boss' }); run(sim, 6); a.ai!.cds.fill(99); sim.player.invuln = 99; const b = a.boss!, cast: number[] = []; sim.bus.on('skill:cast', (e) => { if (e.skill === 'nine_devour_all') cast.push(b.phase); }); const hurt = (k: number) => damage(sim, sim.player, a, a.maxLife * k, { skill: 't', crit: false, element: 'physical', weight: 'heavy', dir: 0, x: a.x, z: a.z, dot: false, blocked: false, combo: 0, byPlayer: true, depth: 0 }, 0);
-    hurt(0.9); const cap = 0.2 * 0.25; expect(a.life / a.maxLife).toBeCloseTo(0.75, 3); expect(b.bank / a.maxLife).toBeCloseTo(cap, 3); run(sim, 0.2); expect(cast).toEqual([0]); expect(b.phase).toBe(0); expect(a.invuln).toBeLessThanOrEqual(0); run(sim, 2.6); expect(b.phase).toBe(1);
+    hurt(0.9); const cap = OWE * 0.25; expect(a.life / a.maxLife).toBeCloseTo(0.75, 3); expect(b.bank / a.maxLife).toBeCloseTo(cap, 3); run(sim, 0.2); expect(cast).toEqual([0]); expect(b.phase).toBe(0); expect(a.invuln).toBeLessThanOrEqual(0); run(sim, 2.6); expect(b.phase).toBe(1);
     run(sim, 2.2); expect(b.bank).toBe(0); expect(a.life / a.maxLife).toBeLessThan(0.75 - cap * 0.9); a.ai!.cds.fill(99); hurt(0.9); run(sim, 5.5); expect(b.phase).toBe(2); expect(cast).toEqual([0, 1]); a.ai!.cds.fill(99); hurt(0.9); run(sim, 5.5); expect(b.phase).toBe(3);
     a.ai!.cds.fill(99); hurt(0.9); expect(a.dead).toBe(false); expect(a.life / a.maxLife).toBeCloseTo(0.06, 3); run(sim, 3); expect(cast).toEqual([0, 1, 2, 3]); hurt(0.2); expect(a.dead).toBe(true);
   });

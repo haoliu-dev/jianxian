@@ -63,3 +63,4 @@ body[data-device=touch] [data-scroll]{touch-action:pan-y;-webkit-overflow-scroll
 .phone .s3c{align-items:stretch}.phone .veil .v-lore{width:min(44rem,92vw);max-height:94vh;overflow-y:auto}
 .phone.uiopen :is(.hints,.better,.notices){opacity:0;transition:none}
 .phone .wp:before{content:"";position:absolute;left:50%;top:50%;width:52px;height:48px;margin:-24px -26px}.phone .swp{min-height:44px}
+/* 最窄的横屏：选层的左右键收进自己那一栏 */@media (max-width:640px){.phone .lvs{gap:.5rem}.phone .rfd .lay{font-size:3.6rem;min-width:0}.phone .rfd .ar{width:46px;height:46px}.phone .lad small{display:none}}

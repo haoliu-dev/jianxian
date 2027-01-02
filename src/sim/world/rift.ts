@@ -78,6 +78,7 @@ export class Rift {
   }
   private clear(a: Actor): void {
     const r = this.run!, s = this.w.sim, lv = s.hero.level, D = s.diff; r.phase = 'done'; s.bus.emit('boss:end', { def: a.defId, victory: true }); s.count('rifts'); const S = s.hero.stats, best = S.rift_best ?? 0, top = Math.max(best, r.layer); S.rift_best = top; this.w.save.pick = Math.min(r.layer + 1, deepest(top)); this.w.q.event('rift');
+    /* 守渊者一倒，剩下的就歇了，不碰不打：好安心捡东西、选下一层 */ for (const m of s.actors) if (m.kind === 'monster' && m !== a && !m.dead && m.ai) { s.cancelAction(m, true); m.ai.mode = 'idle'; m.ai.homeX = m.x; m.ai.homeZ = m.z; }
     const n = sureLeft(D.sure, r.falls); for (let i = 0; i < n; i++) dropScroll(s, lv, r.layer, a.x, a.z, i + 1, true); dropEmber(s, lv, 20, 12, a.x, a.z, n);
     /* 守关首通必给；平时看层数与倒下几次，连着两局没有则第三局必给 */ const first = !!guardOf(r.layer) && r.layer > best; if (first || (S.rift_dry ?? 0) >= RIFT_DRY || s.rng.chance(charmOdds(r.layer, r.falls))) { S.rift_dry = 0; giveCharm(s, a.x, a.z, { fresh: first }); } else S.rift_dry = (S.rift_dry ?? 0) + 1;
     const g = s.map.grid.nearest(a.x + 3, a.z + 2, 1, 8) ?? a; addObject(s, { kind: 'exit', def: 'portal', x: g.x, z: g.z, radius: 1, label: '再下一层，或离开', data: 'rift' }); s.bus.emit('notice', { text: top > best ? `第 ${r.layer} 层已过，最深可入第 ${deepest(top)} 层` : `第 ${r.layer} 层已过`, tone: 'epic' });

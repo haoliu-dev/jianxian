@@ -4,12 +4,15 @@ import { DB } from '../../src/data/registry';
 import { StoryBot } from '../../src/sim/bot';
 import { diffAt, monsterDamage, monsterLife } from '../../src/data/curves';
 import { evaluate } from '../../src/sim/itemeval';
-import { refreshHero } from '../../src/sim/hero';
+import { cdOf, refreshHero, SLOT } from '../../src/sim/hero';
+import type { Intent } from '../../src/sim/player';
 import { deserialize, serialize } from '../../src/sim/save';
 import { Sim } from '../../src/sim/sim';
 import { SLOTS } from '../../src/data/types';
 import { BUILDS, dress } from './builds';
 
+/** 赶路时两次闪避都满着，就往前闪一次 */
+const hop = (s: Sim, it: Intent): Intent => { const l = s.hero.slots[SLOT.mobility], p = s.player; if (l && (it.moveX || it.moveZ) && cdOf(s, l.skill).charges > 1) { it.dodge = true; it.aimX = p.x + it.moveX * 8; it.aimZ = p.z + it.moveZ * 8; } return it; };
 const GRADE = ['轻松', '相当', '凶险', '九死一生'], PICK = ['剑修', '符修', '体修'];
 /** 秘境每分钟收获：三派各一身满级（境界、道行补满，六件强化到同一级），同一层打几局，列用时、倒下几次、每分钟几张灵卷、几张特效、多少余烬与经验。
  *  都当作早就过了这一层，不含首通。用法: node tools/sim/run.mjs rift_yield [层,层…=1,10,20,30,40] [局数=3] [强化=12] [剑修|符修|体修|all] [最长几分钟=8] */
@@ -26,7 +29,7 @@ export default function main(a: string[]): void {
       const leg0 = T.leg, o = s.world.riftAt(layer); grade = o.grade; { const E = evaluate(s), D = diffAt(layer); k = `${(E.damage / monsterLife(60) / D.life).toFixed(2)} ${(E.toughness / monsterDamage(60) / D.damage).toFixed(2)}`; } say = o.ember; bus.on('actor:death', (e) => { if (e.kind === 'player') T.fall++; });
       bus.on('drop:spawn', (e) => { if (e.kind === 'scroll') T.leg++; else if (e.kind === 'charm') T.anc++; }); bus.on('drop:pickup', (e) => { if (e.kind === 'ember') T.ember += e.amount; else T.ember += e.ember; });
       let to: [string, string | undefined] | null = null; s.onExit = (x, p) => { to = [x, p]; }; const go = s.world.startRift(layer); if (!go.ok) throw new Error(go.reason); const t0 = s.time, done = s.hero.stats.rifts ?? 0; let got = 0; bus.on('player:xp', (e) => { got += e.amount; });
-      let i = 0; for (; i < 3600 * cap && (s.hero.stats.rifts ?? 0) === done; i++) { s.step(own && s.enemiesIn(s.player, s.player.x, s.player.z, 11).some((x) => x.invuln <= 1 && s.flow.distance(x.x, x.z) < 14) ? own.next(s) : follow(s, bot.next(s))); { const p = s.player, n = s.enemiesIn(p, p.x, p.z, 12).length, k = s.world.rift().running?.progress === 1 ? 'boss' : !n ? 'road' : n > 3 ? 'many' : n > 1 ? 'few' : 'one'; Q[k] += 1 / 60; } if (to) { const [x, p] = to as [string, string | undefined]; to = null; s.enterArea(x, undefined, p); } } const ok = (s.hero.stats.rifts ?? 0) > done; T.sec += s.time - t0; if (!ok) T.fail++; for (let k = 0; k < 150; k++) s.step(bot.next(s)); T.xp += got; T.most = Math.max(T.most, T.leg - leg0)
+      let i = 0; for (; i < 3600 * cap && (s.hero.stats.rifts ?? 0) === done; i++) { s.step(own && s.enemiesIn(s.player, s.player.x, s.player.z, 11).some((x) => x.invuln <= 1 && s.flow.distance(x.x, x.z) < 14) ? own.next(s) : own ? hop(s, bot.next(s)) : follow(s, bot.next(s))); { const p = s.player, n = s.enemiesIn(p, p.x, p.z, 12).length, k = s.world.rift().running?.progress === 1 ? 'boss' : !n ? 'road' : n > 3 ? 'many' : n > 1 ? 'few' : 'one'; Q[k] += 1 / 60; } if (to) { const [x, p] = to as [string, string | undefined]; to = null; s.enterArea(x, undefined, p); } } const ok = (s.hero.stats.rifts ?? 0) > done; T.sec += s.time - t0; if (!ok) T.fail++; for (let k = 0; k < 150; k++) s.step(bot.next(s)); T.xp += got; T.most = Math.max(T.most, T.leg - leg0)
     }
     const m = T.sec / 60, f = (x: number, d = 1): string => (x / m).toFixed(d); console.log(`| ${b.name} | ${layer} | ${GRADE[grade]} ${k} | ${T.fail ? `${T.fail} 局没过 ` : ''}${Math.floor(m / runs)}:${String(Math.round((T.sec / runs) % 60)).padStart(2, '0')} | ${(T.fall / runs).toFixed(1)} | ${f(T.leg, 2)} | ${f(T.anc, 2)} | ${f(T.ember, 0)} | ${f(T.xp / 1e3, 0)}k | ${say} | ${Math.round(T.ember / runs)} | ${(T.leg / runs).toFixed(1)}/${T.most} |`);
     { const g = (v: number): string => (v / runs).toFixed(0) + 's'; console.log(`拆 ${b.name} ${layer} 一只 ${g(Q.one)} 两三只 ${g(Q.few)} 四只上 ${g(Q.many)} 赶路 ${g(Q.road)} 守渊者 ${g(Q.boss)} 全程 ${g(T.sec)} 倒 ${T.fall} 没过 ${T.fail}`); }

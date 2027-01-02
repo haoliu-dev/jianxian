@@ -49,6 +49,7 @@ export class Might {
   reset(): void { this.calm = this.weary = 0; this.v = this.idle = this.more = this.over = this.fell = 0; this.last = -1; this.seen = null; if (this.formT > 0) this.leave(true); this.v = 0; }
   get level(): number { return Math.min(3, Math.floor(this.v + 1e-6)); }
   get form(): FormDef | null { return this.formT > 0 ? FORMS[this.sim.hero.cls] ?? null : null; }
+  /** 刚收势两秒内 */ get spent(): boolean { return this.weary > FORM.rest - 2; }
   get mult(): number { return this.formT > 0 ? MIGHT.form : MIGHT.mult[this.level]!; }
   /** 主角这一下乘几倍。同一次出手从头到尾按第一下的倍率算，多段招不会打到一半变轻 */
   of(c: Ctx): number { if (c.depth > 0 || c.zone) return this.mult; const g = c.gained as Shared; return (g.might ??= this.mult); }

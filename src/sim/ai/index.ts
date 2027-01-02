@@ -36,7 +36,7 @@ export function tickAI(sim: Sim, a: Actor, dt: number): void {
   if (a.kind === 'minion' && a.owner && !a.action && !a.dash && speed > 0) { const o = sim.byId.get(a.owner); if (o && !o.dead) { const od = hyp(o.x - a.x, o.z - a.z); if (od > 20) { const g = sim.map.grid.nearest(o.x + dx(a.id) * 2, o.z + dz(a.id) * 2, a.radius, 6); if (g) { a.teleport(g.x, g.z); ai.path = null; } return; } if (od > (t ? 14 : 3.2)) { let u = dirOf(o.x - a.x, o.z - a.z); if (!sim.map.grid.clear(a.x, a.z, o.x, o.z, a.radius * 0.9) && sim.flow.sample(a.x, a.z, F)) u = dirOf(F.x, F.z); u = steer(sim, a, u); a.facing = turnTo(a.facing, u, 9 * dt); const k = od > 6 ? 1.15 : 0.8; a.wantX = dx(u) * speed * k; a.wantZ = dz(u) * speed * k; return; } } }
   if (ai.mode === 'ambush') { if (a.life < a.maxLife && !a.hidden || t && dist < (ai.mem.ambushR ?? d.ambush?.radius ?? 5)) { if (ai.mem.ambushR && a.pack) for (const o of sim.actors) if (o !== a && o.pack === a.pack && !o.dead && o.ai?.mode === 'ambush') reveal(sim, o, 0.5 + sim.rng.next() * 0.6); reveal(sim, a, d.ambush?.time ?? 0.7); } return; }
   if (ai.mode === 'idle') {
-    if (t && dist < d.ai.aggro && (dist < 4 || sim.map.grid.clear(a.x, a.z, t.x, t.z, 0.1))) { sim.wake(a); return; }
+    if (t && dist < d.ai.aggro * (sim.map.def.kind === 'rift' && sim.world.rf.run?.phase === 'done' ? 0 : rifting(sim, a) && sim.world.rf.run!.phase === 'fill' ? STRAY.sense : 1) && (dist < 4 || sim.map.grid.clear(a.x, a.z, t.x, t.z, 0.1))) { sim.wake(a); return; }
     if (d.ai.wander === false) return; if ((ai.wander -= dt) < 0) { ai.wander = sim.rng.range(2, 6); const g = sim.map.grid.nearest(ai.homeX + sim.rng.range(-3, 3), ai.homeZ + sim.rng.range(-3, 3), a.radius, 3); if (g) { ai.goalX = g.x; ai.goalZ = g.z; } }
     const L = hyp(ai.goalX - a.x, ai.goalZ - a.z); if (L > 0.4) { const u = dirOf(ai.goalX - a.x, ai.goalZ - a.z); a.facing = turnTo(a.facing, u, 4 * dt); a.wantX = dx(u) * speed * 0.22; a.wantZ = dz(u) * speed * 0.22; } return;
   }
@@ -48,22 +48,23 @@ export function tickAI(sim: Sim, a: Actor, dt: number): void {
   if ((ai.think -= dt) <= 0) { ai.think = 0.1 + sim.rng.next() * 0.07; if (a.boss || d.rest ? chooseBoss(sim, a, ai, t, dist) : choose(sim, a, ai, t, dist)) return; }
   let range = 1.4, near = 99; for (const s of d.skills) { if (s.chainOnly) continue; range = Math.max(range, s.range[1]); near = Math.min(near, s.range[1]); } if (near > 90) near = range; const go = (u: number, k: number, face: number) => { a.facing = turnTo(a.facing, face, 9 * dt); a.wantX = dx(u) * speed * k; a.wantZ = dz(u) * speed * k; }; const to = dirOf(t.x - a.x, t.z - a.z);
   const b: BrainCtx = { sim, a, ai, t, dist, dt, range, near,
-    approach(k = 1) { let u = to; if (!sim.map.grid.clear(a.x, a.z, t!.x, t!.z, a.radius * 0.9)) { if (t!.kind === 'player' ? sim.flow.sample(a.x, a.z, F) : follow(sim, a, ai, t!, dt)) u = dirOf(F.x, F.z); } go(steer(sim, a, u), k, u); },
+    approach(k = 1) { let u = to; if (!sim.map.grid.clear(a.x, a.z, t!.x, t!.z, a.radius * 0.9)) { if (t!.kind === 'player' ? sim.flow.sample(a.x, a.z, F) : follow(sim, a, ai, t!, dt)) u = dirOf(F.x, F.z); } go(steer(sim, a, u), k * (dist > STRAY.far && rifting(sim, a) ? STRAY.run : 1), u); },
     retreat(k = 0.8) { let u = to + Math.PI; const g = sim.map.grid; if (g.dist(a.x + dx(u) * 1.5, a.z + dz(u) * 1.5) < a.radius) u += ai.side * 1.2; go(u, k, to); }, strafe(k = 0.45) { const u = to + ai.side * 1.45 + (dist > range * 1.1 ? -ai.side * 0.4 : 0); if (sim.map.grid.dist(a.x + dx(u) * 1.2, a.z + dz(u) * 1.2) < a.radius) ai.side *= -1; go(u, k, to); }, hold() { a.facing = turnTo(a.facing, to, 8 * dt); }, goto(x, z, k = 1) { const u = dirOf(x - a.x, z - a.z); if (hyp(x - a.x, z - a.z) > 0.4) go(steer(sim, a, u), k, u); else b.hold(); } };
   if (stray(sim, a, ai)) { const back = b.retreat; b.retreat = () => b.strafe(0.5); if (regroup(b, back)) return; }
   brain(d.ai.brain)(b);
 }
 /** 烬渊里的散兵：身边七米内同伙只剩两个以内。省得人满场追最后那几只。守渊者不算，自爆的、不会走的照旧 */
-const STRAY = { r: 7, mates: 2, look: 0.4, run: 1.6, trot: 1.25, far: 7, melee: 4.5, shot: 5, face: 3.5, gap: 1.8 };
+const STRAY = { /** 烬渊里的怪看得更远，一群接一群自己找上来 */ sense: 1.5, r: 7, mates: 2, look: 0.4, run: 1.6, trot: 1.25, far: 7, melee: 4.5, shot: 5, face: 3.5, gap: 1.8 };
+const rifting = (sim: Sim, a: Actor): boolean => sim.map.def.kind === 'rift' && !!sim.world.rf.run && sim.world.rf.run.phase !== 'done' && a.kind === 'monster' && !a.hidden && !a.boss && a.tier !== 'boss' && a.tier !== 'miniboss' && a.def!.speed > 0 && a.def!.ai.brain !== 'bomber';
 function stray(sim: Sim, a: Actor, ai: AIState): boolean {
-  if (sim.map.def.kind !== 'rift' || a.kind !== 'monster' || a.hidden || a.boss || a.tier === 'boss' || a.tier === 'miniboss' || a.def!.speed <= 0 || a.def!.ai.brain === 'bomber') return false;
+  if (!rifting(sim, a)) return false;
   if (ai.t >= (ai.mem.stray ?? 0) || ai.t < (ai.mem.stray ?? 0) - STRAY.look) { ai.mem.stray = ai.t + STRAY.look; let n = 0; for (const o of sim.alliesIn(a, a.x, a.z, STRAY.r)) if (o !== a && !o.dead && o.kind === 'monster') n++; ai.mem.alone = n <= STRAY.mates ? 1 : 0; }
   return !!ai.mem.alone;
 }
 /** 散兵快步靠过来：近战到跟前，远程到打得着又够得着的地方，各站各的。到位了返回 false，交还给它自己的大脑 */
 function regroup(b: BrainCtx, back: (k?: number) => void): boolean {
   const { sim, a, t } = b, shot = b.near > 4, stop = shot ? Math.min(b.near * 0.85, STRAY.shot + (a.id % 3) * 0.8) : STRAY.melee, seen = !shot || sim.map.grid.clear(a.x, a.z, t.x, t.z, 0.2);
-  if (b.dist > stop || !seen) { b.approach(b.dist > STRAY.far ? STRAY.run : STRAY.trot); return true; }
+  if (b.dist > stop || !seen) { b.approach(b.dist > STRAY.far ? 1 : STRAY.trot); return true; }
   if (!shot) return false; if (b.dist < STRAY.face) { back(0.5); return true; } b.strafe(sim.alliesIn(a, a.x, a.z, STRAY.gap).some((o) => o !== a && !o.dead) ? 0.7 : 0.3); return true;
 }
 /** 从潜伏中现身。 */

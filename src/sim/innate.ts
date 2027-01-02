@@ -16,7 +16,7 @@ export const RIPOSTE = { see: 0.5, keep: 2, crit: 2, slow: 0.25, time: 0.8, safe
 /** 体修化境：挨的打有 flags.soak 成化成护盾，最多攒到气血 max 成，留 keep 秒 */
 export const SOAK = { max: 0.2, keep: 4 };
 /** 符修·碎符：冻住、定住的吃到火，自己受 coef、旁边 r 米内受 near，同一个敌人 gap 秒内只碎一次；energy 为一次攒多少能量 */
-export const SHARD = { coef: 6, near: 3, r: 3, gap: 1, mast: 0.8, energy: 5, /** 连锁：风遁聚过的，chain 米内控着的一起碎；超过 free 个起，每多一个这一轮都重 each 成，至多 top 成 */ chain: 6, free: 2, each: 0.2, top: 0.8, /** 被风遁聚过的几秒内算拴在一起 */ tied: 5 };
+export const SHARD = { coef: 6, near: 3, r: 3, gap: 1, mast: 0.8, energy: 5, /** 连锁：风遁聚过的，chain 米内控着的一起碎；超过 free 个起，每多一个这一轮都重 each 成，至多 top 成 */ chain: 6, free: 2, each: 0.2, top: 0.8, /** 身边 alone 米内没有小怪时，落单的精英替连锁多吃 solo 成；头目要攒满寒意才碎一回，多吃 boss 倍，化境里和刚收势时按 formed 算（本就重），免得一波带走 */ solo: 1.2, boss: 4, formed: -0.4, alone: 10, /** 散兵（room 米内同伙不过 mates 只）连中 full 张火符就贴满，自己碎；keep 秒没中就掉。头目另算寒意 */ full: 8, mates: 2, room: 6, keep: 3, /** 被风遁聚过的几秒内算拴在一起 */ tied: 5 };
 /** 符修·寒意：头目冻不住，该冻几秒就积几秒 × per，迟缓一次积 chill；满 full 僵直 time 秒，之后 rest 秒不再积；久不添 keep 秒后慢慢散 */
 export const COLD = { full: 100, per: 20, chill: 6, time: 1.5, rest: 6, keep: 6, fade: 8 };
 /** 体修·金身：挨的伤害（按原样算，不扣掉它自己挡的那份）记下来，到时或再按一次还给 r 米内：base + 每损失一条命 per，封顶 cap。cut 挡几成写在状态 mo_iron 里；soon 秒内再按不算，免得连按白放 */
@@ -79,7 +79,7 @@ export class Innate {
   /** 主角亲手打中一下（combo 为这次出手的第几个） */
   hit(c: Ctx, t: Actor, dealt: number, combo: number): void {
     const s = this.sim, p = s.player; if (c.src !== p || c.depth > 0) return;
-    const slot = SLOTS.findIndex((k) => c.tags.includes(k)); if (slot >= 0) s.might.struck(c, t, slot, combo); if (s.hero.cls !== 'sword') return;
+    const slot = SLOTS.findIndex((k) => c.tags.includes(k)); if (slot >= 0) s.might.struck(c, t, slot, combo); if (s.hero.cls === 'talisman' && slot === 0) this.paste(t); if (s.hero.cls !== 'sword') return;
     const big = c.tags.includes('ultimate') ? DRINK.ult : c.tags.includes('core') ? DRINK.core : 0; if (this.idle > DRINK.stop) this.fuel = 0; this.idle = 0;
     if (big) { // 战技与绝技，一次出手回一口，打中几个都一样
       const g = c.gained as Ctx['gained'] & { drunk?: boolean }; if (g.drunk || c.zone || s.time - this.bigAt < DRINK.gap) return; g.drunk = true; this.bigAt = s.time;
@@ -119,6 +119,12 @@ export class Innate {
   }
   /** 这一下打得碎吗：冻住、定住、僵住的敌人吃到火或普攻（换成雷的普攻也算） */
   brittle(c: Ctx, t: Actor, el: string): boolean { return this.sim.hero.cls === 'talisman' && c.depth < 2 && (el === 'fire' || c.tags.includes('primary')) && this.sim.time >= t.hexCd && held(t); }
+  /** 离火符贴在散兵身上，贴满了就能碎 */
+  private stuck = new WeakMap<Actor, { n: number; at: number }>();
+  private paste(t: Actor): void {
+    const s = this.sim; if (t.dead || t.tier === 'boss' || held(t) || s.time < t.hexCd) return; const q = this.stuck.get(t), n = (q && s.time - q.at < SHARD.keep ? q.n : 0) + 1; if (n < SHARD.full) { this.stuck.set(t, { n, at: s.time }); return; }
+    if (s.enemiesIn(s.player, t.x, t.z, SHARD.room).filter((o) => o !== t).length > SHARD.mates) return; this.stuck.delete(t); s.after(0.12, () => { if (!t.dead && !s.player.dead && s.time >= t.hexCd) { this.crack(t, true, t.elite || t.boss ? 1 + SHARD.solo : 1); s.addMomentum(SHARD.energy); } }); /* 自己碎的不涨气势：光按普攻仍到不了三级 */
+  }
   /** 符修：风遁的符刚引动的地方，玄冰认它 */ knot: { x: number; z: number; until: number } | null = null;
   /** 被同一阵风聚到一起的，几秒内一碎全碎 */ private rope = new WeakMap<Actor, number>();
   tie(t: Actor): void { this.rope.set(t, this.sim.time + SHARD.tied); }
@@ -130,7 +136,7 @@ export class Innate {
   }
   /** 碎符：控着的敌人炸开，连旁边的一起伤；一起被风遁聚来的跟着全碎，一次碎得越多炸得越狠 */
   shatter(t: Actor): void {
-    if (this.sim.player.dead) return; const s = this.sim, l = s.enemiesIn(s.player, t.x, t.z, SHARD.chain).filter((o) => o !== t && held(o) && s.time >= o.hexCd && this.roped(t) && this.roped(o)), n = l.length + 1, k = 1 + Math.min(SHARD.top, SHARD.each * Math.max(0, n - SHARD.free)); this.knot = null;
+    if (this.sim.player.dead) return; const s = this.sim, l = s.enemiesIn(s.player, t.x, t.z, SHARD.chain).filter((o) => o !== t && held(o) && s.time >= o.hexCd && this.roped(t) && this.roped(o)), n = l.length + 1, solo = !l.length && (t.elite || !!t.boss || t.tier === 'miniboss' || t.tier === 'boss') && !s.enemiesIn(s.player, t.x, t.z, SHARD.alone).some((o) => o !== t && !o.elite && !o.boss), k = solo ? 1 + (t.tier !== 'boss' ? SHARD.solo : s.might.formT > 0 || s.might.spent ? SHARD.formed : SHARD.boss) : 1 + Math.min(SHARD.top, SHARD.each * Math.max(0, n - SHARD.free)); this.knot = null;
     if (n > SHARD.free) { s.count('hexchain'); s.bus.emit('fx', { id: 'hex_chain', x: t.x, z: t.z, y: 0, dir: 0, scale: n, actor: t.id }); }
     this.crack(t, true, k); for (const o of l) o.hexCd = s.time + SHARD.gap; l.forEach((o, i) => s.after(0.04 * (i + 1), () => { if (!o.dead && !s.player.dead) this.crack(o, true, k); })); this.after(t); }
   private after(t: Actor): void { this.sim.addMomentum(SHARD.energy); this.sim.might.feat(1); this.sim.might.flourish(); fire(this.sim, this.sim.player, 'shatter', { x: t.x, z: t.z, target: t }); }
