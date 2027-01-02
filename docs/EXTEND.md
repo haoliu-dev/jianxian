@@ -90,4 +90,12 @@ npm run check                            # tsc + vitest + build
 - 环境预设字段见 `AreaTheme`。给了 `sky` 就是亮场景：主光按 `azimuth` 如实照射、灯火乘 `lampK`、云影 `cloud`、光束 `shafts`、叶色 `leaf`、低处自动成云海。剧情变天直接调 `renderer.setTheme(新预设)`，不必重进区域。
 - 亮场景地材：`meadow` `sunpath` `paving` `goldleaf` `karst` `duskearth`（大色块、少噪点），在 `src/render/terrain.ts` 的 `GROUND` 里照样加。
 - 场景件入库后跑 `node tools/gen_props.mjs`，碰撞、灯、可踩高度从 manifest 生成到 `world/props.gen.ts`。
+- 区里的模型变了跑 `node tools/prefetch.mjs`，重写 `data/area_files.gen.ts`：下一程要用的文件据此在后台先下好。漏跑只是进区时多等一会儿。
 - 改完必跑：`npx vitest run tests/world.test.ts`（标记可达、回城、存档、烬渊）与 `node tools/sim/run.mjs campaign <sword|talisman|monk> <种子> m1_3 rift`（从新档打通并出每区报表）。
+
+## 触屏
+
+- 键位映射只在 `input/touch.ts` 的 `PLAY`：技能栏哪一格搬上右手、按住还是拖动瞄准；位置在 `ui/css/touch.css` 的 `[data-t=…]`。没列出的格子手机上不显示。
+- 手指走手柄同一条路（`assist` 自动找人）；拖出方向的那一下带 `exact`，照指的放，不吸附。
+- 改完跑 `LOCK_NAME=cpu tools/lock.sh node tools/touch.mjs`：手机模拟里只用手指，从新开局打到头目再过一层秘境。
+- 动了战斗画面或面板，再跑 `tools/phonesizes.mjs`：八档横屏各量平时、升级瞬间、有提示框三种画面。新教程句子要在 `ui/tutorial.ts` 的 `BRIEF` 里补一句十来个字的手机说法。

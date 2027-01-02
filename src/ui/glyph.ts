@@ -15,15 +15,17 @@ export function padGlyph(i: number, set: 'xbox' | 'ps'): string {
 }
 /** 摇杆：图标加中文名，不写 L3 / R3。down = 往下按进去，画一支下压箭头；否则画四向小三角 */
 function stick(right: boolean, down = false): string { return `<svg class="pb" viewBox="0 0 24 24"><circle cx="12" cy="13.4" r="9.4" fill="#14161a" stroke="#b8ad94" stroke-width="1.4"/><circle cx="12" cy="13.4" r="5.6" fill="${down ? '#f0dca8' : '#5a5346'}" stroke="#f0dca8" stroke-width="1.2"/>${down ? '<path d="M12 .8v9.4M8.2 7l3.8 4.6L15.8 7" fill="none" stroke="#0a0c0f" stroke-width="5"/><path d="M12 .8v9.4M8.2 7l3.8 4.6L15.8 7" fill="none" stroke="#ff9a4a" stroke-width="2.4"/>' : '<path d="M12 4.8l1.9 2h-3.8zM12 22l1.9-2h-3.8zM3.4 13.4l2-1.9v3.8zM20.6 13.4l-2-1.9v3.8z" fill="#f0dca8"/>'}</svg><b class="stkt">${right ? '右' : '左'}摇杆</b>`; }
+/** 触屏没有键帽：文案里写那颗键的名字，按钮上什么都不写 */
+const FINGER: Partial<Record<GlyphId, string>> = { primary: '普攻', core: '战技', ultimate: '绝技', dodge: '闪避', potion: '丹药', interact: '交互', guide: '引路', bag: '行囊', skills: '功法', menu: '菜单', wear: '提示卡', move: '左手' };
 let inp: Input | null = null;
 export function glyphOf(id: GlyphId): string {
-  if (!inp) return ''; const pad = inp.device === 'pad', s = inp.glyphSet;
+  if (!inp) return ''; const pad = inp.device === 'pad', s = inp.glyphSet; if (inp.device === 'touch') return '';
   if (pad) { switch (id) { case 'ok': case 'page': return padGlyph(0, s); case 'back': return padGlyph(1, s); case 'alt': return padGlyph(2, s); case 'cmp': return padGlyph(3, s); case 'tab': return padGlyph(4, s) + padGlyph(5, s); case 'sub': return padGlyph(6, s) + padGlyph(7, s); case 'tabL': return padGlyph(4, s); case 'tabR': return padGlyph(5, s); case 'subL': return padGlyph(6, s); case 'subR': return padGlyph(7, s); case 'scroll': return stick(true); case 'move': return stick(false); case 'interact': return padGlyph(inp.pad.interact ?? 0, s); default: { const i = inp.pad[id]; return i === undefined ? '' : padGlyph(i, s); } } }
   switch (id) { case 'ok': return '左键'; /* 翻页：开口的那个键，或左键 */ case 'page': { const k = inp.keys.interact[0]; return k ? `${keyName(k)} / 左键` : '左键'; } case 'back': return keyName('Escape'); case 'alt': return '右键'; case 'cmp': case 'tab': case 'sub': case 'tabL': case 'tabR': case 'subL': case 'subR': case 'move': return ''; case 'scroll': return '滚轮'; case 'primary': return inp.wasd || !inp.keys.primary.length ? '左键' : keyName(inp.keys.primary[0]!); default: { const k = inp.keys[id][0]; return k ? keyName(k) : '未绑定'; } }
 }
 /** HTML 片段；设备变化时由 refreshGlyphs 就地更新。 */
-export const glyph = (id: GlyphId, cls = ''): string => { const h = glyphOf(id); return `<kbd class="g ${cls}${h.startsWith('<') ? ' pad' : ''}" data-g="${id}">${h}</kbd>`; };
+export const glyph = (id: GlyphId, cls = ''): string => { const h = glyphOf(id); return `<kbd class="g ${cls}${h.startsWith('<') ? ' pad' : h ? '' : ' none'}" data-g="${id}">${h}</kbd>`; };
 export function refreshGlyphs(root: ParentNode = document): void { for (const e of root.querySelectorAll<HTMLElement>('kbd[data-g]')) { const h = glyphOf(e.dataset.g as GlyphId); if (e.innerHTML !== h) e.innerHTML = h; e.classList.toggle('pad', h.startsWith('<')); e.classList.toggle('none', !h); } }
 export function initGlyphs(i: Input): void { inp = i; }
 /** 文案里的 {动作} 替换成按键图标 */
-export const withKeys = (s: string): string => s.replace(/\{(\w+)\}/g, (_, k: string) => glyph(k as GlyphId));
+export const withKeys = (s: string): string => s.replace(/\{(\w+)\}/g, (_, k: string) => { const f = inp?.device === 'touch' ? FINGER[k as GlyphId] : ''; return f ? `<b class="fk">${f}</b>` : glyph(k as GlyphId); });

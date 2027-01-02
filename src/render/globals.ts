@@ -48,9 +48,11 @@ export function makeNoiseTexture(): THREE.DataTexture {
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 
-export type Quality = 'low' | 'medium' | 'high';
+/** phone：手机档，不给桌面选 */
+export type Quality = 'phone' | 'low' | 'medium' | 'high';
 export interface QualityConfig { shadow: number; lights: number; pixelRatio: number; msaa: number; ao: boolean; grass: number; particles: number; bloom: boolean; /** 内部渲染像素上限，4K 屏靠它保帧率（UI 是 DOM，不受影响） */ maxPixels: number }
 export const QUALITY: Record<Quality, QualityConfig> = {
+  /* 手机屏小而密：按 CSS 点数算的倍率给到 2，由像素上限兜住(约 1400×650)；省在影子、灯、草与粒子上 */ phone: { shadow: 768, lights: 3, pixelRatio: 2, msaa: 0, ao: false, grass: 0.35, particles: 0.45, bloom: true, maxPixels: 9e5 },
   low: { shadow: 1024, lights: 4, pixelRatio: 0.75, msaa: 0, ao: false, grass: 0.4, particles: 0.5, bloom: true, maxPixels: 1.1e6 },
   medium: { shadow: 1536, lights: 6, pixelRatio: 1, msaa: 0, ao: true, grass: 0.75, particles: 0.8, bloom: true, maxPixels: 1.7e6 },
   high: { shadow: 2048, lights: 8, pixelRatio: 1.25, msaa: 4, ao: true, grass: 1, particles: 1, bloom: true, maxPixels: 2.4e6 },

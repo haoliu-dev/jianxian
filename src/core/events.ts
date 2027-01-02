@@ -151,7 +151,7 @@ export interface EventMap {
   'ui:panel': { panel: string; open: boolean };
   'settings:change': { key: string; value: number | string | boolean };
   'game:pause': { paused: boolean };
-  'input:device': { device: 'kbm' | 'pad' };
+  'input:device': { device: 'kbm' | 'pad' | 'touch' };
 }
 
 export type EventName = keyof EventMap;

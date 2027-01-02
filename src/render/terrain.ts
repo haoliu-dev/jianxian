@@ -75,7 +75,7 @@ let bakeCache: { key: string; col: THREE.WebGLArrayRenderTarget; nrm: THREE.WebG
 export function dropGround(): void { bakeCache = null; }
 /** GPU 烘焙 4 层：颜色+高度、法线xy+粗糙。 */
 function bakeGround(r: THREE.WebGLRenderer, ids: string[]): NonNullable<typeof bakeCache> {
-  const key = ids.join(); if (bakeCache?.key === key) return bakeCache; bakeCache?.col.dispose(); bakeCache?.nrm.dispose(); const S = 1024;
+  const key = ids.join(); if (bakeCache?.key === key) return bakeCache; bakeCache?.col.dispose(); bakeCache?.nrm.dispose(); const S = assets.slim ? 512 : 1024;
   const mk = () => { const t = new THREE.WebGLArrayRenderTarget(S, S, 4, { depthBuffer: false }); t.texture.generateMipmaps = true; t.texture.minFilter = THREE.LinearMipmapLinearFilter; t.texture.magFilter = THREE.LinearFilter; t.texture.wrapS = t.texture.wrapT = THREE.RepeatWrapping; t.texture.anisotropy = 4; return t; }; const col = mk(), nrm = mk();
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; scene.add(quad); const prev = r.getRenderTarget();
   ids.forEach((id, i) => {

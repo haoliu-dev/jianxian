@@ -1,5 +1,6 @@
 /** 分层音乐状态机：懒加载、同步叠层、强度驱动的战斗层、曲间交叉淡变、Boss/渡劫切换、短句(胜利/死亡)与环境循环。 */
 import type { EventMap } from '../core/events';
+import { PHONE } from '../input/device';
 import type { AudioEngine } from './engine';
 import { SPACE, STAGED, SUITES, ambienceOf, stageOf, suiteOf } from './table';
 import type { AmbienceId, SuiteId } from './table';
@@ -7,7 +8,7 @@ import type { AmbienceId, SuiteId } from './table';
 type State = EventMap['music:state'];
 interface Layer { src: AudioBufferSourceNode; gain: GainNode }
 interface Playing { suite: SuiteId; explore: Layer; combat: Layer | null; out: GainNode; t0: number; len: number }
-const KEEP = 5;                       // 解码后的整曲约 20–40 MB/首，仅缓存最近几首
+const KEEP = PHONE ? 3 : 5;           // 解码后的整曲约 20–40 MB/首，仅缓存最近几首；手机内存紧，只留正在放的两层与下一段
 
 /** 强度 → 两层增益。等响思路：战斗层满时探索层退到旋律底色。 */
 export function layerGains(intensity: number, mode: State['mode']): { explore: number; combat: number } {

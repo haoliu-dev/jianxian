@@ -41,7 +41,10 @@ export const restOf = (sim: Sim): number => { const w = way(sim); return w && (w
 export class MarkSpot {
   x = 0; y = 0; /** 贴边带箭头；否则悬在目标头顶 */ edge = false; /** 屏幕上该往哪个方向走(弧度，右为 0、下为正) */ angle = 0; private a = { x: 0, y: 0 }; private b = { x: 0, y: 0 };
   /** 避开舆图、任务追踪(比舆图宽)、技能栏和顶部血条 */
-  static free(x: number, y: number, W: number, H: number, u: number): boolean { return x > 3.4 * u && y > 3.6 * u && x < W - 3.4 * u && y < H - 4.6 * u && !(x > W - (y > 13 * u ? 22.8 : 17) * u && y < 25 * u) && !(Math.abs(x - W / 2) < 28 * u && y > H - 18.5 * u) && !(Math.abs(x - W / 2) < 21 * u && y < 7.5 * u); }
+  /** 手指操作：舆图在左上、四键在右下、摇杆在左下，另有一套避让(尺寸同 touch.css) */
+  static hand = false;
+  private static clear(x: number, y: number, W: number, H: number, u: number): boolean { const k = Math.max(0.9, Math.min(1.25, H * 0.00256)); return x > 3.4 * u && y > 3.6 * u && x < W - 3.4 * u && y < H - 4.6 * u && !(x < 21 * u && y < 20 * u) && !(x > W - 245 * k && y > H - 262 * k) && !(x > W - 25 * u && y < 12 * u) && !(x < 180 * k && y > H - 180 * k) && !(Math.abs(x - W / 2) < 18 * u && y > H - 11 * u) && !(Math.abs(x - W / 2) < 18 * u && y < 6 * u); }
+  static free(x: number, y: number, W: number, H: number, u: number): boolean { if (MarkSpot.hand) return MarkSpot.clear(x, y, W, H, u); return x > 3.4 * u && y > 3.6 * u && x < W - 3.4 * u && y < H - 4.6 * u && !(x > W - (y > 13 * u ? 22.8 : 17) * u && y < 25 * u) && !(Math.abs(x - W / 2) < 28 * u && y > H - 18.5 * u) && !(Math.abs(x - W / 2) < 21 * u && y < 7.5 * u); }
   /** 从主角朝某个方向走到画面边缘的那一点 */
   toward(s: Sim, cam: CameraRig, dx: number, dz: number, W: number, H: number, u: number): void {
     const p = s.player, h = s.map.height(p.x, p.z) + 1; cam.project(p.x, h, p.z, W, H, this.a); cam.project(p.x + dx * 5, h, p.z + dz * 5, W, H, this.b); const ex = this.b.x - this.a.x, ey = this.b.y - this.a.y, l = Math.hypot(ex, ey) || 1, sx = (ex / l) * 6, sy = (ey / l) * 6; let x = this.a.x, y = this.a.y;

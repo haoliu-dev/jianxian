@@ -71,7 +71,7 @@ export class AudioEngine {
   getVolume(bus: Bus): number { return this.vol[bus]; }
 
   async fetchBuffer(file: string): Promise<AudioBuffer> {
-    const r = await fetch(this.base + file);
+    const r = await fetch(this.base + file, { priority: /ui|common/.test(file) ? 'auto' : 'low' } as RequestInit);   // 声音晚到一会儿无妨，路先让给画面
     if (!r.ok) throw new Error(`音频加载失败 ${file}: ${r.status}`);
     return this.ctx.decodeAudioData(await r.arrayBuffer());
   }

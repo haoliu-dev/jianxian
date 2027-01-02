@@ -1,7 +1,8 @@
+import { PHONE } from '../input/device';
 import { resetIcons } from './icons';
 /** 界面基准：1rem = 16px @1600×900，随窗口与玩家缩放变化；上限保证最大的面板(88×49rem)总能放下。 */
 let scale = 1;
-export function applyScale(ui = scale): void { scale = ui; const w = innerWidth, h = innerHeight, k = Math.min(Math.max(Math.min(w / 1600, h / 900), 0.8625) * ui, w / 1440, h / 812); document.documentElement.style.fontSize = (16 * k).toFixed(3) + 'px'; }
+export function applyScale(ui = scale): void { scale = ui; const w = innerWidth, h = innerHeight; /* 手机：字不小于 12 点，面板改为铺满并各自重排，不再整体缩小 */ if (PHONE) { document.documentElement.style.fontSize = (Math.max(10.5, Math.min(w, h) / 34) * ui).toFixed(3) + 'px'; return; } const k = Math.min(Math.max(Math.min(w / 1600, h / 900), 0.8625) * ui, w / 1440, h / 812); document.documentElement.style.fontSize = (16 * k).toFixed(3) + 'px'; }
 export const rem = (): number => parseFloat(document.documentElement.style.fontSize) || 16;
 
 /** 可平铺值噪声 */

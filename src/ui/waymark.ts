@@ -20,7 +20,7 @@ export class Waymark {
     this.spot.toward(s, cam, (b.x - p.x) / d, (b.z - p.z) / d, W, H, u); const fresh = this.key !== 'boss'; if (fresh) { this.key = 'boss'; css(this.el, '--gc', '#ff5a3a'); this.icon.innerHTML = toneIcon('main').replace(/color:[^"]*/, 'color:#ff5a3a'); } cls(this.el, 'fight', false); this.put(fresh ? 1 : Math.min(1, dt * 12), d);
   }
   update(s: Sim, cam: CameraRig, dt: number): void {
-    const p = s.player, bs = s.cine || p.dead ? undefined : s.actors.find((a) => a.boss?.started && !a.dead); if (bs) { this.boss(s, cam, bs, dt); return; } const w = s.cine || p.dead ? null : way(s); cls(this.el, 'on', !!w?.on); if (!w?.on) return;
+    MarkSpot.hand = document.body.dataset.device === 'touch'; const p = s.player, bs = s.cine || p.dead ? undefined : s.actors.find((a) => a.boss?.started && !a.dead); if (bs) { this.boss(s, cam, bs, dt); return; } const w = s.cine || p.dead ? null : way(s); cls(this.el, 'on', !!w?.on); if (!w?.on) return;
     const g = w.g, key = s.map.def.id + g.quest + g.kind + g.label + Math.round(g.x / 6) + ',' + Math.round(g.z / 6), fresh = key !== this.key; if (fresh) { this.key = key; css(this.el, '--gc', TONE[g.tone].css); this.icon.innerHTML = toneIcon(g.tone); pulse(this.el, 'pop'); }
     this.spot.aim(s, cam, w, innerWidth, innerHeight, rem()); const m = fresh ? 1 : Math.min(1, dt * (this.spot.edge === this.wasEdge ? 22 : 9)); this.wasEdge = this.spot.edge; cls(this.el, 'fight', s.combatT > 0); this.put(m, w.rest);
   }

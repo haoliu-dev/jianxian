@@ -29,6 +29,8 @@ export interface Intent {
   assist: boolean;
   /** 手柄：正用右摇杆指着方向 */
   aimed?: boolean;
+  /** 触屏拖动指定了落点或方向：远处的招不吸附，照指的放 */
+  exact?: boolean;
 }
 export const emptyIntent = (): Intent => ({ moveX: 0, moveZ: 0, smart: false, smartPressed: false, aimX: 0, aimZ: 0, hover: 0, held: [false, false, false, false], pressed: [false, false, false, false], dodge: false, potion: false, stand: false, interact: null, assist: false });
 
@@ -142,15 +144,15 @@ export class PlayerControl {
     if (d.category === 'ultimate' && sim.hero.momentum < ENERGY.max) { if (explicit && it.pressed[slot]) sim.bus.emit('skill:denied', { skill: id, reason: 'momentum' }); return false; }
     // ── 目标选择：显式悬停 > 软锁定 ──
     let ax = it.aimX, az = it.aimZ; let t = forced ?? (it.hover ? sim.byId.get(it.hover) : undefined); if (t?.dead) t = undefined;
-    const lit = slot <= SLOT.core && !!a.status('sw_riposte'), back = lit ? pickRiposte(sim, a, d, t?.id ?? this.want(sim, a, it).last, sim.innate.foe) : undefined; if (back) t = back;
-    if (!t && d.category !== 'mobility') t = pick(sim, a, d, this.want(sim, a, it)); if (t && (it.assist || d.targeting !== 'point')) { ax = t.x; az = t.z; }
+    const exact = !!it.exact && slot > 0 && !melee(d), lit = !exact && slot <= SLOT.core && !!a.status('sw_riposte'), back = lit ? pickRiposte(sim, a, d, t?.id ?? this.want(sim, a, it).last, sim.innate.foe) : undefined; if (back) t = back;
+    if (!t && !exact && d.category !== 'mobility') t = pick(sim, a, d, this.want(sim, a, it)); if (t && (it.assist || d.targeting !== 'point')) { ax = t.x; az = t.z; }
     if (t && !back && melee(d) && hyp(t.x - a.x, t.z - a.z) - t.radius > d.range + 3 && !canRush(sim, a, t)) t = undefined; if (t && d.category !== 'mobility') { this.mark = this.last = t.id; this.lastT = sim.time; }
     if (d.targeting === 'point') { const L = hyp(ax - a.x, az - a.z); if (L > d.range) { ax = a.x + ((ax - a.x) / L) * d.range; az = a.z + ((az - a.z) / L) * d.range; } }
     if (a.action) finish(sim, a, false);
     const stage = a.comboSkill === id && a.comboT > 0 ? a.comboStage % d.stages.length : 0;
     if (d.recast) this.recasts.set(id, { from: sim.time, until: sim.time + d.recast.window, x: a.x, z: a.z });
     if (d.category === 'ultimate') sim.spendMomentum(); else if (d.cooldown || d.category === 'mobility') { cd.charges--; if (cd.t <= 0) cd.t = cooldownOf(sim, id); }
-    const run = startAction(sim, a, d.stages[stage]!, { id, stage, skill: d, aimX: ax, aimZ: az, target: t }); if (slot === SLOT.core) sim.ward.coreAt = sim.time; if ((slot === SLOT.core || slot === SLOT.ultimate) && sim.might.level >= 3) run.ctx.size *= MIGHT.big; /* 三级：战技、绝技都更大 */ if (slot === SLOT.mobility) run.lockAim = true; else if (melee(d)) { if (t && !back && this.away(a, it, run.ctx.dir)) { if (hyp(t.x - a.x, t.z - a.z) - t.radius > reach(d)) run.stopped = true; /* 正往回走，这一刀不带着人往前迈 */ } else if (t) startRush(sim, a, run, t, !!back); if (run.rush) { run.rush.cd = !!d.cooldown; } if (!run.rush) holdLunge(sim, a, run, hyp(it.moveX, it.moveZ) > 0.35 && Math.abs(angDiff(run.ctx.dir, dirOf(it.moveX, it.moveZ))) < 1); } this.path = []; if (this.mode === 'move') this.mode = 'none'; sim.count('cast:' + id);
+    const run = startAction(sim, a, d.stages[stage]!, { id, stage, skill: d, aimX: ax, aimZ: az, target: t }); if (slot === SLOT.core) sim.ward.coreAt = sim.time; if ((slot === SLOT.core || slot === SLOT.ultimate) && sim.might.level >= 3) run.ctx.size *= MIGHT.big; /* 三级：战技、绝技都更大 */ if (slot === SLOT.mobility || exact) run.lockAim = true; else if (melee(d)) { if (t && !back && this.away(a, it, run.ctx.dir)) { if (hyp(t.x - a.x, t.z - a.z) - t.radius > reach(d)) run.stopped = true; /* 正往回走，这一刀不带着人往前迈 */ } else if (t) startRush(sim, a, run, t, !!back); if (run.rush) { run.rush.cd = !!d.cooldown; } if (!run.rush) holdLunge(sim, a, run, hyp(it.moveX, it.moveZ) > 0.35 && Math.abs(angDiff(run.ctx.dir, dirOf(it.moveX, it.moveZ))) < 1); } this.path = []; if (this.mode === 'move') this.mode = 'none'; sim.count('cast:' + id);
     fire(sim, a, 'cast', { skill: id, tags: d.tags, x: ax, z: az, target: t }); return true;
   }
   /** 正往 dir 的反方向走：推杆/按键推实了，或按住鼠标点着身后的地面。轻微抖动不算 */

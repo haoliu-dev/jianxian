@@ -30,7 +30,7 @@ export class FullScreen {
   toggle(): void { if (!this.can) return; if (this.on) { this.mine = true; this.back = false; this.h.save(false); const d = document as Doc; void (d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen?.()); } else { this.h.save(true); this.enter(true); } }
   private enter(asked = false): void {
     if (this.busy) return; this.busy = true; const r = document.documentElement as Root; let p: Promise<void> | void; try { p = r.requestFullscreen ? r.requestFullscreen({ navigationUI: 'hide' }) : r.webkitRequestFullscreen?.(); } catch (e) { p = Promise.reject(e); }
-    void Promise.resolve(p).then(() => { this.back = false; }, () => { this.back = true; if (!asked) return; this.say.textContent = this.input.device === 'pad' ? '手柄按键进不了全屏，请点一下这个按钮' : '浏览器没有放行，请点一下这个按钮'; cls(this.say, 'on', true); clearTimeout(this.sayT); this.sayT = window.setTimeout(() => cls(this.say, 'on', false), 7000); }).finally(() => { this.busy = false; });
+    void Promise.resolve(p).then(() => { this.back = false; if (this.touch) void (screen.orientation as { lock?: (o: string) => Promise<void> } | undefined)?.lock?.('landscape').catch(() => { /* iOS 不让锁，靠横屏提示 */ }); }, () => { this.back = true; if (!asked) return; this.say.textContent = this.input.device === 'pad' ? '手柄按键进不了全屏，请点一下这个按钮' : '浏览器没有放行，请点一下这个按钮'; cls(this.say, 'on', true); clearTimeout(this.sayT); this.sayT = window.setTimeout(() => cls(this.say, 'on', false), 7000); }).finally(() => { this.busy = false; });
   }
   private changed(): void {
     const on = this.on, kb = (navigator as Navigator & { keyboard?: Keys }).keyboard; this.draw(); if (this.ui.any || this.ui.onScreen) this.ui.invalidate();
