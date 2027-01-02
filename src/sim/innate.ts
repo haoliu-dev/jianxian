@@ -119,10 +119,16 @@ export class Innate {
   brittle(c: Ctx, t: Actor, el: string): boolean { return this.sim.hero.cls === 'talisman' && c.depth < 2 && el === 'fire' && this.sim.time >= t.hexCd && held(t); }
   /** 碎符：控着的敌人炸开，连旁边的一起伤 */
   shatter(t: Actor): void { if (this.sim.player.dead) return; this.crack(t); this.sim.addMomentum(SHARD.energy); this.sim.might.add(1); this.sim.might.flourish(); fire(this.sim, this.sim.player, 'shatter', { x: t.x, z: t.z, target: t }); }
-  private crack(t: Actor): void {
+  /** 化境：r 米内人人挨一道雷，控着的一起碎开；一次碎多少个都只算一回 */
+  thunder(r: number, coef: number): void {
+    const s = this.sim, p = s.player; if (p.dead) return; let one: Actor | null = null; s.bus.emit('fx', { id: 'storm_all', x: p.x, z: p.z, y: 0, dir: p.facing, scale: r, actor: p.id });
+    for (const t of s.enemiesIn(p, p.x, p.z, r)) { s.bus.emit('fx', { id: 'storm_bolt', x: t.x, z: t.z, y: 0, dir: 0, scale: 1.6, actor: t.id }); if (held(t)) { one ??= t; this.crack(t, false); } if (!t.dead) strike(s, { src: p, skill: 'ta_frost', tags: ['core'], x: t.x, z: t.z, dir: 0, aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 2, gain: 0, gained: { n: 1 } }, t, { coef, element: 'lightning', weight: 'heavy', knock: 0.5 }); }
+    if (one) { s.addMomentum(SHARD.energy); s.might.flourish(); fire(s, p, 'shatter', { x: one.x, z: one.z, target: one }); }
+  }
+  private crack(t: Actor, near = true): void {
     const s = this.sim, p = s.player; t.hexCd = s.time + SHARD.gap; s.count('hexburst'); s.bus.emit('fx', { id: 'hex_burst', x: t.x, z: t.z, y: 0, dir: 0, scale: 1.2, actor: t.id });
     const up = (1 + SHARD.mast * this.mastery) * (1 + (p.flags.hexUp ?? 0)), c = (): Ctx => ({ src: p, skill: 'hex', tags: [], x: t.x, z: t.z, dir: Math.atan2(t.x - p.x, t.z - p.z), aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 2, gain: 0, gained: { n: 1 } });
     for (const id of ['freeze', 'ta_bind', 'ta_numb']) if (!t.dead && t.status(id)) s.removeStatus(t, id);
-    if (!t.dead) strike(s, c(), t, { coef: SHARD.coef * up, element: 'fire', weight: 'heavy', knock: 0.3 }); for (const o of s.enemiesIn(p, t.x, t.z, SHARD.r + (p.flags.hexWide ?? 0))) if (o !== t) strike(s, c(), o, { coef: SHARD.near * up, element: 'fire', weight: 'medium', knock: 0 });
+    if (!t.dead) strike(s, c(), t, { coef: SHARD.coef * up, element: 'fire', weight: 'heavy', knock: 0.3 }); if (near) for (const o of s.enemiesIn(p, t.x, t.z, SHARD.r + (p.flags.hexWide ?? 0))) if (o !== t) strike(s, c(), o, { coef: SHARD.near * up, element: 'fire', weight: 'medium', knock: 0 });
   }
 }

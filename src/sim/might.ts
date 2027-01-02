@@ -19,7 +19,7 @@ export const ZEAL = { r: 6, trash: 1, elite: 4, boss: 8, hit: 0.5, hits: 1.5, ra
 /** 化境：三级之后接着打组合，外圈注满就变身。name 名字，status 变身期间挂在身上的状态——四招换成什么样写在它的 power.skills 里，样子写在它的 fx 里 */
 export interface FormDef { name: string; status: string }
 /** 哪派已经有化境；没有的那派外圈不出现、也注不进 */
-export const FORMS: Partial<Record<ClassId, FormDef>> = { sword: { name: '万剑随身', status: 'form_sword' } };
+export const FORMS: Partial<Record<ClassId, FormDef>> = { sword: { name: '万剑随身', status: 'form_sword' }, talisman: { name: '雷火天师', status: 'form_talisman' } };
 /** fill 三级时每涨一级的量折成外圈几成；saw 满级时再识破，外圈一下注几成；time 变身几秒，每个漂亮动作 add 秒、最长 max 秒；一口气打倒 kills 只也算一个；leak 停手时外圈每秒退几成；after 收势后落回几级 */
 export const FORM = { fill: 0.24, saw: 0.25, time: 8, add: 1, max: 12, kills: 5, leak: 0.35, after: 2 };
 /** 进场：慢放 slow 倍 time 秒，r 米内全震退 push 米；收势余波 out 米震退 back 米 */

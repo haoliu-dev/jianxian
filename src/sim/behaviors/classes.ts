@@ -9,6 +9,8 @@ export const behaviors: Record<string, Behavior> = {
     const p = c.src, z = sim.zones.find((q) => q.def.tag === 'ta_snare' && q.ctx.src === p && q.life > 0 && hyp(q.x - c.x, q.z - c.z) < 0.01); if (!z || !sim.enemiesIn(p, c.x, c.z, Number(a.r)).length) return; z.life = 0;
     runEffects(sim, [{ kind: 'fx', id: 'ta_burst_v', anchor: 'origin', scale: Number(a.wide) }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: Number(a.wide) }, damage: { coef: Number(a.coef), element: 'physical', weight: 'medium', knock: 0, statuses: [{ id: 'ta_bind', duration: Number(a.dur) }] } }], { src: p, skill: c.skill, tags: c.tags, x: c.x, z: c.z, dir: c.dir, aimX: c.x, aimZ: c.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } });
   },
+  /** 化境：玄冰之后万雷齐落，控着的一起碎开 */
+  ta_thunder(sim, _c, a) { sim.innate.thunder(Number(a.r), Number(a.coef)); },
   /** 金身未到时再按一次：当场把挨的还出去（状态一结束就会走 mo_release） */
   mo_recall(sim, c) { sim.removeStatus(c.src, 'mo_iron'); },
   mo_release(sim) { sim.innate.release(); },

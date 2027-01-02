@@ -118,6 +118,10 @@ describe('化境', () => {
   it('三级后接着换键打才注外圈，注满自己变身；停手外圈先退', () => { const a = new Arena('sword', null, 10); a.sim.might.top(); for (let i = 0; i < 8; i++) a.sim.might.add(0.5); expect(a.sim.might.over).toBeGreaterThan(0.3); const v = a.sim.might.over; a.run(2); expect(a.sim.might.over).toBeLessThan(v); expect(a.sim.might.level).toBe(3); for (let i = 0; i < 20; i++) a.sim.might.add(0.5); expect(a.sim.might.gauge.form).toBeTruthy(); expect(a.sim.might.mult).toBe(MIGHT.form); });
   it('八秒收场，落回二级；漂亮动作续秒，最长十二秒，变身中外圈不涨', () => { const a = on(); a.run(FORM.time + 0.5); expect(a.sim.might.gauge.form).toBeNull(); expect(a.sim.might.level).toBe(FORM.after); expect(a.p.status('form_sword')).toBeFalsy(); const b = on(); for (let i = 0; i < 20; i++) b.sim.might.flourish(); expect(b.sim.might.formT).toBeLessThanOrEqual(FORM.max); let sec = 0; const c = on(); while (c.sim.might.formT > 0 && sec < 40) { c.sim.might.flourish(); c.run(0.5); sec += 0.5; } expect(sec).toBeGreaterThan(FORM.time); expect(sec).toBeLessThanOrEqual(FORM.max + 0.5); b.sim.might.add(50); expect(b.sim.might.over).toBe(0); });
   it('霸体不减伤、照样挨打；进场把四周震开', () => { const a = new Arena('sword', null, 30), m = a.dummy(0, 2); m.mass = 1; const z = m.z, h = a.hurt(m); a.sim.might.enter(); a.run(1); expect(m.z).toBeGreaterThan(z + 1); a.p.life = a.p.maxLife; expect(a.hurt(m) / h).toBeCloseTo(1, 0); });
+  it('雷火天师：冻住一圈随即全碎开，打倒再多也只续一秒；瞬移处留下雷池；身上没有减伤', () => {
+    const a = new Arena('talisman', null, 30).mights(); a.sim.might.enter(); a.run(0.6); const ms = [a.dummy(0, 3), a.dummy(4, 0), a.dummy(0, -9)], left = a.sim.might.formT; a.hits = []; a.cast('ta_frost', 0, 3, { wait: 0.9 }); const burst = a.hits.filter((h) => h.skill === 'hex').map((h) => h.target);
+    for (const m of ms) { expect(burst).toContain(m.id); expect(m.status('freeze')).toBeFalsy(); } expect(a.sim.might.formT).toBeGreaterThan(left - 0.9); expect(a.sim.might.formT).toBeLessThanOrEqual(left + 1); a.cast('ta_blink', 6, 0, { wait: 0.2 }); expect(a.sim.zones.filter((z) => z.def.tag === 'ta_pool' && z.life > 0)).toHaveLength(2); // 30 级已有双生
+  });
 });
 
 describe('护体', () => {
