@@ -205,7 +205,7 @@ export class Quests {
   /** 秘境通关等一次性事件。 */
   event(target: string): void { for (const [id, S] of Object.entries(this.sim.hero.quests)) { const q = DB.quests.get(id), st = q?.steps[S.step]; if (q && !S.done && st?.kind === 'event' && st.target === target) { if (st.endless) this.emit(q, 'progress'); else this.progress(q); } } }
   /** 烬渊步骤的任务栏文字：在外头说第几层、从哪进；在里头说眼下该打谁、往哪出。 */
-  riftText(text: string): string { const r = this.w.rf.run; if (r && this.sim.map?.def.id === 'rift') return r.phase === 'fill' ? ((this.sim.hero.stats.rift_best ?? 0) >= 5 ? giftText(this.sim) : '击败妖怪，引出守渊者') : r.phase === 'guard' ? '击败守渊者' : '走进光门，回栖霞镇'; return text.replace('下一层', `第${(this.sim.hero.stats.rift_best ?? 0) + 1}层`); }
+  riftText(text: string): string { const r = this.w.rf.run; if (r && this.sim.map?.def.id === 'rift') return r.phase === 'fill' ? ((this.sim.hero.stats.rift_best ?? 0) >= 5 ? giftText(this.sim) : '击败妖怪，引出守渊者') : r.phase === 'guard' ? '击败守渊者' : '到光门前选下一层，或离开'; return text.replace('下一层', `第${this.w.rf.pick}层`); }
   /** talk/choice 步骤指定的对白。 */
   scripted(npc: string): DialogueDef | null { const here = this.sim.map?.def.id; for (const [id, S] of Object.entries(this.sim.hero.quests)) { if (S.done) continue; const st = DB.quests.get(id)?.steps[S.step]; if (st && (st.kind === 'talk' || st.kind === 'choice') && st.target === npc && (!st.area || st.area === here) && st.dialogue) return need(DB.dialogues, st.dialogue); } return null; }
   /** 一条脚本对白链播完。 */
@@ -334,8 +334,8 @@ export class Quests {
     if (r.unit && !r.unit.dead) return { x: r.unit.x, z: r.unit.z, what: 'kill', id: r.unit.id }; if (st.kind === 'boss') { const m = s.map.marker('boss'); return m ? { x: m.x, z: m.z, what: 'kill', id: 0 } : null; }
     const t = st.kind === 'collect' ? st.drop?.from ?? 'any' : st.target, k = monsterOf(t); const m = near(s.actors.filter((a) => a.kind === 'monster' && !a.dead && (t === 'any' || a.defId === k) && (st.tier !== 'gold' || a.tier === 'gold') && this.w.reachable(a.x, a.z))); return m ? { x: m.x, z: m.z, what: 'kill', id: m.id } : null;
   }
-  /** 指路：每个未了结的任务恰好一条，坐标必在本区、必走得到。 */
-  guides(): Guide[] { const out: Guide[] = []; if (!this.sim.map) return out; const tr = this.w.tracked(); for (const [id, S] of Object.entries(this.sim.hero.quests)) { const q = DB.quests.get(id), st = q?.steps[S.step]; if (!q || S.done || !st) continue; const last = S.step === q.steps.length - 1 && S.step > 0 && (st.kind === 'talk' || st.kind === 'choice'); out.push({ quest: id, tone: last ? 'turnin' : q.kind === 'main' ? 'main' : 'side', tracked: id === tr, ...this.guide(q, st, S.progress) }); } return out; }
+  /** 指路：每个未了结的任务恰好一条，坐标必在本区、必走得到。只有“入秘境”这一步在野外没有。 */
+  guides(): Guide[] { const out: Guide[] = []; if (!this.sim.map) return out; const tr = this.w.tracked(); for (const [id, S] of Object.entries(this.sim.hero.quests)) { const q = DB.quests.get(id), st = q?.steps[S.step]; if (!q || S.done || !st) continue; /* 秘境随处能进：在野外没有要走去的地方，不拿箭头往镇上赶人 */ if (st.kind === 'event' && !/town|rift/.test(this.sim.map.def.kind)) continue; const last = S.step === q.steps.length - 1 && S.step > 0 && (st.kind === 'talk' || st.kind === 'choice'); out.push({ quest: id, tone: last ? 'turnin' : q.kind === 'main' ? 'main' : 'side', tracked: id === tr, ...this.guide(q, st, S.progress) }); } return out; }
   private guide(q: QuestDef, st: QuestStep, prog: number): Omit<Guide, 'quest' | 'tone' | 'tracked'> {
     const s = this.sim, m = s.map, P = s.player, here = m.def.id, rift = st.kind === 'event' && here !== 'rift', area = st.kind === 'event' ? (rift ? 'qixia_town' : 'rift') : st.kind === 'reach' ? st.target : st.area ?? here;
     const at = (x: number, z: number): Pt => this.w.foothold(x, z, 40) ?? { x: P.x, z: P.z };
@@ -355,7 +355,7 @@ export class Quests {
   }
   private inRift(id: string, at: (x: number, z: number) => Pt): Omit<Guide, 'quest' | 'tone' | 'tracked'> | null {
     const s = this.sim, P = s.player, run = this.w.rf.run, b = run?.phase === 'guard' ? s.byId.get(run.guardian) : null; const to = (o: { id: number; x: number; z: number }, g: Pick<Guide, 'kind' | 'r' | 'what' | 'area' | 'label' | 'next'>): Omit<Guide, 'quest' | 'tone' | 'tracked'> => { const near = at(o.x, o.z); return { ...near, near, id: o.id, ...g }; };
-    if (run?.phase === 'done') { const o = s.objects.find((k) => k.data === 'town' && !k.used); return o ? to(o, { kind: 'exit', r: 0, what: 'exit', area: 'qixia_town', next: { area: 'qixia_town', name: DB.areas.get('qixia_town')?.name ?? '' }, label: '光门' }) : null; }
+    if (run?.phase === 'done') { const o = s.objects.find((k) => k.def === 'portal' && !k.used); return o ? to(o, { kind: 'point', r: 0, what: 'use', area: 'rift', label: '光门' }) : null; }
     if (b && !b.dead) return to(b, { kind: 'boss', r: 0, what: 'kill', area: 'rift', label: '守渊者' });
     const n = this.aimAt(id, s.actors.filter((a) => a.kind === 'monster' && !a.dead && !a.good && this.w.reachable(a.x, a.z)));
     if (!n) return null; return to(n, { kind: 'kill', r: 10, what: 'kill', area: 'rift', label: '妖怪' });

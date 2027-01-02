@@ -8,7 +8,7 @@ import type { Drop } from '../loot';
 import type { Result } from '../crafting';
 import { makeCtx } from '../actions';
 import { strike } from '../combat';
-import { BasicWorld, type CaseView, type EventView, type Guide, type QuestView, type RiftView, type Verdict, type Waypoint } from '../world_api';
+import { BasicWorld, type CaseView, type EventView, type Guide, type QuestView, type RiftOffer, type RiftView, type Verdict, type Waypoint } from '../world_api';
 import type { Sim, WorldObject } from '../sim';
 import { Cases } from './cases';
 import { Events, type Ev } from './events';
@@ -17,13 +17,13 @@ import { tellSuits } from '../itemeval';
 import { Fog } from './fog';
 import { Home, nightOf } from './home';
 import { Quests, type Run } from './quests';
-import { Rift, fastOf } from './rift';
+import { Rift, deepest, offerAt, type RiftRun } from './rift';
 import { giftText } from './seals';
 import { Field, spill } from './field';
 import { addObject, monsterOf, removeObjects, spawnUnit, spawnWave, walkTo } from './spawn';
 
 /** 主角的世界侧存档。 */
-export interface WorldSave { seeds: Record<string, number>; fog: Record<string, string>; cp: { area: string; x: number; z: number } | null; portal: { area: string; x: number; z: number } | null; /** 开过的箱子(区域:种子:位置) → 开时的游玩秒数 */ opened?: Record<string, number> }
+export interface WorldSave { seeds: Record<string, number>; fog: Record<string, string>; cp: { area: string; x: number; z: number } | null; portal: { area: string; x: number; z: number } | null; /** 开过的箱子(区域:种子:位置) → 开时的游玩秒数 */ opened?: Record<string, number>; /** 没走完的秘境；选中的层；从哪儿进的渊，出来就回哪儿 */ rift?: RiftRun | null; pick?: number; away?: { area: string; x: number; z: number; dir: number } | null }
 export const newWorldSave = (): WorldSave => ({ seeds: {}, fog: {}, cp: null, portal: null });
 export interface Trap { x: number; z: number; dir: number; kind: 'spikes' | 'fire'; phase: number; up: number; hit: Set<number> }
 interface Gate { obj: WorldObject; undo: Map<number, number>; quest: string; step: number }
@@ -64,7 +64,7 @@ export class World extends BasicWorld {
   swap(id: string, seed: number): Instance | null {
     const s = this.sim; this.persist(); this.pend = null; this.gateQ = null; this.sitT = 0; this.q.due = null; this.chan = null; this.trapSrc = null; this.lines = [];
     if (s.map) { this.insts = this.insts.filter((i) => i.id !== s.map.def.id); this.insts.push({ id: s.map.def.id, seed: s.areaSeed, map: s.map, flow: s.flow, actors: s.actors.filter((a) => a !== s.player && !(a.good && a.owner)), objects: s.objects, drops: s.drops, runs: this.q.runs, events: this.ev.list, gates: this.gates, traps: this.traps, boss: this.bossId, at: s.time }); }
-    this.insts = this.insts.filter((i) => s.time - i.at < KEEP_SEC && (i.id !== id || DB.areas.get(id)?.kind !== 'town' || i.map.def === this.areaOf(id))).slice(-KEEP); const k = this.insts.findIndex((i) => i.id === id && i.seed === seed); if (k < 0) return null; const i = this.insts.splice(k, 1)[0]!;
+    const home = this.save.away?.area; /* 人在渊里时，进来的那处一直留着：刷得再久，回去还是原样 */ this.insts = this.insts.filter((i) => (i.id === home || s.time - i.at < KEEP_SEC) && (i.id !== id || DB.areas.get(id)?.kind !== 'town' || i.map.def === this.areaOf(id))); while (this.insts.length > KEEP) this.insts.splice(this.insts.findIndex((i) => i.id !== home), 1); const k = this.insts.findIndex((i) => i.id === id && i.seed === seed); if (k < 0) return null; const i = this.insts.splice(k, 1)[0]!;
     for (const a of i.actors) if (a.ai && a.kind === 'monster' && !a.dead && a.ai.mode !== 'ambush') { a.ai.mode = 'idle'; a.ai.homeX = a.x; a.ai.homeZ = a.z; } return i;
   }
   /** 开过的箱子随存档走，与留存现场同样久：读档不能反复开同一只。 */
@@ -72,11 +72,11 @@ export class World extends BasicWorld {
   opened(o: { x: number; z: number }): void { if (this.sim.map.def.kind === 'rift') return; const now = this.sim.hero.playTime, l = (this.save.opened ??= {}); for (const [k, t] of Object.entries(l)) if (now - t > KEEP_SEC) delete l[k]; l[this.chestKey(o.x, o.z)] = now; }
   wasOpened(x: number, z: number): boolean { const t = this.save.opened?.[this.chestKey(x, z)]; return t !== undefined && this.sim.hero.playTime - t < KEEP_SEC; }
   /** 开新档/换档：丢弃一切现场。 */
-  forget(): void { this.insts = []; this.rf.run = null; this.q.runs = new Map(); this.ev.list = []; }
+  forget(): void { this.insts = []; this.rf.wake(); this.q.runs = new Map(); this.ev.list = []; }
   override get quiet(): boolean { return this.home.night; }
-  override areaOf(id: string): AreaDef { const d = need(DB.areas, id), S = this.q.state('m3_home'); return d.night && S && !S.done ? nightOf(d) : d; }
+  override areaOf(id: string): AreaDef { if (id === 'rift') return this.rf.area() ?? need(DB.areas, id); const d = need(DB.areas, id), S = this.q.state('m3_home'); return d.night && S && !S.done ? nightOf(d) : d; }
   arrive(at: string | undefined, from: string | null): { x: number; z: number; dir: number } {
-    const m = this.sim.map, st = m.marker('start') ?? { x: 0, z: 0, dir: 0 }; if (at === 'cp' && this.save.cp?.area === m.def.id) return { ...this.save.cp, dir: 0 }; if (at === 'return' && this.save.portal?.area === m.def.id) { const p = this.save.portal; this.save.portal = null; return { ...p, dir: 0 }; }
+    const m = this.sim.map, st = m.marker('start') ?? { x: 0, z: 0, dir: 0 }, S = this.save, A = S.away; if (m.def.kind === 'rift') { const p = this.rf.run?.at, g = p && at !== 'start' && m.grid.nearest(p.x, p.z, 0.6, 10); return g ? { x: g.x, z: g.z, dir: 0 } : st; } S.away = null; if (A?.area === m.def.id && (at === 'away' || at === 'cp')) return { x: A.x, z: A.z, dir: A.dir }; if (at === 'cp' && this.save.cp?.area === m.def.id) return { ...this.save.cp, dir: 0 }; if (at === 'return' && this.save.portal?.area === m.def.id) { const p = this.save.portal; this.save.portal = null; return { ...p, dir: 0 }; }
     let k: Marker | undefined; if (at && at !== 'start') k = m.markers.find((q) => q.id === at || q.kind === at); if (!k && from && !at) { const e = m.def.exits.find((q) => q.to === from); if (e) k = m.markers.find((q) => q.kind === e.at || q.id === e.at); } if (!k || k.kind === 'start') return st;
     if (k.id === 'dock' && this.home.night) return this.home.ashore(k);
     // 离出口两三步，朝区内
@@ -95,7 +95,7 @@ export class World extends BasicWorld {
     // 渡石都立在进门几步：旧存档走过的地方一并点亮
     for (const a of DB.areas.values()) if (a.waypoint && a.id !== def.id && s.hero.seen['area:' + a.id]) s.hero.seen['wp:' + a.id] = true;
     if (def.kind === 'town') s.hero.seen['flag:drizzle'] = !!s.hero.seen['flag:paper_told'] && s.rng.chance(0.25);
-    if (s.debug.noSpawn) return; this.settle(); this.home.enter(); this.cs.enter(); if (this.save.portal && def.kind === 'town') this.portalObject(); this.relief(); this.refreshGates(); const runs = this.q.runs; this.q.auto(); for (const [id, S] of Object.entries(s.hero.quests)) if (!S.done && !runs.has(id)) this.q.wake(id); this.maybeBoss();
+    if (s.debug.noSpawn) return; this.settle(); this.home.enter(); this.cs.enter(); this.rf.enter(); if (this.save.portal && def.kind === 'town') this.portalObject(); this.relief(); this.refreshGates(); const runs = this.q.runs; this.q.auto(); for (const [id, S] of Object.entries(s.hero.quests)) if (!S.done && !runs.has(id)) this.q.wake(id); this.maybeBoss();
     if (first) { const t = DB.areaTexts.get(def.id); if (t?.first) this.voice('narrator', '', t.first); }
   }
   /** 南廊尽头那副空甲：轮到陪末班去交班时就靠在那里；交完班，末班挨着它坐下，往后每次来都在。 */
@@ -112,7 +112,7 @@ export class World extends BasicWorld {
   private exitObjects(): void { const m = this.sim.map; for (const e of m.def.exits) { const k = m.markers.find((q) => q.kind === e.at || q.id === e.at); if (k && DB.areas.has(e.to)) addObject(this.sim, { kind: 'exit', def: 'exit', x: k.x, z: k.z, dir: k.dir, radius: 1.2, label: e.label, data: e.to }); } if (m.def.id === 'qixia_town') { const k = m.markers.find((q) => q.id === 'rift')!; addObject(this.sim, { kind: 'custom', def: 'rift_altar', x: k.x, z: k.z, radius: 1.4, label: '烬渊', data: 'rift' }); } for (const k of m.markersOf('waypoint')) addObject(this.sim, { kind: 'waypoint', def: 'waypoint', x: k.x, z: k.z, dir: k.dir, radius: 1, label: '渡石', data: m.def.id }); }
   private portalObject(): void { const m = this.sim.map, k = m.markers.find((q) => q.id === 'portal') ?? m.marker('start')!; if (!this.sim.objects.some((o) => o.data === 'return')) addObject(this.sim, { kind: 'exit', def: 'portal', x: k.x, z: k.z, radius: 1, label: '回 ' + (DB.areas.get(this.save.portal!.area)?.name ?? ''), data: 'return' }); }
   /** 存档前写回迷雾等。 */
-  persist(): void { const s = this.sim; if (!s.map || !this.fog || s.map.def.kind === 'rift' || s.map.def.kind === 'town') return; this.save.fog[s.map.def.id] = this.fog.save(); }
+  persist(): void { const s = this.sim, r = this.rf.run, P = s.player; if (r && s.map?.def.kind === 'rift' && s.areaSeed === r.seed && !P.dead) r.at = { x: P.x, z: P.z }; if (!s.map || !this.fog || s.map.def.kind === 'rift' || s.map.def.kind === 'town') return; this.save.fog[s.map.def.id] = this.fog.save(); }
 
   // ═════ NPC ═════
   private townsfolk(): void { const s = this.sim; for (const k of s.map.markersOf('npc')) if (k.data && this.present(k.data)) this.addNpc(k.data, k.x, k.z, k.dir); }
@@ -190,7 +190,7 @@ export class World extends BasicWorld {
   override travel(area: string): Result { const w = this.waypoints().find((x) => x.area === area); if (!w?.unlocked) return no('此处尚未踏足'); if (w.current) return no('你就在这里'); if (this.telling) return no('先听他把话说完'); if (this.sim.combatT > 0 || this.sim.player.dead) return no('敌人在侧，不能传送'); this.go(area, 'waypoint'); return OK; }
   override recall(): Result {
     const s = this.sim, town = [...DB.areas.values()].find((a) => a.kind === 'town'); if (!town) return no('回镇的路还没有通'); if (s.player.dead) return no('先活过来'); if (s.map.def.id === town.id) { if (!this.save.portal) return no('没有可回的地方'); this.go(this.save.portal.area, 'return'); return OK; }
-    if (!s.hero.seen['area:' + town.id]) return no('还不认得回镇的路'); if (this.chan) return no('正在画符'); if (this.telling) return no('先听他把话说完'); const P = s.player; s.control.reset(); if (this.steady()) this.channel(); else { this.chan = { t: 0, x: P.x, z: P.z, wait: RECALL_WAIT }; s.bus.emit('portal', { phase: 'wait', x: P.x, z: P.z }); } return OK;
+    if (!s.hero.seen['area:' + town.id] && !this.rf.inside) return no('还不认得回镇的路'); if (this.chan) return no('正在画符'); if (this.telling) return no('先听他把话说完'); const P = s.player; s.control.reset(); if (this.steady()) this.channel(); else { this.chan = { t: 0, x: P.x, z: P.z, wait: RECALL_WAIT }; s.bus.emit('portal', { phase: 'wait', x: P.x, z: P.z }); } return OK;
   }
   private steady(): boolean { const P = this.sim.player; return !P.action && !P.dash && P.hitstop <= 0 && P.staggerT <= 0 && hyp(P.wantX, P.wantZ) < 0.1; }
   private channel(): void { const P = this.sim.player; this.chan = { t: 0, x: P.x, z: P.z, wait: 0 }; this.sim.bus.emit('portal', { phase: 'channel', x: P.x, z: P.z }); }
@@ -199,7 +199,7 @@ export class World extends BasicWorld {
     if (P.dead) return stop('dead');
     if (c.wait > 0) { if (this.steady()) this.channel(); else if ((c.wait -= dt) <= 0) stop('busy'); return; }
     if (P.action || P.dash) return stop('cast'); if (P.hurtT < dt * 2) return stop('hurt'); if (hyp(P.x - c.x, P.z - c.z) > 0.35) return stop('move');
-    if ((c.t += dt) >= CHANNEL) { this.chan = null; this.save.portal = { area: s.map.def.id, x: P.x, z: P.z }; s.bus.emit('portal', { phase: 'open', x: P.x, z: P.z }); this.go([...DB.areas.values()].find((a) => a.kind === 'town')!.id, 'portal'); }
+    if ((c.t += dt) >= CHANNEL) { this.chan = null; /* 渊里画符是出渊，回进来的地方；镇上那道渡口另算 */ if (this.rf.inside) { s.bus.emit('portal', { phase: 'open', x: P.x, z: P.z }); this.leave(); return; } this.save.portal = { area: s.map.def.id, x: P.x, z: P.z }; s.bus.emit('portal', { phase: 'open', x: P.x, z: P.z }); this.go([...DB.areas.values()].find((a) => a.kind === 'town')!.id, 'portal'); }
   }
   /** 回城符引导进度 0..1，未引导为 null。 */
   get channeling(): number | null { return this.chan && this.chan.wait <= 0 ? Math.min(1, this.chan.t / CHANNEL) : null; }
@@ -215,20 +215,32 @@ export class World extends BasicWorld {
   }
 
   // ═════ 烬渊 ═════
-  override rift(): RiftView { const r = this.rf.run, best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: this.act() >= 2, best, maxLayer: best + 1, fast: fastOf(best + 1), running: r && r.phase !== 'done' ? { layer: r.layer, progress: this.rf.progress, name: r.name, text: this.q.riftText('') } : null }; }
-  override backToRift(): Result {
-    const r = this.rf.run; if (!r || r.phase === 'done') return no('没有在走的一局'); return this.save.portal?.area === 'rift' && this.sim.map.def.kind === 'town' ? this.recall() : this.startRift(r.layer);
+  override rift(): RiftView { const r = this.rf.run, S = this.save, best = this.sim.hero.stats.rift_best ?? 0, on = r && r.phase !== 'done' ? r : null; return { unlocked: this.act() >= 2, best, maxLayer: deepest(best), pick: this.rf.pick, bar: this.riftBar(), inside: this.rf.inside, from: DB.areas.get(S.away?.area ?? '')?.name ?? '栖霞镇', running: on ? { layer: on.layer, progress: this.rf.progress, name: this.rf.name, falls: on.falls, text: this.q.riftText('') } : null }; }
+  /** 追着的任务下一步就是入秘境 */
+  riftNext(): boolean { const id = this.tracked(), S = id && this.sim.hero.quests[id]; return !!S && !this.rf.inside && DB.quests.get(id)?.steps[S.step]?.kind === 'event'; }
+  /** 此刻为什么进不去 */
+  private riftBar(): string | null {
+    const s = this.sim; if (this.act() < 2) return '先了结古墓里那位'; if (s.player?.dead) return '先站起来'; if (s.trial) return '渡劫途中，脱不开身'; if (this.home.night || this.home.resting) return '先把这一夜走完'; if (this.telling || s.cine) return '先听他把话说完';
+    if (s.actors.some((a) => !a.dead && !a.good && a.boss?.started)) return '头目当前，脱不开身'; return s.combatT > 0 ? '脱战三秒后可入' : null;
   }
+  override riftAt(layer: number): RiftOffer { return offerAt(this.sim, layer); }
+  override pickRift(layer: number): void { this.save.pick = layer; }
+  override backToRift(): Result { const r = this.rf.run, bar = this.riftBar(); if (!r || r.phase === 'done' || this.rf.inside) return no('没有在走的一局'); if (bar) return no(bar); this.depart('resume'); return OK; }
+  override startRift(layer: number): Result {
+    const v = this.rift(), r = v.running; if (v.bar) return no(v.bar); if (r) return r.layer === layer ? this.backToRift() : no(`第 ${r.layer} 层还没走完`); if (layer < 1 || layer > v.maxLayer) return no(`最深可入第 ${v.maxLayer} 层`); this.save.pick = layer; this.depart('start', layer); return OK;
+  }
+  /** 记下从哪儿动身。已在渊里的，还算最初进来的地方。 */
+  private depart(at: 'start' | 'resume', layer = 0): void { const P = this.sim.player; if (!this.rf.inside) this.save.away = { area: this.sim.map.def.id, x: P.x, z: P.z, dir: P.facing }; this.chan = null; if (layer) this.rf.open(layer); this.go('rift', at); }
+  private leave(): void { const A = this.save.away; if (A) this.go(A.area, 'away'); else this.go([...DB.areas.values()].find((a) => a.kind === 'town')!.id, 'rift'); }
+  override leaveRift(): Result { const s = this.sim; if (!this.rf.inside) return no('不在烬渊里'); if (s.player.dead) return no('先站起来'); if (s.combatT > 0) return no('脱战三秒后可离开'); this.leave(); return OK; }
   override quitRift(): Result {
-    const s = this.sim, r = this.rf.run; if (!r || r.phase === 'done') return no('没有在走的一局'); if (s.map.def.kind === 'rift') return no('先回到镇上');
-    this.rf.run = null; this.insts = this.insts.filter((i) => i.id !== 'rift'); if (this.save.portal?.area === 'rift') { this.save.portal = null; for (const o of s.objects) if (o.data === 'return') o.used = true; s.objects = s.objects.filter((o) => o.data !== 'return'); } return OK;
+    const r = this.rf.run; if (!r || r.phase === 'done') return no('没有在走的一局'); if (this.sim.player.dead) return no('先站起来'); this.rf.run = null; if (this.rf.inside) this.leave(); else this.insts = this.insts.filter((i) => i.id !== 'rift'); return OK;
   }
-  override startRift(layer: number): Result { const s = this.sim; if (this.act() < 2) return no('先了结古墓里那位'); if (layer < 1 || layer > this.rift().maxLayer) return no('先通过上一层'); if (s.map.def.kind !== 'town') return no('要从镇上的祭坛下去'); this.save.portal = null; const r = this.rf.run && this.rf.run.phase !== 'done' && this.rf.run.layer === layer ? this.rf.run : this.rf.open(layer); DB.areas.set('rift', r.def); s.after(0, () => s.onExit?.('rift', 'start')); return OK; }
 
   // ═════ 触碰 ═════
   interact(o: WorldObject): boolean {
     const s = this.sim; if (o.data === 'rift') { s.bus.emit('ui:open', { panel: 'rift' }); return true; } if (o.data === 'seat') { this.interactSeat(); return true; } if (o.data === 'fate') { this.say('k10_lamp'); return true; } if (o.def === 'sunk_bell' && !o.used) this.field.toll(o); if (o.kind === 'custom') return this.q.use(o) || this.cs.use(o) || this.ev.use(o); if (o.kind === 'waypoint') { this.unlock(); s.bus.emit('ui:open', { panel: 'waypoints' }); return true; }
-    if (o.kind === 'exit') { if (this.telling) { s.bus.emit('notice', { text: '先听他把话说完', tone: 'info' }); return true; } if (o.data === 'return') { if (this.save.portal) this.go(this.save.portal.area, 'return'); return true; } if (o.data === 'town') { this.save.portal = s.map.def.kind === 'rift' || this.bossId ? null : { area: s.map.def.id, x: o.x, z: o.z }; this.go([...DB.areas.values()].find((a) => a.kind === 'town')!.id, 'portal'); return true; } const e = s.map.def.exits.find((k) => k.to === o.data); if (e?.needQuest && !this.q.done(e.needQuest)) { const q = DB.quests.get(e.needQuest); s.bus.emit('notice', { text: q ? `先了结「${q.name}」` : '此路未通', tone: 'bad' }); return true; } this.go(o.data, e?.arrive); return true; }
+    if (o.kind === 'exit') { if (this.telling) { s.bus.emit('notice', { text: '先听他把话说完', tone: 'info' }); return true; } if (o.data === 'return') { if (this.save.portal) this.go(this.save.portal.area, 'return'); return true; } if (o.data === 'town') { this.save.portal = this.bossId ? null : { area: s.map.def.id, x: o.x, z: o.z }; this.go([...DB.areas.values()].find((a) => a.kind === 'town')!.id, 'portal'); return true; } const e = s.map.def.exits.find((k) => k.to === o.data); if (e?.needQuest && !this.q.done(e.needQuest)) { const q = DB.quests.get(e.needQuest); s.bus.emit('notice', { text: q ? `先了结「${q.name}」` : '此路未通', tone: 'bad' }); return true; } this.go(o.data, e?.arrive); return true; }
     return false;
   }
   private unlock(): void { const s = this.sim, k = 'wp:' + s.map.def.id; if (s.hero.seen[k]) return; s.hero.seen[k] = true; if (s.map.def.kind !== 'town') { s.bus.emit('notice', { text: `渡石认得你了：${s.map.def.name}`, tone: 'good' }); s.bus.emit('sfx', { id: 'quest_touch', x: s.player.x, z: s.player.z }); } }
@@ -260,9 +272,9 @@ export class World extends BasicWorld {
     // 别和宝箱叠在一处
     for (let i = 0; i < 12 && s.objects.some((o) => o.kind !== 'breakable' && hyp(o.x - x, o.z - z) < 3); i++) { const q = s.map.grid.nearest(x + Math.sin(i * 2.4) * (2 + i * 0.5), z + Math.cos(i * 2.4) * (2 + i * 0.5), 0.9, 3); if (q) { x = q.x; z = q.z; } }
     addObject(s, { kind: 'exit', def: 'portal', x, z, radius: 1, label: '回 栖霞镇', data: 'town' }); s.bus.emit('sfx', { id: 'quest_touch', x, z }); }
-  onHeroDeath(): void { this.chan = null; this.q.heroDied(); this.ev.heroDied(); }
+  onHeroDeath(): void { this.chan = null; this.rf.fall(); this.q.heroDied(); this.ev.heroDied(); }
   questDone(q: QuestDef): void {
-    const s = this.sim, cine = q.id === 'm2_3' ? 'interlude_2' : q.id === 'm3_3' && !s.hero.seen['cine:ending_names'] ? 'ending_names' : null; if (q.id === 'm3_3') this.home.bound = 'dock'; if (q.id === 'm3_home') this.home.bound = 'rift'; if (cine) { s.hero.seen['cine:' + cine] = true; this.cue = { id: cine, t: cine.startsWith('ending') ? AFTERGLOW : 0 }; } if (q.id !== 'm2_3') this.settle();
+    const s = this.sim, cine = q.id === 'm2_3' ? 'interlude_2' : q.id === 'm3_3' && !s.hero.seen['cine:ending_names'] ? 'ending_names' : null; if (q.id === 'm3_3') this.home.bound = 'dock'; if (q.id === 'm3_home') this.home.bound = 'rift'; if (q.id === 'm1_3') s.after(6, () => s.bus.emit('notice', { text: '秘境开了：打开行囊，点「入秘境」就能去', tone: 'epic' })); if (cine) { s.hero.seen['cine:' + cine] = true; this.cue = { id: cine, t: cine.startsWith('ending') ? AFTERGLOW : 0 }; } if (q.id !== 'm2_3') this.settle();
   }
   /** 等着上演的字幕。最后一战先让它炸开、东西落袋，再落幕。 */
   private cue: { id: string; t: number } | null = null; private hooked = false;

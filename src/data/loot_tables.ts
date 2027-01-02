@@ -20,8 +20,8 @@ export const LOOT = {
   pity: { start: 12, step: 0.12, cap: 40 },
   /** 久旱必雨：斩 kills(级) 只还没变强，就给最弱的部位掷 tries 件宝品，落下提升最大的一件（不够强换下一处）；定向给兵刃至少隔 weaponGap 级。 */
   dry: { kills: (lv: number): number => (lv < 6 ? 18 : lv < 12 ? 45 : 80 + Math.max(0, lv - 20) * 8), tries: 4, weaponGap: 3 },
-  /** 上古：60 级以下 / 60 级 / 每层秘境追加。 */
-  ancient: { low: 0.03, base: 0.08, perLayer: 0.006, max: 0.25 },
+  /** 满级前的上古几率比满级少这么多；满级的那份看秘境层数，见 curves.ts 的 prize。 */
+  green: 0.05,
   /** 未见过的仙器权重倍率：前期每次出橙尽量是新东西。 */
   unseen: 1.6,
   /** 有专属来源的仙器在该来源处的权重倍率。 */

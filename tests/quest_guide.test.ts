@@ -27,7 +27,7 @@ describe('任务指路', () => {
       const area = st.kind === 'event' ? 'qixia_town' : st.kind === 'reach' ? (st.target === 'zhenhun_tomb' ? 'huangci_village' : 'qixia_town') : st.area!;
       for (let k = 0; k < SEEDS; k++) for (const from of k ? [area] : area !== 'qixia_town' ? [area, 'qixia_town'] : [area, 'gumu_nest', 'duantian_ridge'].filter((x) => st.kind !== 'reach' || x !== st.target)) {
         const s = start(`g${k}`, from, q.id, i), w = `${q.id}#${i} ${st.kind}@${from} 种子${k}`; for (let n = 0; n < 3; n++) s.step(emptyIntent()); if (s.hero.quests[q.id]!.step !== i) { bad.push(w + ' 自己跳了步'); continue; }
-        const l = s.world.guides(); if (l.length !== 1) { bad.push(`${w} 有 ${l.length} 条`); continue; } const g = l[0]!; if (from !== area && !g.next?.name) bad.push(w + ' 没有下一跳'); if ((st.kind === 'talk' || st.kind === 'choice') && g.kind !== (from === area ? 'npc' : 'exit')) bad.push(w + ' 没指到人'); if (g.kind === 'search' && !g.r) bad.push(w + ' 搜寻没有圈'); const walk = flood(s); if (!walk(g.near.x, g.near.z)) bad.push(w + ' 准确位置走不到'); if (!g.label) bad.push(w + ' 没名字');
+        const l = s.world.guides(); if (st.kind === 'event' && from !== area) { /* 秘境随处能进，野外不指回镇上 */ if (l.length) bad.push(w + ' 还在往镇上赶'); continue; } if (l.length !== 1) { bad.push(`${w} 有 ${l.length} 条`); continue; } const g = l[0]!; if (from !== area && !g.next?.name) bad.push(w + ' 没有下一跳'); if ((st.kind === 'talk' || st.kind === 'choice') && g.kind !== (from === area ? 'npc' : 'exit')) bad.push(w + ' 没指到人'); if (g.kind === 'search' && !g.r) bad.push(w + ' 搜寻没有圈'); const walk = flood(s); if (!walk(g.near.x, g.near.z)) bad.push(w + ' 准确位置走不到'); if (!g.label) bad.push(w + ' 没名字');
         if (from !== area && g.what !== 'exit') bad.push(`${w} 没指出口`); if (g.what === 'exit' && !s.objects.some((o) => (o.kind === 'exit' || o.kind === 'waypoint') && Math.hypot(o.x - g.x, o.z - g.z) < 6)) bad.push(w + ' 出口落空');
         if (!walk(g.x, g.z)) bad.push(`${w} 走不到 ${g.label}(${g.x.toFixed(0)},${g.z.toFixed(0)})`);
       }
@@ -91,11 +91,11 @@ it('主线打完：任务栏接着指向烬渊下一层，进渊、守渊、出�
   const s = new Sim(new EventBus(), 'after'), W = s.world; s.newHero('sword'); s.debug.god = true; for (const q of DB.quests.values()) if (q.id !== 'm3_4' && q.id !== 'm3_5') s.hero.quests[q.id] = { step: q.steps.length, progress: 0, done: true };
   s.hero.quests.m3_4 = { step: 1, progress: 0, done: false }; let exit: string | null = null; s.onExit = (a) => { exit = a; }; s.enterArea('qixia_town'); // step 1：旧存档停在已删掉的步骤
   const now = () => ({ q: W.quests().find((q) => q.def.id === W.tracked())!, g: W.guides().find((g) => g.tracked)! }), run = (ok: () => boolean) => { for (let i = 0; i < 60 * 60 && !ok(); i++) s.step(emptyIntent()); expect(ok()).toBe(true); };
-  for (const layer of [1, 4]) { // 秒过第一层，直下三层
+  for (const layer of [1, 2]) {
     let v = now(); expect(v.q.def.id).toBe(layer === 1 ? 'm3_4' : 'm3_5'); expect(v.q.text).toContain(`第${layer}层`); expect(v.g.what).toBe('use'); expect(s.objects.find((o) => o.id === v.g.id)?.data).toBe('rift');
     expect(W.startRift(layer).ok).toBe(true); run(() => exit === 'rift'); exit = null; s.enterArea('rift', W.rf.run!.seed); v = now(); expect(v.g.kind).toBe('kill'); expect(W.rift().running?.text).toContain('守渊者');
     W.rf.run!.kills = 1e4; W.rf.kill(s.actors.find((a) => a.kind === 'monster' && !a.dead)!); run(() => !!W.rf.run!.guardian); v = now(); expect(v.g.kind).toBe('boss'); expect(v.g.id).toBe(W.rf.run!.guardian);
-    W.rf.kill(s.byId.get(W.rf.run!.guardian)!); v = now(); expect(v.g.kind).toBe('exit'); expect(v.q.text).toContain('光门'); s.enterArea('qixia_town');
+    W.rf.kill(s.byId.get(W.rf.run!.guardian)!); v = now(); expect(v.g.what).toBe('use'); expect(v.q.text).toContain('光门'); s.enterArea('qixia_town');
   }
 });
 
@@ -103,9 +103,9 @@ it('进渊还没切图、打到一半回镇、打到一半存档再读：任务�
   const s = new Sim(new EventBus(), 'half'), W = s.world; s.newHero('sword'); s.debug.god = true; for (const q of DB.quests.values()) if (q.id !== 'm3_4' && q.id !== 'm3_5') s.hero.quests[q.id] = { step: q.steps.length, progress: 0, done: true };
   s.enterArea('qixia_town'); const read = () => { expect(W.rift().running?.layer).toBe(1); expect(W.quests().find((q) => q.def.id === 'm3_4')!.text).toContain('第1层'); expect(W.guides().find((g) => g.tracked)!.what).toBe('use'); };
   expect(W.startRift(1).ok).toBe(true); read(); s.enterArea('rift', W.rf.run!.seed); expect(W.rift().running?.text).toContain('守渊者'); s.enterArea('qixia_town'); read();
-  // 渊内存档：读档后人在镇上，这一趟作废，任务栏仍指祭坛，能重新进
-  s.enterArea('rift', W.rf.run!.seed); const d = JSON.parse(JSON.stringify(serialize(s))) as ReturnType<typeof serialize>, t = new Sim(new EventBus(), 'half2'), V = t.world; deserialize(t, d); expect(t.hero.area).toBe('qixia_town'); t.enterArea(t.hero.area, d.areaSeed, 'cp');
-  expect(V.rift().running).toBeNull(); expect(V.quests().find((q) => q.def.id === 'm3_4')!.text).toContain('第1层'); expect(V.guides().find((g) => g.tracked)!.what).toBe('use'); expect(V.startRift(1).ok).toBe(true); expect(V.rift().running?.layer).toBe(1); expect(() => V.quests()).not.toThrow();
+  // 渊内存档：读档后人还在渊里，这一局接着打
+  s.enterArea('rift', W.rf.run!.seed); const d = JSON.parse(JSON.stringify(serialize(s))) as ReturnType<typeof serialize>, t = new Sim(new EventBus(), 'half2'), V = t.world; deserialize(t, d); expect(t.hero.area).toBe('rift'); t.enterArea(t.hero.area, d.areaSeed, 'cp');
+  expect(V.rift().running?.layer).toBe(1); expect(V.rift().running?.text).toContain('守渊者'); expect(V.guides().find((g) => g.tracked)!.kind).toBe('kill'); expect(() => V.quests()).not.toThrow();
 });
 
 /** 机器人只读 guides() 走完三幕：标记断一帧、指错一处都过不去。 */

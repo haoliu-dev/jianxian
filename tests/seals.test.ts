@@ -71,7 +71,7 @@ describe('三选一与守关', () => {
     const g = s.world.seals().gate; expect(g).toMatchObject({ layer: 5, left: 0, gift: '仙器' }); expect(g.name.length).toBeGreaterThan(1); s.hero.seals.own = ['liuhen']; wearSeal(s, 'liuhen'); expect(s.player.powers.has('seal:liuhen')).toBe(false); expect(s.world.startRift(5).ok).toBe(true);
     const seen: string[] = [], legs: string[] = []; s.bus.on('seal:offer', (e) => seen.push(...e.seals)); s.bus.on('drop:spawn', (e) => { if (e.quality === 'legendary') legs.push('x'); }); const bot = new StoryBot(); bot.wantRift = true;
     const run = (sec: number, f = () => emptyIntent()): void => { for (let i = 0; i < sec / DT; i++) { s.step(f()); if (exit) { const [a, p] = exit; exit = null; s.enterArea(a, undefined, p); } } }; run(1); expect(s.map.def.id).toBe('rift'); expect(s.player.powers.has('seal:liuhen')).toBe(true); s.world.rf.run!.kills = 149; s.hero.seals.own = [];
-    for (let k = 0; k < 60 && s.hero.seals.offer.length === 0; k++) run(5, () => bot.next(s)); run(3); expect(seen).toHaveLength(3); expect(legs.length).toBeGreaterThan(0); expect(s.hero.stats.rift_best).toBe(7); /* 秒倒，直下三层 */
+    for (let k = 0; k < 60 && s.hero.seals.offer.length === 0; k++) run(5, () => bot.next(s)); run(3); expect(seen).toHaveLength(3); expect(legs.length).toBeGreaterThan(0); expect(s.hero.stats.rift_best).toBe(5);
   }, 600_000);
   it('二十层往下：每道守关首通给件数最多那套里缺的一件，说得出名字；一套齐了给它的上古，再换下一套', () => {
     const { sim: s } = new Arena(), h = s.hero, D = need(DB.sets, 'set_duanyue'); h.level = 60; h.stats.rift_best = 22; for (const k of [0, 2]) h.bag[k] = rollItem(s, 60, { setPiece: D.pieces[k]!.id, ancientChance: 0 }); h.bag[5] = rollItem(s, 60, { setPiece: 'lx_head' });

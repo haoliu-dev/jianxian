@@ -51,7 +51,7 @@ export const FEEL: Record<'sword' | 'talisman' | 'monk', { self: number; target:
 export const eliteLife = (tier: Tier, lv: number) => tier === 'blue' || tier === 'gold' || tier === 'miniboss' ? 1 + (tier === 'miniboss' ? 1.9 : 3.4) * Math.min(1, Math.max(0, (lv - 12) / 28)) : 1;
 
 /** 秘境层数：唯一的难度。主线恒为 1 层；层数同时抬高挑战与奖励，没有上限。 */
-export interface Diff { layer: number; life: number; damage: number; loot: number; xp: number; gold: number; legendary: number }
+export interface Diff { layer: number; life: number; damage: number; xp: number; gold: number; legendary: number; /** 守渊者保底给几件仙器 */ sure: number; /** 满级装备的上古几率 */ ancient: number; /** 词条至少掷到几成：0.3 即不低于三成 */ fine: number }
 /** 烬渊里压平怪的底血：抽到哪张地貌都差不多费力。山贼那样的小怪照旧，巨灵原本是它的二十一倍，压到三倍多，看着仍是大块头 */
 const FLAT = { from: 1.5, pow: 0.4, elite: 0.88 };
 export const riftBulk = (life: number): number => (life <= FLAT.from ? life : FLAT.from * (life / FLAT.from) ** FLAT.pow);
@@ -62,7 +62,9 @@ export const riftWorth = (life: number, tough: boolean): number => Math.max(1, (
 const STEEP = 15, DEEP = { life: 1.07, damage: 1.1 };
 /** 烬渊从这一层起怪敢一起上：同时放远招的从三只放到五只，精英与守关见面就出头一招 */
 export const BOLD = 30;
-export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1), a = Math.min(n, STEEP), b = n - a; return { layer, life: 1.16 ** a * DEEP.life ** b, damage: 1.065 ** a * DEEP.damage ** b, loot: Math.min(1.6, 1 + n * 0.03), xp: 1.07 ** n, gold: 1.07 ** n, legendary: 1 + n * 0.15 }; };
+/** 奖励只在质量上涨，没有封顶：件数慢慢多，上古与词条一层比一层高，永远到不了满 */
+const prize = (layer: number): Pick<Diff, 'sure' | 'ancient' | 'fine'> => { const n = Math.max(0, layer - 1); return { sure: 1 + Math.floor(layer / 10), ancient: 1 - 0.92 * 0.992 ** n, fine: 1 - 1 / (1 + n * 0.02) }; };
+export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1), a = Math.min(n, STEEP), b = n - a; return { layer, life: 1.16 ** a * DEEP.life ** b, damage: 1.065 ** a * DEEP.damage ** b, xp: 1.07 ** n, gold: 1.07 ** n, legendary: 1 + n * 0.15, ...prize(layer) }; };
 
 /** 打死大家伙的慢放：k 倍速，持续 t 真实秒 */
 export const SLOW = { gold: { k: 0.25, t: 0.3 }, miniboss: { k: 0.2, t: 0.45 } } as const;

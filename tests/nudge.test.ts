@@ -36,7 +36,7 @@ describe('祭坛：在走的一局', () => {
   const inRift = (): Sim => { const s = hero(); s.hero.stats.rift_best = 44; for (const q of DB.quests.values()) if (q.kind === 'main') s.hero.quests[q.id] = { step: 0, progress: 0, done: true }; expect(s.world.startRift(45)).toEqual({ ok: true }); s.enterArea('rift', s.world.rf.run!.seed); return s; };
   it('回镇后能接着走同一局；放弃之后可另选层数', () => {
     const s = inRift(), def = s.map.def; let to = ''; s.onExit = (a, at) => { to = a; s.enterArea(a, a === 'rift' ? s.world.rf.run!.seed : undefined, at); }; s.enterArea('qixia_town'); expect(s.world.rift().running?.layer).toBe(45);
-    expect(s.world.backToRift()).toEqual({ ok: true }); for (let i = 0; i < 30; i++) s.step(emptyIntent()); expect(to).toBe('rift'); expect(s.map.def).toBe(def); expect(s.world.quitRift().ok).toBe(false);
-    s.enterArea('qixia_town'); expect(s.world.quitRift().ok).toBe(true); expect(s.world.rift().running).toBeNull(); expect(s.objects.some((o) => o.data === 'return')).toBe(false); expect(s.world.backToRift().ok).toBe(false); expect(s.world.startRift(10).ok).toBe(true);
+    expect(s.world.backToRift()).toEqual({ ok: true }); for (let i = 0; i < 30; i++) s.step(emptyIntent()); expect(to).toBe('rift'); expect(s.map.def).toBe(def);
+    s.enterArea('qixia_town'); expect(s.world.quitRift().ok).toBe(true); expect(s.world.rift().running).toBeNull(); expect(s.world.backToRift().ok).toBe(false); expect(s.world.startRift(10).ok).toBe(true);
   });
 });

@@ -14,7 +14,7 @@ export default function run(args: string[]): void {
   s.onExit = (a, p) => { door.to = [a, p]; }; s.enterArea('qingming_road'); if (args[3] === 'rift') { for (const q of ['m1_1', 'm1_2', 'm1_3']) s.hero.quests[q] = { step: 99, progress: 0, done: true }; s.enterArea('qixia_town'); }
   for (let i = 1; i <= mins * 3600; i++) {
     bot.wantRift = s.map.def.id === 'rift'; s.step(bot.next(s)); if (door.to) { const [a, p] = door.to; door.to = null; s.enterArea(a, undefined, p); } if (s.tick % 60 === 0) { r.up += equipBest(s); const t = temperAll(s); if (t.ok) r.temper += t.count; }
-    if (s.hero.quests.m1_3?.done && s.tick % 480 === 0 && (s.map.def.id !== 'rift' || s.world.rf.run?.phase === 'done')) { if (s.map.def.id !== 'qixia_town') s.enterArea('qixia_town'); s.world.startRift(s.world.rift().maxLayer); }
+    if (s.hero.quests.m1_3?.done && s.tick % 480 === 0 && (s.map.def.id !== 'rift' || s.world.rf.run?.phase === 'done')) { if (s.map.def.id !== 'qixia_town') s.enterArea('qixia_town'); s.world.startRift((s.hero.stats.rift_best ?? 0) + 1); }
     if (i % 18000 === 0) { const T = Object.values(s.hero.temper); rows.push({ 分: i / 3600, 级: s.hero.level, 层: s.world.rift().maxLayer, 击杀: r.kills, 精英: r.elite, 死: r.deaths, 掉件: r.drops, 橙青: r.hi, 换上: r.up, '强5%+': r.big, 化烬: r.scrap, 余烬: r.ember, 强化次数: r.temper, 强化均: +(T.reduce((a, b) => a + b, 0) / 10).toFixed(1), 上限: temperCap(s) }); r = zero(); }
   }
   console.table(rows); const late = gaps.filter((_, i) => i > 8).sort((a, b) => a - b); console.log(`值得换的装备(强 5% 以上)间隔：中位 ${((late[late.length >> 1] ?? 0) / 60).toFixed(1)} 分，平均 ${(late.reduce((a, b) => a + b, 0) / Math.max(1, late.length) / 60).toFixed(1)} 分`);

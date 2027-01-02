@@ -21,7 +21,7 @@ export const SUB_COUNT: Record<ItemQuality, number> = { magic: 1, rare: 2, legen
 /** 这个部位还能出哪些副属性。 */
 export const subPool = (slot: ItemSlot, main: AttrId | undefined, has: readonly RolledAffix[]): AttrId[] => SUBS[slot].filter((a) => a !== main && !has.some((x) => x.id === a));
 export const legendaryPool = (cls: string, ilvl: number, slot?: ItemSlot, source?: string): LegendaryDef[] => [...DB.legendaries.values()].filter((l) => (!l.cls || l.cls === cls) && !l.notFor?.includes(cls as 'monk') && (l.minLevel ?? 0) <= ilvl && (!l.source || (source !== undefined && l.source.includes(source))) && (!slot || need(DB.itemBases, l.base).slot === slot));
-export function ancientChance(sim: Sim, ilvl: number): number { const a = LOOT.ancient; return ilvl < 60 ? a.low : Math.min(a.max, a.base + (sim.diff.layer - 1) * a.perLayer); }
+export function ancientChance(sim: Sim, ilvl: number, D = sim.diff): number { return D.ancient - (ilvl < 60 ? LOOT.green : 0); }
 
 /** 生成一件物品。品质不可得时自动降级（橙池为空→宝，套装池为空→橙）。 */
 export function rollItem(sim: Sim, ilvl: number, o: RollOpts = {}): ItemInstance {
@@ -33,7 +33,7 @@ export function rollItem(sim: Sim, ilvl: number, o: RollOpts = {}): ItemInstance
   if (!base) { const slot = o.slot ?? rng.weighted(Object.keys(LOOT.slot) as ItemSlot[], (s) => LOOT.slot[s]); const c = [...DB.itemBases.values()].filter((b) => b.slot === slot && b.minLevel <= ilvl && (!b.cls || b.cls === cls)); if (!c.length) throw new Error(`没有可用底材: ${slot} ${cls}`); const top = Math.max(...c.map((b) => b.minLevel)); base = rng.pick(c.filter((b) => b.minLevel >= top - 5)); }
   const slot = base.slot, ancient = (q === 'legendary' || q === 'set') && rng.chance(o.ancientChance ?? ancientChance(sim, ilvl));
   const it: ItemInstance = { uid: newUid(), base: base.id, quality: q, ilvl, name: base.name, affixes: [], isNew: true }; if (ancient) it.ancient = true;
-  if (slot === 'weapon') it.damage = weaponRoll(it, rng.range(0.94, 1.06));
+  if (slot === 'weapon') it.damage = weaponRoll(it, 0.94 + 0.12 * luck(sim));
   rollAttrs(sim, it, leg?.affixes ?? (setId ? DB.sets.get(setId)!.pieces.find((p) => p.id === piece)?.affixes : undefined) ?? []);
   if (leg) { it.legendary = leg.id; it.name = leg.name; if (leg.roll) it.roll = rollLegendary(rng, leg, ancient); } else if (setId) { it.set = setId; it.setPiece = piece!; it.name = DB.sets.get(setId)!.pieces.find((p) => p.id === piece)!.name; }
   else if (q === 'rare') it.name = rareName(slot, it.affixes[0]!.id, (l) => rng.pick(l)); else it.name = MAGIC_WORD[it.affixes[0]!.id] + '之' + base.name;
@@ -45,9 +45,11 @@ export function weaponRoll(it: ItemInstance, k: number): [number, number] { cons
 export function liftFrom(it: ItemInstance, old: ItemInstance): void { const up = (r: RolledAffix, main: boolean): RolledAffix => attrAt(r.id, main, it.ilvl, r.max > r.min ? Math.min(1, Math.max(0, (r.value - r.min) / (r.max - r.min))) : 1, main ? mainK(it) : ANCIENT); if (old.main) it.main = up(old.main, true); it.affixes = old.affixes.map((r) => up(r, false)); }
 /** 仙器特效 roll。上古取上半区间。 */
 export function rollLegendary(rng: Rng, l: LegendaryDef, ancient = false): number { if (!l.roll) return 0; const { min, max, step = 0.01 } = l.roll; const v = rng.range(ancient ? (min + max) / 2 : min, max); return Math.min(max, Math.max(min, Math.round(Math.round(v / step) * step * 1e4) / 1e4)); }
+/** 掷点 0..1。秘境越深，底线越高 */
+const luck = (sim: Sim): number => sim.diff.fine + (1 - sim.diff.fine) * sim.rng.next();
 /** 掷出主副属性：固定的先占位，余下随机。 */
 export function rollAttrs(sim: Sim, it: ItemInstance, forced: readonly AttrId[]): void {
-  const rng = sim.rng, slot = need(DB.itemBases, it.base).slot, mains = MAINS[slot], main = mains.length ? forced.find((a) => mains.includes(a)) ?? rng.pick(mains) : undefined; if (main) it.main = attrAt(main, true, it.ilvl, rng.next(), mainK(it));
-  const k = it.ancient ? ANCIENT : 1, l: RolledAffix[] = (it.affixes = []); for (const a of forced) if (a !== main) l.push(attrAt(a, false, it.ilvl, rng.next(), k));
-  while (l.length < SUB_COUNT[it.quality]) l.push(attrAt(rng.pick(subPool(slot, main, l)), false, it.ilvl, rng.next(), k));
+  const rng = sim.rng, slot = need(DB.itemBases, it.base).slot, mains = MAINS[slot], main = mains.length ? forced.find((a) => mains.includes(a)) ?? rng.pick(mains) : undefined; if (main) it.main = attrAt(main, true, it.ilvl, luck(sim), mainK(it));
+  const k = it.ancient ? ANCIENT : 1, l: RolledAffix[] = (it.affixes = []); for (const a of forced) if (a !== main) l.push(attrAt(a, false, it.ilvl, luck(sim), k));
+  while (l.length < SUB_COUNT[it.quality]) l.push(attrAt(rng.pick(subPool(slot, main, l)), false, it.ilvl, luck(sim), k));
 }

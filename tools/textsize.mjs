@@ -14,7 +14,7 @@ for (const size of (process.env.SZ ?? '1600x900,1280x720').split(',')) {
       await ev(`G.game.hud.ui.closeAll();G.game.hud.ui.open("${p}")`); await sleep(.4); let L = tabs; if (tabs[0] === '*') L = await ev(`return G.game.hud.ui.get("${p}")?.tabs?.().map(t=>t.id)??[""]`); if (!L.length) L = [''];
       for (const t of L) { if (t) { await ev(`const u=G.game.hud.ui;u.get("${p}").tab="${t}";u.refresh()`); await sleep(.3); } await scan(p + (t ? '_' + t : ''), '.view'); }
     }
-    /* 祭坛开着、跳得了层的样子 */ await ev('G.game.hud.ui.closeAll();const w=G.sim.world,o=w.rift();w.rift=()=>({...o,unlocked:true,best:10,maxLayer:11,fast:{sec:150,max:4}});G.game.hud.ui.open("rift")'); await sleep(.4); await scan('altar', '.view');
+    /* 秘境开着的样子 */ await ev('G.game.hud.ui.closeAll();const w=G.sim.world,o=w.rift();w.rift=()=>({...o,unlocked:true,best:10,maxLayer:13,pick:11,bar:null});G.game.hud.ui.open("rift")'); await sleep(.4); await scan('altar', '.view');
   } catch (e) { bad++; console.log('ERR', e.message.slice(0, 500)); } console.log([...new Set(g.errors)].slice(0, 3).join('\n').slice(0, 500)); await g.close();
 }
 console.log('问题', bad); process.exit(bad ? 1 : 0);

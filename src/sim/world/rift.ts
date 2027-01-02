@@ -1,47 +1,92 @@
 import type { AreaDef } from '../../data/types';
 import { DB } from '../../data/registry';
-import { riftWorth } from '../../data/curves';
+import { diffAt, monsterDamage, monsterLife, riftWorth } from '../../data/curves';
 import type { Actor } from '../actor';
-import { dropItem } from '../loot';
+import { evaluate } from '../itemeval';
+import { ancientChance } from '../itemgen';
+import { dropEmber, dropItem } from '../loot';
 import { guardOf, spawnGuard } from './guardian';
 import { giveGift, nextGift, offerSeals, sealDue } from './seals';
 import { addObject, monsterOf, spawnWave } from './spawn';
+import type { Sim } from '../sim';
+import type { RiftOffer } from '../world_api';
 import type { World } from './world';
 
-export interface RiftRun { seed: number; def: AreaDef; name: string; layer: number; kills: number; goal: number; guardian: number; phase: 'fill' | 'guard' | 'done'; supply: number; /** 在层里打了几秒 */ time: number }
-const clock = (t: number): string => { const n = Math.round(t), m = Math.floor(n / 60), q = n % 60; return [m ? `${m} 分` : '', q || !m ? `${q} 秒` : ''].filter(Boolean).join(' '); };
+/** 在走的一局，随世界存档走：读档后地形照原样重排，进度、守关、倒下几次都在。at 是人站的地方；call 是离守渊者现身还有几秒。 */
+export interface RiftRun { seed: number; base: string; packs: string[]; layer: number; kills: number; goal: number; guardian: number; phase: 'fill' | 'guard' | 'done'; supply: number; /** 在层里打了几秒 */ time: number; /** 倒下几次：每次守渊者少给一件保底仙器 */ falls: number; call: number; at: { x: number; z: number } | null }
 const WORTH: Record<string, number> = { blue: 6, gold: 11, miniboss: 9 };
 /** 哪张地貌都一样密，精英一样多，不让人抽到稀的那张满地找怪 */
 const DENSE = 7.8, GOAL = 190;
 /** 怪爱扎堆的地貌一招扫一片，散的要一只只追：按机器人实测把总分配平，三派刷满时长相近。改了怪群要重测 */
 const PACE: Record<string, number> = { gumu_nest: 1.27, tiangong_ruin: 1.12, huangci_village: 1.05, xuezhu_sea: 1.12, zhenhun_tomb: 0.98, duantian_ridge: 0.98, chenshui_city: 0.88, siming_hall: 1, qingming_road: 0.83 };
-/** 打得快就少走几层：从进层到守关者倒下用了 sec 秒以内，一次开 down 层；不越过下一道守关层，渊印与保底仙器一样不漏。慢了没有惩罚。 */
-export const FAST = [{ sec: 120, down: 3 }, { sec: 150, down: 2 }] as const;
-const toGate = (layer: number): number => Math.floor(layer / 5) * 5 + 5 - layer;
-/** 这一层最快能一次开几层、时限多宽；只能开一层就是 null */
-export function fastOf(layer: number): { sec: number; max: number } | null { const max = Math.min(toGate(layer), FAST[0].down); return max > 1 ? { sec: FAST[FAST.length - 1]!.sec, max } : null; }
+/** 最深可选：已过的最深层再往下三层，不越过下一道守关，渊印与首通一样不漏 */
+export const deepest = (best: number): number => Math.min(best + 3, Math.floor(best / 5) * 5 + 5);
 /** 守渊者气血系数。胚子厚薄（黄皮子到石兽差十倍）只留一点余味，免得抽到厚皮怪就磨五分钟。 */
 const GUARD = 1.05;
-/** 烬渊：借已走过的地貌重排一遍，杀满进度即现守渊者，斩之开箱。 */
+/** 打一局约得多少余烬（守渊者连同一路）：机器人实测，按等级与层数折算 */
+const EMBER_RUN = 60;
+/** 伤害、坚韧各比这一层要的多几倍，才算轻松、相当、凶险；再少就是九死一生 */
+const GRADE = { hit: 40, live: 6, step: [2.2, 1, 0.45] } as const;
+export function gradeOf(sim: Sim, layer: number): 0 | 1 | 2 | 3 { const E = evaluate(sim), D = diffAt(layer), lv = sim.hero.level, k = Math.min(E.damage / (monsterLife(lv) * D.life) * GRADE.hit, E.toughness / (monsterDamage(lv) * D.damage) * GRADE.live); const i = GRADE.step.findIndex((x) => k >= x); return (i < 0 ? 3 : i) as 0 | 1 | 2 | 3; }
+/** 这一层的账，选层页照着写 */
+export function offerAt(sim: Sim, layer: number): RiftOffer {
+  const D = diffAt(layer), lv = sim.hero.level, best = sim.hero.stats.rift_best ?? 0, G = guardOf(layer); return { layer, guard: G?.name ?? null, grade: gradeOf(sim, layer), sure: D.sure, ancient: ancientChance(sim, lv, D), fine: D.fine, ember: Math.round(EMBER_RUN * (1 + lv / 12) * D.gold), first: layer > best ? { gift: G ? nextGift(sim).name : '', seal: !!G && sealDue(sim, layer), open: deepest(layer) } : null };
+}
+/** 烬渊：借已走过的地貌重排一遍，杀满进度即现守渊者，斩之得宝。 */
 export class Rift {
-  run: RiftRun | null = null;
+  private def: { run: RiftRun; area: AreaDef } | null = null; private spot: { x: number; z: number } | null = null;
   constructor(private w: World) {}
+  get run(): RiftRun | null { return this.w.save.rift ?? null; }
+  set run(r: RiftRun | null) { this.w.save.rift = r; }
   open(layer: number): RiftRun {
     const s = this.w.sim, rng = s.rng, seed = rng.int(1, 1e9); const pool = [...DB.areas.values()].filter((a) => a.act > 0 && a.kind !== 'rift'), seen = pool.filter((a) => s.hero.seen['area:' + a.id]); const base = seen.length ? rng.pick(seen) : pool[0]!; const others = [...DB.packs.values()].filter((p) => DB.areas.get(p.area ?? '')?.act === base.act && p.area !== base.id && (p.minLevel ?? 0) <= s.hero.level);
     // 地貌与怪群错配：同一张地皮，每趟打法不同
-    const packs = [...base.packs, ...rng.shuffle(others).slice(0, 3).map((p) => p.id)]; const { boss: _b, bossGate: _g, gates: _t, miniboss: _m, lore: _l, ...rest } = base; void [_b, _g, _t, _m, _l];
-    const def: AreaDef = { ...rest, id: 'rift', name: `烬渊·${layer} 层`, subtitle: base.name + '的倒影', kind: 'rift', level: [1, 60], packs, density: DENSE, elites: { blue: 6, gold: 3 }, events: [], eventCount: 0, chests: 0, shrines: 3, exits: [], waypoint: false, theme: { ...base.theme, grade: { ...base.theme.grade, saturation: base.theme.grade.saturation * 0.82 }, fog: { ...base.theme.fog, density: base.theme.fog.density * 1.2 } } };
-    DB.areas.set('rift', def); return (this.run = { seed, def, name: base.name, layer, kills: 0, goal: Math.round(GOAL * (PACE[base.id] ?? 1)), guardian: 0, phase: 'fill', supply: 5, time: 0 });
+    const packs = [...base.packs, ...rng.shuffle(others).slice(0, 3).map((p) => p.id)]; this.run = { seed, base: base.id, packs, layer, kills: 0, goal: Math.round(GOAL * (PACE[base.id] ?? 1)), guardian: 0, phase: 'fill', supply: 5, time: 0, falls: 0, call: 0, at: null }; this.area(); return this.run;
   }
+  /** 这一局的地界。由存档里的几样东西现拼，读档前后一模一样。 */
+  area(): AreaDef | null {
+    const r = this.run; if (!r) return null; if (this.def?.run === r) return this.def.area; const base = DB.areas.get(r.base); if (!base) return null;
+    const { boss: _b, bossGate: _g, gates: _t, miniboss: _m, lore: _l, ...rest } = base; void [_b, _g, _t, _m, _l];
+    const area: AreaDef = { ...rest, id: 'rift', name: `烬渊·${r.layer} 层`, subtitle: base.name + '的倒影', kind: 'rift', level: [1, 60], packs: r.packs, density: DENSE, elites: { blue: 6, gold: 3 }, events: [], eventCount: 0, chests: 0, shrines: 3, exits: [], waypoint: false, theme: { ...base.theme, grade: { ...base.theme.grade, saturation: base.theme.grade.saturation * 0.82 }, fog: { ...base.theme.fog, density: base.theme.fog.density * 1.2 } } };
+    DB.areas.set('rift', area); this.def = { run: r, area }; return area;
+  }
+  /** 读档后：在走的一局接上；打完了的、地界已经改掉的作罢，人回到进来的地方。 */
+  wake(): void {
+    const S = this.w.save, h = this.w.sim.hero; if (S.portal?.area === 'rift') { /* 从前渊里回镇只留了一道门，没记是哪一局：给他重开那一层 */ S.portal = null; if (!S.rift) this.open((h.stats.rift_best ?? 0) + 1); }
+    const r = S.rift; if (r && (r.phase === 'done' || !DB.areas.has(r.base) || r.packs.some((k) => !DB.packs.has(k)))) S.rift = null; else if (r) { r.guardian = 0; this.area(); }
+    if (h.area === 'rift' && !S.rift) h.area = S.away?.area ?? [...DB.areas.values()].find((a) => a.kind === 'town')!.id;
+  }
+  /** 回到渊里：守渊者还站着，血条重新亮出来 */
+  enter(): void { const r = this.run, s = this.w.sim, g = this.inside && r?.phase === 'guard' ? s.byId.get(r.guardian) : null; if (g && !g.dead) s.after(0.3, () => s.bus.emit('boss:start', { actor: g.id, def: g.defId, name: g.name, title: DB.bosses.get(g.defId)?.title ?? '烬渊' })); }
+  get name(): string { return DB.areas.get(this.run?.base ?? '')?.name ?? ''; }
+  /** 选中的层：有没走完的就是那一层，否则是上回选的，没选过就是没过的头一层 */
+  get pick(): number { const r = this.run, best = this.w.sim.hero.stats.rift_best ?? 0; return r && r.phase !== 'done' ? r.layer : Math.max(1, Math.min(deepest(best), this.w.save.pick ?? best + 1)); }
+  get inside(): boolean { return this.w.sim.map?.def.kind === 'rift'; }
   get progress(): number { const r = this.run; return !r ? 0 : r.phase === 'fill' ? Math.min(1, r.kills / r.goal) : 1; }
   kill(a: Actor): void {
-    const r = this.run, s = this.w.sim; if (!r || a.good || s.map.def.id !== 'rift') return; if (a.id === r.guardian && a.id) return this.clear(a); if (r.phase !== 'fill') return; r.kills += WORTH[a.tier] ?? (a.def ? riftWorth(a.def.life, !!a.def.shield || (a.def.armor ?? 0) >= 0.3) : 1); if (r.kills < r.goal) return;
-    r.phase = 'guard'; const G = guardOf(r.layer); s.bus.emit('notice', { text: G ? `${G.name}醒了` : '守渊者醒了', tone: 'epic' }); if (G) { s.after(1.1, () => { r.guardian = spawnGuard(s, r.layer).id; }); return; } const P = s.player, p = s.map.grid.nearest(P.x + s.rng.range(-5, 5), P.z - 6, 1.4, 10) ?? P; const pool = [...new Set(r.def.packs.flatMap((k) => DB.packs.get(k)?.members.map((m) => m.monster) ?? []))].filter((m) => { const d = DB.monsters.get(m); return d && d.role !== 'trash' && d.role !== 'bomber' && d.speed > 0; });
-    s.bus.emit('fx', { id: 'event_ring', x: p.x, z: p.z, y: 0, dir: 0, scale: 5, actor: 0 }); s.after(1.1, () => { const g = s.spawnMonster(monsterOf(pool.length ? s.rng.pick(pool) : 'paper_doll'), p.x, p.z, { tier: 'miniboss', affixes: s.rollAffixes(4, 'gold').filter((k) => k !== 'leech').slice(0, s.hero.level >= 10 ? 3 : 2) }); g.name = '守渊者·' + (g.def?.name ?? ''); s.toughen(g, GUARD * Math.pow(g.def?.life ?? 1, -0.95)); r.guardian = g.id; if (g.ai) g.ai.mode = 'chase'; s.bus.emit('boss:start', { actor: g.id, def: g.defId, name: g.name, title: '烬渊' }); });
+    const r = this.run, s = this.w.sim; if (!r || a.good || !this.inside) return; if (a.id === r.guardian && a.id) return this.clear(a); if (r.phase !== 'fill') return; r.kills += WORTH[a.tier] ?? (a.def ? riftWorth(a.def.life, !!a.def.shield || (a.def.armor ?? 0) >= 0.3) : 1); if (r.kills < r.goal) return;
+    r.phase = 'guard'; this.call(r);
+  }
+  /** 守渊者要来了。人走开过、读过档、它没站出来，都重新请一次。 */
+  private call(r: RiftRun): void {
+    const s = this.w.sim, G = guardOf(r.layer); r.call = 1.1; this.spot = null; s.bus.emit('notice', { text: G ? `${G.name}醒了` : '守渊者醒了', tone: 'epic' }); if (G) return;
+    const P = s.player, p = s.map.grid.nearest(P.x + s.rng.range(-5, 5), P.z - 6, 1.4, 10) ?? P; this.spot = { x: p.x, z: p.z }; s.bus.emit('fx', { id: 'event_ring', x: p.x, z: p.z, y: 0, dir: 0, scale: 5, actor: 0 });
+  }
+  private summon(r: RiftRun): void {
+    const s = this.w.sim; if (guardOf(r.layer)) { r.guardian = spawnGuard(s, r.layer).id; return; } const P = s.player, p = this.spot ?? P, pool = [...new Set(r.packs.flatMap((k) => DB.packs.get(k)?.members.map((m) => m.monster) ?? []))].filter((m) => { const d = DB.monsters.get(m); return d && d.role !== 'trash' && d.role !== 'bomber' && d.speed > 0; });
+    const g = s.spawnMonster(monsterOf(pool.length ? s.rng.pick(pool) : 'paper_doll'), p.x, p.z, { tier: 'miniboss', affixes: s.rollAffixes(4, 'gold').filter((k) => k !== 'leech').slice(0, s.hero.level >= 10 ? 3 : 2) }); g.name = '守渊者·' + (g.def?.name ?? ''); s.toughen(g, GUARD * Math.pow(g.def?.life ?? 1, -0.95)); r.guardian = g.id; if (g.ai) g.ai.mode = 'chase'; s.bus.emit('boss:start', { actor: g.id, def: g.defId, name: g.name, title: '烬渊' });
   }
   private clear(a: Actor): void {
-    const r = this.run!, s = this.w.sim, lv = s.hero.level; r.phase = 'done'; s.bus.emit('boss:end', { def: a.defId, victory: true }); s.count('rifts'); const S = s.hero.stats, best = S.rift_best ?? 0, gift = r.layer > best ? nextGift(s) : null, down = Math.min(toGate(r.layer), FAST.find((f) => r.time <= f.sec)?.down ?? 1), open = r.layer + down; S.rift_best = Math.max(best, open - 1); this.w.q.event('rift'); this.w.rewardChest('boss', a.x, a.z); for (let i = 0; i < 4; i++) dropItem(s, lv, i === 0 && s.rng.chance(0.4 * s.diff.legendary) ? 'legendary' : 'rare', a.x, a.z, i); const g = s.map.grid.nearest(a.x + 3, a.z + 2, 1, 8) ?? a; if (guardOf(r.layer)) { if (gift) giveGift(s, gift, a.x, a.z); if (sealDue(s, Math.max(best, r.layer)) && offerSeals(s).length) s.after(1.6, () => { s.bus.emit('seal:offer', { layer: r.layer, seals: [...s.hero.seals.offer] }); s.bus.emit('ui:open', { panel: 'seals' }); }); } addObject(s, { kind: 'exit', def: 'portal', x: g.x, z: g.z, radius: 1, label: '回 栖霞镇', data: 'town' }); s.bus.emit('notice', { text: down > 1 && open > best + 1 ? `用时 ${clock(r.time)}，直下 ${down} 层：第 ${open} 层开了` : `第 ${r.layer} 层已过，第 ${r.layer + 1} 层开了`, tone: 'epic' });
+    const r = this.run!, s = this.w.sim, lv = s.hero.level, D = s.diff; r.phase = 'done'; s.bus.emit('boss:end', { def: a.defId, victory: true }); s.count('rifts'); const S = s.hero.stats, best = S.rift_best ?? 0, gift = r.layer > best ? nextGift(s) : null, top = Math.max(best, r.layer); S.rift_best = top; this.w.save.pick = Math.min(r.layer + 1, deepest(top)); this.w.q.event('rift');
+    const n = Math.max(0, D.sure - r.falls); for (let i = 0; i < n; i++) dropItem(s, lv, 'legendary', a.x, a.z, i); dropEmber(s, lv, 20, 12, a.x, a.z, n);
+    if (guardOf(r.layer)) { if (gift) giveGift(s, gift, a.x, a.z); if (sealDue(s, top) && offerSeals(s).length) s.after(1.6, () => { s.bus.emit('seal:offer', { layer: r.layer, seals: [...s.hero.seals.offer] }); s.bus.emit('ui:open', { panel: 'seals' }); }); }
+    const g = s.map.grid.nearest(a.x + 3, a.z + 2, 1, 8) ?? a; addObject(s, { kind: 'exit', def: 'portal', x: g.x, z: g.z, radius: 1, label: '再下一层，或离开', data: 'rift' }); s.bus.emit('notice', { text: top > best ? `第 ${r.layer} 层已过，最深可入第 ${deepest(top)} 层` : `第 ${r.layer} 层已过`, tone: 'epic' });
   }
+  /** 倒下：路上捡的都留着，这一局还能接着打，只是守渊者少给一件 */
+  fall(): void { const r = this.run, s = this.w.sim; if (!r || r.phase === 'done' || !this.inside) return; r.falls++; const n = s.diff.sure - r.falls; if (n >= 0) s.bus.emit('notice', { text: n ? `守渊者少给一件仙器，还剩 ${n} 件` : '守渊者不再给保底的仙器', tone: 'bad' }); }
   /** 刷满之前怪不会断。 */
-  tick(dt: number): void { const r = this.run, s = this.w.sim; if (r && r.phase !== 'done' && s.map.def.id === 'rift') r.time += dt; if (!r || r.phase !== 'fill' || s.map.def.id !== 'rift' || (r.supply -= dt) > 0) return; r.supply = 4; if (s.actors.filter((a) => a.kind === 'monster' && !a.dead).length < 12) spawnWave(s, 'any:10,blue:1', s.player.x, s.player.z, { r0: 13, r1: 18 }); }
+  tick(dt: number): void {
+    const r = this.run, s = this.w.sim; if (!r || r.phase === 'done' || !this.inside) return; r.time += dt; if (r.phase === 'guard') { if (r.guardian && s.byId.has(r.guardian) || s.player.dead) return; r.guardian = 0; if (r.call <= 0) this.call(r); else if ((r.call -= dt) <= 0) this.summon(r); return; }
+    if ((r.supply -= dt) > 0) return; r.supply = 4; if (s.actors.filter((a) => a.kind === 'monster' && !a.dead).length < 12) spawnWave(s, 'any:10,blue:1', s.player.x, s.player.z, { r0: 13, r1: 18 });
+  }
 }

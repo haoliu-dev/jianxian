@@ -14,6 +14,7 @@ import { suitName } from '../statname';
 import { legendaryIcon, matIcon } from '../icons';
 import { cell } from '../items';
 import { itemCard, pctDiff, temperCard } from '../card';
+import { riftButton } from './rift';
 import { parseRef } from '../tooltip';
 
 export const CLASS_NAME = { sword: '剑修', talisman: '符修', monk: '体修' } as const; export const SCHOOL = { sword: '凌霄剑宗', talisman: '太乙符箓门', monk: '不动金刚寺' } as const;
@@ -70,7 +71,7 @@ export function bagView(ui: Ui, sim: () => Sim, doll: () => string, msg: Msg): V
       const R = DB.realms.get(String(H.realm)), n = H.bag.filter(Boolean).length;
       const eq = SLOTS.map((x) => `<div class="es e-${x}">${cell('equip:' + x, H.equip[x], s, { ghost: x, sel: false })}</div>`).join('');
       const cx = CODEX_SLOTS.map((x, i) => { const id = H.codexActive[i]; return `<div class="cxc${id ? '' : ' em'}${pick === i ? ' sel' : ''}" data-ref="codex:${i}">${id ? legendaryIcon(id) : ''}<span><small>${x.name}</small><b>${id ? DB.legendaries.get(id)?.name : codex(i).length ? '可启用' : '空'}</b></span>${codexRoom(s, i) ? '<i class="bd"></i>' : ''}</div>`; }).join('');
-      return `<div class="bagfull"><div class="doll"><div class="who"><h3>${H.name}</h3><p>${CLASS_NAME[H.cls]}　${R?.name ?? REALM_NAMES[H.realm] ?? ''}　${H.level} 级</p><div class="xb"><i style="width:${Math.min(100, (H.xp / xpNeed(H.level)) * 100)}%"></i></div><div class="pwr" data-ref="me"><div><small>伤害</small><b data-n="d">${big(shown.d)}</b></div><div><small>坚韧</small><b data-n="t">${big(shown.t)}</b></div></div></div><div class="fig">${doll()}</div>${eq}<div class="cxr"><h6>万宝录</h6>${cx}</div></div><div class="gridwrap"><div class="grid">${order.map((i) => cell('bag:' + i, H.bag[i], s)).join('')}</div>${n >= H.bag.length ? '<p class="cnt full">行囊满了，拆几件再走</p>' : ''}</div><div class="dock">${dock()}</div>${bar()}</div>`;
+      return `<div class="bagfull"><div class="doll"><div class="who"><h3>${H.name}</h3><p>${CLASS_NAME[H.cls]}　${R?.name ?? REALM_NAMES[H.realm] ?? ''}　${H.level} 级</p><div class="xb"><i style="width:${Math.min(100, (H.xp / xpNeed(H.level)) * 100)}%"></i></div><div class="pwr" data-ref="me"><div><small>伤害</small><b data-n="d">${big(shown.d)}</b></div><div><small>坚韧</small><b data-n="t">${big(shown.t)}</b></div></div></div><div class="fig">${doll()}</div>${eq}${riftButton(s)}<div class="cxr"><h6>万宝录</h6>${cx}</div></div><div class="gridwrap"><div class="grid">${order.map((i) => cell('bag:' + i, H.bag[i], s)).join('')}</div>${n >= H.bag.length ? '<p class="cnt full">行囊满了，拆几件再走</p>' : ''}</div><div class="dock">${dock()}</div>${bar()}</div>`;
     },
     act: {
       best, forge, undo, scrapall: scrapAll, tm: (x) => up(x as SlotId), wear: () => { const r = bagRef(); if (r) ui.onRef(sel, 'alt', ui.root); }, scrap: () => { const r = bagRef(); if (r) one(r); }, lock: () => { const r = bagRef(); if (r) toggleLock(sim(), r); },
