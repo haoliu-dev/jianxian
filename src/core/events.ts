@@ -18,21 +18,19 @@ export type DropKind = 'item' | 'ember' | 'orb';
 export interface EventMap {
   // ───── 战斗 ─────
   /** 动作开始（前摇第一帧）。actorDef: 职业 id 或怪物 id。stage: 连段序号 0 起。rate: 播放倍率(攻速)。 */
-  'skill:cast': { actor: ActorId; kind: ActorKind; actorDef: string; skill: string; stage: number; x: number; z: number; dir: number; rate: number; /** 护身自动张开：没有姿势，不算玩家亲手放的 */ auto?: true };
-  /** 护身自动施放被切换 */
-  'guard:auto': { on: boolean };
+  'skill:cast': { actor: ActorId; kind: ActorKind; actorDef: string; skill: string; stage: number; x: number; z: number; dir: number; rate: number };
   /** 动作的命中/释放帧。 */
   'skill:release': { actor: ActorId; kind: ActorKind; actorDef: string; skill: string; stage: number; x: number; z: number; dir: number };
   'skill:end': { actor: ActorId; skill: string; interrupted: boolean };
   /** 玩家按了技能但放不出。 */
-  'skill:denied': { skill: string; reason: 'cooldown' | 'resource' | 'locked' | 'cc' | 'empty' | 'full' | 'momentum' };
+  'skill:denied': { skill: string; reason: 'cooldown' | 'locked' | 'cc' | 'empty' | 'full' | 'momentum' };
   /** 技能冷却转好 / 充能 +1。 */
   'skill:ready': { skill: string; charges: number };
   /** 一次伤害结算（含 DoT，dot=true 时不要播重音效）。dir: 受力方向弧度。combo: 本次施放同时命中的序号 0 起，用于限流。 */
   'hit': {
     source: ActorId; target: ActorId; targetKind: ActorKind; targetDef: string; skill: string;
     amount: number; crit: boolean; element: Element; weight: HitWeight; surface: Surface;
-    x: number; z: number; dir: number; dot: boolean; killed: boolean; blocked: boolean; combo: number; byPlayer: boolean; /** 连斩热度 0..1，40 连封顶，断连归零：声光随它加码 */ hype: number;
+    x: number; z: number; dir: number; dot: boolean; killed: boolean; blocked: boolean; combo: number; byPlayer: boolean; /** 气势 0–3，变身时 4：伤害数字按它变大变色 */ might: number; /** 连斩热度 0..1，40 连封顶，断连归零：声光随它加码 */ hype: number;
   };
   'miss': { target: ActorId; x: number; z: number; reason: 'dodge' | 'immune' | 'iframe' };
   'heal': { target: ActorId; amount: number; x: number; z: number; source: 'potion' | 'orb' | 'hit' | 'drink' | 'skill' | 'regen' };
@@ -73,12 +71,13 @@ export interface EventMap {
   'player:death': { x: number; z: number; by: string };
   'player:respawn': { x: number; z: number };
   'player:potion': { charges: number };
-  'player:resourceFull': { on: boolean };
+  /** 化境：变身与收势 */
+  'player:form': { on: boolean; name: string };
   /** 势每次涨或花。filled 只在刚满那一下为真。 */
   'player:momentum': { value: number; delta: number; filled: boolean };
   'player:xp': { amount: number; total: number; need: number };
-  /** autoRunes：本级自动附上的首枚符纹 */
-  'player:level': { level: number; unlockedSkills: string[]; unlockedRunes: string[]; autoRunes?: string[] };
+  /** unlockedSix：本级点亮的本命 */
+  'player:level': { level: number; unlockedSkills: string[]; unlockedSix: string[] };
   /** 境界：trial 渡劫各阶段。 */
   'player:realm': { realm: number; phase: 'ready' | 'start' | 'success' | 'fail' };
   /** 连斩计数（3 秒内连续击杀），归零时 count=0 且带 best。 */
@@ -99,7 +98,7 @@ export interface EventMap {
   'suit:full': { set: string };
   /** 过关三选一；没选会一直留着，祭坛处可补选。 */
   'seal:offer': { layer: number; seals: string[] };
-  /** 换上一枚渊印。slot 0 普攻 1 范围 2 护身 3 绝技 4 身法。 */
+  /** 换上一枚渊印。slot 0 普攻 1 战技 2 绝技 3 闪避。 */
   'seal:wear': { seal: string; slot: number };
   'item:equip': { slot: SlotId; quality: ItemQuality };
   'item:salvage': { count: number };

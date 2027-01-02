@@ -3,7 +3,7 @@ import type { ItemQuality } from './data/types';
 import { Bot, StoryBot } from './sim/bot';
 import { DT } from './sim/sim';
 import { emptyIntent } from './sim/player';
-import { autoSlot, grantXp, refreshHero, setRune, setVariant } from './sim/hero';
+import { fitSlots, grantXp, refreshHero } from './sim/hero';
 import { rollItem } from './sim/items';
 import { dropItem } from './sim/loot';
 import { DB } from './data/registry';
@@ -23,9 +23,10 @@ export function debugApi(g: Game) {
     pack(id: string, rank: 'normal' | 'blue' | 'gold' = 'normal', dx = 0, dz = -7) { const p = s().player; return s().spawnPack({ pack: id, x: p.x + dx, z: p.z + dz, rank }).length; },
     give(q: ItemQuality = 'rare', n = 1, legendary?: string) { for (let i = 0; i < n; i++) s().addToBag(rollItem(s(), s().hero.level, legendary ? { legendary } : { quality: q })); g.hud.panels.refresh(); },
     drop(q: ItemQuality, n = 1) { const p = s().player; for (let i = 0; i < n; i++) dropItem(s(), s().hero.level, q, p.x + 2, p.z, i); },
-    setLevel(n: number) { const h = s().hero; h.level = n; h.xp = 0; autoSlot(s(), [...DB.skills.values()].filter((d) => d.cls === h.cls && d.unlock <= n).map((d) => d.id)); refreshHero(s()); s().player.life = s().player.maxLife; },
-    xp(n: number) { grantXp(s(), n); }, /** 装上某招（自落其键） */
-    slot(_i: number, id: string, rune?: string) { setVariant(s(), id); if (rune) setRune(s(), id, rune); }, resource(v = 999) { s().addResource(s().player, v); }, momentum(v = 100) { s().hero.momentum = v; },
+    setLevel(n: number) { const h = s().hero; h.level = n; h.xp = 0; fitSlots(h); refreshHero(s()); s().player.life = s().player.maxLife; },
+    xp(n: number) { grantXp(s(), n); },
+    /** 能量 */ momentum(v = 100) { s().hero.momentum = v; },
+    /** 气势直接给到几级；4 为变身 */ might(n = 3) { const m = s().might; m.add(n - m.v); if (n > 3) m.enter(); },
     /** 换门派重开（截图/平衡用） */
     async cls(c: 'sword' | 'talisman' | 'monk', level = 60, area?: string, seed = 7) { s().newHero(c); this.setLevel(level); await g.enter(area ?? 'qingming_road', seed); g.audio.setClass(c); },
     /** 去某区；quest='m1_3:2' 先把主线推到该步（之前的主线全算完成）。 */

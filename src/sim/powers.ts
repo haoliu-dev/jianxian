@@ -29,7 +29,6 @@ export function updatePowers(sim: Sim, a: Actor): void {
       let v = 0;
       if (d.per === 'enemiesNear') v = sim.countEnemies(a, a.x, a.z, d.radius ?? 6);
       else if (d.per === 'missingLife') v = 1 - a.life / a.maxLife;
-      else if (d.per === 'resource') v = a.resource / Math.max(1, a.stats.get('maxResource'));
       else if (d.per === 'minions') v = sim.minionsOf(a).length;
       else if (d.per === 'streak') v = sim.hero.streak;
       else if (d.per === 'speed') v = Math.hypot(a.vx, a.vz) / 6;

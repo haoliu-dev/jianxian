@@ -48,6 +48,5 @@ export const fx: FxModule = {
   attach: {
     wx_face_rage: mask(0x5878ff), wx_face_laugh: mask(0xff5a38), wx_face_grief: mask(0xe8f4ff),
     fallen_landing(f, a, x, y, z, h) { const k = 0.6 + Math.abs(Math.sin(f.time * 14)) * 0.4; f.ground('ring', x, z, a.radius * 2.2, f.time * 3, 0xffe070, k); f.sprite('flare', x, y + h + 0.3, z, 0.4, 0xffe070, k, 2.4); },
-    mirror_ward(f, a, x, y, z, h) { for (let i = 0; i < 4; i++) { const u = f.time * 2.2 + i * 1.571, r = a.radius * a.scale + 0.35; f.sprite('shard', x + Math.sin(u) * r, y + h * 0.5, z + Math.cos(u) * r, 0.22, 0xc8f0ff, 0.9, 2, 1, u); } },
   },
 };

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Arena } from './helpers/arena';
-import { DRINK, EDGE, hexMask, HEX, RECOIL, RIPOSTE } from '../src/sim/innate';
+import { COLD, DRINK, GOLD, RIPOSTE, SHARD } from '../src/sim/innate';
 import { damage } from '../src/sim/combat';
-import { startAction } from '../src/sim/actions';
+import { makeCtx, startAction } from '../src/sim/actions';
+import type { Actor } from '../src/sim/actor';
+import { MIGHT } from '../src/sim/might';
+import { WARD } from '../src/sim/ward';
 import { pickRiposte } from '../src/sim/aim';
 import { skillDef } from '../src/sim/hero';
 import { emptyIntent } from '../src/sim/player';
@@ -12,8 +15,8 @@ const blow = (weight: DmgInfo['weight']): DmgInfo => ({ skill: 'x', crit: false,
 const life = (a: Arena, k: number): void => { a.p.life = a.p.maxLife * k; };
 const share = (a: Arena): number => a.p.life / a.p.maxLife;
 
-/** 剑势拉满 */
-const full = (a: Arena): void => { a.sim.innate.edge = EDGE.max; (a.sim.innate as unknown as { idle: number }).idle = 0; };
+/** 气势拉满 */
+const full = (a: Arena): void => a.sim.might.top();
 /** 识破兑现了几回 */
 const cashed = (a: Arena): number => a.sim.hero.stats.riposte ?? 0;
 
@@ -23,32 +26,29 @@ describe('三派本命', () => {
     const hi = run(0.8), lo = run(0.2); expect(hi).toBeGreaterThan(0.002); expect(hi).toBeLessThan(DRINK.high); expect(lo).toBeGreaterThan(hi * 1.4); expect(lo).toBeLessThan(DRINK.high);
   });
   it('剑修：范围招一次出手只回一口，残血翻倍，打中几个都一样', () => {
-    const one = (n: number, k: number): number => { const a = new Arena('sword', null, 10); a.p.stats.setBase('lifeRegen', 0); for (let i = 0; i < n; i++) a.dummy((i - (n - 1) / 2) * 0.9, 3); life(a, k); a.p.resource = 100; full(a); const b = share(a); a.cast('sw_wave', 0, 3, { wait: 0.8 }); return share(a) - b; };
+    const one = (n: number, k: number): number => { const a = new Arena('sword', null, 10); a.p.stats.setBase('lifeRegen', 0); for (let i = 0; i < n; i++) a.dummy((i - (n - 1) / 2) * 0.9, 3); life(a, k); full(a); const b = share(a); a.cast('sw_wave', 0, 3, { wait: 0.8 }); return share(a) - b; };
     expect(one(1, 0.7)).toBeCloseTo(DRINK.core, 2); expect(one(5, 0.7)).toBeCloseTo(DRINK.core, 2); expect(one(1, 0.3)).toBeCloseTo(DRINK.core * 2, 2);
   });
-  it('符修：离火、纸人、五雷三样凑齐就引爆并清咒，短时间内不再爆', () => {
-    const a = new Arena('talisman', null, 10).curses(), t = a.dummy(0, 5); a.sim.addStatus(a.p, t, 'burn'); a.sim.addStatus(a.p, t, 'ta_weak'); expect(t.hex).toBe(2); expect(hexMask(t)).toBe(9);
-    a.p.resource = 200; a.cast('ta_chain', 0, 5, { wait: 0.6 }); expect(a.by('hex').length).toBeGreaterThan(0); expect(t.status('burn')).toBeUndefined(); const n = a.by('hex').length;
-    for (const id of ['burn', 'shock', 'ta_weak', 'chill']) a.sim.addStatus(a.p, t, id); a.run(0.5); expect(a.by('hex').length).toBe(n); a.run(HEX.cd); a.sim.addStatus(a.p, t, 'burn'); a.sim.addStatus(a.p, t, 'shock'); a.sim.addStatus(a.p, t, 'ta_weak'); a.run(0.4); expect(a.by('hex').length).toBeGreaterThan(n);
+  it('符修·碎符：冻住、定住的吃到火就碎，自己重伤、旁边也溅到；别的不碎，没冻住也不碎', () => {
+    const go = (st: string, el: 'fire' | 'lightning' | 'cold' | 'physical'): [number, number, boolean] => { const a = new Arena('talisman', null, 10), t = a.dummy(0, 5), o = a.dummy(1.5, 5); a.dummy(0, 11); if (st) a.sim.addStatus(a.p, t, st); a.hit(t, { el }); const h = a.by('hex'); return [h.filter((x) => x.target === t.id).length, h.filter((x) => x.target === o.id).length, !!t.status(st || 'freeze')]; };
+    for (const st of ['freeze', 'ta_bind']) { expect(go(st, 'fire'), st).toEqual([1, 1, false]); for (const el of ['lightning', 'physical', 'cold'] as const) expect(go(st, el), st).toEqual([0, 0, true]); } expect(go('', 'fire')).toEqual([0, 0, false]);
+    const a = new Arena('talisman', null, 10), t = a.dummy(0, 5); for (let i = 0; i < 2; i++) { a.sim.addStatus(a.p, t, 'freeze'); a.hit(t, { el: 'fire' }); } expect(a.by('hex').length).toBe(1); a.run(SHARD.gap); a.hit(t, { el: 'fire' }); expect(a.by('hex').length).toBe(2);
+    const b = new Arena('sword', null, 10), u = b.dummy(0, 3); b.sim.addStatus(b.p, u, 'freeze'); b.hit(u, { el: 'fire' }); expect(b.by('hex').length).toBe(0);
   });
-  it('符修：引雷诀配五雷也凑得齐（雷火相激）', () => { const a = new Arena('talisman', null, 10).curses(), t = a.dummy(0, 5); a.sim.addStatus(a.p, t, 'shock'); a.p.resource = 200; a.cast('ta_chain', 0, 5, { wait: 0.3 }); expect(hexMask(t) & 3).toBe(3); });
-  it('符修：别派的灼烧不算咒', () => { const a = new Arena('sword', null, 10), t = a.dummy(0, 3); a.sim.addStatus(a.p, t, 'burn'); expect(t.hex).toBe(0); });
-  it('体修：挨打攒满自动震开，围得再多每秒也有上限', () => {
-    const a = new Arena('monk', null, 10), m = a.dummy(0, 2); for (let i = 0; i < 20; i++) damage(a.sim, m, a.p, a.p.maxLife * 0.01, blow('light'), 0); expect(a.sim.innate.gauge).toBeLessThanOrEqual(RECOIL.rate + 1); expect(a.sim.innate.gauge).toBeGreaterThan(20);
-    a.sim.innate.gauge = 100; a.run(0.2); expect(a.by('vajra').length).toBe(1); expect(a.sim.innate.gauge).toBeLessThan(20);
+  it('符修·寒意：头目冻不住，积满僵一下，之后一阵子不再积；僵住时照样能碎', () => {
+    const a = new Arena('talisman', null, 10), t = a.dummy(0, 3); t.tier = 'boss'; const k = (): number => a.sim.innate.coldOf(t).k; a.cast('ta_frost', 0, 2, { wait: 0.1 }); expect(t.frozen).toBe(false); expect(k()).toBeGreaterThan(0.3); expect(k()).toBeLessThan(0.9);
+    for (let i = 0; i < 4 && !t.status('ta_numb'); i++) a.cast('ta_frost', 0, 2, { wait: 0.1 }); expect(t.status('ta_numb')).toBeTruthy(); expect(t.staggerT).toBeGreaterThan(1); expect(a.sim.innate.coldOf(t)).toEqual({ k: 0, rest: true });
+    a.hit(t, { el: 'fire' }); expect(a.by('hex').length).toBe(1); a.cast('ta_frost', 0, 2, { wait: 0.1 }); expect(k()).toBe(0); a.run(COLD.rest); a.cast('ta_frost', 0, 2, { wait: 0.1 }); expect(k()).toBeGreaterThan(0.3);
   });
-  it('体修：亲手开护身顶住重招当场攒满，自动那层不算，一次护身只算一回', () => {
-    const go = (auto: boolean): number => { const a = new Arena('monk', null, 10), m = a.dummy(0, 8); a.sim.innate.pressed(); a.sim.addStatus(a.p, a.p, 'mo_iron'); a.sim.ward.auto = auto; damage(a.sim, m, a.p, 5, blow('heavy'), 0); return a.sim.innate.gauge; };
-    expect(go(false)).toBe(100); expect(go(true)).toBeLessThan(40);
+  it('符修：玄冰当场打散蓄势，头目也一样', () => {
+    for (const id of ['ta_frost']) { const a = new Arena('talisman', null, 10), m = a.sim.spawnMonster('boss_corpse_immortal', a.ox, a.oz + 3, { level: 10, tier: 'boss' }); m.spawnT = 0; m.hidden = false; const ms = m.def!.skills.find((s) => s.id === 'ge_reap')!; startAction(a.sim, m, ms.action, { id: ms.id, ms, aimX: a.p.x, aimZ: a.p.z, target: a.p }); m.flags.braced = 1; a.cast(id, 0, 3, { wait: 0.5 }); expect(m.status('exposed'), id).toBeTruthy(); }
   });
+  it('符修：精英只冻得住一半，接连冻一回比一回短', () => { const a = new Arena('talisman', null, 10), t = a.dummy(0, 3, { tier: 'blue' }), s = (): number => { a.sim.addStatus(a.p, t, 'freeze', 2); const d = t.status('freeze')!.t; a.sim.removeStatus(t, 'freeze'); return d; }; const x = s(); expect(x).toBeCloseTo(1, 1); expect(s()).toBeCloseTo(x / 2, 2); a.run(8.1); expect(s()).toBeCloseTo(x, 2); });
+  it('符修·风遁：人到原地留符，头一个踩上来的连旁边的一起定住，符就烧掉', () => { const a = new Arena('talisman', null, 10), far = a.dummy(0, 7); a.cast('ta_blink', 8, 0); expect(a.p.x - a.ox).toBeCloseTo(8, 0); far.x = a.ox; far.z = a.oz + 1; a.run(0.3); expect(far.status('ta_bind')).toBeTruthy(); expect(far.status('ta_bind')!.t).toBeLessThan(1.01); a.run(1.2); expect(far.status('ta_bind')).toBeUndefined(); });
   const foul = (a: Arena, time: number, quiet = true): void => { const m = a.dummy(0, 3); a.sim.telegraphs.push({ id: 9e5, shape: { kind: 'circle', r: 2 }, x: a.p.x, z: a.p.z, dir: 0, t: 0, time, src: m, skill: 'x', lethal: false, quiet, follow: false, forward: 0, dead: false }); };
-  it('剑修·识破：游龙步、移形闪准都算，剑势当场满，下一招必定暴击，只一回', () => {
-    for (const by of ['sw_dash', 'sw_wheel']) { const a = new Arena('sword', 0.99, 10); foul(a, 0.4); a.cast(by, 0, 6); expect(a.p.status('sw_riposte'), by).toBeTruthy(); expect(a.sim.innate.sign).toEqual({ name: '剑势', n: 3, max: 3, full: true });
+  it('剑修·识破：移形闪准，剑势当场三级，下一招必定暴击，只一回', () => {
+    for (const by of ['sw_dash']) { const a = new Arena('sword', 0.99, 10); foul(a, 0.4); a.cast(by, 0, 6); expect(a.p.status('sw_riposte'), by).toBeTruthy(); expect([a.sim.might.level, a.sim.might.gauge.title]).toEqual([3, '剑势·三']);
       a.p.teleport(a.ox, a.oz); a.hits = []; a.cast('sw_flow', 0, 3, { wait: 0.4 }); expect(a.by('sw_flow').every((h) => h.crit)).toBe(true); expect(cashed(a)).toBe(1); expect(a.p.status('sw_riposte')).toBeUndefined(); a.hits = []; a.cast('sw_flow', 0, 3, { wait: 0.4 }); expect(a.by('sw_flow').some((h) => h.crit)).toBe(false); expect(cashed(a)).toBe(1); }
-  });
-  it('剑修·剑势：连着打中涨，一段比一段快而疼；挨实一下掉一段；停手三秒开始散', () => {
-    const a = new Arena('sword', null, 10).edges(), t = a.dummy(0, 1.6), rate = a.p.stats.get('attackSpeed'), dmg = a.p.stats.get('damage'); for (let i = 0; i < 20 && a.sim.innate.edge < 3; i++) a.cast('sw_flow', 0, 1.6); expect(a.p.status('sw_edge')?.stacks).toBe(3); expect(a.p.stats.get('attackSpeed')).toBeGreaterThan(rate); expect(a.p.stats.get('damage')).toBeGreaterThan(dmg + 0.3);
-    a.hurt(t, { melee: true, coef: a.p.maxLife / 1000 }); expect(a.sim.innate.edge).toBeCloseTo(2, 1); a.run(EDGE.hold - 0.5); expect(a.sim.innate.edge).toBeCloseTo(2, 1); a.run(3); expect(a.p.status('sw_edge')).toBeUndefined();
   });
   it('剑修·识破：没人出手、离落下还早，闪了也只是闪；过时就灭；别派没有', () => {
     const go = (cls: 'sword' | 'monk', skill: string, t: number | null): Arena => { const a = new Arena(cls, null, 10); if (t !== null) foul(a, t); a.cast(skill, 0, 6); return a; };
@@ -80,26 +80,40 @@ describe('三派本命', () => {
       expect(go(false)).toBe(1); expect(go(true)).toBe(2);
     });
   });
-  it('体修：金刚震的护盾按震到的人数给', () => {
-    const go = (n: number): number => { const a = new Arena('monk', null, 10); for (let i = 0; i < n; i++) a.dummy(Math.sin(i) * 2, Math.cos(i) * 2); a.p.shield = 0; a.sim.innate.gauge = 100; a.run(0.1); return a.p.shield / a.p.maxLife; };
-    expect(go(1)).toBeLessThan(go(2)); expect(go(4)).toBeGreaterThan(go(1) * 2); expect(go(9)).toBeCloseTo(go(6), 3);
+  it('体修·金身：挨的整笔记下，到时或再按一次还给四周，挨得越狠越重；白放也有底', () => {
+    const go = (part: number, again: boolean): number => { const a = new Arena('monk', null, 10), m = a.dummy(0, 2); a.cast('mo_iron', 0, 2, { wait: 0.5 }); if (part) damage(a.sim, m, a.p, a.p.maxLife * part, blow('heavy'), 0); a.hits = []; if (again) a.cast('mo_iron', 0, 2, { wait: 0.3, free: false }); else a.run(3); const h = a.by('mo_iron'); expect(h.length).toBe(1); return a.coef(h[0]!); };
+    expect(go(0, false)).toBeCloseTo(GOLD.base, 0); expect(go(0, true)).toBeCloseTo(GOLD.base, 0); expect(go(0.3, true)).toBeGreaterThan(GOLD.base + 5); expect(go(0.3, false)).toBeGreaterThan(go(0.1, false));
   });
-  it('体修：从红圈里走开，金纹涨两格，金刚震带足护盾；原地不动、圈自己撤了、没罩到人都不给', () => {
-    const go = (mode: 'walk' | 'stay' | 'gone' | 'far'): [number, number] => {
-      const a = new Arena('monk', null, 10), t = a.dummy(0, 2); a.run(0.1); const g = a.sim.addTelegraph({ shape: { kind: 'circle', r: 2 }, x: mode === 'far' ? 9 : a.p.x, z: a.p.z, dir: 0, time: 1, src: t, skill: 'x', lethal: false, heavy: true, follow: false });
-      a.run(0.3); if (mode === 'walk') a.p.teleport(3, 0); if (mode === 'gone') { a.p.teleport(3, 0); g.dead = true; } a.run(0.9); const m = a.sim.innate.gauge; a.p.teleport(0, 0); a.p.shield = 0; a.sim.innate.gauge = 100; a.run(0.1); return [m, a.p.shield / a.p.maxLife];
-    };
-    const [m, s] = go('walk'); expect(m).toBeCloseTo(RECOIL.slipGain, 0); expect(s).toBeCloseTo(RECOIL.shield, 2); for (const k of ['stay', 'gone', 'far'] as const) expect(go(k)).toEqual([0, 0]);
+  it('体修·金身：开着时伤害只吃四成', () => { const go = (on: boolean): number => { const a = new Arena('monk', null, 10), m = a.dummy(0, 2); if (on) a.cast('mo_iron', 0, 2); a.p.invuln = 0; return a.hurt(m); }; expect(go(true) / go(false)).toBeCloseTo(1 - GOLD.cut, 1); });
+});
+
+describe('气势', () => {
+  const slots = (a: Arena): string[] => [0, 1, 3].map((i) => a.sim.hero.slots[i]!.skill);
+  it('一级就有；换着键打中涨得比同一个键连着打快', () => {
+    for (const cls of ['sword', 'talisman'] as const) { const go = (mix: boolean): number => { const a = new Arena(cls, null, 1); a.dummy(0, 2).stats.setBase('maxLife', 1e9); const [p, c] = slots(a); for (let i = 0; i < 4; i++) { a.cast(mix && i % 2 ? c! : p!, 0, 2, { wait: 0.5 }); } return a.sim.might.v; }; expect(go(false), cls).toBeGreaterThan(0); expect(go(true), cls).toBeGreaterThan(go(false) * 1.8); }
   });
-  it('体修：让招只认自己走开和身法；普攻冲近、出招前移、被推出红圈都不算', () => {
-    const go = (mode: 'walk' | 'charge' | 'rush' | 'lunge' | 'push'): [boolean, number] => {
-      const a = new Arena('monk', null, 10), p = a.p, t = a.dummy(0, 5.5); a.run(0.1); const x = p.x, z = p.z; a.sim.addTelegraph({ shape: { kind: 'circle', r: 1 }, x, z, dir: 0, time: 0.6, src: t, skill: 'x', lethal: false, heavy: true, follow: false }); a.run(0.05);
-      const hit = (): void => { const it = emptyIntent(); it.assist = true; it.aimX = t.x; it.aimZ = t.z; it.held[0] = it.pressed[0] = true; a.sim.step(it); };
-      if (mode === 'walk') for (let i = 0; i < 30; i++) a.sim.step({ ...emptyIntent(), moveX: 1 }); if (mode === 'charge') a.cast('mo_charge', 8, 0); if (mode === 'push') p.kx = 30; if (mode === 'rush') for (let i = 0; i < 30; i++) hit();
-      if (mode === 'lunge') { startAction(a.sim, p, skillDef(a.sim, a.sim.hero.slots[0]!.skill).stages[0]!, { id: 'x', stage: 0, skill: skillDef(a.sim, a.sim.hero.slots[0]!.skill), aimX: x + 5, aimZ: z }); for (let i = 0; i < 8; i++) { a.run(1 / 60); expect(p.action).toBeTruthy(); p.x += 0.3; } }
-      const far = Math.hypot(p.x - x, p.z - z); a.run(0.7); return [!!p.status('mo_slip'), Math.max(far, Math.hypot(p.x - x, p.z - z))];
-    };
-    for (const m of ['walk', 'charge'] as const) expect(go(m)[0], m).toBe(true);
-    for (const m of ['rush', 'lunge', 'push'] as const) { const [got, d] = go(m); expect(d, m).toBeGreaterThan(1.5); expect(got, m).toBe(false); }
+  it('挨打不掉，停手每隔几秒掉一级', () => {
+    for (const cls of ['sword', 'talisman'] as const) { const a = new Arena(cls, null, 10), m = a.dummy(0, 8); a.sim.might.top(); a.hurt(m, { coef: 0.2 }); a.run(MIGHT.hold - 0.5); expect(a.sim.might.level, cls).toBe(3); a.run(0.8); expect(a.sim.might.level, cls).toBe(2); a.run(MIGHT.hold + 0.1); expect(a.sim.might.level).toBe(1); a.run(MIGHT.hold + 0.1); expect(a.sim.might.level).toBe(0); }
   });
+  it('倍率：一二三级各乘各的，同一次出手从头到尾按第一下算', () => {
+    const at = (v: number): number => { const a = new Arena('sword', null, 10).mights(); a.dummy(0, 1.6); a.sim.might.add(v); a.cast('sw_flow', 0, 1.6); return a.by('sw_flow')[0]!.amount; }, base = at(0); for (const n of [1, 2, 3] as const) expect(at(n + 0.01) / base, `${n}级`).toBeCloseTo(MIGHT.mult[n], 1);
+    const a = new Arena('sword', null, 10).mights(), c = makeCtx(a.p, 'x', ['primary'], 0, 0, 0); a.sim.might.add(1); const k = a.sim.might.of(c); a.sim.might.top(); expect(a.sim.might.of(c)).toBe(k);
+  });
+  it('体修：围得越多越高，离开就掉；头目一个顶八只小怪', () => {
+    const go = (n: number, tier?: 'boss'): number => { const a = new Arena('monk', null, 10); for (let i = 0; i < n; i++) { const t = a.dummy(Math.sin(i) * 3, Math.cos(i) * 3); if (tier) t.tier = tier; } a.run(6); return a.sim.might.level; };
+    expect([go(0), go(3), go(6), go(10), go(1, 'boss')]).toEqual([0, 1, 2, 3, 2]);
+    const a = new Arena('monk', null, 10); for (let i = 0; i < 10; i++) a.dummy(Math.sin(i) * 3, Math.cos(i) * 3); a.run(6); a.p.teleport(a.ox + 40, a.oz); a.run(MIGHT.hold + 1.5); expect(a.sim.might.level).toBe(2);
+  });
+  it('量表给界面的都齐：名字、倍率、还剩多久、该按哪个键', () => {
+    for (const [cls, name] of [['sword', '剑势'], ['talisman', '符阵'], ['monk', '战意']] as const) { const a = new Arena(cls, null, 10); a.dummy(0, 2); a.run(0.1); const g = a.sim.might.gauge; expect(g.name).toBe(name); expect(g.title).toBe(name); a.sim.might.top(); expect(a.sim.might.gauge.title).toBe(name + '·三'); expect(a.sim.might.gauge.mult).toBe(2); }
+  });
+});
+
+describe('护体', () => {
+  const whack = (cls: 'sword' | 'talisman' | 'monk'): [Arena, Actor] => { const a = new Arena(cls, null, 10).wards(), m = a.dummy(0, 2); a.hurt(m, { coef: a.p.maxLife * 0.1 / 100 }); return [a, m]; };
+  it('挨实一下自己触发：剑修后续落空，符修震开拖慢，体修得护盾；歇好才有下一回', () => {
+    const [a, m] = whack('sword'); expect(a.p.life).toBeLessThan(a.p.maxLife); expect(a.p.invuln).toBeGreaterThan(0.5); expect(a.p.shield).toBe(0); expect(a.sim.ward.ready).toBeLessThan(0.05); a.p.invuln = 0; a.hurt(m, { coef: a.p.maxLife * 0.1 / 100 }); expect(a.p.invuln).toBeLessThan(0.5);
+    const [b, n] = whack('talisman'); expect(n.status('chill')).toBeTruthy(); expect(b.p.shield).toBe(0); const [c] = whack('monk'); expect(c.p.shield / c.p.maxLife).toBeCloseTo(WARD.monk.pct, 2);
+  });
+  it('轻轻蹭一下不触发', () => { const a = new Arena('sword', null, 10).wards(), m = a.dummy(0, 2); a.sim.ward.hurt(a.sim, a.p.maxLife * WARD.tiny * 0.9, makeCtx(m, 'x', [], 0, 0, 0)); expect(a.sim.ward.ready).toBe(1); });
 });

@@ -1,5 +1,4 @@
 import type { Anchor, Cond, Effect, EffectKind, Element, Shape } from '../data/types';
-import { DB, need } from '../data/registry';
 import { DEG, angDiff, clamp01, dirOf, dx, dz, hyp } from '../core/math';
 import type { Actor, Ctx } from './actor';
 import type { Sim } from './sim';
@@ -25,8 +24,6 @@ export function testCond(sim: Sim, c: Cond, x: Ctx, el?: Element): boolean {
   if (c.targetCC && !(t && (t.stunned || t.rooted || t.slow > 0 || t.feared))) return false;
   if (c.lifeBelow !== undefined && lr >= c.lifeBelow) return false; if (c.lifeAbove !== undefined && lr <= c.lifeAbove) return false;
   if (c.targetLifeBelow !== undefined && !(t && t.life / t.maxLife < c.targetLifeBelow)) return false; if (c.targetLifeAbove !== undefined && !(t && t.life / t.maxLife > c.targetLifeAbove)) return false;
-  if (c.resourceAtLeast !== undefined && a.resource < c.resourceAtLeast * a.stats.get('maxResource') - 0.01) return false;
-  if (c.resourceBelow !== undefined && a.resource >= c.resourceBelow * a.stats.get('maxResource')) return false;
   if (c.crit !== undefined && !!x.crit !== c.crit) return false; if (c.killed !== undefined && !!x.killed !== c.killed) return false;
   if (c.skill && !(Array.isArray(c.skill) ? c.skill.includes(x.skill) : c.skill === x.skill)) return false; if (c.tag && !x.tags.includes(c.tag)) return false;
   if (c.element && el !== c.element) return false;
@@ -126,9 +123,8 @@ const EXEC: Exec = {
     }; hop(0);
   },
   heal(sim, e, c) { const list = e.to === 'allies' ? sim.alliesIn(c.src, c.x, c.z, e.radius ?? 8) : [c.src]; for (const t of list) sim.heal(t, (e.pct ?? 0) * t.maxLife + (e.flat ?? 0), 'skill'); },
-  resource(sim, e, c) { sim.addResource(c.src, e.amount); },
-  /** 剑修身上一点护盾也不留 */
-  shield(sim, e, c) { const a = c.src; if (a.kind === 'player' && sim.hero.cls === 'sword') return; a.shield = Math.max(a.shield, a.maxLife * e.pct * (1 + a.stats.get('shieldPower'))); a.shieldT = Math.max(a.shieldT, e.duration); },
+  /** 护盾只归体修：剑修、符修身上一点也不留 */
+  shield(sim, e, c) { const a = c.src; if (a.kind === 'player' && sim.hero.cls !== 'monk') return; a.shield = Math.max(a.shield, a.maxLife * e.pct * (1 + a.stats.get('shieldPower'))); a.shieldT = Math.max(a.shieldT, e.duration); },
   momentum(sim, e, c) { if (c.src.kind === 'player' && !c.tags.includes('ultimate')) sim.addMomentum(e.amount); },
   cooldown(sim, e, c) { if (c.src.kind === 'player') sim.reduceCooldown(e.skill, e.reduce ?? 0, e.pct ?? 0, e.reset ?? false); },
   repeat(sim, e, c) { for (let i = 0; i < e.count; i++) { const cc = e.turnPer ? { ...c, dir: c.dir + e.turnPer * DEG * i } : c; if (i === 0) runEffects(sim, e.do, cc); else sim.after(e.interval * i, () => { if (!c.src.dead || c.force) runEffects(sim, e.do, cc); }); } },
@@ -160,4 +156,3 @@ const EXEC: Exec = {
   slowmo(sim, e) { sim.slowmo(e.scale, e.duration); },
   call(sim, e, c) { behavior(e.fn)(sim, c, e.args ?? {}); },
 };
-void need; void DB;

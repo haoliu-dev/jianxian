@@ -72,6 +72,6 @@ export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1
 export const SLOW = { gold: { k: 0.25, t: 0.3 }, miniboss: { k: 0.2, t: 0.45 } } as const;
 /** 主角顿帧额度：一口气最多 cap 帧，每秒回 rate 帧；密集命中也不会连成一片卡顿。 */
 export const STOP = { cap: 8, rate: 5 };
-/** 势：打完一套普攻（hits 下命中）涨 set；范围攻击命中，按它原价占资源上限的比例涨，花满一管涨 core；斩一只小怪涨 kill、精英涨 elite（绝技斩的不算）。
- *  rate/burst 是所有来源合计的上限：不堆涨势时放完绝技至少 13 秒才再满，涨势词缀最多把上限抬到 cap 倍（9 秒）。刚学会绝技送 gift。 */
-export const MOMENTUM = { max: 100, set: 3, hits: 3, core: 20, kill: 2, elite: 6, rate: 7.5, burst: 15, cap: 1.5, gift: 50 };
+/** 能量：绞在绝技图标上，满 max 才放得出。普攻、战技、闪避打中各给多少写在招式的 gain 里（一次出手只算一回），斩小怪 kill、精英 elite（绝技斩的不算），另有识破、碎符、金身反击。
+ *  rate/burst 是所有来源合计每秒的上限：不堆聚势时放完绝技至少 12 秒才再满，聚势最多把上限抬到 cap 倍。刚学会绝技送 gift。 */
+export const ENERGY = { max: 100, kill: 1.5, elite: 5, rate: 8, burst: 15, cap: 1.5, gift: 50 };

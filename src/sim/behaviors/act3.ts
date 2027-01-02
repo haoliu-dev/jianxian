@@ -9,7 +9,7 @@ import { spawnDrop } from '../loot';
 import { DB } from '../../data/registry';
 import { skillDef } from '../hero';
 import { tame } from '../trial';
-import { guarded, holdHint } from '../autoguard';
+import { guarded, holdHint } from '../ward';
 import { bark } from './monsters';
 import type { Actor, Ctx } from '../actor';
 import type { Sim } from '../sim';
@@ -18,16 +18,15 @@ import type { Behavior } from './index';
 const emit = (sim: Sim, id: string, x: number, z: number, dir: number, scale: number, actor = 0, params: Record<string, number | string> = {}): void => sim.bus.emit('fx', { id, x, z, y: 0, dir, scale, actor, params });
 const mem = (a: Actor): Record<string, number | undefined> => a.ai!.mem as Record<string, number | undefined>;
 
-/** 镜子照出的五种还手：你按哪个键，它就还哪一种。颜色跟着你那一招走。 */
+/** 镜子照出的四种还手：你按哪个键，它就还哪一种。颜色跟着你那一招走。 */
 export const COPY: readonly ((time: number, k: number) => Effect[])[] = [
   /* 普攻 → 三片镜刃 */ (time) => [{ kind: 'projectile', visual: 'mirror_shard', delay: time, speed: 9.5, radius: 0.28, range: 14, count: 3, spread: 34, hitsOnce: true, damage: dmg(0.95, 'holy', { knock: 0.4 }) }],
-  /* 范围 → 一道直来的光 */ (time, k) => [blast(line(12, 2.4), time, dmg(1.3 * k, 'holy', { knock: 1.2 }), { heavy: true, shake: 0.2 })],
-  /* 护身 → 给自己人也罩一层 */ (time) => [{ kind: 'status', to: 'allies', radius: 7, id: 'mirror_ward', delay: time * 0.6 }, blast(circle(2.6), time, dmg(1, 'holy', { knock: 2.4 }), { heavy: true })],
+  /* 战技 → 一道直来的光 */ (time, k) => [blast(line(12, 2.4), time, dmg(1.3 * k, 'holy', { knock: 1.2 }), { heavy: true, shake: 0.2 })],
   /* 绝技 → 你脚下一大片 */ (time, k) => [blast(circle(4), time * 1.25, dmg(2 * k, 'holy', { knock: 2 }), { anchor: 'target', heavy: true, lethal: true, shake: 0.45 })],
-  /* 身法 → 扑到你跟前 */ (time) => [blast(arc(5.2, 70), time, dmg(1.2, 'holy', { knock: 1.6 }), { heavy: true })],
+  /* 闪避 → 扑到你跟前 */ (time) => [blast(arc(5.2, 70), time, dmg(1.2, 'holy', { knock: 1.6 }), { heavy: true })],
 ];
 /** 主角刚出的招归哪个键，-1 = 没在出招 */
-export const slotNow = (sim: Sim): number => { const p = sim.player, s = p.action?.skill; return s ? SLOT_CATS.indexOf(s.category) : p.dash?.visual === 'dodge' ? 4 : -1; };
+export const slotNow = (sim: Sim): number => { const p = sim.player, s = p.action?.skill; return s ? SLOT_CATS.indexOf(s.category) : p.dash?.visual === 'dodge' ? 3 : -1; };
 
 export const behaviors: Record<string, Behavior> = {
   // ── 雪猿 ──
@@ -52,7 +51,7 @@ export const behaviors: Record<string, Behavior> = {
   /** 「你」把你的绝技还给你：脚下先亮一大片，起手慢放给你认；放完它没有你的势，空门大开 */
   double_ult(sim, c, a) {
     const s = c.src, r = s.action, T = Number(a.time), P = sim.player, slot = sim.hero.slots.find((q) => q && DB.skills.get(q.skill)?.category === 'ultimate'), d = slot && skillDef(sim, slot.skill); if (!r) return;
-    emit(sim, 'mirror_gaze', s.x, s.z, c.dir, 1.5, s.id, { color: d?.color ?? 0xffd890, time: T, slot: 3 }); emit(sim, 'wx_copy', P.x, P.z, 0, 1.3, s.id, { color: d?.color ?? 0xffd890, time: T * 0.8 }); bark(sim, s, 'double_ult', 1); if (d) sim.bus.emit('notice', { text: `它学了你的绝技：${d.name}`, tone: 'bad' });
+    emit(sim, 'mirror_gaze', s.x, s.z, c.dir, 1.5, s.id, { color: d?.color ?? 0xffd890, time: T, slot: 2 }); emit(sim, 'wx_copy', P.x, P.z, 0, 1.3, s.id, { color: d?.color ?? 0xffd890, time: T * 0.8 }); bark(sim, s, 'double_ult', 1); if (d) sim.bus.emit('notice', { text: `它学了你的绝技：${d.name}`, tone: 'bad' });
     const act = d && tame(d.stages[0]!, 0), hits = act?.timeline.some((t) => t.do.some((e) => ['strike', 'projectile', 'zone', 'scatter', 'chain', 'repeat', 'dash'].includes(e.kind))); const at = { ...c, target: P, aimX: P.x, aimZ: P.z };
     runEffects(sim, [blast(circle(4.2), T, dmg(2, 'holy', { knock: 2 }), { anchor: 'target', lethal: true, heavy: true, shake: 0.5 })], at);
     if (act && hits) for (const t of act.timeline) sim.after(T + Math.min(1.1, t.at), () => { if (!s.dead && s.action === r) runEffects(sim, t.do, { ...at, x: s.x, z: s.z, dir: dirOf(at.aimX - s.x, at.aimZ - s.z) }); });
@@ -108,10 +107,10 @@ export const behaviors: Record<string, Behavior> = {
     const o = c.src; if (o.lastSkill === 'suicide' || !c.target?.good) return; const t = sim.byId.get(o.owner); if (!t || t.dead) return; const T = Math.min(0.5, hyp(t.x - o.x, t.z - o.z) / 24 + 0.08), u = dirOf(t.x - o.x, t.z - o.z); emit(sim, 'wx_seal_back', o.x, o.z, u, 1, t.id, { time: T });
     sim.after(T, () => { if (t.dead || (t.boss?.trans ?? 0) > 0) return; const i: DmgInfo = { skill: 'wx_seal_back', crit: true, element: 'holy', weight: 'massive', dir: u, x: t.x, z: t.z, dot: false, blocked: false, combo: 0, byPlayer: true, depth: 2 }; damage(sim, sim.player, t, t.maxLife * Number(a.pct), i, 0); if (!t.dead) react(sim, t, poiseMax(t) * Number(a.poise), 'massive', false); sim.bus.emit('shake', { strength: 0.45, duration: 0.3, x: t.x, z: t.z }); sim.slowmo(0.35, 0.14); });
   },
-  /** 血红双圈实打实挨了一下（没躲开、也没开护身）：天火入喉，一阵子喝不了药 */
+  /** 血红双圈实打实挨了一下（没躲开、也没顶住）：天火入喉，一阵子喝不了药 */
   wx_brand(sim, c) {
     const P = sim.player; if (P.dead || P.hurtT > 0 || P.lastSkill !== c.skill || guarded(sim)) return; const T = DB.statuses.get('wx_brand')!.duration;
-    sim.addStatus(P, P, 'wx_brand', T); /* 记在自己名下：重击后的一瞬无敌会挡掉敌方加的状态 */ sim.hero.potionCd = Math.max(sim.hero.potionCd, T); sim.bus.emit('notice', { text: `天火入喉，${T} 秒喝不了药——血红双圈要躲开，或${holdHint(sim)}`, tone: 'bad' });
+    sim.addStatus(P, P, 'wx_brand', T); /* 记在自己名下：重击后的一瞬无敌会挡掉敌方加的状态 */ sim.hero.potionCd = Math.max(sim.hero.potionCd, T); sim.bus.emit('notice', { text: `天火入喉，${T} 秒喝不了药——血红双圈要躲开${sim.hero.cls === 'talisman' ? '' : '，或' + holdHint(sim)}`, tone: 'bad' });
   },
   wx_wear(sim, c, a) { const s = c.src; for (const f of FACES) if (f !== a.face) sim.removeStatus(s, 'wx_face_' + f); sim.addStatus(s, s, 'wx_face_' + String(a.face)); },
   /** 照你：依次还你最近按过的三个键。还的是绝技，它就脱力 */
@@ -152,7 +151,7 @@ function fate(sim: Sim, c: Ctx, m: ReturnType<typeof mem>): void {
 }
 const KNOWN = ['decree', 'rage', 'laugh', 'grief', 'echo', 'ember'] as const;
 const FACES = ['rage', 'laugh', 'grief'] as const;
-/** 五个键的颜色，与技能栏的职能对应：普攻 范围 护身 绝技 身法 */
-const COLORS = [0xd8f0ff, 0x60a8ff, 0xffd060, 0xff6040, 0x70f0c0] as const;
+/** 四个键的颜色：普攻 战技 绝技 闪避 */
+const COLORS = [0xd8f0ff, 0x60a8ff, 0xff6040, 0x70f0c0] as const;
 /** 力竭：收招、门户大开 */
 function spent(sim: Sim, c: Ctx, time: number): void { const s = c.src, m = mem(s); sim.cancelAction(s, true); for (const g of sim.telegraphs) if (g.src === s) g.dead = true; sim.addStatus(s, s, 'exposed', time); m.gap = sim.time + time; m.heat = 0; m.chain = 0; s.dash = null; emit(sim, 'ground_slam', s.x, s.z, 0, 2, s.id); }

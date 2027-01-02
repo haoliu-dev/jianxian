@@ -27,15 +27,10 @@ const match = (rules: Rules, id: string): string | null | undefined => {
 export interface SkillSfx { cast?: string; release?: string; stages?: readonly string[] }
 export const SKILLS: Record<string, SkillSfx> = {
   sw_flow: { stages: ['sword_slash1', 'sword_slash2', 'sword_slash3'] },
-  sw_flying: { release: 'sword_thrust' },
   sw_wave: { cast: 'sword_wave_cast', release: 'sword_wave' },
-  sw_rain: { cast: 'sword_rain_cast' },
-  sw_dash: { cast: 'sword_dash' },
-  sw_wheel: { cast: 'blink', release: 'sword_dash' },
-  sw_array: { cast: 'sword_wave_cast', release: 'sword_array_place' },
-  sw_focus: { cast: 'sword_charge', release: 'sword_burst' },
+  sw_dash: { cast: 'blink', release: 'sword_dash' },
   sw_heaven: { cast: 'sword_ult_rise' },
-  mo_drag: { cast: 'dragon_grab' },
+  mo_quell: { cast: 'rush' },
 };
 /** 按职业前缀 + 关键词推断（GDD 技能名的英文/拼音写法）。 */
 export const SKILL_RULES: readonly (readonly [RegExp, SkillSfx])[] = [
@@ -124,7 +119,7 @@ export const FX: Rules = [
   [/^toad_gape/, 'toad_gape'], [/^toad_tongue/, 'toad_tongue'], [/^toad_gulp/, 'toad_gulp'], [/^toad_spit/, 'toad_burst_out'], [/^coin_drop/, 'coin_drop'], [/^crab_spin/, 'crab_roll'], [/^crab_knock/, 'crab_knock'], [/^koi_splash/, 'koi_splash'], [/^wine_drink/, 'wine_gulp'], [/^lantern_blast/, 'lantern_burst'],
   // 九婴：歌停=齐噬倒计时，干咬=落下，上行钟=该冲上去
   [/^neck_sever/, 'neck_sever'], [/^neck_sear/, 'neck_sear'], [/^nine_breath/, 'nine_fire_breath'], [/^head_rise/, 'neck_regrow'], [/^nine_hush/, 'nine_hush'], [/^nine_bite/, 'nine_devour'], [/^(nine_safe|nine_sew|koi_scales|moth_|heavy_tell)/, null],
-  [/^drink$/, 'drink'], [/^hex_full/, 'hex_full'], [/^hex_burst/, 'hex_burst'], [/^vajra$/, 'vajra'], [/^mo_slip$/, 'iron_shirt'], [/^riposte_ready$/, 'sword_intent'], [/^riposte$/, 'hit_massive'], [/^shade_step$/, null],
+  [/^drink$/, 'drink'], [/^hex_burst/, 'hex_burst'], [/^vajra$/, 'vajra'], [/^might_up$/, 'sword_intent'], [/^ward_shade$/, 'blink'], [/^ward_frost$/, 'frost_burst'], [/^ward_gold$/, 'iron_shirt'], [/^quell_slam$/, 'hit_massive'], [/^riposte_ready$/, 'sword_intent'], [/^riposte$/, 'hit_massive'], [/^shade_step$/, null],
   [/^cast_break/, 'cast_break'], [/^poise_break/, 'poise_break'], [/^bowl$/, 'body_bowl'], [/^brace_ring/, 'affix_vortex'], [/^brace_blast/, 'hit_massive'], [/^brace_/, null],
   [/^wx_seal_fall/, 'wx_seal_fall'], [/^wx_seal_back/, 'wx_seal_back'], [/^wx_mask_break/, 'wx_mask_break'], [/^wx_ember_burst/, 'wx_ember_burst'], [/^wx_lamp/, 'wx_ember'], [/^wx_seal_burst/, 'mob_explode'], [/^wx_/, null],
   [/^ink_mark/, 'ink_mark'], [/^ink_trip/, 'ink_trip'], [/^mirror_backfire/, 'mirror_backfire'], [/^(ink_verdict|mirror_gaze|mirror_split)/, null],
@@ -171,7 +166,7 @@ const CLASS_HIT: Partial<Record<string, string>> = { sword: 'hit_edge', monk: 'h
 /** 状态施加音；VOICES = 有专属喉音的怪物（含 Boss），其他 id 用相近的声音代替。 */
 export const STATUS: Rules = [
   [/^begging/, 'weasel_beg'], [/^spurned/, 'weasel_spurn'], [/^rout/, 'bandit_rout'], [/^dizzy/, 'boar_dizzy'], [/^umbrella/, 'mushroom_umbrella'], [/^guard_broken/, 'guard_break'], [/^cicada_wings/, 'ge_wings'],
-  [/^flipped/, 'crab_flip'], [/^flopping/, 'koi_flop'], [/^retching/, 'toad_retch'], [/^bar_stuck/, 'bar_stuck'], [/^(fallen_landing|fallen_down|mirror_ward)/, null], [/^nine_open/, 'nine_open'],
+  [/^flipped/, 'crab_flip'], [/^flopping/, 'koi_flop'], [/^retching/, 'toad_retch'], [/^bar_stuck/, 'bar_stuck'], [/^(fallen_landing|fallen_down)/, null], [/^nine_open/, 'nine_open'],
   [/^freeze|frozen/, 'status_freeze'], [/^stun/, 'status_stun'], [/^fear/, 'status_fear'],
 ];
 export const VOICES = ['bandit_blade', 'weasel_spirit', 'mushroom_spirit', 'boar_brute', 'paper_doll', 'lantern_spirit', 'terracotta_guard', 'stone_guardian', 'ge_husk', 'heart_demon', 'boss_corpse_immortal',
@@ -228,7 +223,6 @@ export const META: readonly (readonly [RegExp, Meta])[] = [
   [/^cast_break/, { pri: 8, max: 2, gap: 0.11, jit: 0.04, ref: 28, rev: 0.12, duck: [-6, 0.25], punch: -10, hold: 0.16 }],
   [/^knock_four/, { pri: 9, max: 1, gap: 0, jit: 0, ref: 60, rev: 0, duck: [-6, 2.4], ui: true }],
   [/^drink$/, { pri: 6, max: 1, gap: 0.6, jit: 0.03, ref: 30, rev: 0.08 }],
-  [/^hex_full/, { pri: 8, max: 2, gap: 0.1, jit: 0, ref: 34, rev: 0.1, punch: -5, hold: 0.18 }],
   [/^hex_burst/, { pri: 8, max: 2, gap: 0.12, jit: 0.03, ref: 34, rev: 0.12, duck: [-5, 0.35], punch: -8, hold: 0.16 }],
   [/^vajra$/, { pri: 9, max: 1, gap: 0.3, jit: 0.01, ref: 40, rev: 0.18, duck: [-7, 0.6], punch: -11, hold: 0.25 }],
   [/^body_bowl/, { pri: 6, max: 2, gap: 0.09, jit: 0.08, ref: 18, rev: 0.1 }],
@@ -309,7 +303,6 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
     return id ? at(id, e) : null;
   },
   'skill:end': null,
-  'guard:auto': null,                                   // 切换音由界面出
   'skill:denied': (e) => (e.reason === 'cc' && !/_(dash|blink|charge)$/.test(e.skill) ? null : 'ui_denied'),
   'skill:ready': () => 'ui_ready',
   'hit': (e, c) => {
@@ -381,7 +374,7 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'player:respawn': () => 'respawn',
   'player:potion': () => 'potion',
   'player:momentum': (e) => (e.filled ? 'power_full' : null),
-  'player:resourceFull': (e, c) => (e.on ? (c.cls === 'monk' ? 'rage_full' : c.cls === 'sword' ? 'sword_intent' : 'power_full') : null),
+  'player:form': (e) => (e.on ? 'realm_success' : 'power_full'),
   'player:xp': null,
   'player:level': (e) => ['levelup', e.unlockedSkills.length > 0 && { id: 'skill_unlock', delay: 1.6 }],
   'player:realm': (e) => `realm_${e.phase}`,

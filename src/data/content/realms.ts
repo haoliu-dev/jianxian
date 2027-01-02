@@ -10,7 +10,7 @@ const heart = (cls: string, name: string, brain: string, prefer: number): Monste
 export default defineContent({
   realms: [
     R(1, '筑基', '伤害提高 5%，气血提高 10%，每秒多回复 8 点气血。', 0x5fb8a0, 0.35, 5, { mods: [{ stat: 'damage', value: 0.05 }, { stat: 'maxLife', kind: 'inc', value: 0.1 }, { stat: 'lifeRegen', value: 8 }] }),
-    R(2, '金丹', '伤害提高 8%，暴击率提高 3%，击杀敌人回复 2 点职业资源。', 0xc9a35a, 0.5, 6, { mods: [{ stat: 'damage', value: 0.08 }, { stat: 'critChance', value: 0.03 }, { stat: 'resourceOnKill', value: 2 }] }),
+    R(2, '金丹', '伤害提高 8%，暴击率提高 5%。', 0xc9a35a, 0.5, 6, { mods: [{ stat: 'damage', value: 0.08 }, { stat: 'critChance', value: 0.05 }] }),
     R(3, '元婴', '暴击伤害提高 20%，全抗性提高 4%，气血提高 8%。', 0x6fb4ff, 0.6, 7, { mods: [{ stat: 'critDamage', value: 0.2 }, { stat: 'resAll', value: 0.04 }, { stat: 'maxLife', kind: 'inc', value: 0.08 }] }),
     R(4, '化神', '冷却缩减 8%，移动速度提高 5%，伤害提高 8%。', 0x9f9aff, 0.75, 8, { mods: [{ stat: 'cooldown', value: 0.08 }, { stat: 'moveSpeed', kind: 'inc', value: 0.05 }, { stat: 'damage', value: 0.08 }] }),
     R(5, '渡劫', '全抗性提高 8%；暴击时引下一道天雷，对 2.5 米内造成 200% 雷霆伤害，冷却 2 秒。', 0xb8d8ff, 0.9, 9, { mods: [{ stat: 'resAll', value: 0.08 }], triggers: [{ on: 'crit', icd: 2, do: [{ kind: 'fx', id: 'thunder_strike', anchor: 'origin', scale: 2.5 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 2.5 }, damage: { coef: 2, element: 'lightning', weight: 'medium' } }] }] }),

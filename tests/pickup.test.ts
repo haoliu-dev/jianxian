@@ -7,7 +7,7 @@ import { LOOT, PICKUP } from '../src/data/loot_tables';
 import { rollItem } from '../src/sim/itemgen';
 import { equipBest, isUpgrade, upgradeScore } from '../src/sim/itemeval';
 import { emberOf, homeEase, keepQuality, spawnDrop, stow } from '../src/sim/loot';
-import { grantXp, setRune } from '../src/sim/hero';
+import { grantXp } from '../src/sim/hero';
 import { deserialize, serialize } from '../src/sim/save';
 import { Arena } from './helpers/arena';
 
@@ -41,15 +41,7 @@ describe('自动分解与换装', () => {
 describe('旧存档', () => {
   it('带着已删除的材料、底材、道行也能读，不崩', () => {
     const { a, s } = setup(); s.hero.bag[0] = rollItem(s, 30, { quality: 'rare' }); const d = JSON.parse(JSON.stringify(serialize(s))) as ReturnType<typeof serialize>, h = d.hero as Record<string, any>; delete h.ember; delete h.temper; delete h.keep; h.materials = { dust: 9 }; h.bag[1] = { ...h.bag[0], base: 'gone' }; h.paragon = { dx_luck: 3 }; h.paragonLevel = 5;
-    deserialize(s, d); s.enterArea('qingming_road', 3); expect(s.hero.ember).toBe(0); expect(s.hero.bag[1]).toBeNull(); expect(s.hero.paragon).toEqual({}); a.run(0.5);
-  });
-});
-
-describe('首枚符纹自动附上', () => {
-  it('升到即附、招式栏同步；玩家亲手卸下的不再代劳', () => {
-    const { s } = setup(1); const h = s.hero; h.level = 1; h.xp = 0; h.runes = {}; const got: string[] = []; s.bus.on('player:level', (e) => got.push(...(e.autoRunes ?? []))); const to = (n: number): void => { while (h.level < n) grantXp(s, 5000); };
-    to(20); expect(got.length).toBeGreaterThan(2); expect(new Set(got).size).toBe(got.length); for (const x of h.slots) if (x) expect(x.rune).toBe(h.runes[x.skill] ?? null);
-    const id = Object.keys(h.runes)[0]!; setRune(s, id, null); to(30); expect(h.runes[id]).toBeNull();
+    deserialize(s, d); s.enterArea('qingming_road', 3); expect(s.hero.ember).toBe(0); expect(s.hero.bag[1]).toBeNull(); a.run(0.5);
   });
 });
 

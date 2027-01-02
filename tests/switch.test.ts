@@ -49,14 +49,14 @@ describe('换人', () => {
       for (const k of CLASS_IDS) for (const it of Object.values(ownOf(s.hero, k))) { expect(it.lent).toBeUndefined(); expect(fitsClass(it, k)).toBe(true); } expect(s.hero.bag.some((x) => x?.lent)).toBe(false);
     }
   }, 60000);
-  it('换过去就有整副家当：五键、心法、道行、套装认的招都在', () => {
-    for (const c of CLASS_IDS) for (const lv of [30, 60]) { const s = geared(c, lv, 'set'), e = evaluate(s); for (const to of other(c)) { go(s, to); kitCheck(s); const h = s.hero; expect(h.passives.filter(Boolean).length).toBe(Math.min(4, 1 + h.realm)); for (const S of DB.sets.values()) for (const b of S.bonuses) if (b.needs && s.player.powers.has(`set:${S.id}:${b.count}`) && b.needs.some((id) => need(DB.skills, id).unlock <= lv)) expect(h.slots.some((l) => b.needs!.includes(l!.skill)), S.id).toBe(true); go(s, c); expect(evaluate(s)).toEqual(e); } }
+  it('换过去就有整副家当：四键、本命、道行、套装认的招都在', () => {
+    for (const c of CLASS_IDS) for (const lv of [30, 60]) { const s = geared(c, lv, 'set'), e = evaluate(s); for (const to of other(c)) { go(s, to); kitCheck(s); const h = s.hero; for (const S of DB.sets.values()) for (const b of S.bonuses) if (b.needs && s.player.powers.has(`set:${S.id}:${b.count}`) && b.needs.some((id) => need(DB.skills, id).unlock <= lv)) expect(h.slots.some((l) => b.needs!.includes(l!.skill)), S.id).toBe(true); go(s, c); expect(evaluate(s)).toEqual(e); } }
   });
   it('气血按比例走，不回血；没有无敌；护身、身法的冷却带着走', () => {
-    const s = geared('sword', 60); s.player.life = s.player.maxLife * 0.31; s.player.shield = 999; s.player.invuln = 1; for (const k of [SLOT.guard, SLOT.mobility]) { const c = cdOf(s, s.hero.slots[k]!.skill); c.charges = 0; c.t = 3; }
-    for (const to of ['monk', 'talisman', 'sword'] as const) { go(s, to); const P = s.player; expect(P.life / P.maxLife).toBeCloseTo(0.31, 2); expect(P.invuln).toBe(0); expect(P.shield).toBe(0); for (const k of [SLOT.guard, SLOT.mobility]) { const l = s.hero.slots[k]; if (!l) continue; const c = cdOf(s, l.skill); expect(c.charges, `${to} ${skillDef(s, l.skill).name}`).toBeLessThan(c.max); expect(c.t).toBeGreaterThan(1); expect(c.t).toBeLessThanOrEqual(3); } }
+    const s = geared('sword', 60); s.player.life = s.player.maxLife * 0.31; s.player.shield = 999; s.player.invuln = 1; for (const k of [SLOT.core, SLOT.mobility]) { const c = cdOf(s, s.hero.slots[k]!.skill); c.charges = 0; c.t = 3; }
+    for (const to of ['monk', 'talisman', 'sword'] as const) { go(s, to); const P = s.player; expect(P.life / P.maxLife).toBeCloseTo(0.31, 2); expect(P.invuln).toBe(0); expect(P.shield).toBe(0); for (const k of [SLOT.core, SLOT.mobility]) { const l = s.hero.slots[k]; if (!l) continue; const c = cdOf(s, l.skill); expect(c.charges, `${to} ${skillDef(s, l.skill).name}`).toBeLessThan(c.max); expect(c.t).toBeGreaterThan(1); expect(c.t).toBeLessThanOrEqual(3); } }
   });
-  it('资源各算各的：刚花完就换走再换回，不会凭空满上', () => { const s = geared('sword', 60); s.player.resource = 3; go(s, 'talisman'); expect(s.player.resource).toBe(200); s.player.resource = 0; go(s, 'sword'); expect(s.player.resource).toBe(3); go(s, 'talisman'); expect(s.player.resource).toBe(0); go(s, 'sword'); run(s, 2); go(s, 'talisman'); expect(s.player.resource).toBeCloseTo(34, 0); });
+  it('能量与气势：能量带过去，气势从头涨', () => { const s = geared('sword', 60); s.hero.momentum = 42; s.might.add(2.5); expect(s.might.level).toBe(2); go(s, 'talisman'); expect(s.hero.momentum).toBe(42); expect(s.might.level).toBe(0); });
   it('旧门派的随从、场、投射物、状态全收走，祭坛给的留着', () => {
     const s = geared('talisman', 60), P = s.player, sh = [...DB.shrines.values()][0]!, ctx = { src: P, skill: 'x', tags: [], x: P.x, z: P.z, dir: 0, aimX: P.x, aimZ: P.z, mult: 1, size: 1, depth: 0, gain: 0, gained: { n: 0 } }; let late = 0; s.summon(P, { kind: 'summon', unit: 'paper_soldier', count: 1, duration: 20 } as never, P.x + 1, P.z); s.spawnZone({ kind: 'zone', visual: 'x', anchor: 'self', shape: { kind: 'circle', r: 3 }, duration: 9, interval: 1, do: [] } as never, ctx as never); s.after(0.2, () => { if (!P.dead) late++; });
     s.addStatus(P, P, sh.status, 30); const own = [...DB.statuses.values()].find((d) => d.id === 'form_avatar')!; s.addStatus(P, P, own.id, 30); expect(s.minionsOf(P)).toHaveLength(1); const ids: number[] = []; s.bus.on('zone:end', (e) => ids.push(e.id)); go(s, 'monk'); run(s, 0.5);
@@ -72,7 +72,7 @@ describe('换人', () => {
     for (const a of ['sword', 'talisman', 'monk'] as const) { const s = new Sim(new EventBus(), 1); s.newHero(a); s.debug.noSpawn = true; s.enterArea('qixia_town'); const w = JSON.stringify(s.hero.equip.weapon); for (const c of ['sword', 'talisman', 'monk', a] as const) { if (c === s.hero.cls) continue; expect(s.switchBar(c)).toBeNull(); go(s, c); expect(s.hero.level).toBe(1); expect(s.hero.slots[0], c).toBeTruthy(); expect(s.hero.slots.every((l) => !l || need(DB.skills, l.skill).cls === c)).toBe(true); expect(need(DB.itemBases, s.hero.equip.weapon!.base).cls).toBe(c); } expect(s.hero.bag.some(Boolean)).toBe(false); expect(JSON.stringify(s.hero.equip.weapon)).toBe(w); }
   });
 });
-const kitCheck = (s: Sim): void => { for (let i = 0; i < 5; i++) expect(s.hero.slots[i], `${s.hero.cls} 第 ${i} 键`).toBeTruthy(); expect(s.hero.slots.every((l) => need(DB.skills, l!.skill).cls === s.hero.cls)).toBe(true); };
+const kitCheck = (s: Sim): void => { for (let i = 0; i < 4; i++) expect(s.hero.slots[i], `${s.hero.cls} 第 ${i} 键`).toBeTruthy(); expect(s.hero.slots.every((l) => need(DB.skills, l!.skill).cls === s.hero.cls)).toBe(true); };
 
 describe('折算件只穿不拿', () => {
   it('卸不下、拆不得、锁不上、挪不进行囊；换上本门的，折算件就散了，原来那件回到手里', () => {

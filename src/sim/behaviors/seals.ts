@@ -1,7 +1,7 @@
 import type { Effect } from '../../data/types';
 import { dirOf, hyp } from '../../core/math';
 import type { Ctx } from '../actor';
-import { costOf, SLOT } from '../hero';
+import { cooldownOf, SLOT } from '../hero';
 import { inShape, runEffects } from '../effects';
 import { poiseMax, push, react } from '../impact';
 import type { Sim } from '../sim';
@@ -29,7 +29,7 @@ export const behaviors: Record<string, Behavior> = {
     runEffects(sim, [{ kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 1.2 }, damage: { coef: 16, element: 'physical', weight: 'heavy' } }, { kind: 'shake', strength: 0.3 }] as Effect[], own(c, t.x, t.z)); if (!t.dead) crack(sim, t, 0.35);
   },
   seal_refund_arm(_sim, c) { M.hits.clear(); M.skill = c.skill; void _sim; },
-  seal_refund(sim, c) { if (c.skill !== M.skill && !c.target) return; if (sim.time < M.refundAt || !c.target) return; M.hits.add(c.target.id); if (M.hits.size < 4) return; const l = sim.hero.slots[SLOT.core]; if (!l) return; M.hits.clear(); M.refundAt = sim.time + 3; sim.addResource(c.src, costOf(sim, l.skill)); fx(sim, 'seal_refund', c.src.x, c.src.z, 1.6, c.src.id); },
+  seal_refund(sim, c) { if (c.skill !== M.skill && !c.target) return; if (sim.time < M.refundAt || !c.target) return; M.hits.add(c.target.id); if (M.hits.size < 4) return; const l = sim.hero.slots[SLOT.core]; if (!l) return; M.hits.clear(); M.refundAt = sim.time + 3; sim.reduceCooldown(l.skill, cooldownOf(sim, l.skill) * 0.5, 0, false); fx(sim, 'seal_refund', c.src.x, c.src.z, 1.6, c.src.id); },
   seal_echo(sim, c) { const r = c.src.action; if (!r?.skill) return; const x = c.src.x, z = c.src.z; fx(sim, 'seal_echo', x, z, 1.4); sim.after(1.15, () => fx(sim, 'seal_echo', x, z, 2)); echoSkill(sim, c, r.skill, r.stage, 0.4, { x, z }, { x: c.aimX, z: c.aimZ }, 1.2); },
   seal_repay(sim, c) {
     const s = c.src; sim.addStatus(s, s, 'seal_repay'); sim.after(4, () => { if (s.dead) return; let n = 0; for (const m of sim.enemiesIn(s, s.x, s.z, 8)) n += m.boss ? 6 : m.elite ? 3 : 1; const k = Math.min(1, n / 10); fx(sim, 'seal_repay', s.x, s.z, 8, s.id, { k });
@@ -48,7 +48,7 @@ export const behaviors: Record<string, Behavior> = {
       ?? sim.actors.find((m) => { const r = m.action, k = r?.ms, left = k ? ((k.action.timeline[0]?.at ?? 0) - r!.t) / r!.rate : -1; return !m.good && !m.dead && !!k && !k.telegraph && left > 0 && left < 0.35 && hyp(m.x - c.x, m.z - c.z) < k.range[1] + 0.8; })
       ?? sim.projectiles.find((p) => { const d = dirOf(c.x - p.x, c.z - p.z) - p.dir; return !p.ctx.src.good && hyp(p.x - c.x, p.z - c.z) < 2.6 && Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.5; })?.ctx.src;
     if (!near) return; if (poiseMax(near)) crack(sim, near, 0.35);
-    M.grazeAt = sim.time + 8; const l = sim.hero.slots[SLOT.guard]; if (l) sim.reduceCooldown(l.skill, 0, 0, true); sim.slowmo(0.3, 0.28); fx(sim, 'seal_graze', c.x, c.z, 2, s.id);
+    M.grazeAt = sim.time + 8; const l = sim.hero.slots[SLOT.core]; if (l) sim.reduceCooldown(l.skill, 0, 0, true); sim.slowmo(0.3, 0.28); fx(sim, 'seal_graze', c.x, c.z, 2, s.id);
   },
 };
 export const resetSeals = (): void => { M.hits.clear(); M.refundAt = M.grazeAt = 0; };

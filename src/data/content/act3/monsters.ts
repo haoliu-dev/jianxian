@@ -79,7 +79,6 @@ export default defineContent({
   ],
   statuses: [
     { id: 'bar_stuck', name: '门闩卡住', desc: '拔不出来，受到的伤害提高 30%', kind: 'cc', cc: 'stun', duration: 2.1, vulnerable: 0.3, fx: 'winded' },
-    { id: 'mirror_ward', name: '镜影护身', desc: '受到的伤害降低 40%', kind: 'buff', duration: 4, power: { mods: [{ stat: 'damageReduction', value: 0.4 }] }, fx: 'mirror_ward' },
     { id: 'fallen_landing', name: '脚没站稳', desc: '这时碰它一下，它就摔', kind: 'debuff', duration: 0.9, fx: 'fallen_landing', hidden: true },
     { id: 'fallen_down', name: '跌下云头', desc: '动弹不得，受到的伤害提高 50%', kind: 'cc', cc: 'stun', duration: 3, vulnerable: 0.5, fx: 'winded', tint: 0xb8a0ff },
   ],

@@ -40,7 +40,7 @@ export interface ActionRun {
   /** 引导/蓄力 */
   held: boolean; chanT: number; chanAcc: number; charging: boolean; charge: number;
   lunged: number; stopped: boolean; token: 'melee' | 'ranged' | null;
-  /** 正冲向目标，时间轴停着；x/z 为起步处 */ rush?: { t: number; x: number; z: number; inside: boolean; /** 半路作罢要退的灵力、是否退一次冷却 */ cost: number; cd: boolean; /** 回锋：推着反方向也照样贴上去 */ sure?: boolean } | null;
+  /** 正冲向目标，时间轴停着；x/z 为起步处 */ rush?: { t: number; x: number; z: number; inside: boolean; /** 半路作罢要不要退一次冷却 */ cd: boolean; /** 回锋：推着反方向也照样贴上去 */ sure?: boolean } | null;
 }
 export interface DashRun { t: number; time: number; dist: number; ux: number; uz: number; done: number; height: number; iframe: boolean; hit: Set<ActorId>; width: number; through: boolean; onTick?: ((a: Actor) => void) | undefined; onEnd?: (() => void) | undefined; stop: boolean; visual: 'dash' | 'leap' | 'dodge' }
 
@@ -58,7 +58,7 @@ export class Actor {
   kx = 0; kz = 0;                  // 击退速度(指数衰减)
   wantX = 0; wantZ = 0;            // 本 tick 期望速度
   radius = 0.45; height = 1.8; mass = 1; scale = 1;
-  life = 1; shield = 0; shieldT = 0; resource = 0;
+  life = 1; shield = 0; shieldT = 0;
   readonly stats = new StatSheet();
   statuses: StatusInst[] = [];
   powers = new Map<string, { power: PowerDef; n: number }>();

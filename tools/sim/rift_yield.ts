@@ -1,18 +1,16 @@
 import { EventBus } from '../../src/core/events';
 import { DB } from '../../src/data/registry';
 import { StoryBot } from '../../src/sim/bot';
-import { PARAGON_GROUPS, spendParagon } from '../../src/sim/crafting';
 import { diffAt, monsterDamage, monsterLife } from '../../src/data/curves';
 import { evaluate } from '../../src/sim/itemeval';
 import { refreshHero } from '../../src/sim/hero';
 import { deserialize, serialize } from '../../src/sim/save';
 import { Sim } from '../../src/sim/sim';
-import { passiveSlots } from '../../src/sim/world_api';
 import { BUILDS, dress } from './builds';
 
-const GRADE = ['轻松', '相当', '凶险', '九死一生'], PICK = ['万剑凌霄', '五雷天师', '不动明王'];
-/** 秘境每分钟收获：三派各一套满级整套（境界、心法、道行补满，十处强化到同一级），同一层打几局，列用时、倒下几次、每分钟几件仙器、几件上古、多少余烬与经验。
- *  都当作早就过了这一层，不含首通。用法: node tools/sim/run.mjs rift_yield [层,层…=1,10,20,30,40] [局数=3] [强化=12] [流派名|all=三派各一] [最长几分钟=8] */
+const GRADE = ['轻松', '相当', '凶险', '九死一生'], PICK = ['剑修', '符修', '体修'];
+/** 秘境每分钟收获：三派各一套满级整套（境界、道行补满，十处强化到同一级），同一层打几局，列用时、倒下几次、每分钟几件仙器、几件上古、多少余烬与经验。
+ *  都当作早就过了这一层，不含首通。用法: node tools/sim/run.mjs rift_yield [层,层…=1,10,20,30,40] [局数=3] [强化=12] [剑修|符修|体修|all] [最长几分钟=8] */
 export default function main(a: string[]): void {
   const layers = (a[0] ?? '1,10,20,30,40').split(',').map(Number), runs = Number(a[1] ?? 3), temper = Number(a[2] ?? 12), only = a[3] && a[3] !== 'all' ? a[3].split(',') : PICK, cap = Number(a[4] ?? 8);
   console.log(`强化 ${temper}，每层 ${runs} 局，超过 ${cap} 分钟算打不下来\n| 流派 | 层 | 估的难度 | 用时 | 倒下 | 仙器/分 | 上古/分 | 余烬/分 | 经验/分 | 选层页写的余烬 | 一局实得 | 一局仙器 平均/最多 |\n|---|---|---|---|---|---|---|---|---|---|---|---|`);
@@ -20,7 +18,7 @@ export default function main(a: string[]): void {
     const T = { sec: 0, fall: 0, leg: 0, anc: 0, ember: 0, xp: 0, fail: 0, most: 0 }; let grade = 0, say = 0, k = '';
     for (let n = 0; n < runs; n++) {
       const d = dress(b, n * 11 + 3), H = d.hero; H.realm = Math.max(...[...DB.realms.values()].filter((r) => r.level <= H.level).map((r) => r.id)); H.paragonLevel = 60; for (const k of Object.keys(H.equip)) H.temper[k as 'weapon'] = temper;
-      H.passives = [...DB.passives.values()].filter((p) => !p.id.endsWith('_innate') && (!p.cls || p.cls === b.cls)).slice(0, passiveSlots(H.realm)).map((p) => p.id); refreshHero(d); for (const g of PARAGON_GROUPS) for (const p of DB.paragon.values()) if (p.group === g) spendParagon(d, p.id, 99);
+      refreshHero(d);
       for (const q of DB.quests.values()) H.quests[q.id] = { step: 99, progress: 0, done: true }; H.stats.rift_best = Math.max(layer, 50); for (const r of DB.areas.values()) H.seen['area:' + r.id] = true;
       const bus = new EventBus(), s = new Sim(bus, `yield-${layer}-${n}`), bot = new StoryBot(); deserialize(s, serialize(d)); s.enterArea('qixia_town'); bot.autoEquip = false; bot.wantRift = true;
       const leg0 = T.leg, o = s.world.riftAt(layer); grade = o.grade; { const E = evaluate(s), D = diffAt(layer); k = `${(E.damage / monsterLife(60) / D.life).toFixed(2)} ${(E.toughness / monsterDamage(60) / D.damage).toFixed(2)}`; } say = o.ember; bus.on('actor:death', (e) => { if (e.kind === 'player') T.fall++; });

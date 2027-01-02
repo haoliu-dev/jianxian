@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DB } from '../src/data/registry';
 import { SEALS } from '../src/data/seals';
 import type { ClassId, PowerDef } from '../src/data/types';
-import { refreshHero, skillDef } from '../src/sim/hero';
+import { refreshHero, skillDef, skillsOf } from '../src/sim/hero';
 import { setPower } from '../src/sim/powers';
 import { behaviors as guards } from '../src/sim/behaviors/items';
 import { runEffects } from '../src/sim/effects';
@@ -10,7 +10,7 @@ import { makeCtx } from '../src/sim/actions';
 import { Arena } from './helpers/arena';
 
 /** 三派独占权（GDD 18.1）。护盾、减伤只归体修：把各处定义从头到尾走一遍，找到一处就报名字 */
-const BARE: ClassId[] = ['sword'];
+const BARE: ClassId[] = ['sword', 'talisman'];
 const SHIELD = (o: Record<string, unknown>): boolean => o.kind === 'shield' || (o.kind === 'call' && o.fn === 'it_add_shield');
 const WARD = new Set(['damageReduction', 'meleeReduction', 'eliteReduction', 'shieldPower']);
 const scan = (x: unknown, out: Set<string>, seen = new Set<unknown>()): void => {
@@ -23,9 +23,9 @@ const bad = (o: unknown): string => { const s = new Set<string>(); scan(o, s); r
 describe('独占权', () => {
   for (const cls of BARE) {
     it(`${cls}：技能与符纹里没有护盾、没有减伤`, () => {
-      for (const d of [...DB.skills.values()].filter((s) => s.cls === cls)) for (const r of [null, ...d.runes.map((k) => k.id)]) { const a = new Arena(cls); a.sim.hero.runes[d.id] = r; refreshHero(a.sim); expect(bad([skillDef(a.sim, d.id).stages, skillDef(a.sim, d.id).recast, d.runes.find((k) => k.id === r)?.power]), `${d.id} ${r}`).toBe(''); }
+      for (const lv of [1, 60]) { const a = new Arena(cls, 0.5, lv); for (const d of skillsOf(cls)) expect(bad([skillDef(a.sim, d.id).stages, skillDef(a.sim, d.id).recast]), `${d.id} ${lv}级`).toBe(''); }
     });
-    it(`${cls}：心法、仙器、套装里没有`, () => {
+    it(`${cls}：本命、仙器、套装里没有`, () => {
       for (const p of [...DB.passives.values()].filter((k) => k.cls === cls)) expect(bad(p.power), p.name).toBe('');
       for (const l of [...DB.legendaries.values()].filter((k) => (!k.cls || k.cls === cls) && !k.notFor?.includes(cls))) { const w = l.power(l.roll?.max ?? 0); expect(bad(w), l.name).toBe(''); for (const s of w.skills ?? []) { const a = new Arena(cls); if (DB.skills.get(s.skill)?.cls !== cls) continue; setPower(a.p, 'x', w); expect(bad(skillDef(a.sim, s.skill).stages), l.name).toBe(''); } }
       for (const s of [...DB.sets.values()].filter((k) => k.cls === cls)) for (const b of s.bonuses) expect(bad(b.power), `${s.name} ${b.count}`).toBe('');

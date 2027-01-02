@@ -10,7 +10,7 @@ import type { Actor } from '../../src/sim/actor';
 import type { Sim } from '../../src/sim/sim';
 import { stage } from './stage';
 import { level } from './gear_curve';
-import { cdOf, costOf, skillDef, SLOT } from '../../src/sim/hero';
+import { cdOf, skillDef, SLOT } from '../../src/sim/hero';
 const ready = (s: Sim): boolean => { const l = s.hero.slots[SLOT.mobility]; return !!l && cdOf(s, l.skill).charges > 0; };
 
 /** 会看圈的机器人：0.3 秒反应、按失误率漏看，走位优先、来不及才闪避。代表认真打的普通玩家。 */
@@ -18,8 +18,8 @@ export class Duelist extends Bot {
   private seen = new Map<number, boolean>(); constructor(private miss = 0.12) { super(); this.dodge = false; this.autoEquip = false; }
   /** 单挑场：拉开距离也别把对手跟丢 */
   protected override foe(sim: Sim): Actor | undefined { return sim.nearestEnemy(sim.player, sim.player.x, sim.player.z, 20); }
-  /** 符修灵力攒满却站在范围招外头，会走近几步去放，不会一直远远点普攻 */
-  private closeIn(sim: Sim, it: Intent): void { const h = sim.hero, p = sim.player, l = h.slots[SLOT.core], f = this.foe(sim); if (!this.useSkills || h.cls !== 'talisman' || !l || !f || p.action || cdOf(sim, l.skill).charges < 1 || p.resource < 2 * costOf(sim, l.skill)) return; const d = hyp(f.x - p.x, f.z - p.z); if (d < skillDef(sim, l.skill).range) return; it.smart = it.smartPressed = false; it.moveX = (f.x - p.x) / d; it.moveZ = (f.z - p.z) / d; }
+  /** 符修战技好了却站在冻不着的地方，会走近几步去放，不会一直远远点普攻 */
+  private closeIn(sim: Sim, it: Intent): void { const h = sim.hero, p = sim.player, l = h.slots[SLOT.core], f = this.foe(sim); if (!this.useSkills || h.cls !== 'talisman' || !l || !f || p.action || cdOf(sim, l.skill).charges < 1) return; const d = hyp(f.x - p.x, f.z - p.z); if (d < skillDef(sim, l.skill).range) return; it.smart = it.smartPressed = false; it.moveX = (f.x - p.x) / d; it.moveZ = (f.z - p.z) / d; }
   override next(sim: Sim): Intent {
     const it = super.next(sim), p = sim.player, g = sim.map.grid; if (p.dead) return it; this.closeIn(sim, it); const bad = sim.telegraphs.filter((t) => { if (t.src.good || t.dead) return false; let ok = this.seen.get(t.id); if (ok === undefined) this.seen.set(t.id, (ok = Math.random() > this.miss)); return ok && (t.t > 0.3 || t.time - t.t < 0.3 && t.t > 0.2); });
     const lamps = sim.zones.filter((z) => z.def.tag === 'lamp'), rad = p.radius + 0.25, inn = (x: number, z: number, now: number): number => { let n = 0; const lit = lamps.some((l) => hyp(l.x - x, l.z - z) < 2.3); for (const t of bad) if (t.skill === 'wx_ember') { if (!lit) n += 2; } else if (t.time - t.t < 0.95 && inShape(t.shape, t.x + dx(t.dir) * t.forward, t.z + dz(t.dir) * t.forward, t.dir, x, z, rad)) n += t.time - t.t < now + 0.25 ? 3 : 1; for (const z2 of sim.zones) if (!z2.ctx.src.good && z2.def.damage && inShape(z2.def.shape, z2.x, z2.z, z2.dir, x, z, rad + 0.2)) n += 1; for (const q of sim.projectiles) if (!q.ctx.src.good && !q.def.lob && !q.def.sky) { const u = (x - q.x) * dx(q.dir) + (z - q.z) * dz(q.dir), s = Math.abs((x - q.x) * dz(q.dir) - (z - q.z) * dx(q.dir)); if (u > 0 && u < 4 && s < rad + q.radius) n += 1; } return n; };
@@ -29,11 +29,11 @@ export class Duelist extends Bot {
     if (!best.d) return it; const m = { ...it, smart: false, smartPressed: false, held: it.held.map(() => false), pressed: it.pressed.map(() => false), moveX: (best.x - p.x) / best.d, moveZ: (best.z - p.z) / best.d, aimX: best.x, aimZ: best.z }; const left = Math.min(9, ...bad.filter((t) => inShape(t.shape, t.x + dx(t.dir) * t.forward, t.z + dz(t.dir) * t.forward, t.dir, p.x, p.z, rad)).map((t) => t.time - t.t)); if (this.useSkills && left < best.d / 6 && left < 0.3 && ready(sim)) m.dodge = true; return m;
   }
 }
-/** five 五个键都用；walk 只按普攻、会走出圈但不闪；stand 只按普攻、原地硬吃。三种都会喝药 */
+/** five 四个键都用；walk 只按普攻、会走出圈但不闪；stand 只按普攻、原地硬吃。三种都会喝药 */
 export type Mode = 'five' | 'walk' | 'stand';
 class Fool extends Bot { constructor() { super(); this.dodge = this.useSkills = this.autoEquip = false; } protected override foe(sim: Sim): Actor | undefined { return sim.nearestEnemy(sim.player, sim.player.x, sim.player.z, 20); } }
 export interface Fight { won: boolean; t: number; taken: number; potions: number; low: number; src: Map<string, [number, number]>; big: number }
-/** 按主线练到 lv 级、装备一路捡的角色；境界 0、心法全空、没道行。拿 60 级的测守关，缺成长，绝对层数偏低，不能用来定难度 */
+/** 按主线练到 lv 级、装备一路捡的角色；境界 0、没道行。拿 60 级的测守关，缺成长，绝对层数偏低，不能用来定难度 */
 export function hero(cls: ClassId, lv: number, seed: number): Sim { let out!: Sim; try { level(cls, seed, (s, l) => { if (l === lv) { out = s; throw 0; } }); } catch (e) { if (e !== 0) throw e; } out.hero.level = lv; refreshHero(out); return out; }
 export function fight(sim: Sim, id: string, tier: Tier, o: { mode?: Mode; miss?: number; max?: number; affixes?: string[]; /** 只断言不打印开场名单 */ quiet?: boolean } = {}): Fight {
   sim.debug.noSpawn = true; sim.enterArea('zhenhun_tomb', 3); const mk = sim.map.marker('boss')!, p = sim.player; sim.objects = sim.objects.filter((k) => hyp(k.x - mk.x, k.z - mk.z) > 40); p.teleport(mk.x, mk.z + 7); p.life = p.maxLife; sim.hero.potions = Math.round(p.stats.get('potionCharges')); sim.hero.cds.clear();

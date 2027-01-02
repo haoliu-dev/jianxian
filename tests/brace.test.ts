@@ -9,7 +9,7 @@ import { castMonster } from '../src/sim/ai';
 import { damage, strike } from '../src/sim/combat';
 import { makeCtx } from '../src/sim/actions';
 import type { Actor } from '../src/sim/actor';
-import { costOf, grantXp, SLOT } from '../src/sim/hero';
+import { cdOf, grantXp, SLOT } from '../src/sim/hero';
 import { breakWith } from '../src/ui/brace';
 
 const make = (): Sim => { const s = new Sim(new EventBus(), 5); s.debug.noSpawn = true; s.newHero('sword'); s.enterArea('qingming_road', 5); return s; };
@@ -40,13 +40,13 @@ describe('蓄势', () => {
   });
   it('首次遇上说清怎么打散、怎么顶住，此后不再说', () => {
     const s = make(), said: string[] = []; s.bus.on('notice', (e) => { if (e.text.includes('蓄势')) said.push(e.text); }); const meet = (): void => { const a = put(s, 'bandit_blade', 2.5); s.player.invuln = 99; cast(s, a, 'bandit_rally_call'); run(s, 0.3); s.despawn(a); };
-    expect(s.hero.slots[SLOT.guard]).toBeTruthy(); meet(); meet(); expect(said.length).toBe(1); expect(said[0]).toContain('{core}'); expect(said[0]).toContain('{guard}'); expect(said[0]).toContain('识破');
+    meet(); meet(); expect(said.length).toBe(1); expect(said[0]).toContain('{core}'); expect(said[0]).toContain('识破');
   });
-  it('头顶写的键真能按：资源够写打散，不够写先攒什么，绝技可放就改指绝技', () => {
-    for (const [cls, name] of [['sword', '剑意'], ['talisman', '灵力'], ['monk', '血怒']] as const) {
-      const s = new Sim(new EventBus(), 5); s.debug.noSpawn = true; s.newHero(cls); s.enterArea('qingming_road', 5); const p = s.player, need = costOf(s, s.hero.slots[SLOT.core]!.skill); expect(need).toBeGreaterThan(0);
-      p.resource = need; expect(breakWith(s)).toEqual({ key: 'core', ok: true, text: '打散' }); p.resource = need - 1; const w = breakWith(s)!; expect(w.ok).toBe(false); expect(w.key).toBe('core'); expect(w.text).toBe('先攒' + name);
-      s.hero.momentum = 100; expect(breakWith(s)!.ok).toBe(false); while (!s.hero.slots[SLOT.ultimate]) grantXp(s, 200); p.resource = 0; s.hero.momentum = 100; expect(breakWith(s)).toEqual({ key: 'ultimate', ok: true, text: '打散' }); s.hero.momentum = 99; expect(breakWith(s)!.ok).toBe(false);
+  it('头顶写的键真能按：战技好了写打散，还在转就变灰，能量满了改指绝技', () => {
+    for (const cls of ['sword', 'talisman', 'monk'] as const) {
+      const s = new Sim(new EventBus(), 5); s.debug.noSpawn = true; s.newHero(cls); s.enterArea('qingming_road', 5); const c = cdOf(s, s.hero.slots[SLOT.core]!.skill);
+      expect(breakWith(s)).toEqual({ key: 'core', ok: true, text: '打散' }); c.charges = 0; c.t = 3; expect(breakWith(s)).toEqual({ key: 'core', ok: false, text: '稍候' });
+      s.hero.momentum = 100; expect(breakWith(s)!.ok).toBe(false); while (!s.hero.slots[SLOT.ultimate]) grantXp(s, 200); s.hero.momentum = 100; expect(breakWith(s)).toEqual({ key: 'ultimate', ok: true, text: '打散' }); s.hero.momentum = 99; expect(breakWith(s)!.ok).toBe(false);
     }
   });
   it('裘三与葛玄同都会蓄势', () => { expect(DB.monsters.get('mb_papermaker')!.skills.some((k) => k.id === 'maker_effigy')).toBe(true); expect(DB.bosses.get('boss_corpse_immortal')!.skills.some((k) => k.id === 'ge_reap')).toBe(true); });

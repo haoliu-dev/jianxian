@@ -17,7 +17,7 @@ export function deserialize(sim: Sim, d: SaveData): void {
 /** 已删除的仙器、道行、渊印不得让游戏崩溃：认不出底材的物品去掉，认不出能力的只留数值。 */
 function scrub(h: Hero): void {
   const fix = (it: ItemInstance | null): ItemInstance | null => { if (!it || !DB.itemBases.has(it.base)) return null; if (it.legendary && !DB.legendaries.has(it.legendary)) delete it.legendary; return it; };
-  h.bag = h.bag.map(fix); h.mail = h.mail.filter((x) => fix(x.it)); for (const e of [h.equip, h.shelf, ...Object.values(h.kits).map((k) => k.equip)]) for (const [k, v] of Object.entries(e) as [SlotId, ItemInstance][]) if (!fix(v)) delete e[k]; for (const q of [h.paragon, ...Object.values(h.kits).map((k) => k.paragon ?? {})]) for (const k of Object.keys(q)) if (!DB.paragon.has(k)) delete q[k]; if (!Number.isFinite(h.ember)) h.ember = 0;
+  h.bag = h.bag.map(fix); h.mail = h.mail.filter((x) => fix(x.it)); for (const e of [h.equip, h.shelf, ...Object.values(h.kits).map((k) => k.equip)]) for (const [k, v] of Object.entries(e) as [SlotId, ItemInstance][]) if (!fix(v)) delete e[k]; if (!Number.isFinite(h.ember)) h.ember = 0;
   /* 已删的渊印：摘下，得过几枚就补几次三选一；待选里有的，整组重发 */
   const S = h.seals, known = (id: string | null): id is string => !!id && SEAL.has(id), own = S.own.filter(known); let owed = (S.owed ?? 0) + S.own.length - own.length; S.own = own; S.on = S.on.map((id) => (known(id) ? id : null)); if (!S.offer.every(known)) { S.offer = []; owed++; } if (owed > (S.owed ?? 0)) S.gone = 1; if (owed) S.owed = owed;
 }

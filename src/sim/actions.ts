@@ -27,8 +27,8 @@ export function tickAction(sim: Sim, a: Actor, dt: number): void {
     r.ctx.x = a.x; r.ctx.z = a.z; r.ctx.aimX = r.aimX; r.ctx.aimZ = r.aimZ; runEffects(sim, step.do, r.ctx); if (d.charge && r.charge >= 1 && d.charge.full && r.idx === 1) runEffects(sim, d.charge.full, r.ctx); if (a.action !== r || a.dead) return;
   }
   if (d.channel && r.released) {
-    const c = d.channel; r.chanT += dt; const cost = c.cost * dt * (1 - a.stats.get('resourceCost'));
-    if (r.held && r.chanT < c.max && (a.kind !== 'player' || a.resource >= cost)) { if (a.kind === 'player') sim.addResource(a, -cost); face(sim, a, r, dt, c.turnRate); r.chanAcc += dt * r.rate; while (r.chanAcc >= c.interval) { r.chanAcc -= c.interval; r.ctx.x = a.x; r.ctx.z = a.z; r.ctx.aimX = r.aimX; r.ctx.aimZ = r.aimZ; r.ctx.gained = { n: 0 }; runEffects(sim, c.do, r.ctx); } r.t = Math.min(r.t, d.duration * 0.75); return; }
+    const c = d.channel; r.chanT += dt;
+    if (r.held && r.chanT < c.max) { face(sim, a, r, dt, c.turnRate); r.chanAcc += dt * r.rate; while (r.chanAcc >= c.interval) { r.chanAcc -= c.interval; r.ctx.x = a.x; r.ctx.z = a.z; r.ctx.aimX = r.aimX; r.ctx.aimZ = r.aimZ; r.ctx.gained = { n: 0 }; runEffects(sim, c.do, r.ctx); } r.t = Math.min(r.t, d.duration * 0.75); return; }
   }
   if (r.t >= d.duration && !a.dash) finish(sim, a, false);
 }

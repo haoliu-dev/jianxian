@@ -2,7 +2,7 @@
  * 行囊里的一切操作：拆解、强化、万宝录、道行、整理。UI 只调用这里：每个操作返回 {ok:true,...} 或 {ok:false, reason}（reason 可直接显示）。
  * 所有操作先校验再扣费，失败不产生任何改变；涉及已穿戴物品时自动重算角色。余烬是唯一的材料。
  */
-import type { ItemInstance, ItemQuality, ItemSlot, ParagonDef, SlotId } from '../data/types';
+import type { ItemInstance, ItemQuality, ItemSlot, SlotId } from '../data/types';
 import { SLOTS } from '../data/types';
 import { MAX_LEVEL } from '../data/curves';
 import { DB, need } from '../data/registry';
@@ -92,10 +92,6 @@ export const CODEX_SLOTS = [{ name: '兵器', slots: ['weapon', 'offhand'] }, { 
 export function setCodex(sim: Sim, slot: number, id: string | null): Result { const h = sim.hero, s = CODEX_SLOTS[slot]; if (!s) return no('没有这个位置'); if (id !== null) { const l = DB.legendaries.get(id); if (!l || !(id in h.codex)) return no('尚未录入'); if ((l.cls && l.cls !== h.cls) || l.notFor?.includes(h.cls)) return no('非本门之物'); if (!(s.slots as readonly ItemSlot[]).includes(need(DB.itemBases, l.base).slot)) return no(`此位只容${s.name}`); } h.codexActive[slot] = id; refreshHero(sim); sim.bus.emit('player:loadout', { reason: 'equip' }); return { ok: true }; }
 
 // ───── 道行（60 级后）：每级一点，四系轮流得点 ─────
-export const PARAGON_GROUPS: readonly ParagonDef['group'][] = ['offense', 'defense', 'utility', 'resource'];
-export function paragonPoints(sim: Sim, g: ParagonDef['group']): { total: number; free: number } { const h = sim.hero, i = PARAGON_GROUPS.indexOf(g), total = Math.floor((h.paragonLevel + 3 - i) / 4); let used = 0; for (const p of DB.paragon.values()) if (p.group === g) used += h.paragon[p.id] ?? 0; return { total, free: total - used }; }
-export function spendParagon(sim: Sim, id: string, n = 1): Result<{ added: number }> { const p = DB.paragon.get(id); if (!p) return no('没有这条道行'); const h = sim.hero, cur = h.paragon[id] ?? 0, add = Math.min(n, paragonPoints(sim, p.group).free, p.max - cur); if (add <= 0) return no(cur >= p.max ? '已至圆满' : '道行点不足'); h.paragon[id] = cur + add; refreshHero(sim); return { ok: true, added: add }; }
-export function resetParagon(sim: Sim, g?: ParagonDef['group']): void { for (const p of DB.paragon.values()) if (!g || p.group === g) delete sim.hero.paragon[p.id]; refreshHero(sim); }
 
 // ───── 行囊整理（UI 命令） ─────
 const SLOT_ORDER: ItemSlot[] = ['weapon', 'offhand', 'head', 'chest', 'bracer', 'belt', 'boots', 'amulet', 'ring'];

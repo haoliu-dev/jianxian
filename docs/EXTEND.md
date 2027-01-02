@@ -4,7 +4,7 @@
 
 | 要加的东西 | 放哪里 | 导出 |
 |---|---|---|
-| 技能/符纹/被动/状态/怪/怪包/精英词缀/装备/区域/任务/对白… | `src/data/content/**/*.ts` | `export default defineContent({ skills: [...], monsters: [...] })` |
+| 技能/被动/状态/怪/怪包/精英词缀/装备/区域/任务/对白… | `src/data/content/**/*.ts` | `export default defineContent({ skills: [...], monsters: [...] })` |
 | 特殊技能逻辑（`{kind:'call', fn:'xx'}`） | `src/sim/behaviors/*.ts` | `export const behaviors: Record<string, Behavior>` |
 | 怪物 AI | `src/sim/ai/brains/*.ts` | `export const brains` |
 | 区域布局 | `src/world/generators/<id>.ts` | `export default` 一个 `Generator` |
@@ -21,7 +21,7 @@
 - 朝向：0 = +Z，π/2 = +X，等于 three 的 `rotation.y`。镜头在 +Z 侧，屏幕上方是 -Z。角度字段用度，时间用秒，百分比用小数。
 - 技能描述 `desc(s)` 从最终定义里取数，不要写死数字。
 - `PowerDef` 是所有长期效果的统一写法（被动、仙器、套装、宝石、状态、词缀、境界）。
-- `flags` 登记：`cheatDeath`(秒，免死冷却)、`setMinus`(套装所需件数 -N)、`taunt`(召唤物嘲讽权重)。`taunted`、`reflect`(反弹投射物)、`cheatHeal`(免死时回复的气血比例)。剑修：`edgeUp`(剑势多涨几成)、`edgeKeep`(隔几秒免一次掉段)、`shiftBack`(识破后移形冷却减几秒)、`riposteUp`(识破那一招暴击伤害另加)。加新标志请写到这里。
+- `flags` 登记：`cheatDeath`(秒，免死冷却)、`setMinus`(套装所需件数 -N)、`taunt`(召唤物嘲讽权重)。`taunted`、`reflect`(反弹投射物)、`cheatHeal`(免死时回复的气血比例)。气势：`mightUp`(涨得多几成)、`mightHold`(停手多几秒才掉)。剑修：`sawEnergy`(识破得多少能量)、`riposteUp`(识破那一招暴击伤害另加)。符修：`hexUp`(碎符伤害多几成)、`hexWide`(碎符多溅几米)。体修：`goldUp`(金身还击多几成)、`goldWide`(还击多几米)、`harden`。加新标志请写到这里。
 
 ## 例：加一个技能
 ```ts
@@ -29,17 +29,17 @@
 import { defineContent } from '../../types';
 export default defineContent({ skills: [{
   id: 'sw_echo', cls: 'sword', name: '回声剑', icon: 'wave', color: 0x8fd8ff, category: 'core', tags: ['core', 'melee', 'aoe'],
-  unlock: 5, cost: 30, targeting: 'direction', range: 3,
+  unlock: 5, cooldown: 6, targeting: 'direction', range: 3,
   desc: () => '向前重斩，造成 220% 伤害并击退。',
   stages: [{ anim: 'attack3', duration: 0.6, cancelAt: 0.4, timeline: [{ at: 0.18, do: [
     { kind: 'fx', id: 'slash', params: { r: 3.4, arc: 200, color: 0xffc46a, heavy: 1 } },
     { kind: 'strike', shape: { kind: 'arc', r: 3.4, angle: 190 }, damage: { coef: 2.2, element: 'physical', weight: 'heavy', knock: 2 } },
   ] }] }],
-  runes: [{ id: 'sw_echo_a', name: '余震', desc: '0.4 秒后原地再震一次，造成 90% 伤害。', unlock: 9,
-    apply: (s) => { s.stages[0]!.timeline[0]!.do.push({ kind: 'strike', delay: 0.4, shape: { kind: 'circle', r: 3 }, damage: { coef: 0.9, element: 'physical', weight: 'medium' } }); } }],
 }] });
 ```
-每招归一个固定键：`category` 取 primary 普攻 / core 范围(耗资源) / guard 护身(有冷却，必须真的保护自己) / ultimate 绝技(势满才放，不写冷却与消耗) / mobility 身法(次数与冷却由属性定)，`tags` 里要带同名标签；同键多招由玩家切换。颜色跟键走：素白、湛蓝、翠绿、鎏金、紫。
+四键四招：`category` 取 primary 普攻 / core 战技（只看冷却）/ ultimate 绝技（能量满才放，不写冷却）/ mobility 闪避（次数与冷却由属性定），`tags` 里要带同名标签；每派每键只有一招，没有变式与符纹。颜色跟键走：素白、湛蓝、鎏金、紫。
+招式的改写（本命六重、灵卷、化境）一律写成 `power.skills: [{ skill, apply }]`，用 `effs(s, 'projectile' | 'strike' | …)` 找到主效果再改，找不到就跳过；先后是本命 → 六重 → 化境 → 键名以 `charm:` 开头的灵卷。触发时机另有 `saw` 识破、`shatter` 碎符、`release` 金身还击、`ward` 护体、`form` 变身、`formEnd` 收势。
+气势（`src/sim/might.ts`）：三派共用 0–3 级与一把倍率尺，倍率只在 `strike` 里乘一次；化境在 `FORMS` 里登记名字与状态。护体（`src/sim/ward.ts`）自动触发，不占键。
 手感：`timeline[0].at` 是命中帧（主攻 ≤0.14 才脆）；`cancelAt` 决定连招节奏；`moveCancelAt` 决定收招能否走开；`weight` 决定顿帧、震屏、飘字与音效档位（数值在 `src/data/curves.ts` 的 `WEIGHT`）。视图会自动把剪辑里的 `hit` 事件对齐到 `timeline[0].at`。
 
 ## 怪物

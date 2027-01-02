@@ -1,5 +1,5 @@
 import { defineContent, type BossDef, type Effect, type MonsterSkillDef } from '../../types';
-import { arc, blast, brace, call, circle, dmg, donut, fx, line, move, rain, shake, spokes, swing } from '../../monsterkit';
+import { arc, blast, brace, call, circle, dmg, donut, fx, move, rain, shake, spokes, swing } from '../../monsterkit';
 /**
  * 终幕首领·无相。三张脸，一张一问，都是前头怪教过的：
  * 一形「空袍」——敕令：玉玺追着你砸，砸完立在地上。打碎一方，它飞回去砸主人；放着不管，自己会炸。

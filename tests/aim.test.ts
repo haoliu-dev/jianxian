@@ -9,14 +9,14 @@ import { Arena } from './helpers/arena';
 const slot = (i: number): boolean[] => [0, 1, 2, 3, 4].map((k) => k === i);
 /** 手柄：朝 dir 指着(不推摇杆时即面朝方向) */
 const pad = (a: Arena, o: Partial<Intent> = {}, dir = a.p.facing): Intent => Object.assign(emptyIntent(), { assist: true, aimX: a.p.x + Math.sin(dir) * 7, aimZ: a.p.z + Math.cos(dir) * 7 }, o);
-const go = (a: Arena, n: number, o: Partial<Intent>, dir?: number): void => { for (let i = 0; i < n; i++) { a.sim.addResource(a.p, 999); a.sim.step(pad(a, o, dir)); } };
-const make = (cls: ClassId, prim: string, core?: string): Arena => { const a = new Arena(cls); a.sim.hero.slots[0] = { skill: prim, rune: null }; if (core) a.sim.hero.slots[1] = { skill: core, rune: null }; a.refresh(); return a; };
+const go = (a: Arena, n: number, o: Partial<Intent>, dir?: number): void => { for (let i = 0; i < n; i++) { a.sim.step(pad(a, o, dir)); } };
+const make = (cls: ClassId, prim: string, core?: string): Arena => { const a = new Arena(cls); a.sim.hero.slots[0] = { skill: prim }; if (core) a.sim.hero.slots[1] = { skill: core }; a.refresh(); return a; };
 const gap = (a: Arena, t: Actor): number => Math.hypot(t.x - a.p.x, t.z - a.p.z) - t.radius;
 const circle = (a: Arena, src: Actor, x: number, z: number, r = 1.5): void => { a.sim.telegraphs.push({ id: 1, shape: { kind: 'circle', r }, x: a.ox + x, z: a.oz + z, dir: 0, t: 0, time: 9, src, skill: 'x', lethal: false, quiet: false, follow: false, forward: 0, dead: false }); };
 
 describe('近战冲近', () => {
-  for (const [cls, prim, core] of [['sword', 'sw_flow', undefined], ['monk', 'mo_fist', 'mo_sweep']] as const) for (const s of core ? [0, 1] : [0]) it(`${s ? core : prim}：五米外按一下，冲过去打中，四分之一秒内落地`, () => {
-    const a = make(cls, prim, core), t = a.dummy(3.5, 3.5), t0 = a.sim.time; go(a, 1, { pressed: slot(s) }); expect(a.p.action?.rush).toBeTruthy(); let hit = 0; a.bus.on('hit', (e) => { if (e.target === t.id && !hit) hit = a.sim.time; }); go(a, 40, {}); expect(hit).toBeGreaterThan(0); expect(hit - t0).toBeLessThan(0.45); expect(gap(a, t)).toBeLessThan(2);
+  for (const [cls, prim] of [['sword', 'sw_flow'], ['monk', 'mo_fist']] as const) it(`${prim}：五米外按一下，冲过去打中，四分之一秒内落地`, () => {
+    const a = make(cls, prim), t = a.dummy(3.5, 3.5), t0 = a.sim.time; go(a, 1, { pressed: slot(0) }); expect(a.p.action?.rush).toBeTruthy(); let hit = 0; a.bus.on('hit', (e) => { if (e.target === t.id && !hit) hit = a.sim.time; }); go(a, 40, {}); expect(hit).toBeGreaterThan(0); expect(hit - t0).toBeLessThan(0.45); expect(gap(a, t)).toBeLessThan(2);
   });
   it('够得着就不冲；六米开外也不冲，照原样朝它挥', () => {
     const a = make('sword', 'sw_flow'); a.dummy(0, 2.6); go(a, 1, { pressed: slot(0) }); expect(a.p.action?.rush).toBeFalsy(); const b = make('sword', 'sw_flow'); b.dummy(0, 9.5); go(b, 1, { pressed: slot(0) }); expect(b.p.action?.id).toBe('sw_flow'); expect(b.p.action?.rush).toBeFalsy(); go(b, 30, {}); expect(b.p.z - b.oz).toBeLessThan(1.2);
@@ -39,8 +39,8 @@ describe('近战冲近', () => {
     const a = make('sword', 'sw_flow'), s = a.sim; a.p.stats.setBase('maxLife', 1e9); a.p.life = a.p.maxLife; const b = s.spawnMonster(who, a.ox, a.oz + 9, { tier, level: 60 }); b.stats.setBase('maxLife', 1e12); b.life = b.maxLife; s.debug.freezeAI = false; let n = 0; while ((s.cine || b.spawnT > 0 || b.invuln > 0 || b.hidden || b.ai!.mode === 'idle' || b.ai!.mode === 'ambush') && n++ < 900) { go(a, 1, {}); if (n % 60 === 0 && b.ai!.mode === 'idle') s.wake(b); }
     let rushed = 0, hit = 0; a.bus.on('hit', (e) => { if (e.byPlayer) hit++; }); for (let i = 0; i < 900 && !(rushed && hit); i++) { if (!a.p.action && i % 60 === 0) a.p.teleport(b.x, b.z - b.radius - 4.5); go(a, 1, { held: slot(0) }, Math.atan2(b.x - a.p.x, b.z - a.p.z)); if (a.p.action?.rush) rushed++; } expect(rushed).toBeGreaterThan(0); expect(hit).toBeGreaterThan(0);
   });
-  for (const [cls, prim, core, i] of [['sword', 'sw_flow', undefined, 0], ['monk', 'mo_fist', undefined, 0], ['monk', 'mo_fist', 'mo_sweep', 1]] as const) it(`手柄 ${core ?? prim}：冲到一半反推摇杆，当帧站住并往回走，按着攻击也一样；灵力不白花`, () => {
-    for (const hold of [false, true]) { const a = make(cls, prim, core); a.dummy(0, 6.2); a.sim.addResource(a.p, 999); const res = a.p.resource; const st = (o: Partial<Intent>, d = 0): void => a.sim.step(pad(a, o, d)); st({ pressed: slot(i), held: slot(i) }); for (let k = 0; k < 4; k++) st({ held: slot(i) }); expect(a.p.action?.rush).toBeTruthy(); const z = a.p.z; st({ moveZ: -1, held: hold ? slot(i) : slot(9) }, Math.PI); expect(a.p.action).toBeNull(); expect(a.p.z).toBeLessThanOrEqual(z); if (i) expect(a.p.resource).toBeGreaterThan(res - 3); for (let k = 0; k < 8; k++) st({ moveZ: -1, held: hold ? slot(i) : slot(9) }, Math.PI); expect(z - a.p.z).toBeGreaterThan(0.4); }
+  for (const [cls, prim, i] of [['sword', 'sw_flow', 0], ['monk', 'mo_fist', 0]] as const) it(`手柄 ${prim}：冲到一半反推摇杆，当帧站住并往回走，按着攻击也一样`, () => {
+    for (const hold of [false, true]) { const a = make(cls, prim); a.dummy(0, 6.2); const st = (o: Partial<Intent>, d = 0): void => a.sim.step(pad(a, o, d)); st({ pressed: slot(i), held: slot(i) }); for (let k = 0; k < 4; k++) st({ held: slot(i) }); expect(a.p.action?.rush).toBeTruthy(); const z = a.p.z; st({ moveZ: -1, held: hold ? slot(i) : slot(9) }, Math.PI); expect(a.p.action).toBeNull(); expect(a.p.z).toBeLessThanOrEqual(z); for (let k = 0; k < 8; k++) st({ moveZ: -1, held: hold ? slot(i) : slot(9) }, Math.PI); expect(z - a.p.z).toBeGreaterThan(0.4); }
   });
   it('手柄 符修：远程招从不冲近，反推摇杆也不会朝怪挪', () => {
     const a = make('talisman', 'ta_fire'), t = a.dummy(0, 6.2); go(a, 5, { held: slot(0) }, 0); expect(a.p.action?.target).toBe(t.id); expect(a.p.action?.rush).toBeFalsy(); const z = a.p.z; go(a, 40, { moveZ: -1 }, Math.PI); expect(a.p.z).toBeLessThan(z - 0.5);

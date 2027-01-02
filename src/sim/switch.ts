@@ -1,20 +1,20 @@
 /**
  * 随时换人：同一份进度，换成同等级的另一派。
- * 三派各有自己的一身装备、招式符纹、心法、道行分配与万宝录选用；其余共用。换过去时逐个部位比：那派自己的，还是把别派那身折成那派的，取更强的。
+ * 三派各有自己的一身装备与万宝录选用；其余共用，招式与本命由门派和等级定。换过去时逐个部位比：那派自己的，还是把别派那身折成那派的，取更强的。
  * 折算件（ItemInstance.lent）只穿不拿：不进行囊、不能拆、不再往下折。最终穿什么只由三派各自真有的东西决定，来回换多少次都一样。
  * UI 用：sim.switchBar(cls) 为 null 才能换，否则是可直接显示的缘由；switchView(sim) 给三派各一行；sim.switchClass(cls) 真换。
  */
-import { CLASS_IDS, SLOTS, type ClassId, type ItemInstance, type ItemSlot, type SlotId } from '../data/types';
+import { CLASS_IDS, SLOTS, type ClassId, type ItemInstance, type ItemSlot } from '../data/types';
 import { DB, need } from '../data/registry';
 import { LEG_KIN, SET_KIN } from '../data/kin';
 import { clamp } from '../core/math';
 import { Actor } from './actor';
 import { endSalvage, type Result } from './crafting';
-import { autoRune, cdOf, cooldownOf, fitSlots, Hero, refreshHero, resourceInfo, SLOT, type Worn } from './hero';
+import { cdOf, cooldownOf, fitSlots, Hero, refreshHero, SLOT, type Worn } from './hero';
 import { compareItem, evaluate, fitsClass, withEquip } from './itemeval';
 import { weaponScale } from './itemgen';
 import { dissolve, stow } from './loot';
-import { bestCodex, bestPassive, spreadParagon } from './nudge';
+import { bestCodex } from './nudge';
 import type { Sim } from './sim';
 import { carryStatus } from './statuses';
 import { applySeals } from './world/seals';
@@ -66,16 +66,12 @@ function dress(v: Sim): void {
   }
   h.equip = { ...best }; h.shelf = {}; for (const s of SLOTS) if (own[s] && own[s] !== best[s]) h.shelf[s] = own[s]; refreshHero(v);
 }
-/** 身上的套装认哪一招，就把那招装上：头一回坐过来，套装不能哑着 */
-function suitSkills(v: Sim): boolean {
-  const h = v.hero; let done = false; for (const S of DB.sets.values()) { const n = Object.values(h.equip).filter((x) => x.set === S.id).length; for (const b of S.bonuses) { if (n < b.count || !b.needs || h.slots.some((l) => l && b.needs!.includes(l.skill))) continue; const d = b.needs.map((id) => DB.skills.get(id)).filter((x) => x && x.unlock <= h.level).sort((x, y) => x!.unlock - y!.unlock)[0]; if (d) { h.slots[SLOT[d.category]] = { skill: d.id, rune: h.runes[d.id] ?? null }; done = true; } } } return done;
-}
 /** 在替身上坐到 to 派。原主一概不动。 */
 function seat(sim: Sim, to: ClassId): Sim {
-  const o = sim.hero, h = Object.assign(new Hero(), o) as Hero; h.cds = new Map(); h.runes = { ...o.runes }; h.kits = { ...o.kits, [o.cls]: { equip: ownOf(o, o.cls), slots: o.slots, passives: o.passives, paragon: o.paragon, codexActive: o.codexActive } };
-  const k = h.kits[to] ?? { equip: {} }, fresh = !k.slots; delete h.kits[to]; h.cls = to; h.equip = k.equip; h.shelf = {}; h.slots = k.slots?.map((l) => l && { ...l }) ?? [null, null, null, null, null]; h.passives = [...(k.passives ?? [null, null, null, null])]; h.paragon = { ...k.paragon }; h.codexActive = [...(k.codexActive ?? [null, null, null])];
-  const v = Object.create(sim) as Sim, a = new Actor(-1, 'player', to, null, '', true); v.hero = h; v.player = a; fitSlots(h); autoRune(v); /* 自己分过的道行不替他动 */ if (fresh) spreadParagon(v); dress(v);
-  if (fresh) { if (suitSkills(v)) dress(v); for (let p = bestPassive(v); p; p = bestPassive(v)) { h.passives[p.slot] = p.id; refreshHero(v); } for (let c = bestCodex(v); c; c = bestCodex(v)) { h.codexActive[c.slot] = c.id; refreshHero(v); } }
+  const o = sim.hero, h = Object.assign(new Hero(), o) as Hero; h.cds = new Map(); h.kits = { ...o.kits, [o.cls]: { equip: ownOf(o, o.cls), slots: o.slots, codexActive: o.codexActive } };
+  const k = h.kits[to] ?? { equip: {} }, fresh = !k.slots; delete h.kits[to]; h.cls = to; h.equip = k.equip; h.shelf = {}; h.slots = []; h.codexActive = [...(k.codexActive ?? [null, null, null])];
+  const v = Object.create(sim) as Sim, a = new Actor(-1, 'player', to, null, '', true); v.hero = h; v.player = a; fitSlots(h); dress(v);
+  if (fresh) for (let c = bestCodex(v); c; c = bestCodex(v)) { h.codexActive[c.slot] = c.id; refreshHero(v); }
   a.life = a.maxLife; return v;
 }
 const stands = new WeakMap<Hero, { ver: number; of: Map<ClassId, Sim> }>();
@@ -93,8 +89,6 @@ export function switchBar(sim: Sim, to?: ClassId): string | null {
 export interface SwitchRow { cls: ClassId; name: string; on: boolean; bar: string | null; /** 离开这段时间替他存下几件更强的 */ better: number }
 export const switchView = (sim: Sim): SwitchRow[] => CLASS_IDS.map((cls) => ({ cls, name: CLASS_ZH[cls], on: cls === sim.hero.cls, bar: switchBar(sim, cls), better: sim.hero.kits[cls]?.got?.length ?? 0 }));
 
-/** 换下时各派资源还剩多少，离场期间照常回复或消退 */
-const purses = new WeakMap<Hero, Partial<Record<ClassId, { v: number; at: number }>>>();
 /** 跟着人走的状态：祭坛、渊印之类写在世界里的；门派自己的一律收掉 */
 const WORLD = new Set(['landing_ward', 'lamp_fire', 'cloud_step', 'lotus_step', 'toad_slime', 'wine_courage', 'wx_brand', 'life_seal']);
 /** 旧门派留在场上的一切：出到一半的招、随从、场、投射物、预警 */
@@ -105,14 +99,13 @@ function sweep(sim: Sim, old: Actor): void {
 }
 export function switchClass(sim: Sim, to: ClassId): Result<{ better: number }> {
   const bar = switchBar(sim, to); if (bar) return { ok: false, reason: bar }; const h = sim.hero, old = sim.player, from = h.cls, v = stand(sim, to).hero, got = h.kits[to]?.got ?? [], ratio = old.life / old.maxLife; endSalvage(sim);
-  /* 冷却按键位带过去：换人刷不出一个现成的护身或身法 */ const busy = h.slots.map((l) => { if (!l) return null; const c = cdOf(sim, l.skill); return { miss: c.max - c.charges, t: c.t }; });
-  let bag = purses.get(h); if (!bag) purses.set(h, (bag = {})); bag[from] = { v: old.resource, at: sim.time }; sweep(sim, old);
-  for (const k of ['cls', 'kits', 'shelf', 'equip', 'slots', 'passives', 'paragon', 'codexActive', 'runes'] as const) (h as unknown as Record<string, unknown>)[k] = v[k];
+  /* 冷却按键位带过去：换人刷不出一个现成的战技或闪避 */ const busy = h.slots.map((l) => { if (!l) return null; const c = cdOf(sim, l.skill); return { miss: c.max - c.charges, t: c.t }; });
+  sweep(sim, old);
+  for (const k of ['cls', 'kits', 'shelf', 'equip', 'slots', 'codexActive'] as const) (h as unknown as Record<string, unknown>)[k] = v[k];
   const p = new Actor(old.id, 'player', to, null, h.name, true); p.surface = old.surface; p.mass = old.mass; p.radius = old.radius; p.x = old.x; p.z = old.z; p.px = old.px; p.pz = old.pz; p.facing = old.facing; p.pfacing = old.pfacing; p.hurtT = old.hurtT; old.dead = true; sim.player = p; sim.actors[sim.actors.indexOf(old)] = p; sim.byId.set(p.id, p);
   refreshHero(sim); applySeals(sim); for (const s of old.statuses) if (!s.good || WORLD.has(s.def.id) || [...DB.shrines.values()].some((x) => x.status === s.def.id)) carryStatus(p, s); p.life = Math.max(1, Math.min(p.maxLife, ratio * p.maxLife));
-  const R = resourceInfo(to), b = bag[to]; p.resource = clamp(b ? b.v + R.regen * (sim.time - b.at) : R.start, 0, p.stats.get('maxResource'));
   h.slots.forEach((l, i) => { const o = busy[i]; if (!l || !o?.miss || i === SLOT.ultimate) return; const c = cdOf(sim, l.skill), n = Math.min(c.max, o.miss); if (c.max - c.charges < n) c.charges = c.max - n; c.t = Math.max(c.t, Math.min(o.t, cooldownOf(sim, l.skill)), 0.001); });
-  sim.control.reset(); sim.ward.reset(); sim.innate.reset(); sim.refreshLists(); sim.addResource(p, 0); const better = got.filter((s) => h.equip[s] && !h.equip[s]!.lent).length;
+  sim.control.reset(); sim.ward.reset(); sim.innate.reset(); sim.might.reset(); sim.refreshLists(); const better = got.filter((s) => h.equip[s] && !h.equip[s]!.lent).length;
   sim.bus.emit('player:class', { from, to, better, x: p.x, z: p.z }); if (better) sim.bus.emit('notice', { text: `${CLASS_ZH[to]}多了 ${better} 件更强的`, tone: 'good' }); return { ok: true, better };
 }
 

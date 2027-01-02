@@ -275,5 +275,4 @@ export interface RealmDef {
   trial?: { duration: number; bolts: number; demonLevel: number };
 }
 export interface PotionDef { id: string; name: string; desc: string; heal: number; charges: number; killsPerCharge: number; unlockRealm: number; extra?: Effect[]; power?: PowerDef }
-export interface ParagonDef { id: string; name: string; group: 'offense' | 'defense' | 'utility' | 'resource'; stat: import('./stats').StatId; kind?: 'flat' | 'inc'; per: number; max: number; text: string }
 export interface RiftThemeDef { id: string; name: string; area: string; packs: string[]; guardians: string[] }

@@ -2,21 +2,21 @@ import type { EventBus } from '../core/events';
 import { DB } from '../data/registry';
 import { emptyIntent, type Intent } from '../sim/player';
 
-export type Action = 'primary' | 'core' | 'guard' | 'ultimate' | 'dodge' | 'stand' | 'potion' | 'interact' | 'wear' | 'guide' | 'trial' | 'bag' | 'char' | 'skills' | 'map' | 'quests' | 'portal' | 'minimap' | 'menu' | 'full' | 'up' | 'down' | 'left' | 'right';
+export type Action = 'primary' | 'core' | 'ultimate' | 'dodge' | 'stand' | 'potion' | 'interact' | 'wear' | 'guide' | 'trial' | 'bag' | 'char' | 'skills' | 'map' | 'quests' | 'portal' | 'minimap' | 'menu' | 'full' | 'up' | 'down' | 'left' | 'right';
 export type Keys = Record<Action, string[]>; export type PadMap = Partial<Record<Action, number>>;
 /** 键码 → KeyboardEvent.code；鼠标用 Mouse0/1/2。可在设置里改绑。 */
 export const DEFAULT_KEYS: Keys = {
-  primary: [], core: ['Mouse2'], guard: ['Digit1'], ultimate: ['Digit2'], dodge: ['Space'], stand: ['ShiftLeft', 'ShiftRight'], potion: ['KeyQ'], interact: ['KeyE'], wear: ['KeyF'], guide: ['KeyV'], trial: ['KeyR'],
+  primary: [], core: ['Mouse2'], ultimate: ['Digit2'], dodge: ['Space'], stand: ['ShiftLeft', 'ShiftRight'], potion: ['KeyQ'], interact: ['KeyE'], wear: ['KeyF'], guide: ['KeyV'], trial: ['KeyR'],
   bag: ['KeyI'], char: ['KeyC'], skills: ['KeyK'], map: ['KeyM'], quests: ['KeyJ'], portal: ['KeyT'], minimap: ['Tab'], menu: ['Escape'], full: ['KeyP'], up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
 };
 /** 标准手柄按钮：0A 1B 2X 3Y 4LB 5RB 6LT 7RT 8Back 9Start 10L3 11R3 12↑ 13↓ 14← 15→ */
-export const DEFAULT_PAD: PadMap = { primary: 2, core: 3, guard: 1, ultimate: 7, interact: 0, dodge: 5, potion: 4, menu: 9, map: 8, portal: 12, trial: 10, guide: 11, wear: 13, skills: 14, bag: 15 };
+export const DEFAULT_PAD: PadMap = { primary: 2, core: 3, ultimate: 7, interact: 0, dodge: 5, potion: 4, menu: 9, map: 8, portal: 12, trial: 10, guide: 11, wear: 13, skills: 14, bag: 15 };
 /** 改绑一个动作：被占的键与它对调。 */
 export function rebind(p: PadMap, a: Action, i: number): PadMap { const P = { ...p }, old = P[a]; for (const x of Object.keys(P) as Action[]) if (x !== a && P[x] === i) { if (old === undefined) delete P[x]; else P[x] = old; } P[a] = i; return P; }
 /** 界面动词：手柄/方向键统一翻译成这些，面板不关心设备。 */
 export type Verb = 'up' | 'down' | 'left' | 'right' | 'ok' | 'okUp' | 'back' | 'alt' | 'cmp' | 'tabL' | 'tabR' | 'subL' | 'subR' | 'sel' | 'start' | 'skip';
 const PAD_VERB: Verb[] = ['ok', 'back', 'alt', 'cmp', 'tabL', 'tabR', 'subL', 'subR', 'sel', 'start']; const KEY_VERB: Record<string, Verb> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', NumpadEnter: 'ok', Space: 'skip' };
-const SLOT: Action[] = ['primary', 'core', 'guard', 'ultimate'];
+const SLOT: Action[] = ['primary', 'core', 'ultimate'];
 const PANEL: Action[] = ['bag', 'char', 'skills', 'map', 'quests', 'portal', 'minimap', 'menu', 'wear', 'guide', 'full'];
 type Pad = Gamepad & { vibrationActuator?: { playEffect(t: string, o: object): Promise<unknown> } };
 
@@ -51,8 +51,8 @@ export class Input {
     addEventListener('contextmenu', (e) => e.preventDefault()); el.addEventListener('wheel', (e) => { e.preventDefault(); this.onWheel(Math.sign(e.deltaY)); }, { passive: false }); addEventListener('blur', () => { this.release(); this.halt = true; }); document.addEventListener('visibilitychange', () => { this.release(); this.halt = true; });
     addEventListener('gamepaddisconnected', () => { if (this.device === 'pad' && !this.blocked) this.onAction('menu'); });
     const buzz = (s: number, w: number, ms: number): void => this.rumble(s, w, ms); bus.on('player:hurt', (e) => buzz(Math.min(1, 0.3 + e.pct * 3), 0.4, 140)); bus.on('shake', (e) => { if (e.strength > 0.25) buzz(e.strength * 0.7, e.strength * 0.4, 120); }); bus.on('hit', (e) => { if (e.byPlayer && !e.dot && e.combo === 0 && (e.crit || e.weight === 'heavy' || e.weight === 'massive')) buzz(0.22, 0.35, 70); }); bus.on('drop:land', (e) => { if (e.quality === 'legendary' || e.quality === 'set') buzz(0.5, 0.9, 260); }); bus.on('player:level', () => buzz(0.4, 0.8, 320)); 
-    // 五键五种手感：范围短而脆、护身轻轻两下、绝技一记长震、身法一跳；普攻不震，命中才震
-    bus.on('skill:cast', (e) => { if (e.kind !== 'player') return; const c = DB.skills.get(e.skill)?.category; if (c === 'core') buzz(0.2, 0.45, 80); else if (c === 'guard') { buzz(0, 0.5, 70); setTimeout(() => buzz(0, 0.5, 90), 130); } else if (c === 'ultimate') buzz(0.7, 0.7, 320); else if (c === 'mobility') buzz(0, 0.7, 45); });
+    // 四键四种手感：战技短而脆、绝技一记长震、身法一跳；普攻不震，命中才震
+    bus.on('skill:cast', (e) => { if (e.kind !== 'player') return; const c = DB.skills.get(e.skill)?.category; if (c === 'core') buzz(0.2, 0.45, 80); else if (c === 'ultimate') buzz(0.7, 0.7, 320); else if (c === 'mobility') buzz(0, 0.7, 45); });
     bus.on('player:momentum', (e) => { if (e.filled) buzz(0.15, 0.6, 180); });
   }
   private let(b: number): void { if (b === 0) this.lmb = false; this.down.delete('Mouse' + b); }

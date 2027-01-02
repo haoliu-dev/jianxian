@@ -6,12 +6,11 @@ import { packsOf } from '../src/data/packs';
 import { Sim } from '../src/sim/sim';
 import { emptyIntent } from '../src/sim/player';
 import { castMonster } from '../src/sim/ai';
-import { grantXp } from '../src/sim/hero';
+import { grantXp, SLOT } from '../src/sim/hero';
 import { damage, strike, type DmgInfo } from '../src/sim/combat';
 import { react, unbrace } from '../src/sim/impact';
 import { runEffects } from '../src/sim/effects';
 import { makeCtx } from '../src/sim/actions';
-import { behaviors } from '../src/sim/behaviors/sword';
 import type { Actor } from '../src/sim/actor';
 import { generateArea } from '../src/world';
 import { guardOf, spawnGuard } from '../src/sim/world/guardian';
@@ -68,10 +67,10 @@ describe('幕二敌人', () => {
       hurt(sim, a, a.maxLife * 0.9); expect(a.life / a.maxLife, id).toBeCloseTo(0.5, 2); for (let i = 0; i < 12 && !a.ai!.mem.phase; i++) run(sim, 0.5); expect(cast, id).toContain(p.id); expect(a.ai!.mem.phase, id).toBe(1); a.ai!.cds.fill(99);
       hurt(sim, a, a.maxLife * 0.9); expect(a.dead, id).toBe(false); for (let i = 0; i < 12 && !a.mini!.signed; i++) run(sim, 0.5); expect(cast, id).toContain(q.id); hurt(sim, a, a.maxLife); expect(a.dead, id).toBe(true);
     }
-    const { sim } = make(); while (!sim.hero.slots[3]) grantXp(sim, 200); const a = put(sim, 'mb_double', 6, { tier: 'miniboss' }), said: string[] = []; sim.bus.on('notice', (e) => said.push(e.text)); a.ai!.cds.fill(99); castMonster(sim, a, skill(a, 'double_ult'), sim.player); run(sim, 0.3); expect(said.some((t) => t.includes('你的绝技'))).toBe(true); run(sim, 3.2); expect(a.status('exposed')).toBeTruthy();
+    const { sim } = make(); while (!sim.hero.slots[SLOT.ultimate]) grantXp(sim, 200); const a = put(sim, 'mb_double', 6, { tier: 'miniboss' }), said: string[] = []; sim.bus.on('notice', (e) => said.push(e.text)); a.ai!.cds.fill(99); castMonster(sim, a, skill(a, 'double_ult'), sim.player); run(sim, 0.3); expect(said.some((t) => t.includes('你的绝技'))).toBe(true); run(sim, 3.2); expect(a.status('exposed')).toBeTruthy();
   });
   it('大当家旋风斧：红圈跟着人亮满全程，打到的都在圈里；圈一灭就停手，留出还手的空档', () => {
-    const { bus, sim } = make(), a = put(sim, 'mb_bandit', 3, { tier: 'miniboss' }), p = sim.player; run(sim, 0.1); a.ai!.cds.fill(999); let n = 0, out = 0, last = 0; const ring = () => sim.telegraphs.find((g) => g.src === a && !g.dead);
+    const { bus, sim } = make(), a = put(sim, 'mb_bandit', 3, { tier: 'miniboss' }), p = sim.player; sim.ward.hurt = () => {}; run(sim, 0.1); a.ai!.cds.fill(999); let n = 0, out = 0, last = 0; const ring = () => sim.telegraphs.find((g) => g.src === a && !g.dead);
     bus.on('hit', (e) => { if (e.target === p.id && e.skill === 'chief_whirl_spin') { n++; last = sim.time; if (Math.hypot(p.x - a.x, p.z - a.z) > 2.9 + p.radius + 0.05) out++; } }); castMonster(sim, a, skill(a, 'chief_whirl_spin'), p); const t0 = sim.time; let off = 0;
     for (let i = 0; i < 60 * 4.3; i++) { sim.step(emptyIntent()); const g = ring(); if (g) { expect(off).toBe(0); expect(Math.hypot(g.x - a.x, g.z - a.z)).toBeLessThan(0.12); expect(g.shape).toEqual({ kind: 'circle', r: 2.9 }); } else if (!off) off = sim.time; }
     expect([n, out]).toEqual([9, 0]); expect(off - t0).toBeGreaterThan(3.2); expect(last).toBeLessThanOrEqual(off); expect(a.status('dizzy')).toBeTruthy(); expect(off - last).toBeLessThan(0.1);
@@ -85,7 +84,7 @@ describe('幕二敌人', () => {
     const go = (how: 'none' | 'break' | 'auto' | 'hand') => {
       const { bus, sim } = make(), a = put(sim, 'boss_nine_infant', 9, { tier: 'boss' }), p = sim.player; run(sim, 6); a.ai!.cds.fill(999); const st = a.def!.skills.findIndex((k) => k.id === 'nine_stitch'), heads = () => sim.actors.filter((o) => o.owner === a.id && !o.dead && o.defId.startsWith('nine_head'));
       expect(a.status('nine_scar')).toBeFalsy(); for (let i = 0; i < 2; i++) { kill(sim, heads()[0]!); run(sim, 0.2); kill(sim, sim.actors.find((o) => o.owner === a.id && !o.dead && o.defId === 'nine_stump')!); run(sim, 0.2); } expect(heads().length).toBe(1); expect(a.status('nine_scar')).toBeTruthy(); run(sim, 2.5); for (const h of heads()) h.ai!.cds.fill(999);
-      let blow = 0; bus.on('hit', (e) => { if (e.target === p.id && e.skill === 'nine_stitch') blow += e.amount / p.maxLife; }); sim.debug.god = false; p.life = p.maxLife; sim.hero.potionCd = 0; castMonster(sim, a, a.def!.skills[st]!, p); run(sim, 2.6); if (how === 'break') unbrace(sim, a); if (how === 'hand') sim.innate.sawAt = sim.time; else if (how === 'auto') behaviors.sw_shift!(sim, makeCtx(p, 'sw_wheel', ['guard', 'dash'], 0, p.x, p.z), { dur: 0, range: 8, free: 0.1 }); run(sim, 0.6);
+      let blow = 0; bus.on('hit', (e) => { if (e.target === p.id && e.skill === 'nine_stitch') blow += e.amount / p.maxLife; }); sim.debug.god = false; p.life = p.maxLife; sim.hero.potionCd = 0; castMonster(sim, a, a.def!.skills[st]!, p); run(sim, 2.6); if (how === 'break') unbrace(sim, a); if (how === 'hand') sim.innate.sawAt = sim.time; else if (how === 'auto') sim.ward.hurt(sim, p.maxLife, makeCtx(a, 'x', [], 0, p.x, p.z)); run(sim, 0.6);
       const l = p.life; sim.heal(p, 10, 'hit'); return { heads: heads().length, venom: !!p.status('life_seal'), potion: sim.hero.potionCd > 5, open: !!a.status('nine_open') && a.stats.get('damageReduction') === 0, heals: p.life > l || l >= p.maxLife, sim, a, blow };
     };
     expect(go('none')).toMatchObject({ heads: 3, venom: true, potion: true, open: false, heals: false }); expect(go('auto')).toMatchObject({ heads: 3, venom: true }); expect(go('hand')).toMatchObject({ heads: 1, venom: false, potion: false });
@@ -97,7 +96,7 @@ describe('幕二敌人', () => {
     const b = go('break'); expect(b).toMatchObject({ heads: 1, venom: false, potion: false, open: true, heals: true }); run(b.sim, 5); expect(b.a.status('nine_open')).toBeFalsy();
   });
   it('葛玄同收魂：挨实了气脉封住，头一回四秒、之后八秒；亲手开护身或打散就没事，自动护身顶不住', () => {
-    const go = (how: 'none' | 'break' | 'auto' | 'hand'): number[] => { const { sim } = make(), a = put(sim, 'boss_corpse_immortal', 9, { tier: 'boss' }), p = sim.player; run(sim, 6); sim.debug.god = false; p.stats.setBase('maxLife', 1e5); return [0, 1].map(() => { for (const o of sim.actors) o.ai?.cds.fill(999); sim.removeStatus(p, 'life_seal'); p.life = 1e5; p.invuln = 0; sim.hero.potionCd = 0; castMonster(sim, a, skill(a, 'ge_reap'), p); run(sim, 2.6); if (how === 'break') unbrace(sim, a); if (how === 'hand') sim.innate.sawAt = sim.time; else if (how === 'auto') behaviors.sw_shift!(sim, makeCtx(p, 'sw_wheel', ['guard', 'dash'], 0, p.x, p.z), { dur: 0, range: 8, free: 0.1 }); run(sim, 0.6); p.life = Math.min(p.life, 9e4); const t = p.status('life_seal')?.t ?? 0, l = p.life; sim.heal(p, 10, 'hit'); expect(p.life > l).toBe(!t); expect(sim.hero.potionCd > 3).toBe(!!t); run(sim, 3); return Math.ceil(t); }); };
+    const go = (how: 'none' | 'break' | 'auto' | 'hand'): number[] => { const { sim } = make(), a = put(sim, 'boss_corpse_immortal', 9, { tier: 'boss' }), p = sim.player; run(sim, 6); sim.debug.god = false; p.stats.setBase('maxLife', 1e5); return [0, 1].map(() => { for (const o of sim.actors) o.ai?.cds.fill(999); sim.removeStatus(p, 'life_seal'); p.life = 1e5; p.invuln = 0; sim.hero.potionCd = 0; castMonster(sim, a, skill(a, 'ge_reap'), p); run(sim, 2.6); if (how === 'break') unbrace(sim, a); if (how === 'hand') sim.innate.sawAt = sim.time; else if (how === 'auto') sim.ward.hurt(sim, p.maxLife, makeCtx(a, 'x', [], 0, p.x, p.z)); run(sim, 0.6); p.life = Math.min(p.life, 9e4); const t = p.status('life_seal')?.t ?? 0, l = p.life; sim.heal(p, 10, 'hit'); expect(p.life > l).toBe(!t); expect(sim.hero.potionCd > 3).toBe(!!t); run(sim, 3); return Math.ceil(t); }); };
     expect(go('none')).toEqual([4, 8]); expect(go('auto')).toEqual([4, 8]); expect(go('hand')).toEqual([0, 0]); expect(go('break')).toEqual([0, 0]);
   });
   it('九婴：断首再生，火灼则永断，三首尽封母身敞开，转阶段醒更多', () => {
@@ -123,7 +122,7 @@ describe('幕三敌人', () => {
   });
   it('铜镜妖照着你上一招还手；抬手时打碎它，反伤同伙', () => {
     const { sim } = make(), p = sim.player, a = still(put(sim, 'mirror_spirit', 6)); face(sim, a); const shapes: string[] = [];
-    for (const [k, want] of [[1, 'line'], [3, 'circle'], [4, 'arc']] as const) { a.ai!.mem.saw = k; castMonster(sim, a, skill(a, 'mirror_copy'), p); shapes.push(sim.telegraphs.filter((g) => g.src === a).at(-1)!.shape.kind); expect(shapes.at(-1)).toBe(want); run(sim, 2.5); }
+    for (const [k, want] of [[1, 'line'], [2, 'circle'], [3, 'arc']] as const) { a.ai!.mem.saw = k; castMonster(sim, a, skill(a, 'mirror_copy'), p); shapes.push(sim.telegraphs.filter((g) => g.src === a).at(-1)!.shape.kind); expect(shapes.at(-1)).toBe(want); run(sim, 2.5); }
     const b = still(put(sim, 'crane_swordsman', 6, { dx: 1.5 })), n = b.life; castMonster(sim, a, skill(a, 'mirror_copy'), p); run(sim, 0.3); kill(sim, a); run(sim, 0.2); expect(b.dead || b.life < n * 0.6).toBe(true);
   });
   it('坠仙：先到墨迹上它就摔；没人管就站稳了', () => {

@@ -1,4 +1,5 @@
 import type { ActionDef, Effect, MonsterDef, MonsterSkillDef, RealmDef, SkillDef } from '../data/types';
+import { ENERGY } from '../data/curves';
 import { DB, need } from '../data/registry';
 import { clamp, dirOf, hyp } from '../core/math';
 import { Actor } from './actor';
@@ -88,7 +89,7 @@ export class Trial {
     const s = this.sim, h = s.hero, P = s.player; if (s.trial !== this) return; s.trial = null; s.combatT = 0; // 劫散了就不算在战斗，倒下可立刻重来
     for (const g of s.telegraphs) if (g.src === this.sky) g.dead = true; for (const z of s.zones) if (z.def.visual === 'trib_field') z.life = 0; if (this.demon && !this.demon.dead) s.despawn(this.demon);
     P.invuln = Math.max(P.invuln, 3); if (!win) { s.count('trial_fail'); P.life = Math.max(1, P.maxLife * 0.5); this.say(this.demon && !this.demon.dead ? 'heart_' + h.cls : 'trial_' + this.realm.level, 'win'); s.bus.emit('player:realm', { realm: this.realm.id, phase: 'fail' }); s.bus.emit('fx', { id: 'trib_fail', x: P.x, z: P.z, y: 0, dir: 0, scale: 3, actor: 0 }); return; }
-    h.realm = this.realm.id; refreshHero(s); P.life = P.maxLife; h.potions = Math.round(P.stats.get('potionCharges')); s.addResource(P, 9999);
+    h.realm = this.realm.id; refreshHero(s); P.life = P.maxLife; h.potions = Math.round(P.stats.get('potionCharges')); s.hero.momentum = ENERGY.max;
     this.say('trial_' + this.realm.level, 'end'); s.bus.emit('player:realm', { realm: h.realm, phase: 'success' }); s.bus.emit('player:loadout', { reason: 'level' }); s.bus.emit('fx', { id: 'trib_ascend', x: P.x, z: P.z, y: 0, dir: 0, scale: 6, actor: P.id });
     for (const a of s.enemiesIn(P, P.x, P.z, 14)) damage(s, P, a, a.maxLife, { skill: 'ascend', crit: true, element: 'lightning', weight: 'massive', dir: dirOf(a.x - P.x, a.z - P.z), x: a.x, z: a.z, dot: false, blocked: false, combo: 0, byPlayer: true, depth: 3 }, 3);
   }
@@ -107,7 +108,7 @@ export function tame(a: ActionDef, wind: number): ActionDef {
 export function mirror(s: Sim): MonsterSkillDef[] {
   const out: MonsterSkillDef[] = [];
   for (const l of s.hero.slots) {
-    if (!l) continue; const d: SkillDef = skillDef(s, l.skill); if (d.category === 'ultimate' || d.tags.includes('summon') || d.tags.includes('defensive')) continue; const prime = d.category === 'primary', R = d.targeting === 'self' ? Math.max(2.2, Math.min(d.range, 3.5)) : d.range;
+    if (!l) continue; const d: SkillDef = skillDef(s, l.skill); if (d.category === 'ultimate' || d.tags.includes('summon') || d.id === 'mo_iron') continue; const prime = d.category === 'primary', R = d.targeting === 'self' ? Math.max(2.2, Math.min(d.range, 3.5)) : d.range;
     d.stages.forEach((g, i) => { const act = tame(g, prime && i ? 0.28 : prime ? 0.45 : 0.75); if (!act.timeline.some((t) => t.do.some((e) => e.kind !== 'fx' && e.kind !== 'shake'))) return; const first = act.timeline.flatMap((t) => t.do).find((e) => e.kind === 'strike' || e.kind === 'dash' || e.kind === 'projectile'); const shape = first?.kind === 'strike' ? first.shape : first?.kind === 'dash' ? ({ kind: 'line', len: first.distance, width: first.width ?? 1.6 } as const) : null; const aim = d.targeting === 'point' || d.targeting === 'target';
       out.push({ id: `heart_${d.id}${i || ''}`, action: act, range: [d.tags.includes('mobility') ? 3 : 0, Math.min(10, prime ? R : R + 0.5)], cooldown: prime ? 0.5 : d.category === 'core' ? 5 : 8, initialCooldown: prime ? 0 : 1.5 + out.length * 0.7, weight: prime ? 1 : 3, token: 'none', lockBefore: 0.25, ...(shape && !prime ? { telegraph: { shape, ...(aim ? { anchor: 'aim' as const } : {}) } } : {}), ...(i ? { chainOnly: true } : {}), ...(i < d.stages.length - 1 && d.id !== 'ta_fire' ? { chain: [{ to: `heart_${d.id}${i + 1}` }] } : {}) }); });
   } return out;

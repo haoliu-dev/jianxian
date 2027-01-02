@@ -19,16 +19,16 @@ const OLD: Record<string, Mod> = {
   main: ['atk', 'damage'], damage: ['atk', 'damage'], elite: ['atk', 'dmgVsElite'], cc_dmg: ['atk', 'dmgVsCC'], low_dmg: ['atk', 'dmgVsLowLife'], area: ['atk', 'areaSize'], d_phys: ['atk', 'dmg:physical'], d_fire: ['atk', 'dmg:fire'], d_lightning: ['atk', 'dmg:lightning'], d_cold: ['atk', 'dmg:cold'], d_holy: ['atk', 'dmg:holy'],
   t_primary: ['atk', 'tag:primary'], t_core: ['atk', 'tag:core'], t_ult: ['atk', 'tag:ultimate'], t_mob: ['atk', 'tag:mobility'], t_sword: ['atk', 'tag:core'], t_melee: ['atk', 'tag:core'], t_zone: ['atk', 'tag:core'], m_dmg: ['atk', 'minionDamage'], m_speed: ['atk', 'minionSpeed'],
   vit: ['life', 'maxLife'], life_pct: ['life', 'maxLife', 'inc'], life_kill: ['life', 'lifeOnKill'], armor: ['life', 'armor'], res_all: ['life', 'resAll'], block: ['life', 'blockChance'], dodge: ['life', 'dodgeChance'], red_elite: ['life', 'eliteReduction'], shield: ['life', 'shieldPower'],
-  crit: ['crit', 'critChance'], critdmg: ['critdmg', 'critDamage'], aspd: ['aspd', 'attackSpeed', 'inc'], cdr: ['cdr', 'cooldown'], dodge_cd: ['cdr', 'cooldown'], surge: ['surge', 'momentumGain'], cost: ['surge', 'resourceCost'], gain: ['surge', 'resourceGain'], res_regen: ['surge', 'resourceRegen'], res_crit: ['surge', 'resourceOnCrit'],
+  crit: ['crit', 'critChance'], critdmg: ['critdmg', 'critDamage'], aspd: ['aspd', 'attackSpeed', 'inc'], cdr: ['cdr', 'cooldown'], dodge_cd: ['cdr', 'cooldown'], surge: ['surge', 'momentumGain'], cost: ['surge', 'momentumGain'], gain: ['surge', 'momentumGain'], res_regen: ['surge', 'minionSpeed'], res_crit: ['surge', 'minionSpeed'],
   life_hit: ['mastery', 'lifeOnHit'], dot: ['mastery', 'dotDamage'], thorns: ['mastery', 'thorns'], move: ['move', 'moveSpeed', 'inc'],
 };
 /** 更早删掉的单招词条 s_<招式>：护身招归冷却，其余归攻击。 */
-const oldOf = (id: string): Mod | undefined => (id.startsWith('s_') ? (DB.skills.get(id.slice(2))?.category === 'guard' ? OLD.cdr : OLD.t_core) : OLD[id]);
+const oldOf = (id: string): Mod | undefined => (id.startsWith('s_') ? (/_(wheel|array|seal|iron|roar)$/.test(id) ? OLD.cdr : OLD.t_core) : OLD[id]);
 type G = [ItemSlot[], string, number, number, ('inc' | 'flat')?];
 const HAND: ItemSlot[] = ['weapon', 'offhand'], HEAD: ItemSlot[] = ['head'], CHEST: ItemSlot[] = ['chest'], JEWEL: ItemSlot[] = ['amulet', 'ring'];
 const GEMS: Record<string, G[]> = {
   gem_fire: [[HAND, 'damage', 0.02, 0.14], [HEAD, 'dmg:fire', 0.03, 0.2], [CHEST, 'thorns', 10, 3000], [JEWEL, 'dmgVsElite', 0.02, 0.12]], gem_ice: [[HAND, 'critDamage', 0.06, 0.45], [HEAD, 'cooldown', 0.02, 0.1], [CHEST, 'maxLife', 0.03, 0.14, 'inc'], [JEWEL, 'resAll', 0.015, 0.07]],
-  gem_thunder: [[HAND, 'attackSpeed', 0.02, 0.09, 'inc'], [HEAD, 'critChance', 0.01, 0.05], [CHEST, 'dodgeChance', 0.01, 0.06], [JEWEL, 'critDamage', 0.04, 0.25]], gem_jade: [[HAND, 'lifeOnHit', 1, 22], [HEAD, 'lifeOnKill', 3, 70], [CHEST, 'vit', 3, 50], [JEWEL, 'shieldPower', 0.05, 0.4]], gem_gold: [[HAND, 'main', 4, 95], [HEAD, 'areaSize', 0.02, 0.12], [CHEST, 'armor', 8, 280], [JEWEL, 'resourceCost', 0.02, 0.09]],
+  gem_thunder: [[HAND, 'attackSpeed', 0.02, 0.09, 'inc'], [HEAD, 'critChance', 0.01, 0.05], [CHEST, 'dodgeChance', 0.01, 0.06], [JEWEL, 'critDamage', 0.04, 0.25]], gem_jade: [[HAND, 'lifeOnHit', 1, 22], [HEAD, 'lifeOnKill', 3, 70], [CHEST, 'vit', 3, 50], [JEWEL, 'shieldPower', 0.05, 0.4]], gem_gold: [[HAND, 'main', 4, 95], [HEAD, 'areaSize', 0.02, 0.12], [CHEST, 'armor', 8, 280], [JEWEL, 'momentumGain', 0.02, 0.09]],
 };
 const lvK = (lv: number): number => 1 + lv / 12, slotOf = (it: OldItem): ItemSlot => DB.itemBases.get(it.base)!.slot;
 
@@ -42,7 +42,6 @@ function given(it: OldItem, slot: SlotId, n: number): { mods: StatMod[]; main: n
 function before(sim: Sim, old: Partial<Record<SlotId, OldItem>>): Power {
   const h = sim.hero, v = withEquip(sim, {}), a = v.player, s = a.stats; let main = 10 + h.level * 3, vit = 0;
   for (const [slot, it] of Object.entries(old) as [SlotId, OldItem][]) { const g = given(it, slot, h.temper[slot] ?? 0); main += g.main; vit += g.vit; setPower(a, 'gear:' + slot, { mods: g.mods }); }
-  const P = h.paragon, more: StatMod[] = [...DB.paragon.values()].filter((p) => P[p.id] && !['dx_main', 'dx_vit', 'dx_loh'].includes(p.id)).map((p) => ({ stat: p.stat, value: p.per * P[p.id]!, ...(p.kind ? { kind: p.kind } : {}) })); main += 5 * (P.dx_main ?? 0); vit += 4 * (P.dx_vit ?? 0); if (P.dx_loh) more.push({ stat: 'lifeRegen', value: 4 * P.dx_loh }); setPower(a, 'paragon', { mods: more });
   const w = old.weapon?.damage, avg = w ? ((w[0] + w[1]) / 2) * (1 + 0.03 * (h.temper.weapon ?? 0)) : 8; s.setBase('weaponDamage', avg * (1 + main * 0.002)); s.setBase('maxLife', 110 + (h.level - 1) * 26 + vit * 10); s.setBase('armor', 10 + h.level * 5); return bare(v);
 }
 const place = (a: OldAffix): number => { const q = (Math.abs(a.value) - Math.abs(a.min)) / (Math.abs(a.max) - Math.abs(a.min)); return Number.isFinite(q) ? Math.min(1, Math.max(0, q)) : 0.5; };

@@ -4,9 +4,8 @@ import { angDiff, clamp, dirOf, dx, dz, hyp } from '../core/math';
 import type { Actor, Ctx } from './actor';
 import type { Sim } from './sim';
 import { fire } from './powers';
-import { BODY } from './hero';
 import { push, react, unbrace } from './impact';
-import { hexOut, hexTake, RIPOSTE } from './innate';
+import { RIPOSTE } from './innate';
 export { KNOCK_K, push } from './impact';
 
 const D_STAT = { physical: 'dmg:physical', fire: 'dmg:fire', lightning: 'dmg:lightning', cold: 'dmg:cold', poison: 'dmg:poison', holy: 'dmg:holy' } as const satisfies Record<Element, StatId>;
@@ -24,7 +23,7 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   if ((t.invuln > 0 || t.flags.warded) && !(spec.unavoidable && t.kind === 'player')) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: t.dash ? 'iframe' : 'immune' }); return 0; }
   if (!spec.unavoidable && t.stats.get('dodgeChance') > 0 && sim.rng.chance(Math.min(0.6, t.stats.get('dodgeChance')))) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: 'dodge' }); return 0; }
   const as = a.stats, ts = t.stats;
-  let dmg = offense(a, ctx.skill, ctx.tags, el) * spec.coef * ctx.mult * (opt.mult ?? 1) * hexOut(a) * (byPlayer && a.kind === 'player' ? sim.innate.keen(ctx.tags) : 1);
+  let dmg = offense(a, ctx.skill, ctx.tags, el) * spec.coef * ctx.mult * (opt.mult ?? 1) * (byPlayer && a.kind === 'player' ? sim.innate.keen(ctx) : 1);
   // 条件桶
   let cond = 1; const dist = hyp(t.x - a.x, t.z - a.z), lp = t.life / t.maxLife;
   if (t.elite) cond *= 1 + as.get('dmgVsElite'); if (t.stunned || t.frozen || t.slow > 0 || t.rooted) cond *= 1 + as.get('dmgVsCC');
@@ -35,36 +34,34 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   if (spec.boss && (t.tier === 'boss' || t.tier === 'miniboss')) cond *= spec.boss; dmg *= cond;
   const sure = a.kind === 'player' && sim.innate.sure(ctx, t), crit = sim.rng.chance(as.get('critChance') + (spec.crit ?? 0) + cv) || sure; if (crit) dmg *= 1 + as.get('critDamage') + (spec.critDamage ?? 0) + (sure ? RIPOSTE.crit + (a.flags.riposteUp ?? 0) : 0);
   dmg *= sim.rng.range(0.92, 1.08);
-  // 蓄势：范围招、绝技一记打散，其余只剩两成
+  // 蓄势：战技、绝技一记打散，其余只剩两成
   let braced = false; if (byPlayer && t.flags.braced && t.action) { if (ctx.tags.includes('core') || ctx.tags.includes('ultimate')) unbrace(sim, t); else { braced = true; dmg *= 0.2; } }
   // 防御
   const dir = opt.dir ?? dirOf(t.x - (opt.x ?? a.x), t.z - (opt.z ?? a.z)); let blocked = braced;
   if (t.def?.shield && !t.flags.noShield && !t.stunned && t.staggerT <= 0 && Math.abs(angDiff(t.facing, dir + Math.PI)) < (t.def.shield.arc * Math.PI) / 360 && w !== 'massive') { dmg *= 1 - (t.flags.phalanx ? 0.92 : t.def.shield.reduce); blocked = true; t.guard += W.stagger * (crit ? 1.4 : 1); if (t.guard >= (t.def.shield.guard ?? 60) * (t.elite ? 2.5 : 1)) { t.guard = 0; sim.bus.emit('shield:break', { target: t.id, x: t.x, z: t.z }); sim.cancelAction(t, true); t.staggerT = Math.max(t.staggerT, 0.7); sim.addStatus(t, t, t.def.shield.broken ?? 'guard_broken'); } }
   if (ts.get('blockChance') > 0 && sim.rng.chance(Math.min(0.75, ts.get('blockChance')))) { dmg = Math.max(dmg * 0.2, dmg - ts.get('blockAmount')); blocked = true; }
-  dmg = mitigate(a, t, dmg, el, opt.melee ?? false); if (t.kind === 'player' && (a.tier === 'trash' || a.tier === 'minion_of_gold')) dmg *= 1 + (BODY[sim.hero.cls].mob - 1) * Math.min(1, t.level / 10);
+  dmg = mitigate(a, t, dmg, el, opt.melee ?? false);
   const src = { skill: ctx.skill, crit, element: el, weight: w, dir, x: opt.x ?? t.x, z: opt.z ?? t.z, dot: false, blocked, combo: ctx.gained.n, byPlayer, depth: ctx.depth, shown: !!ctx.shown };
-  if (a.kind === 'player' && ctx.depth === 0 && ctx.gained.n === 0) sim.landed(ctx.skill, ctx.tags);
   ctx.gained.n++;
   // 顿帧：近战命中才顿自己
   if (opt.melee && a.kind === 'player') { const n = Math.min(Math.round(W.self * F.self) + (crit ? 1 : 0) - a.hitstop, Math.floor(a.stopFuel)); if (n > 0) { a.hitstop += n; a.stopFuel -= n; } }
   // 主角挨打只顿一两帧且同样吃额度：被围时出招不会一直被打断节奏
   if (t.kind === 'player') { const n = Math.min(w === 'heavy' || w === 'massive' ? 3 : 1, Math.floor(t.stopFuel)) - t.hitstop; if (n > 0) { t.hitstop += n; t.stopFuel -= n; } }
   else t.hitstop = Math.max(t.hitstop, Math.round(W.target * F.target * (t.tier === 'boss' ? 0.3 : 1)));
-  // 资源
-  const g = spec.gain ?? ctx.gain; if (g > 0 && a.kind === 'player') sim.addResource(a, g * (src.combo === 0 ? 1 : 0.25) * (1 + as.get('resourceGain')));
-  if (crit && a.kind === 'player' && as.get('resourceOnCrit') > 0) sim.addResource(a, as.get('resourceOnCrit') * (src.combo === 0 ? 1 : 0.2));
+  // 能量：一次出手只算头一个打中的
+  const g = spec.gain ?? ctx.gain; if (g > 0 && a.kind === 'player' && src.combo === 0) sim.addMomentum(g);
   // 打断与击退（先于伤害，死亡击飞用得到）
   const heavyDeath = spec.knock ?? (w === 'light' ? 0.4 : w === 'medium' ? 0.8 : 1.6);
   const fling = byPlayer && !t.elite && t.mass < 3 ? (w === 'massive' ? 1.7 : w === 'heavy' ? 1.35 : 0.55) : 1; // 小打把怪按在原地，重打才轰出去
   const kb = heavyDeath * fling * F.knock * (1 + as.get('knockback')) * TIER[t.tier].kb / Math.max(0.4, t.mass) * (blocked ? 0.3 : 1);
-  if (kb > 0.02 && t.mass < 100 && !(t.kind === 'player' && (t.action?.def.poise || !spec.knock))) { push(t, dx(dir), dz(dir), kb); if (byPlayer && kb > 0.9 && !t.elite) t.shove = 2; }
+  if (kb > 0.02 && t.mass < 100 && !t.flags.harden && !(t.kind === 'player' && (t.action?.def.poise || !spec.knock))) { push(t, dx(dir), dz(dir), kb); if (byPlayer && kb > 0.9 && !t.elite) t.shove = 2; }
   const up = spec.up ?? (w === 'massive' && byPlayer ? 0.55 : 0); if (up && t.mass < 3 && !t.elite && t.y <= 0) { t.vy = Math.sqrt(2 * 22 * up); t.staggerT = Math.max(t.staggerT, 0.55); }
-  damage(sim, a, t, dmg, src, heavyDeath * (crit ? 1.5 : 1) + up * 2); if (t.kind === 'player') sim.ward.hurt(sim, a, dmg, ctx);
+  const ice = byPlayer && sim.innate.brittle(ctx, t, el); damage(sim, a, t, dmg, src, heavyDeath * (crit ? 1.5 : 1) + up * 2); if (t.kind === 'player') sim.ward.hurt(sim, dmg, ctx);
   if (!t.dead) {
     react(sim, t, (spec.stagger ?? W.stagger) * (crit ? 1.4 : 1) * (blocked ? 0.35 : 1), w, blocked, Math.max(1, Math.sqrt(F.target)));
     if (spec.statuses) for (const s of spec.statuses) if (sim.rng.chance((s.chance ?? 1))) { const had = s.or && t.status(s.id); sim.addStatus(a, t, s.id, s.duration, s.stacks ?? 1); if (had) sim.addStatus(a, t, s.or!); }
   }
-  if (a.kind === 'player') sim.innate.hit(ctx, t, dmg, src.combo);
+  if (ice) sim.innate.shatter(t); if (a.kind === 'player') sim.innate.hit(ctx, t, dmg, src.combo);
   if (as.get('lifeSteal') > 0) sim.heal(a, dmg * as.get('lifeSteal'), 'hit', true);
   if (ctx.depth === 0) {
     const f = { x: t.x, z: t.z, dir, target: t, skill: ctx.skill, tags: ctx.tags, crit, killed: t.dead, element: el, depth: 0 };
@@ -76,9 +73,9 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
 export function mitigate(a: Actor, t: Actor, dmg: number, el: Element, melee: boolean): number {
   const ts = t.stats; dmg *= 1 - armorDR(Math.max(0, ts.get('armor')), a.level) ;
   dmg *= 1 - clamp(ts.get('resAll') + ts.get(R_STAT[el]), -0.75, 0.8);
-  dmg *= Math.max(0.1, 1 - ts.get('damageReduction')); if (a.elite) dmg *= Math.max(0.2, 1 - ts.get('eliteReduction'));
+  dmg *= Math.max(0.1, 1 - ts.get('damageReduction')) * (1 - (t.flags.harden ?? 0)); if (a.elite) dmg *= Math.max(0.2, 1 - ts.get('eliteReduction'));
   if (melee) dmg *= Math.max(0.2, 1 - ts.get('meleeReduction'));
-  return dmg * (1 + t.vulnerable + hexTake(t));
+  return dmg * (1 + t.vulnerable);
 }
 export interface DmgInfo { skill: string; crit: boolean; element: Element; weight: 'light' | 'medium' | 'heavy' | 'massive'; dir: number; x: number; z: number; dot: boolean; blocked: boolean; combo: number; byPlayer: boolean; depth: number; /** 落地前亮过圈或线；没说的按亮过算 */ shown?: boolean }
 type BossState = NonNullable<Actor['mini']>;
@@ -107,7 +104,7 @@ export function damage(sim: Sim, a: Actor, t: Actor, amount: number, i: DmgInfo,
   const G = gateOf(t); if (G) { const f = floorOf(G) * t.maxLife; if (f > 0 && t.life < f) { if (!G.signed && signOf(G)) G.bank = Math.min(G.bank + f - t.life, bankCap(G) * t.maxLife); t.life = Math.max(1, f); } }
   if (t.boss?.pin) t.life = Math.max(t.life, t.boss.pinFloor! * t.maxLife);
   const killed = t.life <= 0;
-  sim.bus.emit('hit', { source: a.id, target: t.id, targetKind: t.kind, targetDef: t.defId, skill: i.skill, amount, crit: i.crit, element: i.element, weight: i.weight, surface: t.surface, x: i.x, z: i.z, dir: i.dir, dot: i.dot, killed, blocked: i.blocked, combo: i.combo, byPlayer: i.byPlayer, hype: i.byPlayer ? Math.min(1, sim.hero.streak / 40) : 0 });
+  sim.bus.emit('hit', { source: a.id, target: t.id, targetKind: t.kind, targetDef: t.defId, skill: i.skill, amount, crit: i.crit, element: i.element, weight: i.weight, surface: t.surface, x: i.x, z: i.z, dir: i.dir, dot: i.dot, killed, blocked: i.blocked, combo: i.combo, byPlayer: i.byPlayer, might: i.byPlayer ? (sim.might.formT > 0 ? 4 : sim.might.level) : 0, hype: i.byPlayer ? Math.min(1, sim.hero.streak / 40) : 0 });
   if (i.byPlayer) { sim.hero.stats.damage += amount; if (amount > sim.hero.stats.maxHit) sim.hero.stats.maxHit = amount; }
   if (t.kind === 'player') {
     sim.bus.emit('player:hurt', { amount, pct: amount / t.maxLife, element: i.element, x: t.x, z: t.z, dir: i.dir });

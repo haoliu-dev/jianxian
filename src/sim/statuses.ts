@@ -4,20 +4,24 @@ import type { Sim } from './sim';
 import { damage, mitigate, offense } from './combat';
 import { fire, removePower, setPower } from './powers';
 import { runEffects } from './effects';
-import { countHex, HEX } from './innate';
+import { SHARD } from './innate';
 
 export function addStatus(sim: Sim, src: Actor, t: Actor, id: string, duration?: number, stacks = 1): void {
   if (t.dead || t.invuln > 0 && t.good !== src.good) return; const def = need(DB.statuses, id); const hostile = src.good !== t.good;
+  if (def.cc && hostile && t.tier === 'boss') { sim.innate.numb(src, t, duration ?? def.duration); return; } // 头目冻不住：符修的改积寒意
   const imm = t.def?.immune; if (imm && (imm.includes(id) || (def.cc && imm.includes('cc')))) return;
   let dur = (duration ?? def.duration) * (hostile ? 1 + src.stats.get('statusDuration') : 1);
   if (def.cc && hostile) {
     if (t.stats.get('ccReduction') >= 1) return;
-    dur *= Math.max(0.1, 1 - t.stats.get('ccReduction')); if (t.elite) dur *= t.tier === 'boss' ? 0 : t.tier === 'blue' ? 0.6 : 0.4;
+    dur *= Math.max(0.1, 1 - t.stats.get('ccReduction')); 
+    // 精英只控得住一半；八秒内接连控，一回比一回短
+    if (t.elite) { dur *= 0.5; const m = t.ai?.mem; if (m && def.cc !== 'taunt') { if (sim.time > (m.ccFresh ?? -9)) m.ccN = 0; dur *= 0.5 ** (m.ccN ?? 0); } }
     if (t.kind === 'player') dur = Math.min(dur, 1.8); if (dur < 0.08) return;
     // 小头目定过一回，五秒内再也定不住；蓄势时也定不住：不能靠普攻附带的眩晕一直按着打
     if (t.tier === 'miniboss' && t.ai && def.cc !== 'root' && def.cc !== 'silence' && def.cc !== 'taunt') { if (t.flags.braced || sim.time < (t.ai.mem.ccAt ?? -9)) return; t.ai.mem.ccAt = sim.time + 5; }
+    if (t.elite && t.ai && def.cc !== 'taunt') { t.ai.mem.ccN = (t.ai.mem.ccN ?? 0) + 1; t.ai.mem.ccFresh = sim.time + 8; }
   }
-  const dps = def.dot ? offense(src, id, [], def.dot.element) * def.dot.coef * (1 + src.stats.get('dotDamage') + (src.kind === 'player' && sim.hero.cls === 'talisman' ? HEX.mast * src.stats.get('mastery') : 0)) : 0;
+  const dps = def.dot ? offense(src, id, [], def.dot.element) * def.dot.coef * (1 + src.stats.get('dotDamage') + (src.kind === 'player' && sim.hero.cls === 'talisman' ? SHARD.mast * src.stats.get('mastery') : 0)) : 0;
   const cur = t.status(id);
   if (cur) {
     const mode = def.stacking ?? 'refresh'; if (mode === 'stack') cur.stacks = Math.min(def.maxStacks ?? 1, cur.stacks + stacks);
@@ -41,7 +45,7 @@ export function removeStatus(sim: Sim, t: Actor, id: string): void {
 function refreshCC(t: Actor): void {
   t.stunned = t.rooted = t.silenced = t.feared = t.frozen = false; t.slow = 0; t.vulnerable = 0;
   for (const s of t.statuses) { const c = s.def.cc; if (c === 'stun') t.stunned = true; else if (c === 'freeze') t.stunned = t.frozen = true; else if (c === 'fear') t.feared = true; else if (c === 'root') t.rooted = true; else if (c === 'silence') t.silenced = true; if (s.def.slow) t.slow = Math.max(t.slow, Math.min(0.85, s.def.slow * s.stacks)); if (s.def.vulnerable) t.vulnerable += s.def.vulnerable * s.stacks; }
-  if (t.elite) t.slow *= t.tier === 'boss' ? 0.5 : 0.6; countHex(t);
+  if (t.elite) t.slow *= t.tier === 'boss' ? 0.5 : 0.6;
 }
 export function tickStatuses(sim: Sim, a: Actor, dt: number): void {
   for (let i = a.statuses.length - 1; i >= 0; i--) {

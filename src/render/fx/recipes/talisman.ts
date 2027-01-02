@@ -135,11 +135,18 @@ export const fx: FxModule = {
     mountain_seal_s: sealFall(0.52, 3.8, 0x54ffb7, 0x54ffb7, 0x30c084),
     mountain_seal_red: sealFall(0.5, 3.5, 0xff6a40, 0xe03a1c, 0xb02810),
     mountain_seal_big: sealFall(0.72, 6.5, 0x6fffc2, 0x6fffc2, 0x35d08f),
+    /** 定身符：一张大黄符直落，贴地摊开 */
+    bind_talisman: {
+      draw(f, p, x, y, z, dt) { f.solid('paper', x, y + 0.4, z, 0, f.time * 2, 0.12, 5, 0xffffff, 1.5); f.sprite('streak', x, y + 2.4, z, 2, 0x54ffb7, 0.5, 1.2); per(dt, 30, () => f.emit({ tex: 'glow', x, y: y + 0.6, z, spread: 0.6, size: [0.08, 0.18], life: [0.2, 0.4], color: 0x54ffb7, bright: 1.8 })); void p; },
+      hit(f, x, _y, z) { const y = f.groundY(x, z); f.decal('array', x, z, 4, 0x54ffb7, 0.8, 1.6, 0, 1, 1.3); f.shader('ring', { x, z, scale: 4.6, life: 0.4, color: 0x47c992, color2: 0xd8ffe8, bright: 1.4, params: [0.24, 1, 0, 0] }); scraps(f, x, y + 0.6, z, 14, 3); f.light(x, y + 1.2, z, 0x54ffb7, 46, 8, 0.2); },
+    },
     fire_rain: meteor(1.5, false),
     fire_meteor: meteor(2.6, true),
     paper_coin: { draw(f, p, x, y, z, dt) { f.solid('coin', x, y, z, f.time * 18, p.dir + 0.4, 0, 1.5, 0xffffff, 1.2); per(dt, 14, () => f.emit({ tex: 'paper', x, y, z, size: [0.05, 0.09], life: [0.2, 0.4], color: 0xe8d8a8, add: 0, alpha: 0.7, spin: 8, gravity: 2 })); }, hit: (f, x, y, z) => scraps(f, x, y, z, 4, 1, 0xe8d8a8) },
   },
   zones: {
+    /** 风遁留在地上的符：平摊着，等人踩 */
+    paper_snare: { spawn(f, z) { scraps(f, z.x, f.groundY(z.x, z.z) + 1, z.z, 7, 1.2); }, draw(f, z, x, y, zz) { const k = Math.min(1, z.life * 2), b = 0.6 + 0.3 * s1(f.time * 6); f.solid('paper', x, y + 0.1, zz, 1.57, f.time * 0.4, 0, 2.6 * k, 0xffffff, 1.3); f.ground('array', x, zz, 1.6 * z.size, f.time * 0.5, 0x8f61ff, b * k); f.footRing(x, zz, 1.6 * z.size, 0x8f61ff, 0.35 * k); } },
     /** 附骨：符钉在身上，越临近起爆越亮 */
     fire_pin: { draw(f, z, x, y, zz, dt) { const k = Math.min(1, z.t / z.dur); f.solid('paper', x, y + 1.35 + k * 0.1, zz + 0.3, 1.25, 0, s1(f.time * 30) * 0.12 * k, 1.5, 0xffffff, 1.2 + k * 2); f.sprite('glow', x, y + 1.35, zz + 0.3, 0.3 + k * 0.35, 0xe6fff3, 0.4 + k * 0.4, 1.2 + k); per(dt, 8 + k * 34, () => flame(f, x, y + 1.1, zz + 0.2, 0.2)); f.footRing(x, zz, 2.5 * z.size * (1 - k * 0.15), 0xe6fff3, 0.16 + k * 0.3); } },
     bolt_scar: { spawn(f, z) { f.decal('scorch', z.x, z.z, 1.5 * z.size, 0x04060c, 0.75, z.dur + 1); f.decal('crack', z.x, z.z, 1.5 * z.size, 0xeafff5, 0.7, z.dur, 0, 1, 1.5); f.decal('ring', z.x, z.z, 1.8 * z.size, 0xe6fff3, 0.5, z.dur, 0, 1, 1); }, draw(f, z, x, y, zz, dt) { const R = 1.8 * z.size; per(dt, 9, () => { const a = Math.random() * TAU, b = a + 1.5 + Math.random() * 2; const p: P3 = [x + s1(a) * R * 0.9, y + 0.1, zz + c1(a) * R * 0.9], q: P3 = [x + s1(b) * R * 0.9, y + 0.1 + Math.random() * 0.8, zz + c1(b) * R * 0.9]; bolt(f, p, q, 0.25, 0.045, 0.14); }); f.glow(x, y + 0.6, zz, 0xe9fff4, 8, 4); } },
@@ -150,6 +157,8 @@ export const fx: FxModule = {
     thunder_gather: { spawn(f, z) { const R = 7 * z.size; f.decal('array', z.x, z.z, R, 0xffd26e, 0.6, z.dur + 0.1, 0, 1, 1.4); f.decal('circle', z.x, z.z, R, 0x04040c, 0.6, z.dur + 0.3); f.decal('ring', z.x, z.z, R, 0xffcf64, 0.8, z.dur + 0.1, 0, 1, 1.4); }, draw(f, z, x, y, zz, dt) { const k = z.t / z.dur, R = 7 * z.size; per(dt, 26 + k * 40, () => { const a = Math.random() * TAU, r = R * (0.5 + Math.random() * 0.5); f.emit({ tex: 'glow', x: x + s1(a) * r, y: y + 0.2, z: zz + c1(a) * r, dir: a + Math.PI, cone: 0.1, speed: [r * 1.6, r * 2.4], up: [1, 4], size: [0.05, 0.12], life: [0.25, 0.42], color: 0xffdc8d, bright: 2.6, stretch: 0.06 }); }); per(dt, 9, () => bolt(f, [x + (Math.random() - 0.5) * 5, y + 8, zz - 1], [x + (Math.random() - 0.5) * 3, y + 5 - k * 2, zz], 0.4, 0.06, 0.14, 'gold')); f.sprite('glow', x, y + 5.5 - k * 1.5, zz, 0.6 + k * 1.3, 0xffd26e, 0.5, 1.2); f.sprite('glow', x, y + 5.5 - k * 1.5, zz, 0.2 + k * 0.5, 0xe8e8ff, 0.9, 2.4); f.glow(x, y + 3, zz, 0xffd578, 20 + k * 60, 13); } },
   },
   attach: {
+    /** 定身：额前贴一张符，脚下一圈 */
+    bind_talisman(f, _a, x, y, z, h) { f.solid('paper', x, y + h * 0.82, z + 0.34, 1.35, 0, s1(f.time * 3) * 0.05, 1.5, 0xffffff, 1.5); f.footRing(x, z, 0.8, 0x54ffb7, 0.5); },
     taunt(f, _a, x, y, z, h) { const b = s1(f.time * 9) * 0.05; f.sprite('flare', x, y + h + 0.45 + b, z, 0.24, 0xff4a30, 0.9, 1.8); f.sprite('rune', x, y + h + 0.45 + b, z, 0.2, 0xffc080, 0.9, 1.6); },
     /** 纸衣：罩外五道符缓缓绕行 */
     paper_ward(f, a, x, y, z, h, dt) { ward(f, a, x, z, h, dt); for (let i = 0; i < 5; i++) { const q = f.time * 1.2 + i * 1.257; f.solid('paper', x + s1(q) * h * 0.82, y + h * 0.5 + s1(f.time * 2 + i) * 0.12, z + c1(q) * h * 0.82, 1.57, q, 0, 2.1, 0xe8fff0, 1.7); } },

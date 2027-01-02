@@ -6,7 +6,7 @@ import { dropEmber, spawnDrop } from '../loot';
 import { bark } from './monsters';
 import type { Actor } from '../actor';
 import type { Sim } from '../sim';
-import { guarded, sealLife } from '../autoguard';
+import { guarded, sealLife } from '../ward';
 import type { Behavior } from './index';
 
 const emit = (sim: Sim, id: string, x: number, z: number, dir: number, scale: number, actor = 0, params: Record<string, number | string> = {}): void => sim.bus.emit('fx', { id, x, z, y: 0, dir, scale, actor, params });

@@ -2,8 +2,8 @@ import { hyp } from '../core/math';
 import { DB } from '../data/registry';
 import { equipBest } from './itemeval';
 import { temperAll } from './crafting';
-import { cdOf, costOf, skillDef, SLOT } from './hero';
-import { MOMENTUM } from '../data/curves';
+import { cdOf, skillDef, SLOT } from './hero';
+import { ENERGY } from '../data/curves';
 import { emptyIntent, type Intent } from './player';
 import type { Actor } from './actor';
 import type { Sim } from './sim';
@@ -28,16 +28,15 @@ export class Bot {
     let best = 99, bx = 0, bz = 0; for (const d of [1.6, 2.8, 4]) for (let i = 0; i < 12; i++) { const a = i * 0.5236, c = Math.cos(a), q = Math.sin(a), x = p.x + c * d, z = p.z + q * d; if (!sim.map.grid.clear(p.x, p.z, x, z, p.radius)) continue; const v = hit(x, z) * 10 + d; if (v < best) { best = v; bx = c; bz = q; } }
     if (best > 98) return false; it.moveX = bx; it.moveZ = bz; if (p.life / p.maxLife < 0.4 && sim.hero.potions > 0) it.potion = true; return true;
   }
-  /** 三派共用的出招判断：势满见群或强敌就清场，被围或气血不稳就护身，资源够就放范围；身法留一次保命，多的用来贴近或拉开。 */
+  /** 三派共用的出招判断：能量满了见群或强敌就放绝技，战技好了就放；闪避留一次保命，多的用来贴近或拉开。不看气势，算「基本操作」。 */
   private fight(sim: Sim, it: Intent, foe: Actor): void {
     const h = sim.hero, p = sim.player, far = hyp(foe.x - p.x, foe.z - p.z), near = sim.countEnemies(p, p.x, p.z, 4.5), pack = sim.countEnemies(p, foe.x, foe.z, 4), hard = foe.elite || !!foe.boss, soft = h.cls === 'talisman';
-    const can = (s: number): boolean => { const l = h.slots[s]; return !!l && cdOf(sim, l.skill).charges > 0 && p.resource >= costOf(sim, l.skill); }, go = (s: number): void => { it.pressed[s] = it.held[s] = true; };
-    // 蓄势：够得着就用范围招或绝技打散，来不及就护身，再不行闪开那一下
-    const br = sim.enemiesIn(p, p.x, p.z, 16).find((a) => a.flags.braced && a.action); if (br) { const a = br.action!, left = ((a.def.timeline[0]?.at ?? 0) - a.t) / a.rate, d = hyp(br.x - p.x, br.z - p.z), s = can(SLOT.core) ? SLOT.core : can(SLOT.ultimate) && h.momentum >= MOMENTUM.max ? SLOT.ultimate : -1; it.aimX = br.x; it.aimZ = br.z; it.hover = br.id;
-      if (s >= 0 && d < Math.min(8, skillDef(sim, h.slots[s]!.skill).range)) return go(s); if (left < 0.5 && d < 16) { if (can(SLOT.guard)) return go(SLOT.guard); if (left < 0.22 && can(SLOT.mobility)) { it.dodge = true; it.aimX = p.x + (p.x - br.x) * 5; it.aimZ = p.z + (p.z - br.z) * 5 + 0.5; } } return; }
-    if (can(SLOT.ultimate) && h.momentum >= MOMENTUM.max && far < skillDef(sim, h.slots[SLOT.ultimate]!.skill).range && (hard || pack >= 4)) return go(SLOT.ultimate);
-    if (can(SLOT.guard) && (near >= 3 || (near >= 1 && (hard || p.life < p.maxLife * 0.7)))) return go(SLOT.guard);
-    if (can(SLOT.core) && far < skillDef(sim, h.slots[SLOT.core]!.skill).range) return go(SLOT.core);
+    const can = (s: number): boolean => { const l = h.slots[s]; return !!l && cdOf(sim, l.skill).charges > 0; }, go = (s: number): void => { it.pressed[s] = it.held[s] = true; };
+    // 蓄势：够得着就用战技或绝技打散，体修开金身顶住，再不行闪开那一下
+    const br = sim.enemiesIn(p, p.x, p.z, 16).find((a) => a.flags.braced && a.action); if (br) { const a = br.action!, left = ((a.def.timeline[0]?.at ?? 0) - a.t) / a.rate, d = hyp(br.x - p.x, br.z - p.z), s = can(SLOT.core) ? SLOT.core : can(SLOT.ultimate) && h.momentum >= ENERGY.max ? SLOT.ultimate : -1; it.aimX = br.x; it.aimZ = br.z; it.hover = br.id;
+      if (s >= 0 && d < Math.min(8, skillDef(sim, h.slots[s]!.skill).range)) return go(s); if (left < 0.5 && d < 16) { if (h.cls === 'monk' && can(SLOT.core)) return go(SLOT.core); if (left < 0.22 && can(SLOT.mobility)) { it.dodge = true; it.aimX = p.x + (p.x - br.x) * 5; it.aimZ = p.z + (p.z - br.z) * 5 + 0.5; } } return; }
+    if (can(SLOT.ultimate) && h.momentum >= ENERGY.max && far < skillDef(sim, h.slots[SLOT.ultimate]!.skill).range && (hard || pack >= 4)) return go(SLOT.ultimate);
+    if (can(SLOT.core) && far < skillDef(sim, h.slots[SLOT.core]!.skill).range && (h.cls !== 'monk' || near >= 2 || hard)) return go(SLOT.core);
     const mv = h.slots[SLOT.mobility]; if (this.dodge && mv && cdOf(sim, mv.skill).charges >= 2 && (soft ? near >= 2 && far < 3.5 : far > 3.5 && far < 9)) { it.dodge = true; it.hover = 0; it.smart = false; if (soft) { it.aimX = p.x + (p.x - foe.x) * 5; it.aimZ = p.z + (p.z - foe.z) * 5; } }
   }
   protected foe(sim: Sim): Actor | undefined { return sim.nearestEnemy(sim.player, sim.player.x, sim.player.z, 11); }

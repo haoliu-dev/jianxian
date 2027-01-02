@@ -5,8 +5,9 @@ import { attrName, type AttrId } from '../data/attrs';
 import { temperK } from '../data/loot_tables';
 import { Actor } from './actor';
 import { offense } from './combat';
-import { Hero, SLOT, cooldownOf, costOf, refreshHero, skillDef } from './hero';
+import { Hero, SLOT, cooldownOf, refreshHero, skillDef } from './hero';
 import { ANCIENT } from './itemgen';
+import { GOLD } from './innate';
 import { updatePowers } from './powers';
 import type { Sim } from './sim';
 
@@ -21,6 +22,8 @@ function coefOf(l: readonly Effect[]): { c: number; spec: DamageSpec | null } {
   } return { c, spec };
 }
 const GUARD = 0.65;
+/** 金身还回去的那一下不在招式数据里，按挨掉一成气血估 */
+const tank = (): number => GOLD.base + GOLD.per * 0.1; // 互相引用，不能在加载时就读
 /** 专精每 1.0 折算成多少伤害与坚韧：本命机制进不了面板，按实战测得的份额给；三派每 0.1 都约值 2–3%。 */
 const MASTERY = { sword: { damage: 0.2, toughness: 0.05 }, talisman: { damage: 0.23, toughness: 0.06 }, monk: { damage: 0.12, toughness: 0.17 } } as const;
 /** 这一档认的招装着没有 */
@@ -34,7 +37,7 @@ const awake = (sim: Sim): number => { let n = 0; for (const k of sim.player.powe
 export function bare(sim: Sim): Power {
   const p = sim.player, h = sim.hero, s = p.stats; const crit = Math.min(1, s.get('critChance')); let cond = 1 + crit * s.get('critDamage'); cond *= 1 + s.get('dmgVsElite') * 0.4; cond *= 1 + s.get('dmgVsCC') * 0.35; cond *= 1 + s.get('dmgVsLowLife') * 0.3; cond *= 1 + s.get('dmgVsHealthy') * 0.25; cond *= 1 + (s.get('dmgClose') + s.get('dmgFar')) * 0.5;
   let dps = 0; const one = (d: SkillDef): { v: number; t: number } => { let v = 0, t = 0; for (const g of d.stages) { let c = 0, sp: DamageSpec | null = null; for (const x of g.timeline) { const q = coefOf(x.do); c += q.c; sp ??= q.spec; } if (sp) v += c * offense(p, d.id, d.tags, sp.element); t += (g.cancelAt ?? g.duration) / (g.speed === 'none' ? 1 : Math.max(0.3, s.get('attackSpeed'))); } return { v, t }; };
-  h.slots.forEach((l, i) => { if (!l || !DB.skills.has(l.skill)) return; const d = skillDef(sim, l.skill), q = one(d); const cd = i === SLOT.ultimate ? 15 / (1 + s.get('momentumGain')) : i === SLOT.mobility ? 9 : cooldownOf(sim, l.skill), cost = costOf(sim, l.skill); if (i === 0) dps += q.v / Math.max(0.1, q.t); else dps += q.v / Math.max(cd, q.t, cost / (18 * (1 + s.get('resourceGain')) + s.get('resourceRegen') + 1), 0.4) * (i === 1 ? 0.8 : 0.6); });
+  h.slots.forEach((l, i) => { if (!l || !DB.skills.has(l.skill)) return; const d = skillDef(sim, l.skill), q = one(d); if (l.skill === 'mo_iron') q.v += tank() * offense(p, d.id, d.tags, 'holy'); const cd = i === SLOT.ultimate ? 15 / (1 + s.get('momentumGain')) : i === SLOT.mobility ? 9 : cooldownOf(sim, l.skill); if (i === 0) dps += q.v / Math.max(0.1, q.t); else dps += q.v / Math.max(cd, q.t, 0.4) * (i === 1 ? 0.8 : 0.6); });
   if (!dps) dps = offense(p, '', [], 'physical') * s.get('attackSpeed') * 2;
   let ehp = p.maxLife / (1 - armorDR(Math.max(0, s.get('armor')), p.level)); ehp /= 1 - Math.min(0.8, s.get('resAll')); ehp /= Math.max(0.1, 1 - s.get('damageReduction')); ehp /= 1 - Math.min(0.6, s.get('dodgeChance')); ehp *= 1 + s.get('blockChance') * 0.3; ehp *= 1 + (s.get('eliteReduction') + s.get('meleeReduction')) * 0.4; ehp += s.get('lifeRegen') * 6 / (1 - armorDR(Math.max(0, s.get('armor')), p.level));
   // 冷却不涨伤害，涨的是护身与身法有多常在手：按一成冷却抵 7% 坚韧估

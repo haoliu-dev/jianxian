@@ -4,7 +4,7 @@ import type { ClassId, Element, ItemInstance, SkillTag, SlotId } from '../../src
 import type { Actor } from '../../src/sim/actor';
 import { makeCtx } from '../../src/sim/actions';
 import { strike } from '../../src/sim/combat';
-import { refreshHero, SLOT } from '../../src/sim/hero';
+import { fitSlots, refreshHero, SLOT } from '../../src/sim/hero';
 import { emptyIntent, type Intent } from '../../src/sim/player';
 import { Sim } from '../../src/sim/sim';
 import { newUid } from '../../src/sim/itemgen';
@@ -16,14 +16,14 @@ type Hit = EventMap['hit'];
 export class Arena {
   readonly bus = new EventBus(); readonly sim: Sim; hits: Hit[] = []; heals: EventMap['heal'][] = []; ox = 0; oz = 0;
   constructor(readonly cls: ClassId = 'sword', next: number | null = 0.5, level = 60) {
-    const s = (this.sim = new Sim(this.bus, 11)); s.debug.noSpawn = true; s.debug.freezeAI = true; s.newHero(cls); s.hero.guardAuto = false; s.hero.level = level; s.enterArea('qingming_road', 11); s.objects = []; s.innate.cursed = () => {}; (s.innate as unknown as { raise(): void }).raise = () => {}; // 单件单测不掺咒缠与剑势；要测的用 curses()、edges()
+    const s = (this.sim = new Sim(this.bus, 11)); s.debug.noSpawn = true; s.debug.freezeAI = true; s.newHero(cls); s.hero.level = level; fitSlots(s.hero); s.enterArea('qingming_road', 11); s.objects = []; Object.assign(s.might, { of: () => 1 }); s.ward.hurt = () => {}; // 单件单测不掺气势倍率与护体；要测的用 mights()、wards()
     let best = -1; for (const p of s.map.spine) { const d = s.map.grid.dist(p.x, p.z); if (d > best) { best = d; this.ox = p.x; this.oz = p.z; } } this.flat(); s.player.teleport(this.ox, this.oz); s.player.facing = 0;
     s.hero.equip = { weapon: this.item('weapon') }; if (next !== null) this.pin(next); this.refresh(); this.bus.on('hit', (e) => this.hits.push(e)); this.bus.on('heal', (e) => this.heals.push(e)); this.idle(2);
   }
-  /** 打开符修的咒缠 */
-  curses(): this { delete (this.sim.innate as { cursed?: unknown }).cursed; return this; }
-  /** 打开剑修的剑势 */
-  edges(): this { delete (this.sim.innate as unknown as { raise?: unknown }).raise; return this; }
+  /** 打开气势倍率 */
+  mights(): this { delete (this.sim.might as unknown as { of?: unknown }).of; return this; }
+  /** 打开护体 */
+  wards(): this { delete (this.sim.ward as unknown as { hurt?: unknown }).hurt; return this; }
   get p(): Actor { return this.sim.player; }
   /** 抹平地形：无墙、无寻路，几何判定可手算。 */
   private flat(): void { const g = this.sim.map.grid; Object.assign(g, { dist: () => 50, clear: () => true, resolve: () => undefined, nearest: (x: number, z: number) => ({ x, z }) }); }
@@ -39,7 +39,7 @@ export class Arena {
   run(sec: number): this { this.idle(Math.round(sec * 60)); return this; }
   /** 用 slot 键位施放 skill，瞄准相对中心的点，等到动作结束。 */
   cast(skill: string, dx = 0, dz = 2, o: { hold?: number; wait?: number; free?: boolean } = {}): this {
-    const h = this.sim.hero, slot = SLOT[need(DB.skills, skill).category]; if (slot === SLOT.ultimate) h.momentum = 100; if (h.slots[slot]?.skill !== skill) { h.slots[slot] = { skill, rune: h.runes[skill] ?? null }; refreshHero(this.sim); } if (o.free !== false) { const c = h.cds.get(skill); if (c) { c.charges = c.max; c.t = 0; } if (h.cls !== 'monk' || this.p.resource < 50) this.p.resource = this.p.stats.get('maxResource'); }
+    const h = this.sim.hero, slot = SLOT[need(DB.skills, skill).category]; if (slot === SLOT.ultimate) h.momentum = 100; if (h.slots[slot]?.skill !== skill) { h.slots[slot] = { skill }; refreshHero(this.sim); } if (o.free !== false) { const c = h.cds.get(skill); if (c) { c.charges = c.max; c.t = 0; } }
     const mk = (): Intent => { const it = emptyIntent(); it.aimX = this.ox + dx; it.aimZ = this.oz + dz; return it; }; let i = mk(); i.pressed[slot] = true; i.held[slot] = !!o.hold; this.sim.step(i); for (let k = 0; k < 90 && (this.p.action || this.p.dash); k++) { i = mk(); i.held[slot] = k < (o.hold ?? 0) * 60; this.sim.step(i); } return o.wait ? this.run(o.wait) : this;
   }
   /** 主角直接命中一次（绕过技能）。 */

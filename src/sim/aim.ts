@@ -73,9 +73,9 @@ export function pickRiposte(sim: Sim, a: Actor, d: SkillDef, locked: number, foe
 }
 
 /** 冲近：招式的时间轴先停着，人贴过去再动手。撞上别的怪就地先打它，绝不推开一群穿过去。 */
-export function startRush(sim: Sim, a: Actor, r: ActionRun, t: Actor, sure = false): void { if (!r.skill || gapTo(a, t) < reach(r.skill) || !canRush(sim, a, t, sure ? RUSH.sure : RUSH.range)) return; r.rush = { t: 0, sure, x: a.x, z: a.z, inside: burning(sim, a.x, a.z), cost: 0, cd: false }; }
-/** 冲到半路作罢：当场站住，走位和身法还给玩家；没打出去的招，灵力和冷却照退 */
-export function dropRush(sim: Sim, a: Actor, r: ActionRun): void { const q = r.rush; if (!q) return; r.rush = null; if (q.cost) sim.addResource(a, q.cost); if (q.cd) { const c = cdOf(sim, r.id); c.charges = Math.min(c.max, c.charges + 1); if (c.charges >= c.max) c.t = 0; } finish(sim, a, true); }
+export function startRush(sim: Sim, a: Actor, r: ActionRun, t: Actor, sure = false): void { if (!r.skill || gapTo(a, t) < reach(r.skill) || !canRush(sim, a, t, sure ? RUSH.sure : RUSH.range)) return; r.rush = { t: 0, sure, x: a.x, z: a.z, inside: burning(sim, a.x, a.z), cd: false }; }
+/** 冲到半路作罢：当场站住，走位和闪避还给玩家；没打出去的招，冷却照退 */
+export function dropRush(sim: Sim, a: Actor, r: ActionRun): void { const q = r.rush; if (!q) return; r.rush = null; if (q.cd) { const c = cdOf(sim, r.id); c.charges = Math.min(c.max, c.charges + 1); if (c.charges >= c.max) c.t = 0; } finish(sim, a, true); }
 /** 原地出手时，招式自带的那一小步也别把人送进红圈；玩家自己往里推就由他。 */
 export function holdLunge(sim: Sim, a: Actor, r: ActionRun, pushed: boolean): void { const L = r.def.lunge; if (!L || pushed || burning(sim, a.x, a.z)) return; for (const k of [0.5, 1]) if (burning(sim, a.x + dx(r.ctx.dir) * L.dist * k, a.z + dz(r.ctx.dir) * L.dist * k, true)) { r.stopped = true; return; } }
 /** 推进一 tick；返回 true 表示还在路上 */

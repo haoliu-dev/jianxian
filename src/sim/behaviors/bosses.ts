@@ -4,7 +4,7 @@ import { blast, dmg, line } from '../../data/monsterkit';
 import { runEffects } from '../effects';
 import type { Actor, Ctx } from '../actor';
 import type { Sim } from '../sim';
-import { guarded, sealLife } from '../autoguard';
+import { guarded, sealLife } from '../ward';
 import type { Behavior } from './index';
 
 const home = (a: Actor): { x: number; z: number; R: number } => ({ x: a.ai!.mem.homeX ?? a.x, z: a.ai!.mem.homeZ ?? a.z, R: a.ai!.mem.R ?? a.boss?.def.arenaR ?? 15 });

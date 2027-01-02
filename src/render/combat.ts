@@ -9,12 +9,14 @@ import { FEEL, SLOW, WEIGHT } from '../data/curves';
 
 const EL: Record<Element, number> = { physical: 0xdff0ff, fire: 0xff8a30, lightning: 0x9fbcff, cold: 0x9fe0ff, poison: 0xa8e050, holy: 0xffe08a };
 const NUM: Record<Element, number> = { physical: 0xf4efe4, fire: 0xff9a4a, lightning: 0xa8c4ff, cold: 0x9fe4ff, poison: 0xb0e060, holy: 0xffe49a };
+/** 气势零到三级、化境时，伤害数字放大几倍 */
+const BIG = [1, 1.12, 1.26, 1.45, 1.9];
 /** 事件 → 打击表现：火花、碎屑、血迹、死亡、飘字、震屏、灯光。纯订阅，不回写 sim。 */
 export function bindCombat(bus: EventBus, fx: Fx, cam: CameraRig, num: Numbers, sim: () => Sim, hurt: (k: number) => void): void {
   const top = (id: number, d = 1.7): number => (sim().byId.get(id)?.height ?? d); let budget = 0, frame = -1;
   bus.on('hit', (e) => {
     const s = sim(); if (s.tick !== frame) { frame = s.tick; budget = 7; } const hot = 1 + e.hype * 0.5; /* 连斩越高碎片越多，封顶一半 */ const g = fx.groundY(e.x, e.z), H = top(e.target), y = g + H * 0.58; if (e.targetKind === 'player') { if (!e.dot) { fx.emit({ tex: 'ink', n: 5, x: e.x, y, z: e.z, dir: e.dir, cone: 1.4, speed: [1, 4], size: [0.15, 0.35], life: [0.15, 0.35], color: 0x3a0604, add: 0, alpha: 0.9 }); } num.add(e.x, g + H + 0.3, e.z, Numbers.fmt(e.amount), 0xff4a34, 0.026, { dir: e.dir }); return; }
-    { const a = s.byId.get(e.target); num.hit(e.target, e.dot ? 'dot' : e.skill, a?.x ?? e.x, g + H + 0.25, a?.z ?? e.z, e.amount, e.crit ? 0xffc23a : NUM[e.element], e.crit); }
+    { const a = s.byId.get(e.target); num.hit(e.target, e.dot ? 'dot' : e.skill, a?.x ?? e.x, g + H + 0.25, a?.z ?? e.z, e.amount, e.might >= 4 ? 0xffd860 : e.crit ? 0xffc23a : e.might >= 3 ? 0xffb04a : NUM[e.element], e.crit || e.might >= 4, e.dot ? 1 : BIG[e.might] ?? 1); }
     if (e.dot) return; if (e.byPlayer) { if (e.combo === 0 && e.weight !== 'light') cam.shake(WEIGHT[e.weight].shake * FEEL[sim().hero.cls].shake * (e.crit ? 1.5 : 1), e.dir); } if (budget-- <= 0) return;
     const big = e.weight === 'heavy' || e.weight === 'massive', c = EL[e.element], k = (big ? 1.5 : e.weight === 'light' ? 0.5 : 1) * (e.crit ? 1.4 : 1); const bx = e.x - Math.sin(e.dir) * 0.25, bz = e.z - Math.cos(e.dir) * 0.25;
     if (budget > 3) fx.emit({ tex: 'flare', n: 1, x: bx, y, z: bz, size: [0.36 * k, 0.52 * k], life: [0.06, 0.1], color: c, bright: 1.7, fadeIn: 0 }); // 群体命中只亮前几个，避免叠成白块

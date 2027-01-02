@@ -8,7 +8,7 @@ import { ANCIENT, SUB_COUNT, attrAt, rollItem } from '../src/sim/itemgen';
 import { compareItem, dormant, equipBest, equipBestView, evaluate, suitUp, withEquip } from '../src/sim/itemeval';
 import { emberOf, rollQuality, stow } from '../src/sim/loot';
 import { serialize } from '../src/sim/save';
-import { SLOT, refreshHero } from '../src/sim/hero';
+import { DAO, SLOT, refreshHero } from '../src/sim/hero';
 import { Arena } from './helpers/arena';
 import type { Sim } from '../src/sim/sim';
 
@@ -33,7 +33,7 @@ describe('物品生成', () => {
   it('上古：数值区间 ×1.3，特效取上半区间', () => { const s = rich(); for (const l of DB.legendaries.values()) { if (l.cls && l.cls !== 'sword') continue; const it = rollItem(s, 60, { legendary: l.id, ancientChance: 1 }); expect(it.ancient).toBe(true); for (const a of it.affixes) expect(a.max / span(a.id, false, 60)[1], a.id).toBeCloseTo(ANCIENT, 1); if (l.roll) expect(it.roll).toBeGreaterThanOrEqual((l.roll.min + l.roll.max) / 2 - (l.roll.step ?? 0.01)); } });
   it('怜悯：连续无橙青至上限必出，出后清零', () => { const s = rich(); s.hero.pity = LOOT.pity.cap; expect(['legendary', 'set']).toContain(rollQuality(s, 1)); expect(s.hero.pity).toBe(0); });
   it('堆到极限也不失控：满身上古满值、强化到顶，暴击率 ≤75%、冷却 ≤40%、移速 ≤35%', () => {
-    const s = rich('sword', 60); for (const p of DB.paragon.values()) s.hero.paragon[p.id] = p.max; for (const k of SLOTS) s.hero.temper[k] = temperCapAt(60);
+    const s = rich('sword', 60); for (const k of SLOTS) s.hero.temper[k] = temperCapAt(60);
     for (const [id, stat, cap] of [['crit', 'critChance', 0.75], ['cdr', 'cooldown', 0.4], ['move', 'moveSpeed', 0.35]] as const) {
       s.hero.equip = {}; refreshHero(s); const base = s.player.stats.get(stat); for (const k of SLOTS) { const it = rollItem(s, 60, { quality: 'legendary', slot: part(k), ancientChance: 1 }), sl = part(k); delete it.legendary; const main = MAINS[sl].includes(id); if (main) it.main = attrAt(id, true, 60, 1, 1.18 * ANCIENT); else it.main = undefined; it.affixes = !main && SUBS[sl].includes(id) ? [attrAt(id, false, 60, 1, ANCIENT)] : []; s.hero.equip[k] = it; } refreshHero(s);
       const v = s.player.stats.get(stat); expect(v, id).toBeGreaterThan(base); expect(id === 'move' ? v / base - 1 : v, id).toBeLessThanOrEqual(cap); }
@@ -78,10 +78,9 @@ describe('换不换：一句结论', () => {
     const s = rich(); for (const k of SLOTS) s.hero.equip[k] = rollItem(s, 60, { quality: 'rare', slot: part(k) }); refreshHero(s); const l = rollItem(s, 5, { legendary: 'leg_wuming', ancientChance: 0 }); expect(compareItem(s, l)!.salvageable).toBe(false); s.hero.codex.leg_wuming = 1; const c = compareItem(s, { ...l, uid: 9e6 })!; expect(c.verdict === 'worse' || c.verdict === 'same' ? c.salvageable : true).toBe(true);
     const S = need(DB.sets, 'set_duanyue').pieces, a = rollItem(s, 5, { setPiece: S[0]!.id }), b = rollItem(s, 5, { setPiece: S[1]!.id }); s.hero.bag[0] = a; expect(compareItem(s, a)!.salvageable || compareItem(s, a)!.verdict !== 'worse').toBe(true); s.hero.bag[1] = b; refreshHero(s); expect(compareItem(s, a)!.salvageable).toBe(false);
   });
-  it('仙器认的招式没装上：说出是哪一招', () => { const s = rich(); const l = [...DB.legendaries.values()].find((x) => x.cls === 'sword' && x.needs && !s.hero.slots.some((q) => q?.skill === x.needs))!; const it = rollItem(s, 60, { legendary: l.id }); expect(dormant(s, it)).toContain(need(DB.skills, l.needs!).name); });
   it('一键换上：预览与结果一致，换下的留在行囊', () => { const s = rich(); for (let i = 0; i < 30; i++) s.hero.bag[i] = rollItem(s, 60, { quality: 'rare' }); const n = s.hero.bag.filter(Boolean).length + Object.keys(s.hero.equip).length, a = evaluate(s), v = equipBestView(s); expect(equipBest(s)).toBe(v.count); expect(evaluate(s).damage / a.damage - 1).toBeCloseTo(v.damage, 6); expect(s.hero.bag.filter(Boolean).length + Object.keys(s.hero.equip).length).toBe(n); });
   it('单件换不上、凑齐更强：一键把整套穿上，说得出名字和涨幅；再按没有可换的', () => {
-    const s = rich(), S = need(DB.sets, 'set_duanyue'); s.hero.slots[SLOT.primary] = { skill: 'sw_flow', rune: null }; s.hero.slots[SLOT.ultimate] = { skill: 'sw_focus', rune: null }; for (const k of SLOTS) s.hero.equip[k] = rollItem(s, 60, { quality: 'rare', slot: part(k), ancientChance: 0 }); for (const k of SLOTS) { const it = s.hero.equip[k]!; if (it.main) it.main.value = it.main.max * 1.25; } refreshHero(s);
+    const s = rich(), S = need(DB.sets, 'set_duanyue'); s.hero.slots[SLOT.primary] = { skill: 'sw_flow' }; s.hero.slots[SLOT.ultimate] = { skill: 'sw_heaven' }; for (const k of SLOTS) s.hero.equip[k] = rollItem(s, 60, { quality: 'rare', slot: part(k), ancientChance: 0 }); for (const k of SLOTS) { const it = s.hero.equip[k]!; if (it.main) it.main.value = it.main.max * 1.25; } refreshHero(s);
     S.pieces.forEach((p, i) => { s.hero.bag[i] = rollItem(s, 60, { setPiece: p.id, ancientChance: 0 }); }); expect(suitUp(s, s.hero.bag[0]!)).toBe(true); const v = equipBestView(s), a = evaluate(s).damage; expect(v.set).toMatchObject({ name: S.name, count: 6 }); expect(v.damage).toBeGreaterThan(0.5); equipBest(s); expect(Object.values(s.hero.equip).filter((x) => x.set === S.id)).toHaveLength(6); expect(evaluate(s).damage / a - 1).toBeCloseTo(v.damage, 6); expect(equipBestView(s).count).toBe(0);
   });
   it('两套互有长短：换齐之后不会又推荐换回去', () => {
@@ -97,5 +96,5 @@ describe('换不换：一句结论', () => {
 
 describe('万宝录与道行', () => {
   it('三位各限部位与门派', () => { const s = rich(); s.hero.codex = { leg_wuming: 1.5, leg_lihuo: 1 }; expect(C.setCodex(s, 0, 'leg_wuming').ok).toBe(true); expect(s.player.powers.has('codex:leg_wuming')).toBe(true); refuses(s, () => C.setCodex(s, 1, 'leg_wuming')); refuses(s, () => C.setCodex(s, 0, 'leg_duanzhang')); refuses(s, () => C.setCodex(s, 0, 'leg_lihuo')); expect(C.setCodex(s, 0, null).ok).toBe(true); expect(s.player.powers.has('codex:leg_wuming')).toBe(false); });
-  it('道行：四系轮流得点，不能透支或超上限，可重置', () => { const s = rich(); s.hero.paragonLevel = 10; expect(C.PARAGON_GROUPS.map((g) => C.paragonPoints(s, g).total)).toEqual([3, 3, 2, 2]); const p = [...DB.paragon.values()].find((x) => x.group === 'offense')!; const r = C.spendParagon(s, p.id, 99); expect(r.ok && r.added).toBe(3); refuses(s, () => C.spendParagon(s, p.id)); s.hero.paragonLevel = 1e6; C.spendParagon(s, p.id, 1e6); expect(s.hero.paragon[p.id]).toBe(p.max); C.resetParagon(s); expect(s.hero.paragon).toEqual({}); });
+  it('道行：满级后每重自动涨伤害与气血，不用分配', () => { const s = rich('sword', 60), d = s.player.stats.get('damage'), l = s.player.maxLife; s.hero.paragonLevel = 100; refreshHero(s); expect(s.player.stats.get('damage') - d).toBeCloseTo(DAO.damage * 100, 3); expect(s.player.maxLife).toBeGreaterThan(l * 1.05); });
 });

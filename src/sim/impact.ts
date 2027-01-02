@@ -48,7 +48,7 @@ const charging = (t: Actor): boolean => !!t.action?.def.poise && t.action.def.ti
 export function react(sim: Sim, t: Actor, amount: number, w: HitWeight, blocked: boolean, hard = 1): void {
   const heavy = w === 'heavy' || w === 'massive';
   if (t.good || t.kind !== 'monster') { // 主角与随从：照旧看韧性
-    if (t.kind === 'player' && !heavy) return; if (t.action?.def.poise && !heavy) return; t.staggerAcc += amount; if (t.staggerAcc < (t.def?.poise ?? 40) * TIER[t.tier].poise) return;
+    if (t.kind === 'player' && (!heavy || t.flags.harden)) return; if (t.action?.def.poise && !heavy) return; t.staggerAcc += amount; if (t.staggerAcc < (t.def?.poise ?? 40) * TIER[t.tier].poise) return;
     t.staggerAcc = 0; t.staggerT = Math.max(t.staggerT, t.kind === 'player' ? 0.3 : heavy ? 0.5 : 0.28); sim.cancelAction(t, true); sim.bus.emit('stagger', { actor: t.id, def: t.defId, x: t.x, z: t.z, heavy }); return;
   }
   const max = poiseMax(t);
@@ -71,6 +71,12 @@ function shatter(sim: Sim, t: Actor): void {
   const p = POISE[t.tier as keyof typeof POISE], big = t.tier === 'boss' || t.tier === 'miniboss'; t.staggerAcc = 0; t.poiseT = p.down + p.hold; t.guard = 0;
   cut(sim, t, true, false); t.staggerT = Math.max(t.staggerT, p.down); t.hitstop = Math.max(t.hitstop, big ? 10 : 8); if (big) { sim.addStatus(t, t, 'exposed', p.down); if (t.ai) { t.ai.mem.gap = Math.max(t.ai.mem.gap ?? 0, sim.time + p.down + 0.3); t.ai.mem.chain = 0; } }
   sim.bus.emit('fx', { id: 'poise_break', x: t.x, z: t.z, y: 0, dir: t.hurtDir, scale: big ? 1.7 : 1.1, actor: t.id, params: { boss: big ? 1 : 0 } });
+}
+
+/** 符修把头目冻僵：手上的招断掉，站着不动 time 秒。正蓄势就直接打散；腾空、转阶段、出场时冻不着，返回 false */
+export function stiffen(sim: Sim, t: Actor, time: number): boolean {
+  if (t.dead || t.hidden || t.dash || t.spawnT > 0 || t.invuln > 0 || (t.boss?.trans ?? 0) > 0) return false; if (t.flags.braced && t.action) { unbrace(sim, t); return true; }
+  cut(sim, t, true); t.staggerT = Math.max(t.staggerT, time); t.hitstop = Math.max(t.hitstop, 8); if (t.ai) { t.ai.mem.gap = Math.max(t.ai.mem.gap ?? 0, sim.time + time + 0.2); t.ai.mem.chain = 0; } return true;
 }
 
 /** 蓄势被打散：招断、门户大开；领头的小怪还会把憋着的劲泄在同伙身上 */

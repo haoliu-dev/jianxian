@@ -40,13 +40,6 @@ describe('烬渊越深越险，不越厚', () => {
     const R = (s.world as unknown as { rf: { run: { kills: number }; kill(a: unknown): void } }).rf, pts = (k: string): number => { const b = R.run.kills; R.kill(s.spawnMonster(k, P.x + 3, P.z, { tier: 'trash' })); return R.run.kills - b; };
     expect(pts('bandit_blade')).toBe(1); expect(pts('paper_doll')).toBe(1); expect(pts('heaven_colossus')).toBeGreaterThan(3);
   });
-  it('不动：让过招之后，主动出手的反震只震到一个时重八倍；没让招、挨打带出的都不加', () => {
-    const s = rift(1), p = s.player; p.stats.setBase('thorns', 100);
-    const hit = (n: number, slip?: number): number => { const ms = Array.from({ length: n }, () => s.spawnMonster('snow_ape', p.x + 1, p.z, { tier: 'gold' })); s.step({ moveX: 0, moveZ: 0, smart: false, smartPressed: false, aimX: 0, aimZ: 0, hover: 0, held: [false, false, false, false, false], pressed: [false, false, false, false, false], dodge: false, potion: false, stand: false, interact: null, assist: false }); for (const m of ms) { m.stats.setBase('maxLife', 1e9); m.life = 1e9; } behaviors.it_thorns_nova!(s, makeCtx(p, 'x', [], 0, p.x, p.z), { mult: 1, r: 5, ...(slip ? { slip } : {}) }); const v = 1e9 - ms[0]!.life; for (const m of ms) s.despawn(m); return v; };
-    const base = hit(1); expect(base).toBeGreaterThan(0); expect(hit(1, 8) / base).toBeCloseTo(1, 1); s.addStatus(p, p, 'mo_slip', 20);
-    expect(hit(1) / base).toBeCloseTo(1, 1); expect(hit(1, 8) / base).toBeCloseTo(8, 1); expect(hit(4, 8) / base).toBeLessThan(1.6);
-    for (const b of DB.sets.get('set_budong')!.bonuses) for (const t of b.power.triggers ?? []) for (const d of t.do) if ((d as { fn?: string }).fn === 'it_thorns_nova') expect((d as { args: { slip?: number } }).args.slip, t.on).toBe(t.on === 'cast' ? 8 : undefined);
-  });
   it('几只吸魂精英轮着来：身上同时只牵一根魂索', () => {
     const s = new Sim(new EventBus(), 'leech'); s.debug.noSpawn = true; s.newHero('monk'); s.enterArea('qingming_road', 3); const p = s.player, hits: { t: number; id: number }[] = [];
     for (let i = 0; i < 3; i++) s.spawnMonster('bandit_blade', p.x + 1 + i, p.z, { tier: 'blue', affixes: ['leech', 'frost'] });

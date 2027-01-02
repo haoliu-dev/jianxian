@@ -1,6 +1,4 @@
-import { hexMask } from '../../../sim/innate';
 import { U } from '../../globals';
-import { HEX_COLOR, HEX_GAP } from '../hex';
 import type { Fx, FxModule } from '../system';
 
 /** 同时在飞的红丝；多了就不再加，免得糊屏 */
@@ -36,20 +34,11 @@ export const fx: FxModule = {
       f.shader('beam', { x, y: 1.1, z, dir: e.dir, scale: 5, life: 0.24, color: 0xffc040, color2: 0xfffdf2, params: [0.16, 0, 0, 0], bright: 1.3 });
       f.emit({ tex: 'flare', x: e.x, y: y + 1.2, z: e.z, size: [1.7, 1.7], life: [0.13, 0.13], color: 0xfff0c0, bright: 2.2, fadeIn: 0 }); f.emit({ tex: 'spark', n: 22, x: e.x, y: y + 1.1, z: e.z, dir: e.dir, cone: 1.5, speed: [5, 13], up: [0, 5], gravity: 12, size: [0.03, 0.06], life: [0.2, 0.5], color: 0xffd060, color2: 0xffffff, bright: 3, stretch: 0.03 }); f.light(e.x, y + 1.3, e.z, 0xffcc66, 55, 7, 0.2);
     },
-    /** 三枚齐了、将炸未炸的一瞬：头顶一闪 */
-    hex_full(f, e) { const a = f.actor(e.actor), y = f.groundY(e.x, e.z) + (a?.height ?? 1.8) + 0.5; f.linger(0.18, (k) => f.sprite('flare', a?.x ?? e.x, y, a?.z ?? e.z, 0.5 + k * 0.5, 0xffd890, 0.8, 1.8, 1, 0)); },
-    /** 咒满引爆：三枚符收到头顶正中，一炸；半径不过 1.2 米，不和敌人的圈抢眼 */
+    /** 碎符：冰壳连符一起炸开，冰片、紫电、火星各一把。半径收着，不抢敌人的圈 */
     hex_burst(f, e) {
-      const s = f.hex.take(e.actor, f.time), a = f.actor(e.actor), top = s ? s.y : f.groundY(e.x, e.z) + (a?.height ?? 1.8) + 0.5, on = [0, 1, 2, 3].filter((i) => (s ? s.mask : 7) & (1 << i)), cols = on.map((i) => (i === 3 ? 0xe8b84a : HEX_COLOR[i]!)); let gone = false;
-      f.linger(0.25, (k) => {
-        const X = a && !a.dead ? a.x : e.x, Z = a && !a.dead ? a.z : e.z; if (k < 0.4) { const q = 1 - (k / 0.4) ** 2; on.forEach((g, j) => f.hex.put(g, X, top, Z, (j - (on.length - 1) / 2) * HEX_GAP * q, 1 + 0.35 * (1 - q), 0.2 + 0.7 * (1 - q))); return; }
-        const u = (k - 0.4) / 0.6; if (!gone) {
-          gone = true; f.emit({ tex: 'flare', x: X, y: top, z: Z, size: [1.15, 1.15], life: [0.16, 0.16], color: 0xfff0c0, bright: 2.2, fadeIn: 0 }); f.emit({ tex: 'spark', n: 9, x: X, y: top, z: Z, speed: [3, 7], up: [-1, 3], gravity: 9, size: [0.03, 0.05], life: [0.12, 0.26], color: 0xffe6a0, bright: 2.6, stretch: 0.035 });
-          for (const c of cols) f.emit({ tex: 'shard', n: 6, x: X, y: top, z: Z, spread: 0.12, speed: [1.6, 4.2], up: [0.5, 3.4], gravity: 11, size: [0.08, 0.16], life: [0.25, 0.45], color: c, color2: 0xfff0c0, bright: 1.3, add: 0.15, spin: 11 }); f.light(X, top, Z, 0xffe0a0, 24, 4, 0.18);
-        }
-        f.sprite('ring', X, top, Z, 0.35 + 0.8 * (1 - (1 - u) ** 2), 0xffdc80, 1 - u, 1.4, 0.35);
-      });
+      const a = f.actor(e.actor), h = a?.height ?? 1.8, y = f.groundY(e.x, e.z) + h * 0.55; f.emit({ tex: 'flare', x: e.x, y, z: e.z, size: [1.5, 1.5], life: [0.14, 0.14], color: 0xe8f8ff, bright: 2.4, fadeIn: 0 });
+      f.emit({ tex: 'shard', n: 16, x: e.x, y, z: e.z, spread: 0.35, speed: [2.5, 7], up: [1, 5], gravity: 14, size: [0.1, 0.24], life: [0.3, 0.6], color: 0xcfeeff, bright: 1.6, add: 0.4, spin: 11 }); f.emit({ tex: 'spark', n: 10, x: e.x, y, z: e.z, speed: [4, 9], up: [-1, 3], gravity: 9, size: [0.03, 0.06], life: [0.12, 0.3], color: 0xb89cff, bright: 2.6, stretch: 0.035 });
+      f.shader('ring', { x: e.x, z: e.z, scale: 3 * e.scale, life: 0.3, color: 0x70c0ff, color2: 0xffffff, bright: 1.1, params: [0.18, 0.4, 0, 0] }); f.light(e.x, y, e.z, 0xa8dcff, 30, 6, 0.18);
     },
   },
-  attach: { hex_seals(f, a, x, y, z, h) { if (!a.dead && !a.hidden) f.hex.mark(a, hexMask(a), x, y + h + 0.5, z, f.time); } },
 };

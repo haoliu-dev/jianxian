@@ -2,7 +2,7 @@ import type { ClassId, ItemSlot, StatMod } from './types';
 /**
  * 装备上只会出现这九种属性，全部是百分比（0.12 = 12%）；兵刃的主属性是兵刃伤害，另算。
  * main/sub：[1 级下限, 上限, 60 级下限, 上限]，单位 %。60 级上限乘上古 1.3、强化到顶（主 ×1.75、副 ×1.25）后，
- * 暴击率全身合计不过七成、冷却不过三成、移速不过两成五：加上心法与道行也到不了 75%、40%、35%。
+ * 暴击率全身合计不过七成、冷却不过三成、移速不过两成五：加上本命与道行也到不了 75%、40%、35%。
  */
 export type AttrId = 'atk' | 'life' | 'crit' | 'critdmg' | 'aspd' | 'cdr' | 'surge' | 'mastery' | 'move';
 type Span = [number, number, number, number];
@@ -14,7 +14,7 @@ export const ATTRS: Record<AttrId, AttrDef> = {
   critdmg: { name: '暴击伤害', main: [10, 14, 50, 62], sub: [4, 6, 13, 18], mods: (value) => [{ stat: 'critDamage', value }] },
   aspd: { name: '攻速', main: [2, 3, 5.5, 7], sub: [1, 1.5, 2.5, 3.8], mods: (value) => [{ stat: 'attackSpeed', kind: 'inc', value }] },
   cdr: { name: '冷却', main: [2.5, 3.5, 5, 6.5], sub: [1, 1.5, 2, 3], mods: (value) => [{ stat: 'cooldown', value }] },
-  surge: { name: '聚势', main: [5, 7, 13, 17], sub: [2, 3, 6, 9], mods: (value, cls) => [{ stat: 'momentumGain', value }, { stat: 'resourceGain', value }, ...(cls === 'talisman' ? [{ stat: 'resourceRegen' as const, kind: 'inc' as const, value }] : [])] },
+  surge: { name: '聚势', main: [5, 7, 13, 17], sub: [2, 3, 6, 9], mods: (value) => [{ stat: 'momentumGain', value }] },
   mastery: { name: '专精', main: [8, 11, 28, 36], sub: [3, 4, 9, 13], mods: (value) => [{ stat: 'mastery', value }] },
   move: { name: '移速', main: [4, 5, 8, 10], mods: (value) => [{ stat: 'moveSpeed', kind: 'inc', value }] },
 };
