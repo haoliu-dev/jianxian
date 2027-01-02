@@ -32,6 +32,10 @@ const sees = (sim: Sim, a: Actor, t: Actor): boolean => { const L = hyp(t.x - a.
 
 /** 圈跟着人走的招，出手前还要往前踏多远 */
 const step = (g: Telegraph): number => { const r = g.follow ? g.src.action : null, L = r?.def.lunge; if (!r || !L || r.stopped || r.ms?.telegraph?.anchor === 'aim') return 0; return L.dist * (1 - clamp01((r.t - L.from) / (L.to - L.from))) ** 2; };
+/** 敌人亮出来的红圈压着这一点。小怪轻击不画圈，看不见的不算 */
+export const inRed = (sim: Sim, x: number, z: number): boolean => sim.telegraphs.some((g) => !g.dead && !g.src.good && !g.quiet && inShape(g.shape, g.x, g.z, g.dir, x, z, RAD) && !g.holes?.some((h) => hyp(h.x - x, h.z - z) < h.r));
+/** 踩在敌人留下的地火、毒水里。铺满全场的不算，走不出去 */
+export const ablaze = (sim: Sim, x: number, z: number): boolean => sim.zones.some((k) => !k.ctx.src.good && k.def.damage && k.def.tag !== 'arena' && k.armed && k.life > 0.3 && inShape(k.def.shape, k.x, k.z, k.dir, x, z, RAD, k.size));
 /** 敌人亮出来的红圈或地火压着这一点。小怪轻击不画圈，看不见的不算。ahead：头目这一招还要往前踏的那几步也算上 */
 export function burning(sim: Sim, x: number, z: number, ahead = false): boolean {
   for (const g of sim.telegraphs) if (!g.dead && !g.src.good && !g.quiet && (inShape(g.shape, g.x, g.z, g.dir, x, z, RAD) || (ahead && step(g) > 0.1 && inShape(g.shape, g.x + dx(g.dir) * step(g), g.z + dz(g.dir) * step(g), g.dir, x, z, RAD))) && !g.holes?.some((h) => hyp(h.x - x, h.z - z) < h.r)) return true;

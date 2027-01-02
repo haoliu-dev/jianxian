@@ -1,7 +1,8 @@
 import type { ClassId } from '../data/types';
 import { ENERGY } from '../data/curves';
 import type { Actor, Ctx } from './actor';
-import { cdOf, SLOT } from './hero';
+import { ablaze, inRed } from './aim';
+import { cdOf, skillDef, SLOT } from './hero';
 import { runEffects } from './effects';
 import { fire } from './powers';
 import type { Sim } from './sim';
@@ -29,8 +30,8 @@ export const MARCH = { r: 9, keep: 7, leak: 0.1 };
 const SHOW = { slow: 0.25, time: 0.5, r: 9, push: 4.5, out: 7, back: 2.5 };
 const NAME: Record<ClassId, string> = { sword: '剑势', talisman: '符阵', monk: '战意' }, NUM = ['', '一', '二', '三'] as const;
 
-/** 现在该按哪个键、为什么：up 升级，burst 趁级高放绝技，dodge 敌招要落了、闪开直接到顶，hold 开金身硬扛，freeze 先冻住再炸 */
-export interface Hint { slot: number; why: 'up' | 'burst' | 'dodge' | 'hold' | 'freeze' }
+/** 现在特别该做的一件事。slot 哪个键，-1 为不按键；why：walk 走出红圈，break 打散蓄势，dodge 敌招要落了快闪，hold 开金身硬扛，sure 识破后必暴击，shatter 冻住了用火碎，burst 放绝技，freeze 先冻住再炸，up 换这一招涨势，out 被吞进肚里，打疼它才出得来 */
+export interface Hint { slot: number; why: 'walk' | 'break' | 'dodge' | 'hold' | 'sure' | 'shatter' | 'burst' | 'freeze' | 'up' | 'out' }
 /** 界面要的全在这里，三派共用，手机版同一份。 */
 export interface Gauge {
   /** 剑势 / 符阵 / 战意；变身时是化境的名字 */ name: string; level: number; /** “剑势·三”；零级只有名字 */ title: string; mult: number;
@@ -104,8 +105,29 @@ export class Might {
     if (fresh) return this.add(K.swap * (ice ? ARRAY.held : 1)); // 换着键打，一路到三级，满了注外圈
     if (this.v < 2) this.add(Math.min(K.same, 2 - this.v)); else if (this.level < 3) this.idle = 0; // 老按一个键：至多二级，三级照样会掉
   }
-  /** 提示只说此刻真能按的键 */
+  /** 给玩家看的提示：只说此刻真能做、又特别该做的；平平常常接着打，就什么都不说。保命 > 打散 > 兑现 > 攒 */
   private hint(): Hint | null {
+    const s = this.sim, h = s.hero, p = s.player; if (p.dead || s.cine || s.combatT <= 0) return null; const { primary: P, core: C, ultimate: U, mobility: M } = SLOT, monk = h.cls === 'monk', last = this.last;
+    const cds = (i: number): number => { const l = h.slots[i]; return !l ? 0 : i === U ? +(h.momentum >= ENERGY.max) : cdOf(s, l.skill).charges; }, near = new Map<number, Actor[]>(), foes = (r: number): Actor[] => { let l = near.get(r); if (!l) near.set(r, (l = s.enemiesIn(p, p.x, p.z, r).filter((a) => !a.hidden))); return l; };
+    if (p.flags.swallowed) return { slot: P, why: 'out' };
+    if (cds(C) || cds(U)) for (const a of foes(14)) if (a.flags.braced && a.action) { const d = Math.hypot(a.x - p.x, a.z - p.z) - a.radius, to = (i: number): boolean => cds(i) > 0 && d < (monk ? 5.5 : skillDef(s, h.slots[i]!.skill).range); if (to(C)) return { slot: C, why: 'break' }; if (to(U)) return { slot: U, why: 'break' }; }
+    if (p.invuln <= 0.05 && !p.status('mo_iron')) {
+      const red = inRed(s, p.x, p.z), loom = s.innate.looming();
+      if (monk && loom && cds(C)) return { slot: C, why: 'hold' };
+      if (loom && cds(M) && (red || (h.cls === 'sword' && !p.status('sw_riposte')))) return { slot: M, why: 'dodge' };
+      if ((red && !cds(M) && !(monk && cds(C))) || ablaze(s, p.x, p.z)) return { slot: -1, why: 'walk' };
+    }
+    if (!foes(13).length) return null; const full = this.level >= 3;
+    if (p.status('sw_riposte')) { if (cds(U)) return { slot: U, why: 'sure' }; if (cds(C) && foes(9).length) return { slot: C, why: 'sure' }; }
+    if (h.cls === 'talisman' && foes(13).some(held)) return { slot: P, why: 'shatter' };
+    if (cds(U) && full && foes(9).length) return { slot: U, why: 'burst' };
+    if (h.cls === 'talisman') { if (cds(C) && foes(5).length) return { slot: C, why: 'freeze' }; }
+    else if (h.cls === 'sword') { if (cds(C) && last !== C && foes(8).length) return { slot: C, why: 'up' }; }
+    else if (!full && cds(M) > 1 && foes(9).length && (this.level > 1 && last === P || foes(9).length > foes(4).length)) return { slot: M, why: 'up' };
+    return cds(U) && this.level >= 2 && foes(9).length ? { slot: U, why: 'burst' } : null;
+  }
+  /** 换键的拍子：此刻按哪个键涨得最快，从不留空。给自动打的机器人用 */
+  beat(): { slot: number; why: 'up' | 'burst' | 'dodge' | 'hold' | 'freeze' } | null {
     const s = this.sim, h = s.hero, p = s.player, can = (i: number): boolean => { const l = h.slots[i]; return !!l && (i === SLOT.ultimate ? h.momentum >= ENERGY.max : cdOf(s, l.skill).charges > 0); };
     if (p.dead || s.combatT <= 0) return null; const { primary: P, core: C, ultimate: U, mobility: M } = SLOT, foes = (r: number): Actor[] => s.enemiesIn(p, p.x, p.z, r), full = this.level >= 3;
     if (h.cls === 'monk') {

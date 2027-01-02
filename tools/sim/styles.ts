@@ -53,7 +53,7 @@ export class StyleBot extends Bot {
     /* 会打的：绝技留到三级，按键照量表提示换；不会的：什么好了放什么 */
     const fire = (foe: Actor): void => {
       const pack = s.countEnemies(p, foe.x, foe.z, 4), d = gap(foe); aim(foe); if (can(U) && d < rng(U) && (big || pack >= 4) && (!own || s.might.level >= 3 || s.might.formT > 0)) return press(U);
-      if (own && h.cls !== 'monk') { const k = s.might.gauge.hint?.slot; if (k === M && can(M) && d < 5 && cdOf(s, h.slots[M]!.skill).charges > 1) return h.cls === 'sword' ? through(foe) : press(M); if (k === P && s.might.formT <= 0) return swing(foe); }
+      if (own && h.cls !== 'monk') { const k = s.might.beat()?.slot; if (k === M && can(M) && d < 5 && cdOf(s, h.slots[M]!.skill).charges > 1) return h.cls === 'sword' ? through(foe) : press(M); if (k === P && s.might.formT <= 0) return swing(foe); }
       if (can(C) && d < rng(C) && (h.cls !== 'monk' || plain) && this.n % 3 === 0) return press(C); swing(foe);
     };
     const target = foes.find((a) => hard(a) && gap(a) < 9 && !a.status('nine_guard')) ?? foes[0]!;
