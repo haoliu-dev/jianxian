@@ -13,7 +13,7 @@ const head = (el: string, name: string, tint: number, glow: number, lore: string
 /** 每一阶段都得让她咬过一轮才打得过去 */
 const SIGN = { id: 'nine_devour_all', after: 1.8 };
 const NINE: BossDef = {
-  id: 'boss_nine_infant', name: '九婴蛊母·阿蘅', title: '有的吐水，有的吐火', act: 2, role: 'boss', surface: 'flesh', life: 820, damage: 3, xp: 90, armor: 0.2, speed: 0, radius: 1.9, height: 4.3, mass: 999, poise: 999, tint: 0x7a5a78, glow: 0xb070d0, immune: ['cc'], resist: { poison: 0.4, fire: -0.15 },
+  id: 'boss_nine_infant', name: '九婴蛊母·阿蘅', title: '有的吐水，有的吐火', act: 2, role: 'boss', surface: 'flesh', life: 980, damage: 3, xp: 90, armor: 0.2, speed: 0, radius: 1.9, height: 4.3, mass: 999, poise: 999, tint: 0x7a5a78, glow: 0xb070d0, immune: ['cc'], resist: { poison: 0.4, fire: -0.15 },
   ai: { brain: 'hold', aggro: 14, leash: 999, wander: false }, gap: [1.2, 2], rest: { heat: 9, time: 3 }, arenaR: 14, arena: 'nine_nest', enrage: 260, music: 'boss2', intro: { time: 4.4 }, lore: '她捡来九个没人要的孩子，喂不活，便把他们缝在了一处。', drops: { first: true },
   phases: [{ at: 1, name: '三首', sign: SIGN }, { at: 0.75, name: '五首', sign: SIGN, transition: { time: 1.8, anim: 'cast_up' } }, { at: 0.5, name: '七首', sign: SIGN, transition: { time: 1.8, anim: 'cast_up' } }, { at: 0.25, name: '九首', sign: SIGN, transition: { time: 2.2, anim: 'cast_up' }, power: { mods: [{ stat: 'attackSpeed', kind: 'inc', value: 0.1 }] } }],
   skills: [

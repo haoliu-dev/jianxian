@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 /** 飘字：字形图集 + 实例化四边形，后期之后直接画到屏幕，1 个 draw call。 */
-const CH = '0123456789万亿+闪避免疫格挡暴剑气将尽未就绪';
+const CH = '0123456789万亿+闪避免疫格挡暴剑气将尽未就绪连碎×破势';
 const COLS = 8, CELL = 96, CAP = 700;
 interface Num { x: number; y: number; z: number; vx: number; vy: number; t: number; life: number; text: number[]; size: number; r: number; g: number; b: number; pop: number; key?: string; crit?: boolean }
 /** 屏幕上的一块地方(NDC) */

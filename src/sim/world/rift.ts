@@ -1,6 +1,6 @@
 import type { AreaDef } from '../../data/types';
 import { DB } from '../../data/registry';
-import { diffAt, monsterDamage, monsterLife, riftWorth, sureLeft } from '../../data/curves';
+import { charmOdds, diffAt, monsterDamage, monsterLife, RIFT_DRY, riftWorth, sureLeft } from '../../data/curves';
 import type { Actor } from '../actor';
 import { evaluate } from '../itemeval';
 import { dropEmber } from '../loot';
@@ -12,7 +12,7 @@ import type { RiftOffer } from '../world_api';
 import type { World } from './world';
 
 /** 在走的一局，随世界存档走：读档后地形照原样重排，进度、守关、倒下几次都在。at 是人站的地方；call 是离守渊者现身还有几秒。 */
-export interface RiftRun { seed: number; base: string; packs: string[]; layer: number; kills: number; goal: number; guardian: number; phase: 'fill' | 'guard' | 'done'; supply: number; /** 在层里打了几秒 */ time: number; /** 倒下几次：每次守渊者少给四分之一 */ falls: number; call: number; at: { x: number; z: number } | null }
+export interface RiftRun { seed: number; base: string; packs: string[]; layer: number; kills: number; goal: number; guardian: number; phase: 'fill' | 'guard' | 'done'; supply: number; /** 在层里打了几秒 */ time: number; /** 倒下几次：每次守渊者的灵卷与出特效卷的几率都少四分之一 */ falls: number; call: number; at: { x: number; z: number } | null }
 const WORTH: Record<string, number> = { blue: 6, gold: 11, miniboss: 9 };
 /** 哪张地貌都一样密，精英一样多，不让人抽到稀的那张满地找怪 */
 const DENSE = 7.8, GOAL = 190;
@@ -24,15 +24,13 @@ export const deepest = (best: number): number => Math.min(best + 3, Math.floor(b
 const GUARD = 1.05;
 /** 打一局约得多少余烬（守渊者连同一路）：机器人实测，按等级与层数折算 */
 const EMBER_RUN = { scrap: 35, flow: 45 };
-/** 平常一局给特效卷的几率 */
-const CHARM_RUN = 0.35;
 /** 四档难度：伤害比同级小怪的血、坚韧比它一下的伤，各乘门派系数取小的那个，≥step[0] 轻松（一分多钟扫完）、≥step[1] 相当（两到四分钟，不倒或倒一次）、≥step[2] 凶险，再少就是九死一生。
  *  系数按 tools/sim/rift_yield.ts 三派整套实测定的；改了门派强弱要重测。 */
 const GRADE = { sword: [2, 1.2], talisman: [1.6, 0.9], monk: [1.1, 0.65], step: [3, 1, 0.5] } as const;
 export function gradeOf(sim: Sim, layer: number): 0 | 1 | 2 | 3 { const E = evaluate(sim), D = diffAt(layer), lv = sim.hero.level, [hit, live] = GRADE[sim.hero.cls], k = Math.min(E.damage / (monsterLife(lv) * D.life) * hit, E.toughness / (monsterDamage(lv) * D.damage) * live); const i = GRADE.step.findIndex((x) => k >= x); return (i < 0 ? 3 : i) as 0 | 1 | 2 | 3; }
 /** 这一层的账，选层页照着写 */
 export function offerAt(sim: Sim, layer: number): RiftOffer {
-  const D = diffAt(layer), lv = sim.hero.level, best = sim.hero.stats.rift_best ?? 0, G = guardOf(layer); return { layer, guard: G?.name ?? null, grade: gradeOf(sim, layer), sure: D.sure, fine: scrollSpan(layer)[0], ember: Math.round((EMBER_RUN.scrap + EMBER_RUN.flow * D.gold) * (1 + lv / 12)), first: layer > best ? { gift: G ? nextCharm(sim) : null, open: deepest(layer) } : null };
+  const D = diffAt(layer), lv = sim.hero.level, best = sim.hero.stats.rift_best ?? 0, G = guardOf(layer); return { layer, guard: G?.name ?? null, grade: gradeOf(sim, layer), sure: D.sure, fine: scrollSpan(layer)[0], charm: charmOdds(layer), due: Math.max(0, RIFT_DRY - (sim.hero.stats.rift_dry ?? 0)), ember: Math.round((EMBER_RUN.scrap + EMBER_RUN.flow * D.gold) * (1 + lv / 12)), first: layer > best ? { gift: G ? nextCharm(sim) : null, open: deepest(layer) } : null };
 }
 /** 烬渊：借已走过的地貌重排一遍，杀满进度即现守渊者，斩之得宝。 */
 export class Rift {
@@ -81,11 +79,11 @@ export class Rift {
   private clear(a: Actor): void {
     const r = this.run!, s = this.w.sim, lv = s.hero.level, D = s.diff; r.phase = 'done'; s.bus.emit('boss:end', { def: a.defId, victory: true }); s.count('rifts'); const S = s.hero.stats, best = S.rift_best ?? 0, top = Math.max(best, r.layer); S.rift_best = top; this.w.save.pick = Math.min(r.layer + 1, deepest(top)); this.w.q.event('rift');
     const n = sureLeft(D.sure, r.falls); for (let i = 0; i < n; i++) dropScroll(s, lv, r.layer, a.x, a.z, i + 1, true); dropEmber(s, lv, 20, 12, a.x, a.z, n);
-    /* 守关首通必给；平时三成五，连着两局没有则第三局必给 */ const first = !!guardOf(r.layer) && r.layer > best; if (first || s.rng.chance(CHARM_RUN) || (S.rift_dry ?? 0) >= 2) { S.rift_dry = 0; giveCharm(s, a.x, a.z, { fresh: first }); } else S.rift_dry = (S.rift_dry ?? 0) + 1;
+    /* 守关首通必给；平时看层数与倒下几次，连着两局没有则第三局必给 */ const first = !!guardOf(r.layer) && r.layer > best; if (first || (S.rift_dry ?? 0) >= RIFT_DRY || s.rng.chance(charmOdds(r.layer, r.falls))) { S.rift_dry = 0; giveCharm(s, a.x, a.z, { fresh: first }); } else S.rift_dry = (S.rift_dry ?? 0) + 1;
     const g = s.map.grid.nearest(a.x + 3, a.z + 2, 1, 8) ?? a; addObject(s, { kind: 'exit', def: 'portal', x: g.x, z: g.z, radius: 1, label: '再下一层，或离开', data: 'rift' }); s.bus.emit('notice', { text: top > best ? `第 ${r.layer} 层已过，最深可入第 ${deepest(top)} 层` : `第 ${r.layer} 层已过`, tone: 'epic' });
   }
-  /** 倒下：路上捡的都留着，这一局还能接着打，只是守渊者少给四分之一 */
-  fall(): void { const r = this.run, s = this.w.sim; if (!r || r.phase === 'done' || !this.inside) return; const had = sureLeft(s.diff.sure, r.falls++), n = sureLeft(s.diff.sure, r.falls); if (had > n) s.bus.emit('notice', { text: n ? `守渊者少给 ${had - n} 张灵卷，还剩 ${n} 张` : '守渊者不再给保底的灵卷', tone: 'bad' }); }
+  /** 倒下：路上捡的都留着，这一局还能接着打，只是守渊者的灵卷与出特效卷的几率都少四分之一 */
+  fall(): void { const r = this.run, s = this.w.sim; if (!r || r.phase === 'done' || !this.inside) return; const had = sureLeft(s.diff.sure, r.falls++), n = sureLeft(s.diff.sure, r.falls); const due = (s.hero.stats.rift_dry ?? 0) >= RIFT_DRY, odds = charmOdds(r.layer, r.falls); s.bus.emit('notice', { text: `倒下一次：守渊者的灵卷${had > n ? `剩 ${n} 张` : `仍是 ${n} 张`}${due ? '，特效卷照样必出' : `，特效卷的几率剩 ${Math.round(odds * 100)}%`}`, tone: 'bad' }); }
   /** 刷满之前怪不会断。 */
   tick(dt: number): void {
     const r = this.run, s = this.w.sim; if (!r || r.phase === 'done' || !this.inside) return; r.time += dt; if (r.phase === 'guard') { if (r.guardian && s.byId.has(r.guardian) || s.player.dead) return; r.guardian = 0; if (r.call <= 0) this.call(r); else if ((r.call -= dt) <= 0) this.summon(r); return; }

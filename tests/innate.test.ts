@@ -48,6 +48,12 @@ describe('三派本命', () => {
     const a = new Arena('talisman', null, 10), t = a.dummy(0, 7); t.tier = 'boss'; a.cast('ta_blink', 8, 0); t.x = a.ox; t.z = a.oz + 1; a.run(0.3); expect(t.status('ta_bind')).toBeUndefined(); expect(t.stunned).toBe(false); expect(t.status('ta_snag')).toBeTruthy();
     const n = () => a.sim.hero.stats.hexburst ?? 0, b = n(); a.cast('ta_fire', t.x - a.p.x, t.z - a.p.z, { wait: 0.8 }); expect(n()).toBe(b + 1); expect(t.status('ta_snag')).toBeUndefined(); a.run(1); a.cast('ta_fire', t.x - a.p.x, t.z - a.p.z, { wait: 0.8 }); expect(n()).toBe(b + 1);
   });
+  it('符修·聚冻炸：踩上符把近旁小怪滑着拽成一团，精英不动；隔着远放玄冰，符那儿也炸；一火连锁全碎，越多越狠', () => {
+    const a = new Arena('talisman', null, 10), ms = [[2, 1], [-4, 3], [3, -5], [-3, -4], [0, 6]].map(([x, z]) => a.dummy(x!, z!)), big = a.dummy(-6, 0, { tier: 'blue' }); for (const m of ms) { m.mass = 1; m.stats.setBase('maxLife', 1e9); m.life = 1e9; }
+    a.cast('ta_blink', 8, 0); const far = (): number => Math.max(...ms.map((m) => Math.hypot(m.x - a.ox, m.z - a.oz))); a.run(0.35); const mid = far(); a.run(0.4); expect(mid).toBeGreaterThan(far() - 0.01); expect(far()).toBeLessThan(2.6); expect(Math.hypot(big.x - a.ox, big.z - a.oz)).toBeGreaterThan(5);
+    a.hits = []; a.cast('ta_frost', 0, 2, { wait: 0.15 }); for (const m of ms) { expect(m.frozen).toBe(true); expect(a.hits.filter((h) => h.target === m.id && h.skill === 'ta_frost').length).toBe(1); }
+    let n = 0; a.bus.on('fx', (e) => { if (e.id === 'hex_chain') n = Math.max(n, e.scale); }); a.hit(ms[0]!, { el: 'fire' }); a.run(0.4); expect(n).toBe(5); for (const m of ms) expect(m.frozen).toBe(false);
+  });
   it('符修·风遁：人到原地留符，头一个踩上来的连旁边的一起定住，符就烧掉', () => { const a = new Arena('talisman', null, 10), far = a.dummy(0, 7); a.cast('ta_blink', 8, 0); expect(a.p.x - a.ox).toBeCloseTo(8, 0); far.x = a.ox; far.z = a.oz + 1; a.run(0.3); expect(far.status('ta_bind')).toBeTruthy(); expect(far.status('ta_bind')!.t).toBeLessThan(1.01); a.run(1.2); expect(far.status('ta_bind')).toBeUndefined(); });
   const foul = (a: Arena, time: number, quiet = true): void => { const m = a.dummy(0, 3); a.sim.telegraphs.push({ id: 9e5, shape: { kind: 'circle', r: 2 }, x: a.p.x, z: a.p.z, dir: 0, t: 0, time, src: m, skill: 'x', lethal: false, quiet, follow: false, forward: 0, dead: false }); };
   it('剑修·识破：移形闪准，剑势当场三级，下一招必定暴击，只一回', () => {

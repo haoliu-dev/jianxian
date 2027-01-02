@@ -41,6 +41,11 @@ function cut(sim: Sim, t: Actor, all: boolean, quiet = false): void {
 }
 const cuttable = (t: Actor): boolean => !!t.action && !t.action.def.poise && t.action.ms?.token !== 'none' && t.dash?.visual !== 'leap';
 
+/** 拽向一处：约四分之一秒滑到跟前 gap 米，正出的普通招断掉。精英头目、大块头、站桩的拽不动 */
+export function yank(sim: Sim, t: Actor, x: number, z: number, gap: number): boolean {
+  if (t.elite || t.boss || t.mass >= 3 || t.hidden || t.invuln > 0) return false; const d = hyp(x - t.x, z - t.z); if (cuttable(t)) cut(sim, t, false, true); t.staggerT = Math.max(t.staggerT, 0.35); if (d > gap) push(t, (x - t.x) / d, (z - t.z) / d, d - gap); return true;
+}
+
 /** 蓄力冲锋或正在冲的霸体招 */
 const charging = (t: Actor): boolean => !!t.action?.def.poise && t.action.def.timeline.some(k => k.do.some(e => e.kind === 'dash'));
 

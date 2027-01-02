@@ -81,11 +81,12 @@ export interface DmgInfo { skill: string; crit: boolean; element: Element; weigh
 type BossState = NonNullable<Actor['mini']>;
 /** 谁在记招牌招的账：首领或小头目 */
 export const gateOf = (a: Actor): BossState | null => a.boss ?? a.mini;
-export const signOf = (b: BossState): { id: string; after?: number } | undefined => b.def.phases[b.phase]?.sign;
+export const signOf = (b: BossState): { id: string; after?: number; rush?: number } | undefined => b.def.phases[b.phase]?.sign;
 /** 这一阶段打到哪条血线为止。最后一阶段也要先出过招牌招才肯死 */
 export const floorOf = (b: BossState): number => b.def.phases[b.phase + 1]?.at ?? (signOf(b) && !b.signed ? 0.06 : 0);
 /** 记账上限：下一段血的两成，免得攒一笔又一口气穿过去 */
-const bankCap = (b: BossState): number => 0.2 * (floorOf(b) - (b.def.phases[b.phase + 2]?.at ?? 0));
+export const OWE = 0.2;
+const bankCap = (b: BossState): number => OWE * (floorOf(b) - (b.def.phases[b.phase + 2]?.at ?? 0));
 /** 烬渊里主角一下挨得太重时压一压。重招(都有预警)六成血以内照实，超出的只算一成；轻击三成以内照实，超出的算两成；没亮过圈、线的轻击最多四成。
  *  到第 SAFE 层为止，满血挨任何一下都站得住；再往下就有一下打死人的招了 */
 const SAFE = { layer: 40, most: 0.9, blind: 0.4, /** 灼烧、中毒这类余伤每跳最多几成：叠满也给人走开的工夫 */ dot: 0.1 };

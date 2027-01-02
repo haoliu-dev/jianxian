@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../src/core/events';
-import { diffAt, sureLeft } from '../src/data/curves';
+import { charmOdds, diffAt, sureLeft } from '../src/data/curves';
 import { DB } from '../src/data/registry';
 import { emptyIntent } from '../src/sim/player';
 import { deserialize, serialize } from '../src/sim/save';
@@ -38,6 +38,12 @@ describe('秘境：难度自己挑', () => {
   });
   it('倒下就地再战，路上捡的不丢；每倒一次守渊者少给四分之一，倒四次就没有保底了', () => {
     const s = hero(29); go(s, 30); const n = diffAt(30).sure, legs: string[] = []; s.bus.on('drop:spawn', (e) => { if (e.kind === 'scroll') legs.push('x'); }); const ember = s.hero.ember; expect(n).toBe(3); for (let k = 0; k < 4; k++) { s.world.onHeroDeath(); expect(s.world.rf.run!.falls).toBe(k + 1); } expect(s.map.def.id).toBe('rift'); expect(s.hero.ember).toBe(ember); s.player.dead = true; s.respawn(); s.guard = null; expect(s.map.def.id).toBe('rift'); expect(s.player.dead).toBe(false); s.rng.chance = () => false; slay(s); expect(s.hero.stats.rift_best).toBe(30); expect(legs.length).toBe(0);
+  });
+  it('特效卷的几率写在选层页上：越深越高，倒一次少四分之一，连着两局没出第三局必出', () => {
+    const s = hero(7); expect(s.world.riftAt(1).charm).toBeCloseTo(0.35); expect(s.world.riftAt(8).charm).toBeGreaterThan(s.world.riftAt(1).charm); expect(charmOdds(90)).toBe(0.7); expect(charmOdds(1, 1)).toBeCloseTo(0.2625); expect(charmOdds(1, 4)).toBe(0);
+    let got = 0; s.bus.on('drop:spawn', (e) => { if (e.kind === 'charm') got++; }); const dues: number[] = [], out: number[] = [];
+    for (let i = 0; i < 4; i++) { dues.push(s.world.riftAt(3).due); go(s, 3); s.actors.forEach((a) => { if (a.kind === 'monster') a.noLoot = true; }); const real = s.rng.chance; s.rng.chance = () => false; got = 0; slay(s); s.rng.chance = real; out.push(got); }
+    expect(dues).toEqual([2, 1, 0, 2]); expect(out).toEqual([0, 0, 1, 0]);
   });
   it('守渊者必给的灵卷张张都比身上高；件数不随层数堆', () => {
     for (const best of [3, 19, 44]) { const s = hero(best), L = best + 1; go(s, L); s.actors.forEach((a) => { if (a.kind === 'monster') a.noLoot = true; }); const r = s.world.rf.run!; r.kills = 1e4; s.world.rf.kill(s.actors.find((a) => a.kind === 'monster' && !a.dead)!); for (let i = 0; i < 600 && !r.guardian; i++) s.step(emptyIntent()); s.drops = []; const g = s.byId.get(r.guardian)!, ups: boolean[] = []; s.bus.on('drop:pickup', (e) => { if (e.kind === 'scroll') ups.push(!!e.up); }); g.dead = true; g.noLoot = true; s.world.rf.kill(g); s.combatT = 0; run(s, 4); expect(ups.length).toBe(diffAt(L).sure); expect(ups[0]).toBe(true); }
@@ -82,5 +88,12 @@ describe('秘境：什么时候进不去，一定说清缘由', () => {
   });
   it('任务写的是新入口：镇上指祭坛，野外不拿箭头往回赶，按指路键就开秘境页', () => {
     const s = hero(6, 'qingming_road', DB.quests.size ? [...DB.quests.keys()].filter((q) => q !== 'm3_5') : []); s.hero.quests.m3_5 = { step: 0, progress: 0, done: false }; expect(s.world.guides()).toEqual([]); expect(s.world.riftNext()).toBe(true); expect(s.world.quests().find((q) => q.def.id === 'm3_5')!.text).toBe('打开人物页点「入秘境」，接着闯第7层'); s.enterArea('qixia_town'); const g = s.world.guides()[0]!; expect(s.objects.find((o) => o.id === g.id)?.data).toBe('rift'); go(s, 7); expect(s.world.riftNext()).toBe(false); slay(s); expect(s.world.guides()[0]!.what).toBe('use');
+  });
+  it('打散了的怪自己靠过来：近战到跟前，远程停在够得着的地方，不挤成一坨', () => {
+    for (const [def, lo, hi] of [['bandit_blade', 0, 5], ['snake_archer', 2.6, 7.2]] as const) {
+      const s = hero(5); go(s, 8); for (const a of [...s.actors]) if (!a.good) s.despawn(a); s.world.rf.run!.supply = 99; const p = s.player, l = [0, 1, 2].map((i) => { const q = s.map.grid.nearest(p.x + Math.cos(i * 2.1) * 13, p.z + Math.sin(i * 2.1) * 13, 0.6, 9)!, m = s.spawnMonster(def, q.x, q.z, { pack: 77 }); m.ai!.mode = 'chase'; return m; });
+      run(s, 7); const d = l.map((a) => Math.hypot(a.x - p.x, a.z - p.z)); for (const v of d) { expect(v, def).toBeGreaterThan(lo); expect(v, `${def} ${d}`).toBeLessThan(hi); }
+      for (const a of l) for (const b of l) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z), def).toBeGreaterThan(0.65);
+    }
   });
 });

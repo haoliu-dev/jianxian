@@ -30,8 +30,8 @@ export const MARCH = { r: 9, keep: 7, leak: 0.1 };
 const SHOW = { slow: 0.25, time: 0.5, r: 9, push: 4.5, out: 7, back: 2.5 };
 const NAME: Record<ClassId, string> = { sword: '剑势', talisman: '符阵', monk: '战意' }, NUM = ['', '一', '二', '三'] as const;
 
-/** 现在特别该做的一件事。slot 哪个键，-1 为不按键；why：walk 走出红圈，break 打散蓄势，dodge 敌招要落了快闪，hold 开金身硬扛，sure 识破后必暴击，shatter 冻住了用火碎，burst 放绝技，freeze 先冻住再炸，up 换这一招涨势，out 被吞进肚里，打疼它才出得来 */
-export interface Hint { slot: number; why: 'walk' | 'break' | 'dodge' | 'hold' | 'sure' | 'shatter' | 'burst' | 'freeze' | 'up' | 'out' }
+/** 现在特别该做的一件事。slot 哪个键，-1 为不按键；why：walk 走出红圈，break 打散蓄势，dodge 敌招要落了快闪，hold 开金身硬扛，sure 识破后必暴击，shatter 冻住了用火碎，burst 放绝技，freeze 先冻住再炸，gather 先把怪聚成一团，up 换这一招涨势，out 被吞进肚里，打疼它才出得来 */
+export interface Hint { slot: number; why: 'walk' | 'break' | 'dodge' | 'hold' | 'sure' | 'shatter' | 'burst' | 'freeze' | 'gather' | 'up' | 'out' }
 /** 界面要的全在这里，三派共用，手机版同一份。 */
 export interface Gauge {
   /** 剑势 / 符阵 / 战意；变身时是化境的名字 */ name: string; level: number; /** “剑势·三”；零级只有名字 */ title: string; mult: number;
@@ -119,15 +119,21 @@ export class Might {
     }
     if (!foes(13).length) return null; const full = this.level >= 3;
     if (p.status('sw_riposte')) { if (cds(U)) return { slot: U, why: 'sure' }; if (cds(C) && foes(9).length) return { slot: C, why: 'sure' }; }
-    if (h.cls === 'talisman' && foes(13).some(held)) return { slot: P, why: 'shatter' };
+    const talisman = h.cls === 'talisman'; if (talisman && this.knotted()) return { slot: C, why: 'freeze' };
+    if (talisman && foes(13).some(held)) return { slot: P, why: 'shatter' };
     if (cds(U) && full && foes(9).length) return { slot: U, why: 'burst' };
-    if (h.cls === 'talisman') { if (cds(C) && foes(5).length) return { slot: C, why: 'freeze' }; }
+    if (talisman) { if (this.herd()) return { slot: M, why: 'gather' }; if (cds(C) && foes(5).length) return { slot: C, why: 'freeze' }; }
     else if (h.cls === 'sword') { if (cds(C) && last !== C && foes(8).length) return { slot: C, why: 'up' }; }
     else if (!full && cds(M) > 1 && foes(9).length && (this.level > 1 && last === P || foes(9).length > foes(4).length)) return { slot: M, why: 'up' };
     return cds(U) && this.level >= 2 && foes(9).length ? { slot: U, why: 'burst' } : null;
   }
+  /** 怪聚在脚下的符边上、还没冻：玄冰在符处也炸一圈 */
+  private knotted(): boolean { const s = this.sim, p = s.player, q = this.ready(SLOT.core) ? s.innate.rune() : null; if (!q) return false; const l = s.enemiesIn(p, q.x, q.z, 7); return l.length > 2 && !l.some((t) => t.frozen); }
+  /** 值得先聚再冻：身边五只以上，或有精英带着三只以上 */
+  private herd(): boolean { const s = this.sim, p = s.player; if (!this.ready(SLOT.mobility) || !this.ready(SLOT.core)) return false; const l = s.enemiesIn(p, p.x, p.z, 6.5).filter((t) => !t.hidden), n = l.filter((t) => !t.elite).length; return n > 4 || (n > 2 && n < l.length); }
+  private ready(i: number): boolean { const s = this.sim, l = s.hero.slots[i]; return !!l && cdOf(s, l.skill).charges > 0; }
   /** 换键的拍子：此刻按哪个键涨得最快，从不留空。给自动打的机器人用 */
-  beat(): { slot: number; why: 'up' | 'burst' | 'dodge' | 'hold' | 'freeze' } | null {
+  beat(): { slot: number; why: 'up' | 'burst' | 'dodge' | 'hold' | 'freeze' | 'gather' } | null {
     const s = this.sim, h = s.hero, p = s.player, can = (i: number): boolean => { const l = h.slots[i]; return !!l && (i === SLOT.ultimate ? h.momentum >= ENERGY.max : cdOf(s, l.skill).charges > 0); };
     if (p.dead || s.combatT <= 0) return null; const { primary: P, core: C, ultimate: U, mobility: M } = SLOT, foes = (r: number): Actor[] => s.enemiesIn(p, p.x, p.z, r), full = this.level >= 3;
     if (h.cls === 'monk') {
@@ -135,7 +141,8 @@ export class Might {
       if (!full && can(M) && (this.level > 1 && this.last === P || foes(9).length > foes(4).length)) return { slot: M, why: 'up' }; return { slot: P, why: 'up' };
     }
     if (h.cls === 'talisman') {
-      if (foes(13).some(held)) return { slot: P, why: 'up' }; if (can(C) && foes(5).length) return { slot: C, why: 'freeze' }; if (can(U) && full) return { slot: U, why: 'burst' };
+      const ice = foes(16).filter(held); if (this.knotted()) return { slot: C, why: 'freeze' }; if (ice.length) return { slot: P, why: 'up' };
+      if (this.herd()) return { slot: M, why: 'gather' }; if (can(C) && foes(5).length) return { slot: C, why: 'freeze' }; if (can(U) && full) return { slot: U, why: 'burst' };
       if (this.last === P && can(M)) return { slot: M, why: 'up' }; return { slot: P, why: 'up' };
     }
     if (can(M) && !p.status('sw_riposte') && s.innate.looming()) return { slot: M, why: 'dodge' }; if (can(U) && full) return { slot: U, why: 'burst' };

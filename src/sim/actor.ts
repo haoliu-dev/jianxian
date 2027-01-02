@@ -74,7 +74,7 @@ export class Actor {
   ai: AIState | null = null;
   boss: { def: BossDef; phase: number; trans: number; started: boolean; /** 被钉住还剩几秒，这几秒里最低掉到几成血 */ pin?: number; pinFloor?: number; /** 招牌招何时算出完(0=还没出)、是否已出完、逼招期间记下的伤害 */ signAt: number; signed: boolean; bank: number } | null = null;
   /** 小头目的两段招牌招：账目与首领同一本，只是没有封场和转阶段 */
-  mini: { def: { phases: { at: number; sign?: { id: string; after?: number } }[] }; phase: number; signAt: number; signed: boolean; bank: number } | null = null;
+  mini: { def: { phases: { at: number; sign?: { id: string; after?: number; rush?: number } }[] }; phase: number; signAt: number; signed: boolean; bank: number } | null = null;
   /** 命中闪白请求计数，render 比较变化 */
   flash = 0; flashCrit = false; spawnT = 0; hidden = false;
   onDeath: Effect[] | null = null; onExpire: { do: Effect[]; ctx: Ctx } | null = null;

@@ -51,7 +51,7 @@ export const FEEL: Record<'sword' | 'talisman' | 'monk', { self: number; target:
 export const eliteLife = (tier: Tier, lv: number) => tier === 'blue' || tier === 'gold' || tier === 'miniboss' ? 1 + (tier === 'miniboss' ? 1.9 : 3.4) * Math.min(1, Math.max(0, (lv - 12) / 28)) : 1;
 
 /** 秘境层数：唯一的难度。主线恒为 1 层；层数同时抬高挑战与奖励，没有上限。 */
-export interface Diff { layer: number; life: number; damage: number; xp: number; gold: number; legendary: number; /** 守渊者保底给几件仙器 */ sure: number; /** 满级装备的上古几率 */ ancient: number; /** 词条至少掷到几成：0.3 即不低于三成 */ fine: number }
+export interface Diff { layer: number; life: number; damage: number; xp: number; gold: number; /** 守渊者必给几张灵卷 */ sure: number; /** 词条至少掷到几成：0.3 即不低于三成 */ fine: number }
 /** 烬渊里压平怪的底血：抽到哪张地貌都差不多费力。山贼那样的小怪照旧，巨灵原本是它的二十一倍，压到三倍多，看着仍是大块头 */
 const FLAT = { from: 1.5, pow: 0.4, elite: 0.88 };
 export const riftBulk = (life: number): number => (life <= FLAT.from ? life : FLAT.from * (life / FLAT.from) ** FLAT.pow);
@@ -62,11 +62,14 @@ export const riftWorth = (life: number, tough: boolean): number => Math.max(1, (
 const STEEP = 15, DEEP = { life: 1.055, damage: 1.1 };
 /** 烬渊从这一层起怪敢一起上：同时放远招的从三只放到五只，精英与守关见面就出头一招 */
 export const BOLD = 30;
-/** 倒下 falls 次还剩几件必给的：每倒一次去掉四分之一，零头算玩家的，倒四次才扣光 */
+/** 倒下 falls 次还剩几张必给的：每倒一次去掉四分之一，零头算玩家的，倒四次才扣光 */
 export const sureLeft = (sure: number, falls: number): number => Math.max(0, sure - Math.floor((sure * falls) / 4));
-/** 奖励涨在质量，不涨件数：必给的从一件到四件为止，路上掉仙器的几率最多抬到一倍半；上古、词条、余烬、经验一层比一层高，没有封顶 */
-const prize = (layer: number): Pick<Diff, 'sure' | 'ancient' | 'fine'> => { const n = Math.max(0, layer - 1); return { sure: Math.min(4, 1 + Math.floor(layer / 15)), ancient: 1 - 0.92 * 0.992 ** n, fine: 1 - 1 / (1 + n * 0.02) }; };
-export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1), a = Math.min(n, STEEP), b = n - a, rich = (1 + n * 0.07) * 1.04 ** n; return { layer, life: 1.127 ** a * DEEP.life ** b, damage: 1.065 ** a * DEEP.damage ** b, xp: rich, gold: rich, legendary: Math.min(1.5, 1 + n * 0.02), ...prize(layer) }; };
+/** 守渊者给特效卷的几率：起步三成半，越深越高，七成封顶；倒一次少四分之一。连着 RIFT_DRY 局没出，下一局必出，倒几次都算数 */
+export const RIFT_DRY = 2;
+export const charmOdds = (layer: number, falls = 0): number => Math.min(0.7, 0.35 + (Math.max(1, layer) - 1) * 0.01) * Math.max(0, 1 - falls / 4);
+/** 奖励涨在质量，不涨件数：必给的灵卷从一张到四张为止；成色、余烬、经验一层比一层高，没有封顶 */
+const prize = (layer: number): Pick<Diff, 'sure' | 'fine'> => { const n = Math.max(0, layer - 1); return { sure: Math.min(4, 1 + Math.floor(layer / 15)), fine: 1 - 1 / (1 + n * 0.02) }; };
+export const diffAt = (layer: number): Diff => { const n = Math.max(0, layer - 1), a = Math.min(n, STEEP), b = n - a, rich = (1 + n * 0.07) * 1.04 ** n; return { layer, life: 1.127 ** a * DEEP.life ** b, damage: 1.065 ** a * DEEP.damage ** b, xp: rich, gold: rich, ...prize(layer) }; };
 
 /** 打死大家伙的慢放：k 倍速，持续 t 真实秒 */
 export const SLOW = { gold: { k: 0.25, t: 0.3 }, miniboss: { k: 0.2, t: 0.45 } } as const;

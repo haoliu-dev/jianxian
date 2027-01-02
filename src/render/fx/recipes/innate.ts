@@ -35,6 +35,9 @@ export const fx: FxModule = {
       f.emit({ tex: 'flare', x: e.x, y: y + 1.2, z: e.z, size: [1.7, 1.7], life: [0.13, 0.13], color: 0xfff0c0, bright: 2.2, fadeIn: 0 }); f.emit({ tex: 'spark', n: 22, x: e.x, y: y + 1.1, z: e.z, dir: e.dir, cone: 1.5, speed: [5, 13], up: [0, 5], gravity: 12, size: [0.03, 0.06], life: [0.2, 0.5], color: 0xffd060, color2: 0xffffff, bright: 3, stretch: 0.03 }); f.light(e.x, y + 1.3, e.z, 0xffcc66, 55, 7, 0.2);
     },
     /** 碎符：冰壳连符一起炸开，冰片、紫电、火星各一把。半径收着，不抢敌人的圈 */
+    hex_chain(f, e) { const y = f.groundY(e.x, e.z) + 1, k = Math.min(1, e.scale / 7); f.shader('ring', { x: e.x, z: e.z, scale: 5 + 3 * k, life: 0.4, color: 0x8fd8ff, color2: 0xffffff, bright: 1.3 + 0.6 * k, params: [0.16, 0.6, 0, 0] }); f.light(e.x, y, e.z, 0xbfeaff, 40 + 50 * k, 10, 0.28); },
+    /** 风遁的符收拢：外圈的纸与风一起往里吸 */
+    ta_gather(f, e) { const y = f.groundY(e.x, e.z) + 0.4; for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283, r = e.scale * (0.55 + 0.45 * ((i * 7) % 5) / 4); f.emit({ tex: 'spark', n: 1, x: e.x + Math.sin(a) * r, y: y + (i % 4) * 0.35, z: e.z + Math.cos(a) * r, dir: a + Math.PI, cone: 0.1, speed: [r * 3.6, r * 4], size: [0.05, 0.09], life: [0.22, 0.26], color: 0x9a7bff, color2: 0xffffff, bright: 2.4, stretch: 0.05, drag: 0 }); } f.footRing(e.x, e.z, e.scale, 0x8f61ff, 0.5); },
     hex_burst(f, e) {
       const a = f.actor(e.actor), h = a?.height ?? 1.8, y = f.groundY(e.x, e.z) + h * 0.55; f.emit({ tex: 'flare', x: e.x, y, z: e.z, size: [1.5, 1.5], life: [0.14, 0.14], color: 0xe8f8ff, bright: 2.4, fadeIn: 0 });
       f.emit({ tex: 'shard', n: 16, x: e.x, y, z: e.z, spread: 0.35, speed: [2.5, 7], up: [1, 5], gravity: 14, size: [0.1, 0.24], life: [0.3, 0.6], color: 0xcfeeff, bright: 1.6, add: 0.4, spin: 11 }); f.emit({ tex: 'spark', n: 10, x: e.x, y, z: e.z, speed: [4, 9], up: [-1, 3], gravity: 9, size: [0.03, 0.06], life: [0.12, 0.3], color: 0xb89cff, bright: 2.6, stretch: 0.035 });

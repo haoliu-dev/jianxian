@@ -105,7 +105,7 @@ export interface BossDef extends MonsterDef {
     /** 进这一阶段先被钉住几秒：不动不出招、场上清空、可以打；掉血至多 cap(占总血量)。钉完才走 transition 与 onEnter */
     pin?: { time: number; cap: number; status: string; fx: string; notice: string };
     /** 这一阶段的招牌招：没出过就到了血线，会当场逼出来；逼招期间的伤害记账，转阶段后一并发作。after = 起手落地后再过几秒算出完 */
-    sign?: { id: string; after?: number };
+    sign?: { id: string; after?: number; /** 被打到血线才逼出来时，省掉几秒收尾 */ rush?: number };
   }[];
   intro: { line?: string; time: number };
   /** 专属竞技场机制：behaviors 注册的 id，每 tick 调用。 */

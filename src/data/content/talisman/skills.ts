@@ -7,8 +7,8 @@ const pct = (v: number) => Math.round(v * 100) + '%';
 const WHITE = 0xd4efe4, BLUE = 0x3f8cff, GOLD = 0xffc46a, VIOLET = 0xa88bff;
 const radius = (e: { shape: { kind: string } }) => { const s = e.shape as { r?: number; len?: number }; return s.r ?? s.len ?? 0; };
 
-/** 风遁留在原地的符：头一个踩上来的引动，连旁边的一起定住 */
-const snare = (): Effect => ({ kind: 'zone', visual: 'paper_snare', tag: 'ta_snare', anchor: 'origin', shape: { kind: 'circle', r: 1.6 }, duration: 5, interval: 0.1, maxActive: 3, onTick: [{ kind: 'call', fn: 'ta_snare', args: { r: 1.6, wide: 2.6, dur: 1, coef: 2 } }] });
+/** 风遁留在原地的符：有人踩上、或近旁聚了三只就引动，把 pull 米内的小怪拽成一团定住。落点那张不拽（pull 0），免得刚躲开又拖到脚下 */
+const snare = (pull = 9): Effect => ({ kind: 'zone', visual: 'paper_snare', tag: 'ta_snare', anchor: 'origin', shape: { kind: 'circle', r: 1.6 }, duration: 5, interval: 0.1, maxActive: 3, onTick: [{ kind: 'call', fn: 'ta_snare', args: { r: 1.6, pull, wide: 2.8, dur: 1, coef: 4 } }] });
 
 
 /**
@@ -25,7 +25,7 @@ export default defineContent({
     {
       id: 'ta_frost', cls: 'talisman', name: '玄冰', flavor: '呵气成霜，落指成狱。', icon: 'ta_frost', color: BLUE, category: 'core', tags: ['core', 'aoe'], unlock: 1, cooldown: 6, gain: 12, targeting: 'self', range: 5, repeat: false,
       desc: (s) => { const e = effs(s, 'strike')[0]!, f = e.damage.statuses?.find((q) => q.id === 'freeze'); return `身周 ${radius(e)} 米炸开寒冰，造成 ${pct(e.damage.coef)} 伤害，冻住 ${f?.duration ?? 0} 秒。头目冻不住，攒满寒意会僵住。`; },
-      stages: [{ anim: 'cast_slam', duration: 0.42, cancelAt: 0.24, moveCancelAt: 0.24, timeline: [{ at: 0.07, do: [{ kind: 'fx', id: 'frost_ring', scale: 5 }, { kind: 'strike', shape: { kind: 'circle', r: 5 }, damage: { coef: 6, element: 'cold', weight: 'medium', knock: 0, statuses: [{ id: 'chill', duration: 4 }, { id: 'freeze', duration: 2.5 }] } }, { kind: 'shake', strength: 0.14 }] }] }],
+      stages: [{ anim: 'cast_slam', duration: 0.42, cancelAt: 0.24, moveCancelAt: 0.24, timeline: [{ at: 0.07, do: [{ kind: 'fx', id: 'frost_ring', scale: 5 }, { kind: 'strike', shape: { kind: 'circle', r: 5 }, damage: { coef: 6, element: 'cold', weight: 'medium', knock: 0, statuses: [{ id: 'chill', duration: 4 }, { id: 'freeze', duration: 2.5 }] } }, { kind: 'call', fn: 'ta_echo' }, { kind: 'shake', strength: 0.14 }] }] }],
     },
     {
       id: 'ta_rain', cls: 'talisman', name: '焚天火雨', flavor: '天若有泪，今夜是烫的。', icon: 'ta_rain', color: GOLD, category: 'ultimate', tags: ['ultimate', 'ranged', 'aoe', 'zone', 'projectile'], unlock: 4, targeting: 'point', range: 13, repeat: false,
@@ -34,7 +34,7 @@ export default defineContent({
     },
     {
       id: 'ta_blink', cls: 'talisman', name: '风遁', flavor: '你看见的，是一瞬之前的我。', icon: 'ta_blink', color: VIOLET, category: 'mobility', tags: ['mobility'], unlock: 1, targeting: 'point', range: 8, repeat: false,
-      desc: (s) => `瞬移至多 ${effs(s, 'blink')[0]!.range} 米，可越过障碍；原地留符，踩上的连同旁边的定住 1 秒。头目定不住，沾了符也能用火碎。`,
+      desc: (s) => `瞬移至多 ${effs(s, 'blink')[0]!.range} 米，可越过障碍；原地留符，把 9 米内的小怪拽成一团定住。接玄冰，符那儿也炸一圈；头目沾了符也能用火碎。`,
       stages: [{ anim: 'cast_up', speed: 'none', duration: 0.26, cancelAt: 0.12, moveCancelAt: 0.12, timeline: [{ at: 0, do: [{ kind: 'blink', range: 8, onLeave: [snare()] }] }] }],
     },
   ],
@@ -42,7 +42,7 @@ export default defineContent({
     { id: 'talisman_innate', cls: 'talisman', name: '符阵', desc: '连着打中便涨符阵，级越高伤害越重；换着键打涨得快，碎符直接涨一级。', icon: 'ta_frost', unlock: 0, power: {} },
     { id: 'ta_six1', cls: 'talisman', name: '三昧', desc: '离火符一次掷出三道。', icon: 'ta_fire', unlock: 8, power: { skills: [{ skill: 'ta_fire', apply: (s) => { for (const p of effs(s, 'projectile')) { p.count = 3; p.spread = 22; p.visual = 'fire_talisman_s'; p.damage!.coef *= 0.62; } } }] } },
     { id: 'ta_six2', cls: 'talisman', name: '碎玉', desc: '碎符更狠，溅得更远。', icon: 'freeze', unlock: 15, power: { flags: { hexUp: 0.35, hexWide: 1.5 } } },
-    { id: 'ta_six3', cls: 'talisman', name: '双生', desc: '风遁的落点也留一张定身的符；化境里两头都是雷池。', icon: 'ta_blink', unlock: 22, power: { skills: [{ skill: 'ta_blink', apply: (s) => { for (const b of effs(s, 'blink')) (b.onArrive ??= []).push(snare()); } }] } },
+    { id: 'ta_six3', cls: 'talisman', name: '双生', desc: '风遁的落点也留一张定身的符；化境里两头都是雷池。', icon: 'ta_blink', unlock: 22, power: { skills: [{ skill: 'ta_blink', apply: (s) => { for (const b of effs(s, 'blink')) (b.onArrive ??= []).push(snare(0)); } }] } },
     { id: 'ta_six4', cls: 'talisman', name: '霜环', desc: '玄冰推到 7.5 米远。', icon: 'ta_frost', unlock: 30, power: { skills: [{ skill: 'ta_frost', apply: (s) => { for (const e of effs(s, 'strike')) if (e.shape.kind === 'circle') e.shape.r = 7.5; for (const e of effs(s, 'fx')) if (e.id === 'frost_ring') e.scale = 7.5; } }] } },
     { id: 'ta_six5', cls: 'talisman', name: '烬土', desc: '火雨下完，落区整片起爆；化境里炸得更宽。', icon: 'ta_rain', unlock: 40, power: { skills: [{ skill: 'ta_rain', apply: (s) => { const c = effs(s, 'scatter')[0], delay = c ? c.count * c.interval + 0.5 : 3; append(s, { kind: 'fx', id: 'inferno', anchor: 'aim', scale: 7, delay }, { kind: 'strike', anchor: 'aim', delay, shape: { kind: 'circle', r: 7 }, damage: { coef: 12, element: 'fire', weight: 'massive', knock: 1.6, up: 0.8 } }, { kind: 'shake', strength: 0.4, delay }); } }] } },
     { id: 'ta_six6', cls: 'talisman', name: '不散', desc: '停手更久才会掉符阵，化境多留 2 秒。', icon: 'lotus', unlock: 50, power: { flags: { mightHold: 1.5, formLong: 2 } } },

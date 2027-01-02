@@ -50,7 +50,21 @@ export function tickAI(sim: Sim, a: Actor, dt: number): void {
   const b: BrainCtx = { sim, a, ai, t, dist, dt, range, near,
     approach(k = 1) { let u = to; if (!sim.map.grid.clear(a.x, a.z, t!.x, t!.z, a.radius * 0.9)) { if (t!.kind === 'player' ? sim.flow.sample(a.x, a.z, F) : follow(sim, a, ai, t!, dt)) u = dirOf(F.x, F.z); } go(steer(sim, a, u), k, u); },
     retreat(k = 0.8) { let u = to + Math.PI; const g = sim.map.grid; if (g.dist(a.x + dx(u) * 1.5, a.z + dz(u) * 1.5) < a.radius) u += ai.side * 1.2; go(u, k, to); }, strafe(k = 0.45) { const u = to + ai.side * 1.45 + (dist > range * 1.1 ? -ai.side * 0.4 : 0); if (sim.map.grid.dist(a.x + dx(u) * 1.2, a.z + dz(u) * 1.2) < a.radius) ai.side *= -1; go(u, k, to); }, hold() { a.facing = turnTo(a.facing, to, 8 * dt); }, goto(x, z, k = 1) { const u = dirOf(x - a.x, z - a.z); if (hyp(x - a.x, z - a.z) > 0.4) go(steer(sim, a, u), k, u); else b.hold(); } };
+  if (stray(sim, a, ai)) { const back = b.retreat; b.retreat = () => b.strafe(0.5); if (regroup(b, back)) return; }
   brain(d.ai.brain)(b);
+}
+/** 烬渊里的散兵：身边七米内同伙只剩两个以内。省得人满场追最后那几只。守渊者不算，自爆的、不会走的照旧 */
+const STRAY = { r: 7, mates: 2, look: 0.4, run: 1.6, trot: 1.25, far: 7, melee: 4.5, shot: 5, face: 3.5, gap: 1.8 };
+function stray(sim: Sim, a: Actor, ai: AIState): boolean {
+  if (sim.map.def.kind !== 'rift' || a.kind !== 'monster' || a.hidden || a.boss || a.tier === 'boss' || a.tier === 'miniboss' || a.def!.speed <= 0 || a.def!.ai.brain === 'bomber') return false;
+  if (ai.t >= (ai.mem.stray ?? 0) || ai.t < (ai.mem.stray ?? 0) - STRAY.look) { ai.mem.stray = ai.t + STRAY.look; let n = 0; for (const o of sim.alliesIn(a, a.x, a.z, STRAY.r)) if (o !== a && !o.dead && o.kind === 'monster') n++; ai.mem.alone = n <= STRAY.mates ? 1 : 0; }
+  return !!ai.mem.alone;
+}
+/** 散兵快步靠过来：近战到跟前，远程到打得着又够得着的地方，各站各的。到位了返回 false，交还给它自己的大脑 */
+function regroup(b: BrainCtx, back: (k?: number) => void): boolean {
+  const { sim, a, t } = b, shot = b.near > 4, stop = shot ? Math.min(b.near * 0.85, STRAY.shot + (a.id % 3) * 0.8) : STRAY.melee, seen = !shot || sim.map.grid.clear(a.x, a.z, t.x, t.z, 0.2);
+  if (b.dist > stop || !seen) { b.approach(b.dist > STRAY.far ? STRAY.run : STRAY.trot); return true; }
+  if (!shot) return false; if (b.dist < STRAY.face) { back(0.5); return true; } b.strafe(sim.alliesIn(a, a.x, a.z, STRAY.gap).some((o) => o !== a && !o.dead) ? 0.7 : 0.3); return true;
 }
 /** 从潜伏中现身。 */
 export function reveal(sim: Sim, a: Actor, time: number): void { a.hidden = false; sim.scaleToHero(a); a.spawnT = time; a.ai!.mode = 'chase'; a.ai!.t = 0; sim.bus.emit('fx', { id: a.def?.ambush?.statue ? 'statue_wake' : 'emerge', x: a.x, z: a.z, y: 0, dir: a.facing, scale: a.scale, actor: a.id, params: { def: a.defId } }); sim.wake(a); sim.bus.emit('actor:spawn', { actor: a.id, kind: a.kind, def: a.defId, tier: a.tier, x: a.x, z: a.z }); if (a.tier !== 'minion_of_gold') sim.bus.emit('actor:aggro', { actor: a.id, def: a.defId, tier: a.tier, pack: a.pack, x: a.x, z: a.z }); }

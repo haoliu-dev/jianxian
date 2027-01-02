@@ -29,7 +29,7 @@ export interface Waypoint { area: string; name: string; subtitle: string; act: n
 /** 秘境：pick 是选中的层；bar 是此刻进不去的原因；inside 人在渊里；from 是出去回到哪儿。running 是没走完的一局，人在渊里渊外都有。 */
 export interface RiftView { unlocked: boolean; best: number; maxLayer: number; pick: number; bar: string | null; inside: boolean; from: string; running: { layer: number; progress: number; timeLeft?: number; name: string; falls: number; /** 此刻该做什么 */ text?: string } | null }
 /** 某一层的账：grade 0 轻松 1 相当 2 凶险 3 九死一生；sure 张保底灵卷（一定更高），fine 灵卷至少掷到上限几成，ember 打一局约得的余烬；first 是首次通过另给的。 */
-export interface RiftOffer { layer: number; guard: string | null; grade: 0 | 1 | 2 | 3; sure: number; fine: number; ember: number; first: { /** 守关首通给的特效，不是守关层则没有 */ gift: ReturnType<typeof nextCharm>; /** 过了这层最深可选到哪 */ open: number } | null }
+export interface RiftOffer { layer: number; guard: string | null; grade: 0 | 1 | 2 | 3; sure: number; fine: number; /** 给特效卷的几率，没算倒下 */ charm: number; /** 再打几局必出：0 即这一局 */ due: number; ember: number; first: { /** 守关首通给的特效，不是守关层则没有 */ gift: ReturnType<typeof nextCharm>; /** 过了这层最深可选到哪 */ open: number } | null }
 export interface WorldApi {
   /** 这一刻的区：名字还了的那一夜，镇子是夜里的。 */
   areaOf(id: string): AreaDef; act(): number;
@@ -82,7 +82,7 @@ export class BasicWorld implements WorldApi {
   travel(area: string): Result { if (!this.waypoints().find((w) => w.area === area)?.unlocked) return no('此处尚未踏足'); if (this.sim.combatT > 0) return no('敌人在侧，不能传送'); if (!this.sim.onExit) return no('渡口无人'); this.sim.onExit(area); return { ok: true }; }
   recall(): Result { const t = [...DB.areas.values()].find((a) => a.kind === 'town'); if (!t) return no('回镇的路还没有通'); return this.travel(t.id); }
   rift(): RiftView { const best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: false, best, maxLayer: Math.max(1, best + 1), pick: best + 1, bar: null, inside: false, from: '', running: null }; }
-  riftAt(layer: number): RiftOffer { return { layer, guard: null, grade: 0, sure: 0, fine: 0, ember: 0, first: null }; }
+  riftAt(layer: number): RiftOffer { return { layer, guard: null, grade: 0, sure: 0, fine: 0, charm: 0, due: 0, ember: 0, first: null }; }
   pickRift(_layer: number): void {}
   leaveRift(): Result { return no('不在烬渊里'); }
   startRift(_layer: number): Result { return no('烬渊还没有打开'); }

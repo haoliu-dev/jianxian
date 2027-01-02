@@ -32,6 +32,7 @@ export function chooseBoss(sim: Sim, a: Actor, ai: AIState, t: Actor, dist: numb
 /** 逼出招牌招：眼下的招、喘息、破绽都放下，立刻起手，预警照常 */
 export function castSign(sim: Sim, a: Actor, id: string): void {
   const i = a.def!.skills.findIndex((s) => s.id === id), ai = a.ai!; if (i < 0) { gateOf(a)!.signed = true; return; } if (sim.player.dead) return; sim.cancelAction(a, true); for (const s of ['winded', 'exposed']) sim.removeStatus(a, s); a.staggerT = 0; a.dash = null; a.facing = dirOf(sim.player.x - a.x, sim.player.z - a.z); cast(sim, a, ai, sim.player, i, a.def!.skills[i]!);
+  const G = gateOf(a), sg = G && signOf(G); if (G && G.signAt && sg?.rush) G.signAt -= sg.rush; // 逼出来的省掉收尾，血线不白锁着
 }
 function cast(sim: Sim, a: Actor, ai: AIState, t: Actor, i: number, s: MonsterSkillDef): boolean {
   const m = ai.mem, G = gateOf(a), sg = G && signOf(G); if (sg && sg.id === s.id && !G.signAt) G.signAt = sim.time + (s.action.timeline[0]?.at ?? 0) / Math.max(0.6, a.stats.get('attackSpeed')) + (sg.after ?? 0) + 0.05;

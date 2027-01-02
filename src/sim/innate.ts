@@ -16,7 +16,7 @@ export const RIPOSTE = { see: 0.5, keep: 2, crit: 2, slow: 0.25, time: 0.8, safe
 /** 体修化境：挨的打有 flags.soak 成化成护盾，最多攒到气血 max 成，留 keep 秒 */
 export const SOAK = { max: 0.2, keep: 4 };
 /** 符修·碎符：冻住、定住的吃到火，自己受 coef、旁边 r 米内受 near，同一个敌人 gap 秒内只碎一次；energy 为一次攒多少能量 */
-export const SHARD = { coef: 6, near: 3, r: 3, gap: 1, mast: 0.8, energy: 5 };
+export const SHARD = { coef: 6, near: 3, r: 3, gap: 1, mast: 0.8, energy: 5, /** 连锁：风遁聚过的，chain 米内控着的一起碎；超过 free 个起，每多一个这一轮都重 each 成，至多 top 成 */ chain: 6, free: 2, each: 0.2, top: 0.8, /** 被风遁聚过的几秒内算拴在一起 */ tied: 5 };
 /** 符修·寒意：头目冻不住，该冻几秒就积几秒 × per，迟缓一次积 chill；满 full 僵直 time 秒，之后 rest 秒不再积；久不添 keep 秒后慢慢散 */
 export const COLD = { full: 100, per: 20, chill: 6, time: 1.5, rest: 6, keep: 6, fade: 8 };
 /** 体修·金身：挨的伤害（按原样算，不扣掉它自己挡的那份）记下来，到时或再按一次还给 r 米内：base + 每损失一条命 per，封顶 cap。cut 挡几成写在状态 mo_iron 里；soon 秒内再按不算，免得连按白放 */
@@ -119,17 +119,30 @@ export class Innate {
   }
   /** 这一下打得碎吗：冻住、定住、僵住的敌人吃到火或普攻（换成雷的普攻也算） */
   brittle(c: Ctx, t: Actor, el: string): boolean { return this.sim.hero.cls === 'talisman' && c.depth < 2 && (el === 'fire' || c.tags.includes('primary')) && this.sim.time >= t.hexCd && held(t); }
-  /** 碎符：控着的敌人炸开，连旁边的一起伤 */
-  shatter(t: Actor): void { if (this.sim.player.dead) return; this.crack(t); this.sim.addMomentum(SHARD.energy); this.sim.might.feat(1); this.sim.might.flourish(); fire(this.sim, this.sim.player, 'shatter', { x: t.x, z: t.z, target: t }); }
+  /** 符修：风遁的符刚引动的地方，玄冰认它 */ knot: { x: number; z: number; until: number } | null = null;
+  /** 被同一阵风聚到一起的，几秒内一碎全碎 */ private rope = new WeakMap<Actor, number>();
+  tie(t: Actor): void { this.rope.set(t, this.sim.time + SHARD.tied); }
+  private roped(t: Actor): boolean { return (this.rope.get(t) ?? -1) > this.sim.time; }
+  /** 玄冰也去炸的那张符：场上还没引动的、刚引动的，挑旁边怪多的 */
+  rune(): { x: number; z: number } | null {
+    const s = this.sim, l: { x: number; z: number }[] = s.zones.filter((z) => z.def.tag === 'ta_snare' && z.life > 0 && z.ctx.src === s.player); if (this.knot && this.knot.until > s.time) l.push(this.knot);
+    let best: { x: number; z: number } | null = null, n = 0; for (const q of l) { const k = s.enemiesIn(s.player, q.x, q.z, 5).length; if (k > n) { n = k; best = q; } } return best;
+  }
+  /** 碎符：控着的敌人炸开，连旁边的一起伤；一起被风遁聚来的跟着全碎，一次碎得越多炸得越狠 */
+  shatter(t: Actor): void {
+    if (this.sim.player.dead) return; const s = this.sim, l = s.enemiesIn(s.player, t.x, t.z, SHARD.chain).filter((o) => o !== t && held(o) && s.time >= o.hexCd && this.roped(t) && this.roped(o)), n = l.length + 1, k = 1 + Math.min(SHARD.top, SHARD.each * Math.max(0, n - SHARD.free)); this.knot = null;
+    if (n > SHARD.free) { s.count('hexchain'); s.bus.emit('fx', { id: 'hex_chain', x: t.x, z: t.z, y: 0, dir: 0, scale: n, actor: t.id }); }
+    this.crack(t, true, k); for (const o of l) o.hexCd = s.time + SHARD.gap; l.forEach((o, i) => s.after(0.04 * (i + 1), () => { if (!o.dead && !s.player.dead) this.crack(o, true, k); })); this.after(t); }
+  private after(t: Actor): void { this.sim.addMomentum(SHARD.energy); this.sim.might.feat(1); this.sim.might.flourish(); fire(this.sim, this.sim.player, 'shatter', { x: t.x, z: t.z, target: t }); }
   /** 化境：r 米内人人挨一道雷，控着的一起碎开；一次碎多少个都只算一回 */
   thunder(r: number, coef: number): void {
     const s = this.sim, p = s.player; if (p.dead) return; let one: Actor | null = null; s.bus.emit('fx', { id: 'storm_all', x: p.x, z: p.z, y: 0, dir: p.facing, scale: r, actor: p.id });
     for (const t of s.enemiesIn(p, p.x, p.z, r)) { s.bus.emit('fx', { id: 'storm_bolt', x: t.x, z: t.z, y: 0, dir: 0, scale: 1.6, actor: t.id }); if (held(t)) { one ??= t; this.crack(t, false); } if (!t.dead) strike(s, { src: p, skill: 'ta_frost', tags: ['core'], x: t.x, z: t.z, dir: 0, aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 2, gain: 0, gained: { n: 1 } }, t, { coef, element: 'lightning', weight: 'heavy', knock: 0.5 }); }
     if (one) { s.addMomentum(SHARD.energy); s.might.flourish(); fire(s, p, 'shatter', { x: one.x, z: one.z, target: one }); }
   }
-  private crack(t: Actor, near = true): void {
+  private crack(t: Actor, near = true, k = 1): void {
     const s = this.sim, p = s.player; t.hexCd = s.time + SHARD.gap; s.count('hexburst'); s.bus.emit('fx', { id: 'hex_burst', x: t.x, z: t.z, y: 0, dir: 0, scale: 1.2, actor: t.id });
-    const up = (1 + SHARD.mast * this.mastery) * (1 + (p.flags.hexUp ?? 0)), c = (): Ctx => ({ src: p, skill: 'hex', tags: [], x: t.x, z: t.z, dir: Math.atan2(t.x - p.x, t.z - p.z), aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 2, gain: 0, gained: { n: 1 } });
+    const up = k * (1 + SHARD.mast * this.mastery) * (1 + (p.flags.hexUp ?? 0)), c = (): Ctx => ({ src: p, skill: 'hex', tags: [], x: t.x, z: t.z, dir: Math.atan2(t.x - p.x, t.z - p.z), aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 2, gain: 0, gained: { n: 1 } });
     for (const id of ['freeze', 'ta_bind', 'ta_numb', 'ta_snag']) if (!t.dead && t.status(id)) s.removeStatus(t, id);
     if (!t.dead) strike(s, c(), t, { coef: SHARD.coef * up, element: 'fire', weight: 'heavy', knock: 0.3 }); if (near) for (const o of s.enemiesIn(p, t.x, t.z, SHARD.r + (p.flags.hexWide ?? 0))) if (o !== t) strike(s, c(), o, { coef: SHARD.near * up, element: 'fire', weight: 'medium', knock: 0 });
   }

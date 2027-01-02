@@ -37,7 +37,7 @@ const GE: BossDef = {
   ai: { brain: 'boss', aggro: 14, leash: 999 }, gap: [0.45, 0.85], rest: { heat: 7, time: 2.8 }, arenaR: 15, enrage: 240, music: 'boss1', intro: { time: 4.2 }, lore: '他把成仙的步骤一步不差地做完了。', drops: { first: true },
   phases: [
     { at: 1, name: '点名', sign: { id: 'ge_reap', after: 0.1 } },
-    { at: 0.68, name: '初蜕', sign: { id: 'ge_talisman_storm', after: 2.2 }, transition: { time: 2.2, anim: 'cast_up' }, onEnter: [call('shed_husk', { unit: 'ge_husk_staff' })], power: SPEED(0.08)! },
+    { at: 0.68, name: '初蜕', sign: { id: 'ge_talisman_storm', after: 2.2, rush: 1 }, transition: { time: 2.2, anim: 'cast_up' }, onEnter: [call('shed_husk', { unit: 'ge_husk_staff' })], power: SPEED(0.08)! },
     { at: 0.34, name: '羽化', sign: { id: 'ge_ascend_leap', after: 2.9 }, pin: { time: 3.6, cap: 0.07, status: 'ge_nailed', fx: 'ge_nail', notice: '第九枚钉钉住了他' }, transition: { time: 1.8, anim: 'cast_up' }, onEnter: [call('shed_husk', { unit: 'ge_husk_bell' }), { kind: 'status', to: 'self', id: 'cicada_wings' }], power: SPEED(0.1)! },
   ],
   skills: Object.values(S),

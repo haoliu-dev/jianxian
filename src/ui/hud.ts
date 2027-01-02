@@ -216,6 +216,7 @@ export class Hud {
   private owed(bar: HTMLElement, b: Actor, k: number): void {
     const e = bar.querySelector<HTMLElement>('.bk'), n = Math.min(k, (gateOf(b)?.bank ?? 0) / b.maxLife), was = this.bank.get(b) ?? 0; if (!e || (!n && !was && !e.classList.contains('on'))) return;
     if (n > 0) { css(e, 'left', `${((k - n) * 100).toFixed(2)}%`); css(e, 'width', `${(n * 100).toFixed(2)}%`); css(e, '--k', Math.min(1, n / 0.08).toFixed(2)); e.classList.remove('pay'); } else if (was > 0 && b.life < b.maxLife) pulse(e, 'pay');
+    let w = bar.querySelector<HTMLElement>('.owe'); if (!w) w = add(e.parentElement!, 'b', 'owe'); if (n > 0) { text(w, `已记 ${Math.max(1, Math.round(n * 100))}%`); w.classList.remove('go'); } else if (was > 0 && b.life < b.maxLife) { text(w, `破势 −${Math.max(1, Math.round(was * 100))}%`); pulse(w, 'go'); } cls(w, 'on', n > 0);
     cls(e, 'on', n > 0); this.bank.set(b, n);
   }
   private bank = new WeakMap<Actor, number>(); /** 正和小头目交手：教学先不开口 */ private duel = false;
