@@ -9,8 +9,6 @@ const WHITE = 0xd4efe4, BLUE = 0x3f8cff, GREEN = 0x3fe0a0, GOLD = 0xffc46a, VIOL
 const strikeOf = (s: SkillDef, stage = 0, at = 0) => s.stages[stage]!.timeline[at]!.do.find((e) => e.kind === 'strike') as StrikeEffect;
 const find = <K extends string>(s: SkillDef, kind: K) => s.stages[0]!.timeline.flatMap((t) => t.do).find((e) => e.kind === kind);
 
-/** 移形那一瞬免疫伤害多久 */
-const SHIFT = 0.35;
 /** 剑修九式。手感三要素：hit 越早越脆，cancelAt 决定连招节奏，lunge 决定贴身感。 */
 export default defineContent({
   skills: [
@@ -26,7 +24,7 @@ export default defineContent({
         { id: 'sw_flow_a', name: '回风', desc: '第三段斩出一道向前奔行的旋风剑气，对沿途敌人造成 110% 伤害。', unlock: 4, apply: (s) => { s.stages[2]!.timeline[0]!.do.push({ kind: 'projectile', visual: 'whirl_blade', speed: 13, radius: 1.3, range: 9, pierce: -1, wall: 'pass', damage: { coef: 1.35, element: 'physical', weight: 'medium', knock: 0.6 } }); s.tags.push('projectile'); } },
         { id: 'sw_flow_b', name: '叠浪', desc: '每次命中叠加 1 层破甲（每层受伤 +4%，至多 5 层），出剑速度提高 15%。', unlock: 8, apply: (s) => { for (const g of s.stages) { g.duration /= 1.15; g.cancelAt! /= 1.15; g.moveCancelAt! /= 1.15; for (const t of g.timeline) { t.at /= 1.15; for (const e of t.do) if (e.kind === 'strike') (e.damage.statuses ??= []).push({ id: 'sunder' }); } } } },
         { id: 'sw_flow_c', name: '听风', desc: '三段全部命中后，2 秒内下一次范围攻击伤害提高 35%。', unlock: 14, apply: (s) => { s.stages.forEach((g, i) => { const e = g.timeline[0]?.do.find((x) => x.kind === 'strike'); if (e?.kind === 'strike') (e.onFirstHit ??= []).push({ kind: 'status', to: 'self', id: ['sw_ear1', 'sw_ear2', 'sw_listen'][i] ?? 'sw_ear1', ...(i ? { if: { selfStatus: 'sw_ear' + i } } : {}) }); }); } },
-        { id: 'sw_flow_d', name: '踏云', desc: '每段前冲 2 米，剑势涨得快五成。', unlock: 22, power: { flags: { edgeUp: 0.5 } }, apply: (s) => { for (const g of s.stages) { if (g.lunge) g.lunge.dist = Math.max(2, g.lunge.dist); g.timeline[0]?.do.unshift({ kind: 'fx', id: 'cloud_step' }); } } },
+        { id: 'sw_flow_d', name: '踏云', desc: '每段前冲 2 米，攻击期间受到的伤害降低 10%。', unlock: 22, apply: (s) => { for (const g of s.stages) { if (g.lunge) g.lunge.dist = Math.max(2, g.lunge.dist); g.timeline[0]?.do.unshift({ kind: 'status', to: 'self', id: 'sw_tread' }, { kind: 'fx', id: 'cloud_step' }); } } },
       ],
     },
     {
@@ -48,7 +46,7 @@ export default defineContent({
       stages: [{ anim: 'attack3', duration: 0.5, cancelAt: 0.32, moveCancelAt: 0.34, timeline: [{ at: 0.14, do: [{ kind: 'fx', id: 'slash', params: { r: 2.6, arc: 180, tilt: 0, flip: 0, color: BLUE } }, { kind: 'projectile', visual: 'sword_wave', speed: 24, radius: 2, range: 13, pierce: -1, thin: 0.15, hitsOnce: true, damage: { coef: 4.6, element: 'physical', weight: 'heavy', knock: 1.4 } }, { kind: 'shake', strength: 0.12 }] }] }],
       runes: [
         { id: 'sw_wave_a', name: '十字', desc: '改为斩出两道交错的剑气，各造成 240% 伤害，可同时命中同一目标。', unlock: 6, apply: (s) => { const l = s.stages[0]!.timeline[0]!.do; const p = l.find((e) => e.kind === 'projectile') as ProjectileEffect; p.count = 2; p.spread = 16; p.damage!.coef = 2.4; delete p.hitsOnce; } },
-        { id: 'sw_wave_b', name: '霜锋', desc: '剑气化为寒霜，使敌人迟缓；已经迟缓的敌人，这一剑的暴击率提高 30%。', unlock: 10, apply: (s) => { const p = find(s, 'projectile') as ProjectileEffect; p.visual = 'sword_wave_cold'; p.damage!.element = 'cold'; p.damage!.statuses = [{ id: 'chill' }]; (p.damage!.critVs ??= []).push({ status: 'chill', crit: 0.3 }); } },
+        { id: 'sw_wave_b', name: '霜锋', desc: '剑气化为寒霜，使敌人迟缓，并有 30% 概率冰封 1.5 秒。', unlock: 10, apply: (s) => { const p = find(s, 'projectile') as ProjectileEffect; p.visual = 'sword_wave_cold'; p.damage!.element = 'cold'; p.damage!.statuses = [{ id: 'chill' }, { id: 'freeze', chance: 0.3 }]; } },
         { id: 'sw_wave_c', name: '长虹', desc: '剑气收成一线，射程 16 米，对 8 米外的敌人伤害提高 50%。', unlock: 17, apply: (s) => { s.range = 15; for (const p of effs(s, 'projectile')) if (p.visual === 'sword_wave') { p.visual = 'sword_line'; p.radius = 0.8; p.range = 16; p.speed = 34; if (p.damage) p.damage.far = { dist: 8, mult: 1.5 }; } note(s, '8 米外的敌人受到的伤害提高 50%。'); } },
         { id: 'sw_wave_d', name: '吞月', desc: '每命中一名敌人返还 4 点剑意，每次施放至多 20 点。', unlock: 24, apply: (s) => { for (const p of effs(s, 'projectile')) if (p.visual === 'sword_wave') { p.visual = 'sword_wave_moon'; (p.onHit ??= []).push({ kind: 'call', fn: 'capped_gain', args: { amount: 4, max: 20 } }); } } },
       ],
@@ -75,23 +73,23 @@ export default defineContent({
       ],
     },
     {
-      id: 'sw_wheel', cls: 'sword', name: '移形', flavor: '你砍中的，是我上一刻站的地方。', icon: 'wheel', color: GREEN, category: 'guard', tags: ['guard', 'melee', 'dash'], unlock: 1, cooldown: 7, targeting: 'direction', range: 8, repeat: false,
-      desc: (s) => `原地留下残影，人已闪到目标身侧背后，${SHIFT} 秒内免疫伤害；没有目标就朝所指方向闪开 5 米。敌招正要落在残影上时放，便是识破：四周慢下来，剑势直接满，下一招必定暴击。${(s.charges ?? 1) > 1 ? `可连用 ${s.charges} 次。` : ''}`,
-      stages: [{ anim: 'thrust', speed: 'none', duration: 0.24, cancelAt: 0.12, moveCancelAt: 0.14, poise: true, timeline: [{ at: 0, do: [{ kind: 'zone', visual: 'afterimage', anchor: 'self', shape: { kind: 'circle', r: 1 }, duration: 0.6, interval: 0, tag: 'sword_shade' }, { kind: 'call', fn: 'sw_shift', args: { dur: SHIFT, range: 8, free: 5 } }] }] }],
+      id: 'sw_wheel', cls: 'sword', name: '剑轮', flavor: '近我三尺者，皆为落叶。', icon: 'wheel', color: GREEN, category: 'guard', tags: ['guard', 'melee', 'aoe', 'zone', 'flyingSword', 'defensive'], unlock: 3, cooldown: 11, targeting: 'self', range: 3, repeat: false,
+      desc: (s) => { const z = find(s, 'zone') as ZoneEffect; return `六柄飞剑环身旋转 ${z.duration} 秒，每 ${z.interval} 秒对 ${z.shape.kind === 'circle' ? z.shape.r : 0} 米内敌人造成 ${pct(z.damage!.coef)} 伤害，期间受到的伤害降低 30%。起手震开身边敌人。`; },
+      stages: [{ anim: 'spin', duration: 0.36, cancelAt: 0.2, moveCancelAt: 0.2, moveSpeed: 0.5, timeline: [{ at: 0.06, do: [{ kind: 'fx', id: 'ward_open', scale: 3.4 }, { kind: 'knock', shape: { kind: 'circle', r: 3.4 }, dist: 1.6, dir: 'away' }, { kind: 'zone', visual: 'sword_wheel', follow: 'self', shape: { kind: 'circle', r: 3.4 }, duration: 6, interval: 0.3, maxActive: 1, tag: 'sword_wheel', allyStatuses: [{ id: 'sw_ward' }], damage: { coef: 0.42, element: 'physical', weight: 'light', knock: 0.15 } }] }] }],
       runes: [
-        { id: 'sw_wheel_a', name: '剑幕', desc: '落脚处剑光一转，对 3.4 米内敌人造成 240% 伤害。', unlock: 9, apply: (s) => append(s, { kind: 'fx', id: 'slash', params: { r: 3.4, arc: 340, tilt: 0, flip: 0, color: GREEN, heavy: 1 } }, { kind: 'strike', shape: { kind: 'circle', r: 3.4 }, damage: { coef: 2.4, element: 'physical', weight: 'heavy', knock: 1 } }) },
-        { id: 'sw_wheel_b', name: '离弦', desc: '残影散作六柄飞剑，向四周激射，每柄造成 140% 伤害。', unlock: 14, apply: (s) => { for (const z of effs(s, 'zone')) if (z.tag === 'sword_shade') s.stages[0]!.timeline[0]!.do.unshift({ kind: 'projectile', visual: 'flying_sword', anchor: 'self', count: 6, spread: 360, speed: 26, radius: 0.5, range: 11, pierce: -1, damage: { coef: 1.4, element: 'physical', weight: 'medium', knock: 0.8 } }); } },
-        { id: 'sw_wheel_c', name: '双影', desc: '移形可以连用两次，冷却长两成。', unlock: 19, apply: (s) => { s.charges = (s.charges ?? 1) + 1; s.cooldown = Math.round((s.cooldown ?? 7) * 12) / 10; } },
-        { id: 'sw_wheel_d', name: '收锋', desc: '每次识破，移形的冷却立刻缩短 4 秒。', unlock: 27, apply: () => {}, power: { flags: { shiftBack: 4 } } },
+        { id: 'sw_wheel_a', name: '剑幕', desc: '剑轮会击落敌方投射物，受到的伤害再降低 20%。', unlock: 9, apply: (s) => { const z = find(s, 'zone') as ZoneEffect; z.blocksProjectiles = true; (z.allyStatuses ??= []).push({ id: 'sword_curtain' }); } },
+        { id: 'sw_wheel_b', name: '离弦', desc: '剑轮结束时六剑向四周激射，每柄造成 140% 伤害。', unlock: 14, apply: (s) => { const z = find(s, 'zone') as ZoneEffect; z.onEnd = [{ kind: 'projectile', visual: 'flying_sword', anchor: 'origin', count: 6, spread: 360, speed: 26, radius: 0.5, range: 11, pierce: -1, damage: { coef: 1.4, element: 'physical', weight: 'medium', knock: 0.8 } }]; } },
+        { id: 'sw_wheel_c', name: '双轮', desc: '外侧再加一圈剑轮，扫到 5 米，伤害为内圈的 60%。', unlock: 19, apply: (s) => { const z = effs(s, 'zone').find((x) => x.visual === 'sword_wheel'); if (z) append(s, { ...z, tag: 'sword_wheel_outer', visual: 'sword_wheel_outer', allyStatuses: [], shape: { kind: 'ring', r: 4.1, width: 1.8 }, onEnd: [], damage: { ...z.damage!, coef: Math.round(z.damage!.coef * 60) / 100 } }); note(s, '外圈扫到 5 米，伤害为内圈的 60%。'); } },
+        { id: 'sw_wheel_d', name: '收锋', desc: '剑轮期间每次暴击使其延长 0.2 秒，至多延长 4 秒。', unlock: 27, apply: () => {}, power: { triggers: [{ on: 'crit', do: [{ kind: 'call', fn: 'zone_extend', args: { tag: 'sword_wheel', sec: 0.2, max: 4 } }] }] } },
       ],
     },
     {
-      id: 'sw_array', cls: 'sword', name: '剑阵·困龙', flavor: '八门既闭，龙亦匍匐。', icon: 'array', color: GREEN, category: 'guard', tags: ['guard', 'ranged', 'aoe', 'zone', 'flyingSword'], unlock: 12, cooldown: 12, targeting: 'self', range: 4.5, repeat: false,
-      desc: (s) => { const z = find(s, 'zone') as ZoneEffect; return `在脚下布剑阵 ${z.duration} 秒，起手一瞬免疫伤害。阵中敌人每 ${z.interval} 秒受到 ${pct(z.damage!.coef)} 伤害，移动减缓 50%。它只伤敌、不护身：挨打要靠身法闪。`; },
-      stages: [{ anim: 'cast_slam', duration: 0.5, cancelAt: 0.32, moveCancelAt: 0.34, iframe: [0, 0.3], timeline: [{ at: 0.16, do: [{ kind: 'zone', visual: 'sword_array', anchor: 'self', shape: { kind: 'circle', r: 4.5 }, duration: 6, interval: 0.4, arm: 0.1, tag: 'sword_array', damage: { coef: 1.35, element: 'physical', weight: 'light' }, statuses: [{ id: 'slow', duration: 0.7 }] }, { kind: 'shake', strength: 0.1 }] }] }],
+      id: 'sw_array', cls: 'sword', name: '剑阵·困龙', flavor: '八门既闭，龙亦匍匐。', icon: 'array', color: GREEN, category: 'guard', tags: ['guard', 'ranged', 'aoe', 'zone', 'flyingSword', 'defensive'], unlock: 12, cooldown: 12, targeting: 'self', range: 4.5, repeat: false,
+      desc: (s) => { const z = find(s, 'zone') as ZoneEffect; return `在脚下布剑阵 ${z.duration} 秒。你在阵中受到的伤害降低 40%，敌方飞矢进不来；阵中敌人每 ${z.interval} 秒受到 ${pct(z.damage!.coef)} 伤害，移动减缓 50%。`; },
+      stages: [{ anim: 'cast_slam', duration: 0.5, cancelAt: 0.32, moveCancelAt: 0.34, timeline: [{ at: 0.16, do: [{ kind: 'zone', visual: 'sword_array', anchor: 'self', shape: { kind: 'circle', r: 4.5 }, duration: 6, interval: 0.4, arm: 0.1, tag: 'sword_array', blocksProjectiles: true, allyStatuses: [{ id: 'sw_ward2' }], damage: { coef: 1.35, element: 'physical', weight: 'light' }, statuses: [{ id: 'slow', duration: 0.7 }] }, { kind: 'shake', strength: 0.1 }] }] }],
       runes: [
         { id: 'sw_array_a', name: '收阵', desc: '剑阵持续将敌人拉向阵眼，结束时万剑合击，造成 320% 伤害。', unlock: 15, apply: (s) => { const z = find(s, 'zone') as ZoneEffect; z.pull = 2.6; z.onEnd = [{ kind: 'fx', id: 'array_collapse', anchor: 'origin', scale: 4.5 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 4.5 }, damage: { coef: 3.2, element: 'physical', weight: 'heavy', up: 0.8 } }, { kind: 'shake', strength: 0.3 }]; } },
-        { id: 'sw_array_b', name: '缚地', desc: '布阵瞬间给阵中敌人钉上 5 层破甲，剑阵伤害提高 25%。', unlock: 18, apply: (s) => { for (const z of effs(s, 'zone')) if (z.visual === 'sword_array' && z.damage) z.damage.coef *= 1.25; s.stages[0]!.timeline[0]!.do.push({ kind: 'status', to: 'enemies', anchor: 'self', radius: 4.5, id: 'sunder', stacks: 5, delay: 0.15 }); } },
+        { id: 'sw_array_b', name: '缚地', desc: '布阵瞬间禁锢阵中敌人 2 秒，并施加 3 层破甲。', unlock: 18, apply: (s) => { s.stages[0]!.timeline[0]!.do.push({ kind: 'status', to: 'enemies', anchor: 'self', radius: 4.5, id: 'root', duration: 2, delay: 0.15 }, { kind: 'status', to: 'enemies', anchor: 'self', radius: 4.5, id: 'sunder', stacks: 3, delay: 0.15 }); } },
         { id: 'sw_array_c', name: '移阵', desc: '剑阵存在时再次施放，会把它移到你脚下，不等冷却。', unlock: 25, apply: (s) => { const z = effs(s, 'zone').find((x) => x.visual === 'sword_array'); if (z) z.visual = 'sword_array_shift'; s.recast = { window: z?.duration ?? 5, action: { anim: 'cast_point', duration: 0.34, cancelAt: 0.2, moveCancelAt: 0.2, timeline: [{ at: 0.1, do: [{ kind: 'call', fn: 'zone_move', args: { tag: 'sword_array', self: true } }] }] } }; } },
         { id: 'sw_array_d', name: '剑冢阵', desc: '阵中死去的敌人化作飞剑，追击阵内敌人，每柄造成 120% 伤害。', unlock: 30, apply: () => {}, power: { triggers: [{ on: 'kill', do: [{ kind: 'call', fn: 'zone_harvest', args: { tag: 'sword_array', coef: 1.2 } }] }] } },
       ],
@@ -103,7 +101,7 @@ export default defineContent({
       runes: [
         { id: 'sw_focus_a', name: '贯虹', desc: '出剑时人随剑走，冲出 9 米，期间免疫伤害。', unlock: 9, apply: (s) => { s.stages[0]!.timeline[0]!.do.push({ kind: 'dash', distance: 9, time: 0.18, iframe: true }); delete s.stages[0]!.lunge; } },
         { id: 'sw_focus_b', name: '崩山', desc: '蓄满时额外震裂前方地面，对 5 米内敌人造成 700% 伤害并击飞。', unlock: 14, apply: (s) => { s.stages[0]!.charge!.full = [{ kind: 'fx', id: 'ground_slam', scale: 5 }, { kind: 'strike', shape: { kind: 'arc', r: 5, angle: 160 }, damage: { coef: 7, element: 'physical', weight: 'heavy', up: 1.6 } }]; } },
-        { id: 'sw_focus_c', name: '藏锋', desc: '蓄力与出剑期间免疫伤害，也不受控制。', unlock: 26, apply: (s) => { s.stages[0]!.iframe = [0, 0.36]; }, power: { triggers: [{ on: 'cast', if: { skill: 'sw_focus' }, do: [{ kind: 'status', to: 'self', id: 'sw_sheathed' }] }] } },
+        { id: 'sw_focus_c', name: '藏锋', desc: '蓄力期间受到的伤害降低 40%，不能被控制或打断。', unlock: 26, apply: () => {}, power: { triggers: [{ on: 'cast', if: { skill: 'sw_focus' }, do: [{ kind: 'status', to: 'self', id: 'sw_sheathed' }] }] } },
         { id: 'sw_focus_d', name: '斩念', desc: '对气血高于 80% 的敌人必定暴击。', unlock: 31, apply: (s) => { for (const e of effs(s, 'strike')) (e.damage.critVs ??= []).push({ lifeAbove: 0.8, crit: 1 }); for (const f of effs(s, 'fx')) if (f.id === 'pierce_beam') f.params = { ...f.params, white: 1 }; } },
       ],
     },
@@ -120,19 +118,22 @@ export default defineContent({
     },
   ],
   statuses: [
-    { id: 'sw_edge', name: '剑势', desc: '出手更快、伤害更高、命中回血更多。挨一下掉一段，停手 3 秒开始散', kind: 'buff', duration: 9999, maxStacks: 3, stacking: 'stack', power: { mods: [{ stat: 'attackSpeed', kind: 'inc', value: 0.07 }, { stat: 'damage', value: 0.12 }] }, icon: 'flow', fx: 'edge_flow' },
+    { id: 'sw_ward', name: '剑轮', desc: '受到的伤害降低 30%', kind: 'buff', duration: 0.5, power: { mods: [{ stat: 'damageReduction', value: 0.3 }] }, icon: 'wheel', fx: 'sword_ward' },
+    { id: 'sw_ward2', name: '困龙', desc: '受到的伤害降低 40%', kind: 'buff', duration: 0.6, power: { mods: [{ stat: 'damageReduction', value: 0.4 }] }, icon: 'array', fx: 'sword_ward' },
+    { id: 'sword_curtain', name: '剑幕', desc: '受到的伤害再降低 20%', kind: 'buff', duration: 0.5, power: { mods: [{ stat: 'damageReduction', value: 0.2 }] }, hidden: true },
     { id: 'sw_ear1', name: '听风', desc: '', kind: 'buff', duration: 1.6, hidden: true },
     { id: 'sw_ear2', name: '听风', desc: '', kind: 'buff', duration: 1.6, hidden: true },
     { id: 'sw_listen', name: '听风', desc: '下一次范围攻击伤害提高 35%', kind: 'buff', duration: 2, power: { triggers: [{ on: 'cast', if: { tag: 'core' }, do: [{ kind: 'call', fn: 'empower_cast', args: { status: 'sw_listen', value: 0.35 } }] }] }, icon: 'flow', fx: 'buff_blue' },
+    { id: 'sw_tread', name: '踏云', desc: '受到的伤害降低 10%', kind: 'buff', duration: 0.7, power: { mods: [{ stat: 'damageReduction', value: 0.1 }] }, icon: 'flow', hidden: true },
     { id: 'sw_needle', name: '悬针', desc: '满 5 柄齐爆', kind: 'debuff', duration: 8, maxStacks: 5, stacking: 'stack', fx: 'needles' },
     { id: 'sw_heart', name: '同心', desc: '受到的御剑刺伤害逐层提高 8%', kind: 'debuff', duration: 4, maxStacks: 5, stacking: 'stack', fx: 'heart_mark' },
-    { id: 'sw_riposte', name: '识破', desc: '下一招必定暴击，暴击伤害另加 80%', kind: 'buff', duration: 2, icon: 'flow' },
+    { id: 'sw_riposte', name: '回锋', desc: '下一次普攻或范围招命中，多斩一记重剑', kind: 'buff', duration: 2, icon: 'flow' },
     { id: 'sw_trace', name: '无痕', desc: '暴击率提高 15%', kind: 'buff', duration: 2, power: { mods: [{ stat: 'critChance', value: 0.15 }] }, icon: 'dash', fx: 'trace' },
-    { id: 'sw_sheathed', name: '藏锋', desc: '人在剑意里，伤不到也困不住', kind: 'buff', duration: 0.9, power: { mods: [{ stat: 'ccReduction', value: 1 }] }, icon: 'focus', fx: 'sheathed' },
+    { id: 'sw_sheathed', name: '藏锋', desc: '受到的伤害降低 40%，不能被控制', kind: 'buff', duration: 1.25, power: { mods: [{ stat: 'damageReduction', value: 0.4 }, { stat: 'ccReduction', value: 1 }] }, icon: 'focus', fx: 'sheathed' },
     { id: 'sw_sheath', name: '归鞘', desc: '涨势加快 60%', kind: 'buff', duration: 6, power: { mods: [{ stat: 'momentumGain', value: 0.6 }] }, icon: 'heaven', fx: 'buff_blue' },
     { id: 'sw_exile', name: '谪仙', desc: '范围攻击不耗剑意', kind: 'buff', duration: 6, power: { skills: [{ skill: '*', apply: (s) => { if (s.tags.includes('core')) s.cost = 0; } }] }, icon: 'heaven', fx: 'exile' },
   ],
   passives: [
-    { id: 'sword_innate', cls: 'sword', name: '剑势', desc: '连续命中涨剑势，共三段：越高出手越快、伤害越高，命中回的血也越多；挨一下掉一段，停手三秒开始散。识破：敌招将落时用身法或移形闪开，四周慢下来，剑势直接满，2 秒内下一招必定暴击。剑修身板最薄，没有护盾也不减伤，小怪围上来挨得格外疼，活命全靠闪。斩敌回 10 点剑意。', icon: 'blood', unlock: 0, power: {} },
+    { id: 'sword_innate', cls: 'sword', name: '饮血', desc: '斩敌回 10 点剑意；命中便回血，伤得越重回得越多，停手两秒就断。范围招命中另回 4% 气血，绝技回 10%，气血低于一半时翻倍。回锋：敌招将落时闪开，剑身亮起，2 秒内接普攻或范围招，多斩一记重剑。', icon: 'blood', unlock: 0, power: {} },
   ],
 });

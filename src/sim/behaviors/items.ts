@@ -45,7 +45,7 @@ export const behaviors: Record<string, Behavior> = {
   /** 延长自身状态，剩余时间不超过 max */
   it_extend(_sim, c, a) { const st = c.src.status(String(a.status)); if (st) { st.t = Math.max(st.t, Math.min(Number(a.max), st.t + Number(a.sec))); st.dur = Math.max(st.dur, st.t); } },
   /** 累加护盾，上限 max 倍气血 */
-  it_add_shield(sim, c, a) { if (c.src.kind === 'player' && sim.hero.cls === 'sword') return; const s = c.src, k = s.maxLife * (1 + s.stats.get('shieldPower')); s.shield = Math.max(s.shield, Math.min(k * Number(a.max), s.shield + k * Number(a.pct))); s.shieldT = Math.max(s.shieldT, Number(a.dur)); },
+  it_add_shield(_sim, c, a) { const s = c.src, k = s.maxLife * (1 + s.stats.get('shieldPower')); s.shield = Math.max(s.shield, Math.min(k * Number(a.max), s.shield + k * Number(a.pct))); s.shieldT = Math.max(s.shieldT, Number(a.dur)); },
 };
 const MEM = new WeakMap<object, Record<string, string>>();
 void dx; void dz;

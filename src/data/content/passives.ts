@@ -13,11 +13,11 @@ export default defineContent({
   passives: [
     ...set('sword', [
       ['heart', '剑心通明', '暴击率提高 5%；暴击时回复 2 点剑意。', 'crit', { mods: [{ stat: 'critChance', value: 0.05 }], triggers: [{ on: 'crit', icd: 0.15, do: [{ kind: 'resource', amount: 2 }] }] }],
-      ['swallow', '身轻如燕', '识破后那一招，暴击伤害再加 50%；施展身法后 2.5 秒内，移动速度提高 20%。', 'speed', { flags: { riposteUp: 0.5 }, triggers: [{ on: 'dodge', do: [{ kind: 'status', to: 'self', id: 'sw_swift' }] }] }],
-      ['ward', '剑心不乱', '挨打要掉剑势时，免掉这一次，每 6 秒至多一次。', 'flow', { flags: { edgeKeep: 6 } }],
+      ['swallow', '身轻如燕', '回锋的伤害提高 50%；施展身法后 2.5 秒内，移动速度提高 20%。', 'speed', { flags: { riposteUp: 0.5 }, triggers: [{ on: 'dodge', do: [{ kind: 'status', to: 'self', id: 'sw_swift' }] }] }],
+      ['ward', '剑气护体', '剑意越满受到的伤害越低，剑意满时降低 15%。', 'shield', { dynamic: [{ per: 'resource', max: 1, mod: { stat: 'damageReduction', value: 0.15 } }] }],
       ['vanguard', '破军', '对气血高于 80% 的敌人伤害提高 25%。', 'sword', { mods: [{ stat: 'dmgVsHealthy', value: 0.25 }] }],
       ['flight', '御剑术', '飞剑伤害提高 20%，投射物多穿透 1 名敌人。', 'swords', { mods: [{ stat: 'tag:flyingSword', value: 0.2 }, { stat: 'pierce', value: 1 }] }],
-      ['point', '寸剑寸险', '对 5 米内敌人伤害提高 16%，剑势涨得快两成五。', 'fist', { mods: [{ stat: 'dmgClose', value: 0.16 }], flags: { edgeUp: 0.25 } }],
+      ['point', '寸剑寸险', '对 5 米内敌人伤害提高 16%，受到的近战伤害降低 8%。', 'fist', { mods: [{ stat: 'dmgClose', value: 0.16 }, { stat: 'meleeReduction', value: 0.08 }] }],
       ['follow', '剑出法随', '施放范围攻击使护身与身法的冷却缩短 0.4 秒。', 'hourglass', { triggers: [{ on: 'cast', if: { tag: 'core' }, icd: 0.2, do: [{ kind: 'cooldown', skill: 'all', reduce: 0.4 }] }] }],
       ['drink', '饮血剑', '气血低于一半时，饮血每秒能回的上限提高五成。', 'blood', { flags: { drink: 1 } }],
       ['endless', '剑意不绝', '剑意上限 +25；击杀敌人回复 4 点剑意。', 'cycle', { mods: [{ stat: 'maxResource', value: 25 }, { stat: 'resourceOnKill', value: 4 }] }],

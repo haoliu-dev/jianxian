@@ -31,7 +31,7 @@ export const SKILLS: Record<string, SkillSfx> = {
   sw_wave: { cast: 'sword_wave_cast', release: 'sword_wave' },
   sw_rain: { cast: 'sword_rain_cast' },
   sw_dash: { cast: 'sword_dash' },
-  sw_wheel: { cast: 'blink', release: 'sword_dash' },
+  sw_wheel: { cast: 'sword_wheel_start' },
   sw_array: { cast: 'sword_wave_cast', release: 'sword_array_place' },
   sw_focus: { cast: 'sword_charge', release: 'sword_burst' },
   sw_heaven: { cast: 'sword_ult_rise' },
@@ -124,7 +124,7 @@ export const FX: Rules = [
   [/^toad_gape/, 'toad_gape'], [/^toad_tongue/, 'toad_tongue'], [/^toad_gulp/, 'toad_gulp'], [/^toad_spit/, 'toad_burst_out'], [/^coin_drop/, 'coin_drop'], [/^crab_spin/, 'crab_roll'], [/^crab_knock/, 'crab_knock'], [/^koi_splash/, 'koi_splash'], [/^wine_drink/, 'wine_gulp'], [/^lantern_blast/, 'lantern_burst'],
   // 九婴：歌停=齐噬倒计时，干咬=落下，上行钟=该冲上去
   [/^neck_sever/, 'neck_sever'], [/^neck_sear/, 'neck_sear'], [/^nine_breath/, 'nine_fire_breath'], [/^head_rise/, 'neck_regrow'], [/^nine_hush/, 'nine_hush'], [/^nine_bite/, 'nine_devour'], [/^(nine_safe|nine_sew|koi_scales|moth_|heavy_tell)/, null],
-  [/^drink$/, 'drink'], [/^hex_full/, 'hex_full'], [/^hex_burst/, 'hex_burst'], [/^vajra$/, 'vajra'], [/^mo_slip$/, 'iron_shirt'], [/^riposte_ready$/, 'sword_intent'], [/^riposte$/, 'hit_massive'], [/^shade_step$/, null],
+  [/^drink$/, 'drink'], [/^hex_full/, 'hex_full'], [/^hex_burst/, 'hex_burst'], [/^vajra$/, 'vajra'], [/^mo_slip$/, 'iron_shirt'], [/^riposte_ready$/, 'sword_intent'], [/^riposte$/, 'hit_massive'],
   [/^cast_break/, 'cast_break'], [/^poise_break/, 'poise_break'], [/^bowl$/, 'body_bowl'], [/^brace_ring/, 'affix_vortex'], [/^brace_blast/, 'hit_massive'], [/^brace_/, null],
   [/^wx_seal_fall/, 'wx_seal_fall'], [/^wx_seal_back/, 'wx_seal_back'], [/^wx_mask_break/, 'wx_mask_break'], [/^wx_ember_burst/, 'wx_ember_burst'], [/^wx_lamp/, 'wx_ember'], [/^wx_seal_burst/, 'mob_explode'], [/^wx_/, null],
   [/^ink_mark/, 'ink_mark'], [/^ink_trip/, 'ink_trip'], [/^mirror_backfire/, 'mirror_backfire'], [/^(ink_verdict|mirror_gaze|mirror_split)/, null],

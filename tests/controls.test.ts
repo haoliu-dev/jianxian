@@ -96,7 +96,7 @@ it('每招只归一个键：升级把空键补上，已有招在用则不替换'
   const pick = (h: Hero): unknown[] => h.slots.map((s) => s?.skill);
   for (const [cls, first] of [['sword', ['sw_flow', 'sw_wave', 'sw_wheel', 'sw_focus', 'sw_dash']], ['talisman', ['ta_fire', 'ta_chain', 'ta_doll', 'ta_rain', 'ta_blink']], ['monk', ['mo_fist', 'mo_quake', 'mo_iron', 'mo_drag', 'mo_charge']]] as const) {
     const a = new Arena(cls); a.sim.hero.slots.fill(null); const by = (lv: number): string[] => [...DB.skills.values()].filter((d) => d.cls === cls && d.unlock === lv).map((d) => d.id);
-    autoSlot(a.sim, by(1)); expect(pick(a.sim.hero)).toEqual([first[0], first[1], cls === 'sword' ? first[2] : undefined, undefined, first[4]]); autoSlot(a.sim, by(3)); expect(a.sim.hero.slots[SLOT.guard]?.skill).toBe(first[2]); autoSlot(a.sim, by(6)); for (const l of [8, 10, 12, 16]) { expect(by(l)).toHaveLength(1); autoSlot(a.sim, by(l)); } expect(pick(a.sim.hero)).toEqual(first);
+    autoSlot(a.sim, by(1)); expect(pick(a.sim.hero)).toEqual([first[0], first[1], undefined, undefined, first[4]]); autoSlot(a.sim, by(3)); expect(a.sim.hero.slots[SLOT.guard]?.skill).toBe(first[2]); autoSlot(a.sim, by(6)); for (const l of [8, 10, 12, 16]) { expect(by(l)).toHaveLength(1); autoSlot(a.sim, by(l)); } expect(pick(a.sim.hero)).toEqual(first);
     for (const d of DB.skills.values()) expect(d.tags, d.id).toContain(d.category);
   }
 });

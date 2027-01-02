@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Arena } from './helpers/arena';
-import { DRINK, EDGE, hexMask, HEX, RECOIL, RIPOSTE } from '../src/sim/innate';
+import { DRINK, hexMask, HEX, RECOIL, RIPOSTE } from '../src/sim/innate';
 import { damage } from '../src/sim/combat';
 import { startAction } from '../src/sim/actions';
 import { pickRiposte } from '../src/sim/aim';
@@ -12,18 +12,13 @@ const blow = (weight: DmgInfo['weight']): DmgInfo => ({ skill: 'x', crit: false,
 const life = (a: Arena, k: number): void => { a.p.life = a.p.maxLife * k; };
 const share = (a: Arena): number => a.p.life / a.p.maxLife;
 
-/** 剑势拉满 */
-const full = (a: Arena): void => { a.sim.innate.edge = EDGE.max; (a.sim.innate as unknown as { idle: number }).idle = 0; };
-/** 识破兑现了几回 */
-const cashed = (a: Arena): number => a.sim.hero.stats.riposte ?? 0;
-
 describe('三派本命', () => {
   it('剑修：普攻回血每秒封顶，越残越多，停手两秒清零', () => {
-    const run = (k: number): number => { const a = new Arena('sword', null, 10); a.p.stats.setBase('lifeRegen', 0); a.dummy(0, 1.6); life(a, k); const b = share(a); for (let i = 0; i < 8; i++) { full(a); a.cast('sw_flow', 0, 1.6, { wait: 0.4 }); } return (share(a) - b) / (a.sim.time || 1); };
+    const run = (k: number): number => { const a = new Arena('sword', null, 10); a.p.stats.setBase('lifeRegen', 0); a.dummy(0, 1.6); life(a, k); const b = share(a); for (let i = 0; i < 8; i++) a.cast('sw_flow', 0, 1.6, { wait: 0.4 }); return (share(a) - b) / (a.sim.time || 1); };
     const hi = run(0.8), lo = run(0.2); expect(hi).toBeGreaterThan(0.002); expect(hi).toBeLessThan(DRINK.high); expect(lo).toBeGreaterThan(hi * 1.4); expect(lo).toBeLessThan(DRINK.high);
   });
   it('剑修：范围招一次出手只回一口，残血翻倍，打中几个都一样', () => {
-    const one = (n: number, k: number): number => { const a = new Arena('sword', null, 10); a.p.stats.setBase('lifeRegen', 0); for (let i = 0; i < n; i++) a.dummy((i - (n - 1) / 2) * 0.9, 3); life(a, k); a.p.resource = 100; full(a); const b = share(a); a.cast('sw_wave', 0, 3, { wait: 0.8 }); return share(a) - b; };
+    const one = (n: number, k: number): number => { const a = new Arena('sword', null, 10); a.p.stats.setBase('lifeRegen', 0); for (let i = 0; i < n; i++) a.dummy((i - (n - 1) / 2) * 0.9, 3); life(a, k); a.p.resource = 100; const b = share(a); a.cast('sw_wave', 0, 3, { wait: 0.8 }); return share(a) - b; };
     expect(one(1, 0.7)).toBeCloseTo(DRINK.core, 2); expect(one(5, 0.7)).toBeCloseTo(DRINK.core, 2); expect(one(1, 0.3)).toBeCloseTo(DRINK.core * 2, 2);
   });
   it('符修：离火、纸人、五雷三样凑齐就引爆并清咒，短时间内不再爆', () => {
@@ -42,38 +37,33 @@ describe('三派本命', () => {
     expect(go(false)).toBe(100); expect(go(true)).toBeLessThan(40);
   });
   const foul = (a: Arena, time: number, quiet = true): void => { const m = a.dummy(0, 3); a.sim.telegraphs.push({ id: 9e5, shape: { kind: 'circle', r: 2 }, x: a.p.x, z: a.p.z, dir: 0, t: 0, time, src: m, skill: 'x', lethal: false, quiet, follow: false, forward: 0, dead: false }); };
-  it('剑修·识破：游龙步、移形闪准都算，剑势当场满，下一招必定暴击，只一回', () => {
-    for (const by of ['sw_dash', 'sw_wheel']) { const a = new Arena('sword', 0.99, 10); foul(a, 0.4); a.cast(by, 0, 6); expect(a.p.status('sw_riposte'), by).toBeTruthy(); expect(a.sim.innate.sign).toEqual({ name: '剑势', n: 3, max: 3, full: true });
-      a.p.teleport(a.ox, a.oz); a.hits = []; a.cast('sw_flow', 0, 3, { wait: 0.4 }); expect(a.by('sw_flow').every((h) => h.crit)).toBe(true); expect(cashed(a)).toBe(1); expect(a.p.status('sw_riposte')).toBeUndefined(); a.hits = []; a.cast('sw_flow', 0, 3, { wait: 0.4 }); expect(a.by('sw_flow').some((h) => h.crit)).toBe(false); expect(cashed(a)).toBe(1); }
+  it('剑修·回锋：小怪轻击将落时闪开也算，接一剑多一记重剑，只一记', () => {
+    const a = new Arena('sword', null, 10); foul(a, 0.4); a.cast('sw_dash', 0, 6); expect(a.p.status('sw_riposte')).toBeTruthy(); expect(a.by('riposte').length).toBe(0);
+    a.p.teleport(a.ox, a.oz); a.cast('sw_flow', 0, 3, { wait: 0.4 }); expect(a.by('riposte').length).toBe(1); expect(a.p.status('sw_riposte')).toBeUndefined(); a.cast('sw_flow', 0, 3, { wait: 0.4 }); expect(a.by('riposte').length).toBe(1);
   });
-  it('剑修·剑势：连着打中涨，一段比一段快而疼；挨实一下掉一段；停手三秒开始散', () => {
-    const a = new Arena('sword', null, 10).edges(), t = a.dummy(0, 1.6), rate = a.p.stats.get('attackSpeed'), dmg = a.p.stats.get('damage'); for (let i = 0; i < 20 && a.sim.innate.edge < 3; i++) a.cast('sw_flow', 0, 1.6); expect(a.p.status('sw_edge')?.stacks).toBe(3); expect(a.p.stats.get('attackSpeed')).toBeGreaterThan(rate); expect(a.p.stats.get('damage')).toBeGreaterThan(dmg + 0.3);
-    a.hurt(t, { melee: true, coef: a.p.maxLife / 1000 }); expect(a.sim.innate.edge).toBeCloseTo(2, 1); a.run(EDGE.hold - 0.5); expect(a.sim.innate.edge).toBeCloseTo(2, 1); a.run(3); expect(a.p.status('sw_edge')).toBeUndefined();
-  });
-  it('剑修·识破：没人出手、离落下还早，闪了也只是闪；过时就灭；别派没有', () => {
+  it('剑修·回锋：没人出手、离落下还早，闪了也只是闪；过时就灭；别派没有', () => {
     const go = (cls: 'sword' | 'monk', skill: string, t: number | null): Arena => { const a = new Arena(cls, null, 10); if (t !== null) foul(a, t); a.cast(skill, 0, 6); return a; };
     expect(go('sword', 'sw_dash', null).p.status('sw_riposte')).toBeUndefined(); expect(go('sword', 'sw_dash', RIPOSTE.see + 0.5).p.status('sw_riposte')).toBeUndefined(); expect(go('monk', 'mo_charge', 0.4).p.status('sw_riposte')).toBeUndefined();
     const a = go('sword', 'sw_dash', 0.4); a.run(RIPOSTE.keep); expect(a.p.status('sw_riposte')).toBeUndefined();
   });
-  it('剑修·识破：四周慢下来，自己照常快', () => {
-    const gone = (see: boolean): number => { const a = new Arena('sword', null, 10); if (see) a.sim.hush(RIPOSTE.slow, RIPOSTE.time); const m = a.dummy(0, 9), t0 = a.sim.time, x = a.p.x; m.kx = 0; for (let i = 0; i < 30; i++) a.sim.step({ ...emptyIntent(), moveX: 1 }); return (a.p.x - x) / (a.sim.time - t0); };
-    expect(gone(true)).toBeGreaterThan(gone(false) * 2);
+  it('剑修·回锋：连着闪准，三秒内只慢放一次', () => {
+    const a = new Arena('sword', null, 10); let n = 0; a.bus.on('slowmo', () => { n++; }); for (let i = 0; i < 2; i++) { foul(a, 0.4); a.sim.reduceCooldown('dodge', 0, 0, true); a.run(0.1); a.sim.tickSlow(1); a.cast('sw_dash', 0, 6); } expect(n).toBe(1);
   });
-  it('剑修·识破：山贼最普通的一刀没有预警，抬手时闪开也算；背对着不算', () => {
+  it('剑修·回锋：山贼最普通的一刀没有预警，抬手时闪开也算；背对着不算', () => {
     const go = (back: boolean): boolean => { const a = new Arena('sword', null, 10), m = a.sim.spawnMonster('bandit_blade', a.p.x, a.p.z + 1.4, { level: 10 }); m.spawnT = 0; m.hidden = false; const ms = m.def!.skills.find((k) => k.id === 'bandit_chop')!; m.facing = back ? 0 : Math.PI; startAction(a.sim, m, ms.action, { id: ms.id, ms, aimX: a.p.x, aimZ: a.p.z + (back ? 3 : 0), target: a.p }); if (back) m.action!.target = 0; a.cast('sw_dash', 6, 0); return !!a.p.status('sw_riposte'); };
     expect(go(false)).toBe(true); expect(go(true)).toBe(false);
   });
-  describe('剑修·识破自动找人', () => {
+  describe('剑修·回锋自动找人', () => {
     const lit = (foe = 0): Arena => { const a = new Arena('sword', null, 10); a.sim.addStatus(a.p, a.p, 'sw_riposte', 2); a.sim.innate.foe = foe; return a; };
     /** 手柄：推着 mx,mz 按普攻 */
     const press = (a: Arena, mx: number, mz: number): void => { for (let i = 0; i < 40; i++) { const it = emptyIntent(); it.assist = true; it.moveX = mx; it.moveZ = mz; it.aimX = a.p.x + mx; it.aimZ = a.p.z + mz; it.pressed[0] = i === 0; a.sim.step(it); } };
     it('推着反方向也贴回去打中；没亮时照旧不硬拽', () => {
-      const a = lit(), t = a.dummy(0, 6.5); press(a, 0, -1); expect(a.hits[0]?.target === t.id).toBe(true);
+      const a = lit(), t = a.dummy(0, 6.5); press(a, 0, -1); expect(a.by('riposte').some((h) => h.target === t.id)).toBe(true);
       const b = new Arena('sword', null, 10), u = b.dummy(0, 6.5); press(b, 0, -1); expect(b.hits.some((h) => h.target === u.id)).toBe(false);
     });
     it('先找刚才打你的，再找最近的', () => {
-      const a = lit(), near = a.dummy(0, 2.5), foe = a.dummy(0, -4.5); a.sim.innate.foe = foe.id; press(a, 0, 1); expect(a.hits[0]?.target === foe.id).toBe(true);
-      const b = lit(), n2 = b.dummy(0, 2.5); b.dummy(0, -4.5); press(b, 0, -1); expect(b.hits[0]?.target === n2.id).toBe(true); expect(near.dead).toBe(false);
+      const a = lit(), near = a.dummy(0, 2.5), foe = a.dummy(0, -4.5); a.sim.innate.foe = foe.id; press(a, 0, 1); expect(a.by('riposte').some((h) => h.target === foe.id)).toBe(true);
+      const b = lit(), n2 = b.dummy(0, 2.5); b.dummy(0, -4.5); press(b, 0, -1); expect(b.by('riposte').some((h) => h.target === n2.id)).toBe(true); expect(near.dead).toBe(false);
     });
     it('头目本体先于身上长的头；本体有头护着时才打头', () => {
       const go = (guard: boolean): number => { const a = lit(), boss = a.dummy(0, 5), head = a.dummy(0, 3.6); boss.boss = {} as never; head.owner = boss.id; if (guard) a.sim.addStatus(boss, boss, 'nine_guard', 9); const d = skillDef(a.sim, 'sw_flow'), t = pickRiposte(a.sim, a.p, d, 0, head.id); return t === boss ? 1 : t === head ? 2 : 0; };

@@ -12,8 +12,8 @@ export const SEALS: readonly SealDef[] = [
   { id: 'pozhan', slot: 0, name: '破绽', change: '三普攻一范围', desc: '普攻打中精英或头目叠一道印，叠满三道后，下一次范围攻击将其引爆：造成 1600% 伤害并大削韧性。', power: { triggers: [on('hit', 'seal_crack', { if: { tag: 'primary', targetElite: true }, icd: 0.12 }), on('hit', 'seal_crack_pop', { if: { tag: 'core', targetStatus: 'seal_crack' } })] } },
   { id: 'shoufang', slot: 1, name: '收放', change: '等怪围拢再放', desc: '一次范围攻击打中 4 个以上敌人，返还全部消耗（每 3 秒至多一次）。', power: { triggers: [on('cast', 'seal_refund_arm', { if: { tag: 'core' } }), on('hit', 'seal_refund', { if: { tag: 'core' } })] } },
   { id: 'huixiang', slot: 1, name: '回响', change: '放完就走，引怪回原地', desc: '范围攻击 1.2 秒后在原地再来一次，造成其 40% 的伤害。', power: { triggers: [on('cast', 'seal_echo', { if: { tag: 'core' } })] } },
-  { id: 'huanbao', slot: 2, name: '还报', change: '引怪近身再炸', desc: '施放护身 4 秒后，震伤 8 米内的敌人：那时围着你的越多，炸得越重，精英、头目一个顶好几个，最重四倍。', power: { triggers: [on('cast', 'seal_repay', { if: { tag: 'guard' } })] } },
-  { id: 'tagang', slot: 2, name: '踏罡', change: '护身即突进', desc: '施放护身后 4 秒内，前两次身法不耗次数，落地震伤 3 米内的敌人。', power: { triggers: [on('cast', 'seal_stride', { if: { tag: 'guard' } }), on('cast', 'seal_stride_step', { if: { tag: 'mobility', selfStatus: 'seal_stride' } })] } },
+  { id: 'huanbao', slot: 2, name: '还报', change: '主动去挨打', desc: '施放护身 4 秒后，震伤 8 米内的敌人；这 4 秒里每挨一下都还得更重，最重四倍。', power: { triggers: [on('cast', 'seal_repay', { if: { tag: 'guard' } }), on('hurt', 'seal_repay_take', { if: { selfStatus: 'seal_repay' } })] } },
+  { id: 'tagang', slot: 2, name: '踏罡', change: '护身即突进', desc: '施放护身后 4 秒内，前两次身法不耗次数，落地震伤 3 米内的敌人，并得一层护盾。适合剑修、符修。', power: { triggers: [on('cast', 'seal_stride', { if: { tag: 'guard' } }), on('cast', 'seal_stride_step', { if: { tag: 'mobility', selfStatus: 'seal_stride' } })] } },
   { id: 'liuhen', slot: 4, name: '留痕', change: '拿落点布阵', desc: '身法落点留下一圈剑气，3 秒内不断割伤圈中的敌人，至多同时 3 圈。', power: { triggers: [on('cast', 'seal_trace', { if: { tag: 'mobility' } })] } },
   { id: 'cashen', slot: 4, name: '擦身', change: '贴着招式躲', desc: '在招式落下前一刻闪开，护身立即转好，出招的精英或头目大削韧性（每 8 秒至多一次）。', power: { triggers: [on('dodge', 'seal_graze')] } },
 ];

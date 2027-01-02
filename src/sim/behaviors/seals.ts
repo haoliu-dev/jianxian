@@ -9,7 +9,7 @@ import { echoSkill } from './items';
 import type { Behavior } from './index';
 
 /** 渊印的效果（数据见 src/data/seals.ts）。每枚触发都发一个 seal_* 特效，声音跟着同名走。 */
-const M = { hits: new Set<number>(), refundAt: 0, skill: '', grazeAt: 0 };
+const M = { took: 0, n: 0, hits: new Set<number>(), refundAt: 0, skill: '', grazeAt: 0 };
 const fx = (sim: Sim, id: string, x: number, z: number, scale: number, actor = 0, params?: Record<string, number>): void => sim.bus.emit('fx', { id, x, z, y: 0, dir: 0, scale, actor, ...(params ? { params } : {}) });
 const own = (c: Ctx, x: number, z: number, tags: Ctx['tags'] = []): Ctx => ({ ...c, x, z, tags, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } });
 /** 等身法落地 */
@@ -32,12 +32,13 @@ export const behaviors: Record<string, Behavior> = {
   seal_refund(sim, c) { if (c.skill !== M.skill && !c.target) return; if (sim.time < M.refundAt || !c.target) return; M.hits.add(c.target.id); if (M.hits.size < 4) return; const l = sim.hero.slots[SLOT.core]; if (!l) return; M.hits.clear(); M.refundAt = sim.time + 3; sim.addResource(c.src, costOf(sim, l.skill)); fx(sim, 'seal_refund', c.src.x, c.src.z, 1.6, c.src.id); },
   seal_echo(sim, c) { const r = c.src.action; if (!r?.skill) return; const x = c.src.x, z = c.src.z; fx(sim, 'seal_echo', x, z, 1.4); sim.after(1.15, () => fx(sim, 'seal_echo', x, z, 2)); echoSkill(sim, c, r.skill, r.stage, 0.4, { x, z }, { x: c.aimX, z: c.aimZ }, 1.2); },
   seal_repay(sim, c) {
-    const s = c.src; sim.addStatus(s, s, 'seal_repay'); sim.after(4, () => { if (s.dead) return; let n = 0; for (const m of sim.enemiesIn(s, s.x, s.z, 8)) n += m.boss ? 6 : m.elite ? 3 : 1; const k = Math.min(1, n / 10); fx(sim, 'seal_repay', s.x, s.z, 8, s.id, { k });
-      runEffects(sim, [{ kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 8 }, damage: { coef: 14 + k * 42, element: 'physical', weight: 'heavy', knock: 1.2 } }, { kind: 'shake', strength: 0.35 }] as Effect[], own(c, s.x, s.z)); });
+    const s = c.src; M.took = M.n = 0; sim.addStatus(s, s, 'seal_repay'); sim.after(4, () => { const k = M.took + M.n * 0.2; M.took = M.n = 0; if (s.dead) return; fx(sim, 'seal_repay', s.x, s.z, 8, s.id, { k: Math.min(1, k) });
+      runEffects(sim, [{ kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 8 }, damage: { coef: Math.min(60, 14 + k * 24), element: 'physical', weight: 'heavy', knock: 1.2 } }, { kind: 'shake', strength: 0.35 }] as Effect[], own(c, s.x, s.z)); });
   },
+  seal_repay_take(_sim, c) { M.took += c.amount ?? 0; M.n++; void _sim; },
   seal_stride(sim, c) { sim.addStatus(c.src, c.src, 'seal_stride', undefined, 2); },
   seal_stride_step(sim, c) { const s = c.src, st = s.status('seal_stride'), l = sim.hero.slots[SLOT.mobility], cd = l && sim.hero.cds.get(l.skill); if (!st || !cd) return; cd.charges = Math.min(cd.max, cd.charges + 1); if (cd.charges >= cd.max) cd.t = 0; if (--st.stacks <= 0) sim.removeStatus(s, 'seal_stride');
-    landed(sim, s, () => { fx(sim, 'seal_stride', s.x, s.z, 3); runEffects(sim, [{ kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 3 }, damage: { coef: 9, element: 'physical', weight: 'heavy', knock: 1 } }] as Effect[], own(c, s.x, s.z)); }); },
+    landed(sim, s, () => { fx(sim, 'seal_stride', s.x, s.z, 3); runEffects(sim, [{ kind: 'shield', pct: 0.12, duration: 4 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 3 }, damage: { coef: 9, element: 'physical', weight: 'heavy', knock: 1 } }] as Effect[], own(c, s.x, s.z)); }); },
   seal_trace(sim, c) {
     const s = c.src; landed(sim, s, () => { fx(sim, 'seal_trace', s.x, s.z, 3);
       sim.spawnZone({ kind: 'zone', visual: 'seal_trace', anchor: 'origin', shape: { kind: 'circle', r: 3 }, duration: 3, interval: 0.4, maxActive: 3, damage: { coef: 3, element: 'physical', weight: 'light' } }, own(c, s.x, s.z)); });
@@ -51,4 +52,4 @@ export const behaviors: Record<string, Behavior> = {
     M.grazeAt = sim.time + 8; const l = sim.hero.slots[SLOT.guard]; if (l) sim.reduceCooldown(l.skill, 0, 0, true); sim.slowmo(0.3, 0.28); fx(sim, 'seal_graze', c.x, c.z, 2, s.id);
   },
 };
-export const resetSeals = (): void => { M.hits.clear(); M.refundAt = M.grazeAt = 0; };
+export const resetSeals = (): void => { M.took = M.n = 0; M.hits.clear(); M.refundAt = M.grazeAt = 0; };

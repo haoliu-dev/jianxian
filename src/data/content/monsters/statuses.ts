@@ -12,7 +12,7 @@ export default defineContent({
     { id: 'shield_down', name: '露隙', desc: '出枪时盾移开', kind: 'debuff', duration: 0.6, power: { flags: { noShield: 1 } }, hidden: true },
     { id: 'phalanx', name: '结阵', desc: '与同袍并肩，正面几乎打不动', kind: 'buff', duration: 0.5, power: { flags: { phalanx: 1 }, mods: [{ stat: 'moveSpeed', kind: 'more', value: -0.3 }] }, fx: 'phalanx' },
     { id: 'stone_open', name: '露心', desc: '石皮张开，受到的伤害大增', kind: 'debuff', duration: 1.6, vulnerable: 0.45, power: { mods: [{ stat: 'damageReduction', value: -0.45 }] }, fx: 'stone_open' },
-    { id: 'life_seal', name: '气脉封住', desc: '暂时回不了血，也喝不了药。首领蓄势要打散或顶住', kind: 'debuff', duration: 14, power: { flags: { noheal: 1 } }, fx: 'poison' },
+    { id: 'life_seal', name: '气脉封住', desc: '暂时回不了血，也喝不了药。首领蓄势要打散，或亲手开护身顶住', kind: 'debuff', duration: 14, power: { flags: { noheal: 1 } }, fx: 'poison' },
     // ── 个性时刻 ──
     { id: 'gang_leader', name: '头目', desc: '他一倒，剩下的就散了', kind: 'buff', duration: 1e6, fx: 'gang_leader', hidden: true },
     { id: 'mob_shield', name: '有人挡刀', desc: '身边的喽啰替他挡着，受到的伤害降低 80%。先清喽啰', kind: 'buff', duration: 7, power: { mods: [{ stat: 'damageReduction', value: 0.8 }], triggers: [{ on: 'interval', every: 0.2, do: [call('mob_shield_check')] }] }, fx: 'mob_shield' },

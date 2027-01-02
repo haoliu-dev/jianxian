@@ -9,7 +9,7 @@ import { dropEmber, spawnDrop } from '../loot';
 import type { Actor } from '../actor';
 import type { Sim } from '../sim';
 import type { Behavior } from './index';
-import { guarded, holdHint } from '../autoguard';
+import { guarded } from '../autoguard';
 import { airtime, chatter, hush } from '../chatter';
 
 /** 怪物喊话（头顶气泡）。谁能开口、多久能重说，由 chatter.ts 管。 */
@@ -84,8 +84,8 @@ export const behaviors: Record<string, Behavior> = {
   },
   /** 头一回见蓄势：一句话说清怎么破 */
   brace_tip(sim) {
-    const h = sim.hero, guard = !!h.slots[SLOT.guard], first = !h.seen['tip:brace']; if (sim.player.dead || !first) return; h.seen['tip:brace'] = true;
-    sim.bus.emit('notice', { text: `它在蓄势，普攻敲不动：按 {core} 用范围招打散${guard ? '，或' + holdHint(sim) : ''}`, tone: 'info' });
+    const h = sim.hero, guard = !!h.slots[SLOT.guard], first = !h.seen['tip:brace']; if (sim.player.dead || !first && (!guard || h.seen['tip:brace_guard'])) return; h.seen['tip:brace'] = true; if (guard) h.seen['tip:brace_guard'] = true; // 护身没学会就先不提，学会后再遇上补说一次
+    sim.bus.emit('notice', { text: first ? `它在蓄势，普攻敲不动：按 {core} 用范围招打散${guard ? '，或按 {guard} 护身顶住' : ''}` : '蓄势打不散时，按 {guard} 护身也顶得住', tone: 'info' });
   },
   bark(sim, c, a) { bark(sim, c.src, String(a.key)); },
   /** 立刻放出自己的某一招（受击反应用）：打断手上的动作；被控时放不出 */

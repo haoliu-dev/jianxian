@@ -117,11 +117,11 @@ export const behaviors: Record<string, Behavior> = {
   /** 火首吐息扫过断颈，顺手替你灼了 */
   /** 缝颈：挑两截封死的断颈来缝，线从母身牵过去，看得见是哪两截 */
   nine_sew(sim, c, a) { const s = c.src, n = nestOf(s); n.sewn = (n.sewn ?? 0) + 1; s.ai!.mem.teach = n.missed ? 0 : 1; n.sew = n.slots.filter((k) => k.st === 'sealed').slice(-Number(a.n)); for (const k of n.sew) emit(sim, 'nine_sew', s.x + dx(k.u) * NECK, s.z + dz(k.u) * NECK, k.u, 1, s.id, { tx: s.x, tz: s.z, time: Number(a.time), el: k.el }); },
-  /** 没打散、也没顶住：缝着的头长回来，挨实了的人一阵子回不了血，下一回也来得更快 */
+  /** 没打散、也没亲手开护身顶住：缝着的头长回来，挨实了的人一阵子回不了血，下一回也来得更快 */
   nine_regrow(sim, c, a) {
     const s = c.src, n = nestOf(s), l = n.sew ?? [], p = sim.player; n.sew = undefined; if (guarded(sim)) return;
     if (p.hurtT === 0 && !p.dead && p.lastSkill === c.skill) {
-      const first = !n.missed; n.missed = (n.missed ?? 0) + 1; sealLife(sim, first ? 7 : 14, first ? '她在缝颈：用 {core} 或绝技打散，或{hold}' : '下回她缝颈，用 {core} 打散');
+      const first = !n.missed; n.missed = (n.missed ?? 0) + 1; sealLife(sim, first ? 7 : 14, first ? '她在缝颈：用 {core} 或绝技打散，或提前按 {guard}' : '下回她缝颈，用 {core} 打散');
     }
     const i = s.def!.skills.findIndex((q) => q.id === 'nine_stitch'); s.ai!.cds[i] = Math.min(s.ai!.cds[i]!, Number(a.again));
     for (const k of l) { if (k.st !== 'sealed') continue; k.st = 'head'; k.old = true; const h = grow(sim, s, k, 'nine_head_' + k.el, 0.6); emit(sim, 'head_rise', h.x, h.z, k.u, 1, h.id, { el: k.el }); }

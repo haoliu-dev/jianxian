@@ -24,9 +24,9 @@ describe('蓄势', () => {
     expect(hit(s, a, 'primary')).toBeLessThan(plain * 0.35); expect(a.status('brace')).toBeTruthy(); hit(s, a, 'core'); expect(a.status('brace')).toBeFalsy(); expect(a.status('exposed')).toBeTruthy(); expect(a.action).toBeFalsy(); run(s, 3); expect(p.life).toBe(p.maxLife);
   });
   it('打散领头的，憋着的劲全泄在同伙身上', () => { const s = make(), a = put(s, 'bandit_blade', 2.5), o = put(s, 'bandit_blade', 2.5, 'trash', 1.2); cast(s, a, 'bandit_rally_call'); run(s, 0.3); hit(s, a, 'core'); expect(o.life / o.maxLife).toBeLessThan(0.4); });
-  it('没打散就炸，顶住了少挨一大半，闪避那一下躲得过', () => {
+  it('没打散就炸，开着护身少挨一大半，闪避那一下躲得过', () => {
     const lost = (before: (s: Sim) => void): number => { const s = make(), a = put(s, 'bandit_blade', 2.5), p = s.player; p.stats.setBase('maxLife', 1e4); p.life = p.maxLife; cast(s, a, 'bandit_rally_call'); run(s, 2.2); before(s); run(s, 0.6); return p.maxLife - p.life; };
-    const bare = lost(() => {}); expect(bare).toBeGreaterThan(0); expect(lost((s) => { s.innate.sawAt = s.time; })).toBeLessThan(bare * 0.45); expect(lost((s) => { s.player.invuln = 0.5; })).toBe(0);
+    const bare = lost(() => {}); expect(bare).toBeGreaterThan(0); expect(lost((s) => s.addStatus(s.player, s.player, 'sw_ward', 2))).toBeLessThan(bare * 0.45); expect(lost((s) => { s.player.invuln = 0.5; })).toBe(0);
   });
   it('成群的山贼、纸人、陶俑各推一个领头的，一包至多一个；小队和召出来的没有', () => {
     const lead = (id: string, n: number, owner = 0): number => { const s = make(); for (let i = 0; i < n; i++) { const a = put(s, id, 5, 'trash', i - n / 2); a.owner = owner; } run(s, 0.6); return s.actors.filter((o) => o.status('gang_leader')).length; };
@@ -38,9 +38,10 @@ describe('蓄势', () => {
     }
     const s = make(); for (const [i, id] of ['gold_toad', 'gold_toad', 'crab_general', 'crab_general', 'crab_general'].entries()) put(s, id, 6, 'trash', i * 1.5 - 3); run(s, 0.6); expect(s.actors.filter((o) => o.status('pack_lead')).length).toBe(1);
   });
-  it('首次遇上说清怎么打散、怎么顶住，此后不再说', () => {
+  it('首次提示不提没学会的护身；学会后再遇上补说一次，此后不再说', () => {
     const s = make(), said: string[] = []; s.bus.on('notice', (e) => { if (e.text.includes('蓄势')) said.push(e.text); }); const meet = (): void => { const a = put(s, 'bandit_blade', 2.5); s.player.invuln = 99; cast(s, a, 'bandit_rally_call'); run(s, 0.3); s.despawn(a); };
-    expect(s.hero.slots[SLOT.guard]).toBeTruthy(); meet(); meet(); expect(said.length).toBe(1); expect(said[0]).toContain('{core}'); expect(said[0]).toContain('{guard}'); expect(said[0]).toContain('识破');
+    expect(s.hero.slots[SLOT.guard]).toBeNull(); meet(); meet(); expect(said.length).toBe(1); expect(said[0]).toContain('{core}'); expect(said[0]).not.toContain('{guard}'); while (s.hero.level < 3) grantXp(s, 20); expect(s.hero.slots[SLOT.guard]).toBeTruthy(); meet(); meet(); expect(said.length).toBe(2); expect(said[1]).toContain('{guard}');
+    const k = make(), one: string[] = []; while (k.hero.level < 3) grantXp(k, 20); k.bus.on('notice', (e) => { if (e.text.includes('蓄势')) one.push(e.text); }); for (let i = 0; i < 2; i++) { const a = put(k, 'bandit_blade', 2.5); k.player.invuln = 99; cast(k, a, 'bandit_rally_call'); run(k, 0.3); k.despawn(a); } expect(one.length).toBe(1); expect(one[0]).toContain('{guard}');
   });
   it('头顶写的键真能按：资源够写打散，不够写先攒什么，绝技可放就改指绝技', () => {
     for (const [cls, name] of [['sword', '剑意'], ['talisman', '灵力'], ['monk', '血怒']] as const) {

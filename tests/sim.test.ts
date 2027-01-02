@@ -32,7 +32,7 @@ describe('战斗', () => {
     for (const s of [...DB.skills.values()].filter((k) => k.cls === 'sword')) for (const r of [null, ...s.runes.map((k) => k.id)]) {
       setVariant(sim, s.id); setRune(sim, s.id, r); const slot = SLOT[s.category]; sim.hero.momentum = 100; sim.hero.cds.clear(); { const m = sim.map.marker('start')!; t0.teleport(m.x, m.z); } t0.resource = 100; for (const a of sim.actors) if (a !== t0) sim.despawn(a); for (let i = 0; i < 40; i++) sim.step(emptyIntent()); const d = sim.spawnMonster('walking_corpse', t0.x + 2, t0.z, { tier: 'miniboss' }); d.stats.setBase('maxLife', 1e9); d.life = 1e9; d.stats.setBase('moveSpeed', 0); dmg = 0; sim.step(emptyIntent());
       for (let i = 0; i < 130; i++) { const it = emptyIntent(); it.aimX = d.x; it.aimZ = d.z; it.hover = d.id; if (i === 0) it.pressed[slot] = true; it.held[slot] = i < 70 && s.id === 'sw_focus'; if (i > 2) sim.hero.slots[slot]; sim.step(it); }
-      if (s.id !== 'sw_wheel' || /[ab]$/.test(r ?? '')) expect(dmg, `${s.id} ${r}`).toBeGreaterThan(0); /* 移形本身只管闪 */ expect(skillDef(sim, s.id).desc(skillDef(sim, s.id))).not.toMatch(/NaN|undefined/);
+      expect(dmg, `${s.id} ${r}`).toBeGreaterThan(0); expect(skillDef(sim, s.id).desc(skillDef(sim, s.id))).not.toMatch(/NaN|undefined/);
     }
   });
   it('按住左键时闪避或走位打断后会继续攻击', () => { const { sim } = make(2); const p = sim.player; for (const a of sim.actors) if (a !== p) sim.despawn(a); sim.debug.god = true; const m = sim.spawnMonster('walking_corpse', p.x + 1.6, p.z, { tier: 'miniboss' }); m.stats.setBase('moveSpeed', 0); let hits = 0; sim.bus.on('hit', (e) => { if (e.byPlayer) hits++; });
