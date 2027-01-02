@@ -22,10 +22,10 @@ export const ZEAL = { r: 6, trash: 1, elite: 4, boss: 8, hit: 0.5, hits: 2.2, ra
 export interface FormDef { name: string; status: string }
 /** 哪派已经有化境；没有的那派外圈不出现、也注不进 */
 export const FORMS: Partial<Record<ClassId, FormDef>> = { sword: { name: '万剑随身', status: 'form_sword' }, talisman: { name: '雷火天师', status: 'form_talisman' }, monk: { name: '金刚法相', status: 'form_avatar' } };
-/** lv 几级解锁，解锁那一下外圈送满；fill 三级时换键每涨一级的量折成外圈几成（只占小头）；saw 一记十足的本派绝活注几成，没到顶时减半，gap 秒内几件加起来至多算十足的一记（各派几成十足见 FEAT）；time 变身几秒，每个漂亮动作 add 秒、最长 max 秒；一口气打倒 kills 只也算一个；leak 停手时外圈每秒退几成；after 收势后落回几级；收势后 rest 秒回气：换键只注 tired 成，绝活注 worn 成；赶路时回气快三倍 */
-export const FORM = { lv: 6, fill: 0.007, saw: 0.8, gap: 6, time: 6, add: 1, max: 8, kills: 5, leak: 0.04, after: 2, rest: 12, tired: 0.12, worn: 0.5 };
-/** 各样绝活算几成十足，乱按碰上的只值零头。剑修：识破 saw，识破后拿战技或绝技兑现 cash；符修：碎一两只 few，连碎 chain（满 many 只才足），落单的精英头目 solo，绝技落在正冻着或刚碎开的身上 boom，calm 秒内挨过打的只算 hurt 成；体修：挨够 hits 下（精英一下顶两下，头目一下就够）或 life 条命自己再按一次 back，到时自己散的打 late 折，开金身后 quick 秒内就顶住一下 parry，一冲撞中多个 ram */
-export const FEAT = { saw: 0.03, cash: 0.45, few: 0.02, chain: 0.5, many: 5, solo: 0.12, boom: 1, calm: 3, hurt: 0.25, back: 0.65, hits: 3, life: 0.15, late: 0.1, quick: 0.7, parry: 0.1, ram: 0.02 };
+/** lv 几级解锁，解锁那一下外圈送满；fill 换键每涨一级的量折成外圈几成（二级时只折一半），换键连打的稳当收入；saw 一记十足的本派绝活注几成，不到二级时减半，gap 秒内几件加起来至多算十足的一记（各派几成十足见 FEAT）；time 变身几秒，每个漂亮动作 add 秒、最长 max 秒；一口气打倒 kills 只也算一个；leak 停手时外圈每秒退几成；after 收势后落回几级；收势后 rest 秒回气：换键只注 tired 成，绝活注 worn 成；赶路时回气快三倍 */
+export const FORM = { lv: 6, fill: 0.035, saw: 0.8, gap: 6, time: 6, add: 1, max: 8, kills: 5, leak: 0.04, after: 2, rest: 12, tired: 0.12, worn: 0.5 };
+/** 各样绝活算几成十足，乱按碰上的只值零头。剑修：识破 saw，识破后拿战技或绝技兑现 cash；符修：碎一只 few，连碎 chain（两只起，满 many 只才足），一次冻住几只从第二只起每只 ice，风遁的符每聚住一只 tie，落单的精英头目 solo，绝技落在正冻着或刚碎开的身上 boom，calm 秒内挨过打的只算 hurt 成；体修：挨够 hits 下（精英一下顶两下，头目一下就够）或 life 条命自己再按一次 back，到时自己散的打 late 折，开金身后 quick 秒内就顶住一下 parry，一冲撞中多个 ram */
+export const FEAT = { saw: 0.03, cash: 0.35, few: 0.08, ice: 0.16, tie: 0.04, chain: 0.5, many: 5, solo: 0.12, boom: 1, calm: 2, hurt: 0.3, back: 0.65, hits: 3, life: 0.15, late: 0.1, quick: 0.7, parry: 0.25, ram: 0.02 };
 /** 一波打完去找下一波：没在交手、r 米内也没人了，气势和外圈原样留 keep 秒，之后外圈每秒退 leak 成、气势照旧一级一级掉 */
 export const MARCH = { r: 9, keep: 7, leak: 0.1 };
 /** 进场：慢放 slow 倍 time 秒，r 米内全震退 push 米；收势余波 out 米震退 back 米 */
@@ -59,12 +59,12 @@ export class Might {
   /** 涨 v 级；到了顶，余下的注进外圈 */
   add(v: number): void {
     const b = this.level; this.idle = 0; if (this.formT > 0) return; v *= 1 + (this.sim.player.flags.mightUp ?? 0);
-    const spill = this.v + v - 3; this.v = Math.min(3, this.v + v); if (this.level > b) this.rang(); if (spill > 0 && b >= 3) this.pour(spill * FORM.fill);
+    const spill = this.v + v - 3; this.v = Math.min(3, this.v + v); if (this.level > b) this.rang(); if (b >= 2) this.pour((b >= 3 ? Math.max(0, spill) : v * 0.5) * FORM.fill);
   }
   /** 直接到三级，外圈不动 */
   top(): void { const b = this.level; this.idle = 0; if (this.formT > 0) return; this.v = 3; if (b < 3) this.rang(); }
   /** 本派绝活：涨 v 级；外圈按 q 成十足注，gap 秒里几件合起来至多一记 */
-  feat(v: number, q = 1): void { const b = this.level, s = this.sim; if (this.formT > 0) return; if (b < 3 && v) this.add(v); this.idle = 0; if (s.time - this.featAt >= FORM.gap) { this.featAt = s.time; this.fed = 0; } q = Math.min(q, 1 - this.fed); this.fed += q; if (q > 0) this.pour(FORM.saw * q * (b < 3 ? 0.5 : 1), true); }
+  feat(v: number, q = 1): void { const b = this.level, s = this.sim; if (this.formT > 0) return; if (b < 3 && v) this.add(v); this.idle = 0; if (s.time - this.featAt >= FORM.gap) { this.featAt = s.time; this.fed = 0; } q = Math.min(q, 1 - this.fed); this.fed += q; if (q > 0) this.pour(FORM.saw * q * (b < 2 ? 0.5 : 1), true); }
   private rang(): void { const p = this.sim.player; this.sim.count('might:' + this.level); this.sim.bus.emit('fx', { id: 'might_up', x: p.x, z: p.z, y: 0, dir: p.facing, scale: this.level, actor: p.id }); }
 
   // ───── 化境 ─────

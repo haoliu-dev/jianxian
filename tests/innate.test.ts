@@ -81,6 +81,10 @@ describe('三派本命', () => {
     const go = (back: boolean): boolean => { const a = new Arena('sword', null, 10), m = a.sim.spawnMonster('bandit_blade', a.p.x, a.p.z + 1.4, { level: 10 }); m.spawnT = 0; m.hidden = false; const ms = m.def!.skills.find((k) => k.id === 'bandit_chop')!; m.facing = back ? 0 : Math.PI; startAction(a.sim, m, ms.action, { id: ms.id, ms, aimX: a.p.x, aimZ: a.p.z + (back ? 3 : 0), target: a.p }); if (back) m.action!.target = 0; a.cast('sw_dash', 6, 0); return !!a.p.status('sw_riposte'); };
     expect(go(false)).toBe(true); expect(go(true)).toBe(false);
   });
+  it('剑修·识破：亮出“闪”以后慢四分来秒才按，抬手再快也算识破；提示一直亮着', () => {
+    const a = new Arena('sword', null, 10), m = a.sim.spawnMonster('bandit_blade', a.p.x, a.p.z + 1.4, { level: 10 }); m.spawnT = 0; m.hidden = false; m.facing = Math.PI; const ms = m.def!.skills.find((k) => k.id === 'bandit_chop')!; startAction(a.sim, m, ms.action, { id: ms.id, ms, aimX: a.p.x, aimZ: a.p.z, target: a.p });
+    let lit = 0; for (let i = 0; i < 60 && !a.sim.innate.looming(); i++) a.sim.step(emptyIntent()); for (let t = 0; t < 0.4; t += 1 / 60) { a.sim.step(emptyIntent()); if (a.sim.innate.looming()) lit++; } expect(lit).toBeGreaterThan(22); a.cast('sw_dash', 6, 0); expect(a.p.status('sw_riposte')).toBeTruthy(); expect(RIPOSTE.see).toBeGreaterThanOrEqual(0.6);
+  });
   describe('剑修·识破自动找人', () => {
     const lit = (foe = 0): Arena => { const a = new Arena('sword', null, 10); a.sim.addStatus(a.p, a.p, 'sw_riposte', 2); a.sim.innate.foe = foe; return a; };
     /** 手柄：推着 mx,mz 按普攻 */
@@ -139,7 +143,7 @@ describe('气势', () => {
 
 describe('化境', () => {
   const on = (): Arena => { const a = new Arena('sword', null, 30).mights(); a.sim.might.enter(); a.run(0.1); return a; };
-  it('外圈主要靠绝活注，换键只占零头；六级前没有外圈；停手外圈慢慢退', () => {
+  it('换键连打稳稳注外圈，绝活一记顶十几下；六级前没有外圈；停手外圈慢慢退', () => {
     const a = new Arena('sword', null, 10), m = a.sim.might; m.top(); a.dummy(0, 5); m.add(1); const turn = m.over; expect(turn).toBeGreaterThan(0); m.feat(3); expect(m.over - turn).toBeGreaterThan(turn * 10); const v = m.over; a.run(5); expect(m.over).toBeLessThan(v); expect(m.over).toBeGreaterThan(v * 0.7);
     for (let i = 0; i < 20 && !m.gauge.form; i++) { a.sim.time += FORM.gap; m.top(); m.feat(3); } expect(m.gauge.form).toBeTruthy(); expect(m.mult).toBe(MIGHT.form);
     const b = new Arena('sword', null, FORM.lv - 1), n = b.sim.might; expect(n.gauge.over).toBe(-1); for (let i = 0; i < 20; i++) { b.sim.time += FORM.gap; n.top(); n.feat(3); } expect(n.gauge.form).toBeNull(); expect(n.over).toBe(0);
@@ -147,10 +151,14 @@ describe('化境', () => {
   it('隔得近的几件绝活合起来至多算一记；识破后拿战技兑现才算做全', () => {
     const a = new Arena('sword', null, 10), m = a.sim.might; m.top(); m.feat(0, FEAT.saw); const one = m.over; expect(one).toBeCloseTo(FORM.saw * FEAT.saw, 5); m.feat(0, FEAT.cash); expect(m.over).toBeCloseTo(FORM.saw * (FEAT.saw + FEAT.cash), 5); m.feat(0); expect(m.over).toBeCloseTo(FORM.saw, 5);
   });
+  it('符修连碎两只就注得像样，一次冻住一片也注；一只一只碎只值零头', () => {
+    const go = (n: number): number => { const a = new Arena('talisman', null, 10), m = a.sim.might, l = Array.from({ length: n }, (_, i) => a.dummy(i, 4)); for (const t of l) { t.stats.setBase('maxLife', 1e9); t.life = 1e9; a.sim.addStatus(a.p, t, 'freeze', 2); } m.top(); m.over = 0; a.hit(l[0]!, { el: 'fire' }); return m.over; }; expect(go(2)).toBeGreaterThan(go(1) * 2); expect(go(5)).toBeGreaterThan(go(2) * 1.5);
+    const ice = (n: number): number => { const a = new Arena('talisman', null, 10), m = a.sim.might; for (let i = 0; i < n; i++) a.dummy(i - 1, 2); m.top(); m.over = 0; a.cast('ta_frost', 0, 2, { wait: 0.2 }); return m.over; }; expect(ice(4)).toBeGreaterThan(ice(1) + 0.1);
+  });
   it('符修冻住就放绝技：冻着的、刚碎开的再碎一回，外圈注一大截；体修挨够了自己还，比到时散的又重又多', () => {
     const go = (ice: boolean): { over: number; hex: number } => { const a = new Arena('talisman', null, 10), m = a.sim.might, t = a.dummy(0, 4); t.stats.setBase('maxLife', 1e9); t.life = 1e9; m.top(); if (ice) a.sim.addStatus(a.p, t, 'freeze', 3); a.sim.hero.momentum = 100; a.hits = []; a.cast('ta_rain', 0, 4, { wait: 0.4 }); return { over: m.over, hex: a.by('hex').length }; }; expect(go(true).hex).toBeGreaterThan(0); expect(go(true).over).toBeGreaterThan(go(false).over + FORM.saw * 0.5);
     const back = (early: boolean): { over: number; hurt: number } => { const a = new Arena('monk', null, 10), m = a.sim.might, t = a.dummy(0, 2); t.stats.setBase('maxLife', 1e9); t.life = 1e9; m.top(); a.cast('mo_iron', 0, 2, { wait: 0.3 }); for (let i = 0; i < FEAT.hits; i++) { a.hurt(t, { coef: 0.2 }); a.p.life = a.p.maxLife; } a.run(0.3); m.over = 0; a.hits = []; expect(a.sim.innate.ripe).toBe(true); if (early) a.cast('mo_iron', 0, 2, { wait: 0.5 }); else a.run(3); return { over: m.over, hurt: a.by('mo_iron').reduce((x, h) => x + h.amount, 0) }; };
-    const x = back(true), y = back(false); expect(x.over).toBeGreaterThan(y.over * 3); expect(x.hurt).toBeGreaterThan(y.hurt * 2);
+    const x = back(true), y = back(false); expect(x.over).toBeGreaterThan(y.over * 2); expect(x.hurt).toBeGreaterThan(y.hurt * 2);
   });
   it('换区把攒下的外圈带过去，气势从头来；换一个存档不带', () => {
     const a = new Arena('sword', null, 10), m = a.sim.might; m.top(); m.feat(0); const v = m.over; expect(v).toBeGreaterThan(0.5); m.reset(true); expect(m.over).toBe(v); expect(m.level).toBe(0); a.sim.newHero('monk'); expect(m.over).toBe(0);

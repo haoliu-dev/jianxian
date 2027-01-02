@@ -12,7 +12,7 @@ const SLOTS = ['primary', 'core', 'ultimate', 'mobility'] as const;
 /** 三派本命的全部数字。百分比都是气血上限的比例。 */
 export const DRINK = { per: 0.01, low: 0.005, high: 0.015, stop: 2, core: 0.04, ult: 0.1, gap: 0.6, edge: 0.4, /** 剑势零到三级时，回血打几折 */ sip: [0.5, 0.65, 0.88, 1.25] as const };
 /** 剑修·识破：敌招 see 秒内要落到身上时闪开，剑势直接三级，四周慢到 slow 倍 time 秒，身上无敌 safe 秒，keep 秒内下一招必定暴击、暴击伤害另加 crit；held 秒内算「顶住了」蓄势 */
-export const RIPOSTE = { see: 0.5, keep: 2, crit: 3, slow: 0.25, time: 0.8, safe: 0.9, held: 0.9 };
+export const RIPOSTE = { see: 0.65, keep: 2, crit: 3, slow: 0.25, time: 0.8, safe: 0.9, held: 0.9 };
 /** 体修化境：挨的打有 flags.soak 成化成护盾，最多攒到气血 max 成，留 keep 秒 */
 export const SOAK = { max: 0.2, keep: 4 };
 /** 符修·碎符：冻住、定住的吃到火，自己受 coef、旁边 r 米内受 near，同一个敌人 gap 秒内只碎一次；energy 为一次攒多少能量 */
@@ -35,13 +35,13 @@ export class Innate {
   private seen = 0; /** 剑修：识破的是谁的招，下一剑先找他算账 */ foe = 0;
   /** 体修：金身记下的伤害，几条命 */ stored = 0;
   constructor(private sim: Sim) {}
-  reset(): void { this.took = 0; this.parried = false; this.stung = -9; this.fuel = 0; this.idle = 9; this.shown = 0; this.stored = 0; this.sawAt = -9; }
+  reset(): void { this.took = 0; this.parried = false; this.stung = -9; this.fuel = 0; this.idle = 9; this.shown = 0; this.stored = 0; this.sawAt = this.until = this.lookAt = -9; }
   get mastery(): number { return this.sim.player.stats.get('mastery'); }
 
   tick(p: Actor, dt: number): void {
     const s = this.sim;
     if (s.hero.cls === 'sword') {
-      const r0 = p.action; if (r0 && r0.uid !== this.seen) { this.seen = r0.uid; if (r0.skill?.tags.includes('dash') && (this.foe = this.sharp(this.sx, this.sz, p.radius)?.id ?? 0)) this.ready(p); }
+      const r0 = p.action; if (r0 && r0.uid !== this.seen) { this.seen = r0.uid; if (r0.skill?.tags.includes('dash') && (this.foe = this.sharp(this.sx, this.sz, p.radius)?.id ?? (s.time < this.until ? this.threat : 0))) this.ready(p); } this.looming();
       this.sx = p.x; this.sz = p.z; this.show(p);
       if ((this.idle += dt) > DRINK.stop) this.fuel = 0; else { const r = this.rate(p); this.fuel = Math.min(r, this.fuel + r * dt); }
       if (this.shown > 0 && (this.showT -= dt) <= 0) { s.bus.emit('heal', { target: p.id, amount: this.shown, x: p.x, z: p.z, source: 'drink' }); this.shown = 0; }
@@ -63,7 +63,7 @@ export class Innate {
   }
   /** 识破：剑势三级、四周慢、下一招必定暴击 */
   private ready(p: Actor): void {
-    const s = this.sim; this.sawAt = s.time; s.might.feat(3, FEAT.saw); s.might.flourish(); p.invuln = Math.max(p.invuln, RIPOSTE.safe); s.hush(RIPOSTE.slow, RIPOSTE.time); s.addStatus(p, p, 'sw_riposte', RIPOSTE.keep); s.count('riposte_ready'); s.bus.emit('fx', { id: 'riposte_ready', x: p.x, z: p.z, y: 0, dir: p.facing, scale: 1, actor: p.id });
+    const s = this.sim; this.sawAt = s.time; this.until = -9; s.might.feat(3, FEAT.saw); s.might.flourish(); p.invuln = Math.max(p.invuln, RIPOSTE.safe); s.hush(RIPOSTE.slow, RIPOSTE.time); s.addStatus(p, p, 'sw_riposte', RIPOSTE.keep); s.count('riposte_ready'); s.bus.emit('fx', { id: 'riposte_ready', x: p.x, z: p.z, y: 0, dir: p.facing, scale: 1, actor: p.id });
     if (p.flags.sawEnergy) s.addMomentum(p.flags.sawEnergy, true); fire(s, p, 'saw', { x: p.x, z: p.z });
   }
   /** 识破后的那一招：第一下命中时兑现，同一次出手的每一剑都必定暴击 */
@@ -75,13 +75,14 @@ export class Innate {
   /** 气势倍率在这里乘，只乘一次；剑修专精另磨利战技和绝技 */
   keen(c: Ctx): number { return this.sim.might.of(c) * (this.sim.might.formT > 0 ? 1 : EVEN[this.sim.hero.cls]) * (this.sim.hero.cls === 'sword' && (c.tags.includes('core') || c.tags.includes('ultimate')) ? 1 + DRINK.edge * this.mastery : 1); }
   /** 站着不动马上要挨一下：提示玩家闪。一帧里可能问几次，隔 0.08 秒才重看 */
-  looming(): boolean { const s = this.sim; if (s.time - this.lookAt > 0.08) { this.lookAt = s.time; this.loom = !!this.sharp(s.player.x, s.player.z, s.player.radius); } return this.loom; }
+  looming(): boolean { const s = this.sim; if (s.time - this.lookAt > 0.08) { this.lookAt = s.time; const a = this.sharp(s.player.x, s.player.z, s.player.radius); if (a && s.hero.cls === 'sword' && s.time >= this.until) { this.until = s.time + RIPOSTE.see; this.threat = a.id; } this.loom = !!a; } return this.loom || s.time < this.until; }
+  /** 剑修：看见敌招那一刻起，see 秒内闪都算识破——抬手再快的招，照着字按也来得及 */ private until = -9; private threat = 0;
   private lookAt = -9; private loom = false;
 
   /** 主角亲手打中一下（combo 为这次出手的第几个） */
   hit(c: Ctx, t: Actor, dealt: number, combo: number): void {
     const s = this.sim, p = s.player; if (c.src !== p || c.depth > 0) return;
-    const slot = SLOTS.findIndex((k) => c.tags.includes(k)); if (slot >= 0) s.might.struck(c, t, slot, combo); if (s.hero.cls === 'talisman' && slot === 0) this.paste(t); if (s.hero.cls !== 'sword') return;
+    const slot = SLOTS.findIndex((k) => c.tags.includes(k)); if (slot >= 0) s.might.struck(c, t, slot, combo); if (s.hero.cls === 'talisman' && slot === 1 && combo > 0 && combo < FEAT.many) s.might.feat(0, FEAT.ice * this.poise); if (s.hero.cls === 'talisman' && slot === 0) this.paste(t); if (s.hero.cls !== 'sword') return;
     const big = c.tags.includes('ultimate') ? DRINK.ult : c.tags.includes('core') ? DRINK.core : 0; if (this.idle > DRINK.stop) this.fuel = 0; this.idle = 0;
     if (big) { // 战技与绝技，一次出手回一口，打中几个都一样
       const g = c.gained as Ctx['gained'] & { drunk?: boolean }; if (g.drunk || c.zone || s.time - this.bigAt < DRINK.gap) return; g.drunk = true; this.bigAt = s.time;
@@ -93,7 +94,7 @@ export class Innate {
   private pour(p: Actor, v: number): number { const b = p.life; this.sim.heal(p, v, 'drink', true); return p.life - b; }
   private thread(t: Actor, k: number): void { this.threadAt = this.sim.time; this.sim.bus.emit('fx', { id: 'drink', x: t.x, z: t.z, y: 0, dir: 0, scale: k, actor: this.sim.player.id }); }
 
-  /** 上次挨打 */ private stung = -9;
+  /** 上次挨打 */ private stung = -9; /** 符修刚挨过打，绝活只算 hurt 成：站得住脚才攒得快 */ private get poise(): number { return this.sim.time - this.stung < FEAT.calm ? FEAT.hurt : 1; }
   /** 主角挨了一下：体修涨战意，开着金身就记下来 */
   hurt(i: DmgInfo, part: number, by?: Actor): void {
     const s = this.sim, p = s.player; if (!i.dot && part > 0.01) this.stung = s.time; if (s.hero.cls !== 'monk') return; if (!i.dot && part > 0.004) { s.might.hurt(); if (p.flags.soak) { p.shield = Math.max(p.shield, Math.min(SOAK.max * p.maxLife, p.shield + part * p.flags.soak * p.maxLife)); p.shieldT = Math.max(p.shieldT, SOAK.keep); } }
@@ -134,7 +135,7 @@ export class Innate {
   }
   /** 符修：风遁的符刚引动的地方，玄冰认它 */ knot: { x: number; z: number; until: number } | null = null;
   /** 被同一阵风聚到一起的，几秒内一碎全碎 */ private rope = new WeakMap<Actor, number>();
-  tie(t: Actor): void { this.rope.set(t, this.sim.time + SHARD.tied); }
+  tie(t: Actor): void { this.rope.set(t, this.sim.time + SHARD.tied); this.sim.might.feat(0, FEAT.tie * this.poise); }
   private roped(t: Actor): boolean { return (this.rope.get(t) ?? -1) > this.sim.time; }
   /** 玄冰也去炸的那张符：场上还没引动的、刚引动的，挑旁边怪多的 */
   rune(): { x: number; z: number } | null {
@@ -143,15 +144,15 @@ export class Innate {
   }
   /** 碎符：控着的敌人炸开，连旁边的一起伤；一起被风遁聚来的跟着全碎，一次碎得越多炸得越狠 */
   shatter(t: Actor): void {
-    if (this.sim.player.dead) return; const s = this.sim, l = s.enemiesIn(s.player, t.x, t.z, SHARD.chain).filter((o) => o !== t && held(o) && s.time >= o.hexCd && this.roped(t) && this.roped(o)), n = l.length + 1, solo = !l.length && (t.elite || !!t.boss || t.tier === 'miniboss' || t.tier === 'boss') && !s.enemiesIn(s.player, t.x, t.z, SHARD.alone).some((o) => o !== t && !o.elite && !o.boss), k = solo ? 1 + (t.tier !== 'boss' ? SHARD.solo : s.might.formT > 0 || s.might.spent ? SHARD.formed : SHARD.boss) : 1 + Math.min(SHARD.top, SHARD.each * Math.max(0, n - SHARD.free)); this.knot = null;
+    if (this.sim.player.dead) return; const s = this.sim, l = s.enemiesIn(s.player, t.x, t.z, SHARD.chain).filter((o) => o !== t && held(o) && s.time >= o.hexCd && this.roped(t) && this.roped(o)), n = l.length + 1, pack = s.enemiesIn(s.player, t.x, t.z, SHARD.chain).filter((o) => o === t || held(o)).length, solo = !l.length && (t.elite || !!t.boss || t.tier === 'miniboss' || t.tier === 'boss') && !s.enemiesIn(s.player, t.x, t.z, SHARD.alone).some((o) => o !== t && !o.elite && !o.boss), k = solo ? 1 + (t.tier !== 'boss' ? SHARD.solo : s.might.formT > 0 || s.might.spent ? SHARD.formed : SHARD.boss) : 1 + Math.min(SHARD.top, SHARD.each * Math.max(0, n - SHARD.free)); this.knot = null;
     if (n > SHARD.free) { s.count('hexchain'); s.bus.emit('fx', { id: 'hex_chain', x: t.x, z: t.z, y: 0, dir: 0, scale: n, actor: t.id }); }
-    this.crack(t, true, k); for (const o of l) o.hexCd = s.time + SHARD.gap; l.forEach((o, i) => s.after(0.04 * (i + 1), () => { if (!o.dead && !s.player.dead) this.crack(o, true, k); })); this.after(t, solo ? FEAT.solo : n > 2 ? FEAT.chain * Math.min(1, (n / FEAT.many) ** 2) : FEAT.few); }
+    this.crack(t, true, k); for (const o of l) o.hexCd = s.time + SHARD.gap; l.forEach((o, i) => s.after(0.04 * (i + 1), () => { if (!o.dead && !s.player.dead) this.crack(o, true, k); })); this.after(t, solo ? FEAT.solo : pack > 1 ? FEAT.chain * Math.min(1, pack / FEAT.many) : FEAT.few); }
   /** 正冻着，或刚碎开不到 hot 秒，或头目的寒意过了三成 */
   chilled(t: Actor): boolean { return held(t) || this.sim.time - (this.iced.get(t) ?? -9) < SHARD.hot || (t.tier === 'boss' && this.coldOf(t).k >= 0.3); }
   private iced = new WeakMap<Actor, number>();
   /** 绝技一落，blast 米内冻着的、刚碎开的再碎一回，还比平常重：先冻后炸做全了 */
   private blast(x: number, z: number): void { const s = this.sim, l = s.enemiesIn(s.player, x, z, SHARD.blast).filter((t) => this.chilled(t)); if (s.player.dead || !l.length) return; for (const t of l) this.crack(t, false, 1 + SHARD.big); this.after(l[0]!, FEAT.boom); if (l.length > SHARD.free) { s.count('hexchain'); s.bus.emit('fx', { id: 'hex_chain', x: l[0]!.x, z: l[0]!.z, y: 0, dir: 0, scale: l.length, actor: l[0]!.id }); } }
-  private after(t: Actor, q: number): void { this.sim.addMomentum(SHARD.energy); this.sim.might.feat(1, q * (this.sim.time - this.stung < FEAT.calm ? FEAT.hurt : 1)); this.sim.might.flourish(); fire(this.sim, this.sim.player, 'shatter', { x: t.x, z: t.z, target: t }); }
+  private after(t: Actor, q: number): void { this.sim.addMomentum(SHARD.energy); this.sim.might.feat(1, q * this.poise); this.sim.might.flourish(); fire(this.sim, this.sim.player, 'shatter', { x: t.x, z: t.z, target: t }); }
   /** 化境：r 米内人人挨一道雷，控着的一起碎开；一次碎多少个都只算一回 */
   thunder(r: number, coef: number): void {
     const s = this.sim, p = s.player; if (p.dead) return; let one: Actor | null = null; s.bus.emit('fx', { id: 'storm_all', x: p.x, z: p.z, y: 0, dir: p.facing, scale: r, actor: p.id });
