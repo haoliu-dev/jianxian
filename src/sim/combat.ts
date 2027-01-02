@@ -90,10 +90,17 @@ const bankCap = (b: BossState): number => 0.2 * (floorOf(b) - (b.def.phases[b.ph
  *  到第 SAFE 层为止，满血挨任何一下都站得住；再往下就有一下打死人的招了 */
 const SAFE = { layer: 40, most: 0.9, blind: 0.4, /** 灼烧、中毒这类余伤每跳最多几成：叠满也给人走开的工夫 */ dot: 0.1 };
 export const cushion = (k: number, heavy: boolean, layer: number, shown = true): number => { const v = heavy ? (k > 0.6 ? 0.6 + (k - 0.6) * 0.1 : k) : k > 0.3 ? 0.3 + (k - 0.3) * 0.2 : k; if (!heavy && !shown) return Math.min(SAFE.blind, v); return layer <= SAFE.layer ? Math.min(SAFE.most, v) : v; };
+/** 同一个敌人（连同他召来的）win 秒内合计至多打掉主角几成血：满血时一套连招带不走人，总留一口喝药的工夫；烬渊里放宽到 rift，过了 SAFE 层不管。封到顶后的每下只剩 rest */
+export const COMBO = { win: 3, most: 0.65, rift: 0.9, rest: 0.02 };
+const took = new WeakMap<Actor, { t: number; k: number }[]>();
+function spare(sim: Sim, a: Actor, k: number): number {
+  const L = sim.diff.layer; if (L > SAFE.layer) return k; const from = (a.owner && sim.byId.get(a.owner)) || a, l = (took.get(from) ?? []).filter((x) => sim.time - x.t < COMBO.win), sum = l.reduce((n, x) => n + x.k, 0), v = Math.min(k, Math.max(COMBO.rest, (L > 1 ? COMBO.rift : COMBO.most) - sum)); l.push({ t: sim.time, k: v }); took.set(from, l); return v;
+}
 export function damage(sim: Sim, a: Actor, t: Actor, amount: number, i: DmgInfo, force: number): void {
   if (t.dead || amount <= 0) return; if (t.kind === 'player' && sim.debug.god) amount = 0;
   if (t.kind === 'player' && !i.dot && sim.diff.layer > 1) amount = cushion(amount / t.maxLife, i.weight === 'heavy' || i.weight === 'massive', sim.diff.layer, i.shown) * t.maxLife;
   if (t.kind === 'player' && i.dot && sim.diff.layer > 1) amount = Math.min(amount, t.maxLife * SAFE.dot);
+  if (t.kind === 'player' && !i.dot && amount > 0) amount = spare(sim, a, amount / t.maxLife) * t.maxLife;
   let left = amount;
   if (t.shield > 0) { const s = Math.min(t.shield, left); t.shield -= s; left -= s; if (t.shield <= 0) { sim.bus.emit('shield:break', { target: t.id, x: t.x, z: t.z }); fire(sim, t, 'shieldBreak', { target: a, depth: i.depth }); } }
   // 一下掉掉四分之一以上：给一口气的工夫，免得满血被一串大招连着带走

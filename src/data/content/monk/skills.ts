@@ -42,7 +42,7 @@ export default defineContent({
     },
   ],
   passives: [
-    { id: 'monk_innate', cls: 'monk', name: '战意', desc: '身边的敌人越多越强，战意越高，伤害越重；开着金身挨打涨得最快。', icon: 'fist', unlock: 0, power: {} },
+    { id: 'monk_innate', cls: 'monk', name: '战意', desc: '被围得越紧战意越高，伤害越重，光出拳至多到二级。换着键连打、金身反击、一冲撞中三个，才上三级。', icon: 'fist', unlock: 0, power: {} },
     { id: 'mo_six1', cls: 'monk', name: '余震', desc: '崩拳第三拳震完再震一圈。', icon: 'mo_fist', unlock: 8, power: { skills: [{ skill: 'mo_fist', apply: (s) => { const e = third(s); s.stages[2]!.timeline[0]!.do.push({ kind: 'fx', id: 'ring_wave', scale: 5.5, delay: 0.22 }, { kind: 'strike', delay: 0.22, shape: { kind: 'circle', r: 5.5 }, damage: { ...e.damage, coef: 2.4, knock: 0.3 } }); } }] } },
     { id: 'mo_six2', cls: 'monk', name: '炸罡', desc: '金身还击更重，也震得更远。', icon: 'mo_iron', unlock: 15, power: { flags: { goldUp: 0.35, goldWide: 2 } } },
     { id: 'mo_six3', cls: 'monk', name: '撞钟', desc: '金刚冲撞到精英或墙，震开四周的敌人；化境里震得更宽。', icon: 'mo_charge', unlock: 22, power: { skills: [{ skill: 'mo_charge', apply: (s) => { for (const d of effs(s, 'dash')) d.onImpact = [{ kind: 'fx', id: 'bell_toll', anchor: 'origin', scale: 4 }, { kind: 'strike', anchor: 'origin', shape: { kind: 'circle', r: 4 }, damage: { coef: 3.9, element: 'holy', weight: 'massive', knock: 1.6 } }, { kind: 'shake', strength: 0.5 }]; } }] } },

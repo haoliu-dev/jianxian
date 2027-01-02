@@ -107,10 +107,16 @@ describe('气势', () => {
     const at = (v: number): number => { const a = new Arena('sword', null, 10).mights(); a.dummy(0, 1.6); a.sim.might.add(v); a.cast('sw_flow', 0, 1.6); return a.by('sw_flow')[0]!.amount; }, base = at(0); for (const n of [1, 2, 3] as const) expect(at(n + 0.01) / base, `${n}级`).toBeCloseTo(MIGHT.mult[n], 1);
     const a = new Arena('sword', null, 10).mights(), c = makeCtx(a.p, 'x', ['primary'], 0, 0, 0); a.sim.might.add(1); const k = a.sim.might.of(c); a.sim.might.top(); expect(a.sim.might.of(c)).toBe(k);
   });
-  it('体修：围得越多越高，离开就掉；头目一个顶八只小怪', () => {
+  it('体修：围得越多越高，光被围至多二级；头目一个顶八只小怪', () => {
     const go = (n: number, tier?: 'boss'): number => { const a = new Arena('monk', null, 10); for (let i = 0; i < n; i++) { const t = a.dummy(Math.sin(i) * 3, Math.cos(i) * 3); if (tier) t.tier = tier; } a.run(6); return a.sim.might.level; };
-    expect([go(0), go(4), go(7), go(10), go(1, 'boss')]).toEqual([0, 1, 2, 3, 2]);
-    const a = new Arena('monk', null, 10); for (let i = 0; i < 12; i++) a.dummy(Math.sin(i) * 3, Math.cos(i) * 3); a.run(6); a.p.teleport(a.ox + 40, a.oz); a.run(MARCH.keep - 1); expect(a.sim.might.level).toBe(3); a.run(MIGHT.hold + 2.5); expect(a.sim.might.level).toBe(2);
+    expect([go(0), go(4), go(7), go(10), go(1, 'boss')]).toEqual([0, 1, 2, 2, 2]);
+    const a = new Arena('monk', null, 10); for (let i = 0; i < 12; i++) a.dummy(Math.sin(i) * 3, Math.cos(i) * 3); a.run(6); a.sim.might.top(); a.p.teleport(a.ox + 40, a.oz); a.run(MARCH.keep - 1); expect(a.sim.might.level).toBe(3); a.run(MIGHT.hold + 2.5); expect(a.sim.might.level).toBe(2);
+  });
+  it('体修：三级要自己挣，换着键打、金身反击、一冲撞三个都行；光出拳上不去也留不住', () => {
+    const on = (n = 1): Arena => { const a = new Arena('monk', null, 1); for (let i = 0; i < n; i++) a.dummy((i - (n - 1) / 2) * 0.9, 2.4).stats.setBase('maxLife', 1e9); return a; }, g = (a: Arena): number => a.sim.might.level;
+    const a = on(8); let top = 0; for (let i = 0; i < 20; i++) { a.cast('mo_fist', 0, 2.4, { wait: 0.5 }); top = Math.max(top, g(a)); } expect(top).toBe(2); a.sim.might.top(); for (let i = 0; i < 10; i++) a.cast('mo_fist', 0, 2.4, { wait: 0.5 }); expect(g(a)).toBe(2);
+    const b = on(8); b.run(6); expect(g(b)).toBe(2); b.cast('mo_charge', 0, 6, { wait: 0.6 }); expect(g(b)).toBe(3);
+    const c = on(); for (let i = 0; i < 8; i++) c.sim.might.turn(i % 2); expect(g(c)).toBe(3);
   });
   it('量表给界面的都齐：名字、倍率、还剩多久、该按哪个键', () => {
     for (const [cls, name] of [['sword', '剑势'], ['talisman', '符阵'], ['monk', '战意']] as const) { const a = new Arena(cls, null, 10); a.dummy(0, 2); a.run(0.1); const g = a.sim.might.gauge; expect(g.name).toBe(name); expect(g.title).toBe(name); a.sim.might.top(); expect(a.sim.might.gauge.title).toBe(name + '·三'); expect(a.sim.might.gauge.mult).toBe(MIGHT.mult[3]); }

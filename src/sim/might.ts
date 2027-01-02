@@ -13,8 +13,9 @@ export const MIGHT = { mult: [1, 1.3, 1.7, 2.4] as const, form: 7, hold: 3, big:
 export const EDGE = { swap: 0.4, same: 0.13 };
 /** 符修·符阵：换了键打中涨 swap 级，同一个键涨 same，至多到二级；打在冻住、定住的身上不论哪个键都算换了键，再乘 held */
 export const ARRAY = { swap: 0.4, held: 1.6, same: 0.11 };
-/** 体修·战意：r 米内小怪算 trash 点、精英 elite、头目 boss；打中一次 hit 点（单靠打至多 hits 点）、撞到一个 ram 点、挨一下 hurt 点、开着金身挨一下 iron 点，这部分至多 more 点，每秒散 fade 点。到 at 三个数分别为一二三级；涨得再快每秒也只涨 rise 级 */
-export const ZEAL = { r: 6, trash: 1, elite: 4, boss: 8, hit: 0.5, hits: 2.2, ram: 1, hurt: 1, iron: 4, more: 8, fade: 0.6, at: [4, 7, 10] as const, rise: 0.75, /** 三级后换一次键折几级注外圈 */ turn: 0.6 };
+/** 体修·战意：r 米内小怪算 trash 点、精英 elite、头目 boss；打中一次 hit 点（单靠打至多 hits 点）、撞到一个 ram 点、挨一下 hurt 点、开着金身挨一下 iron 点，这部分至多 more 点，每秒散 fade 点。到 at 两个数分别为一二级；涨得再快每秒也只涨 rise 级。
+ *  被围、只用拳头至多到二级，三级要自己挣：换着键连打（每换一次 swap 级）、金身反击、一冲撞中 many 个。到了三级光出拳留不住 */
+export const ZEAL = { r: 6, trash: 1, elite: 4, boss: 8, hit: 0.5, hits: 2.2, ram: 1, hurt: 1, iron: 4, more: 8, fade: 0.6, at: [4, 7] as const, rise: 0.75, swap: 0.55, many: 3, /** 三级后换一次键折几级注外圈 */ turn: 0.7 };
 
 /** 化境：三级之后接着打组合，外圈注满就变身。name 名字，status 变身期间挂在身上的状态——四招换成什么样写在它的 power.skills 里，样子写在它的 fx 里 */
 export interface FormDef { name: string; status: string }
@@ -87,18 +88,18 @@ export class Might {
   private crowd(p: Actor, dt: number, hold: number): boolean {
     const s = this.sim; let n = this.more; this.more = Math.max(0, this.more - ZEAL.fade * dt);
     for (const t of s.enemiesIn(p, p.x, p.z, ZEAL.r)) if (!t.hidden && t.def?.ai.brain !== 'inert') n += t.tier === 'boss' ? ZEAL.boss : t.elite ? ZEAL.elite : ZEAL.trash;
-    const [a, b, c] = ZEAL.at, to = n < a ? n / a : n < b ? 1 + (n - a) / (b - a) : n < c ? 2 + (n - b) / (c - b) : 3;
+    const [a, b] = ZEAL.at, to = n < a ? n / a : n < b ? 1 + (n - a) / (b - a) : 2;
     if (to > this.v) { const l = this.level; this.v = Math.min(to, this.v + ZEAL.rise * dt * (1 + (p.flags.mightUp ?? 0))); if (this.level > l) this.rang(); }
     if (to < this.level) return false; if (this.v > 0) this.idle = Math.min(this.idle, 1.3); return true;
   }
   /** 体修挨了一下 */
   hurt(): void { this.more = Math.min(ZEAL.more, this.more + (this.sim.player.status('mo_iron') ? ZEAL.iron : ZEAL.hurt)); }
-  /** 体修三级后换着键打：注外圈。金身反击不算亲手打中，由它自己报 */
-  turn(slot: number): void { if (slot !== this.last && this.level >= 3) this.add(ZEAL.turn); this.last = slot; }
+  /** 体修换着键打：一路涨，三级后注外圈。金身反击不算亲手打中，由它自己报 */
+  turn(slot: number): void { if (slot !== this.last) this.add(this.level >= 3 ? ZEAL.turn : ZEAL.swap); else if (this.level < 3) this.idle = 0; this.last = slot; }
   /** 亲手打中：slot 为哪个键，combo 为这次出手打中的第几个 */
   struck(c: Ctx, t: Actor, slot: number, combo: number): void {
     const cls = this.sim.hero.cls;
-    if (cls === 'monk') { this.idle = 0; if (slot === SLOT.mobility) this.more = Math.min(ZEAL.more, this.more + ZEAL.ram); else if (!combo && this.more < ZEAL.hits) this.more = Math.min(ZEAL.hits, this.more + ZEAL.hit); if (!c.zone && this.seen !== c.gained) { this.seen = c.gained; this.turn(slot); } return; }
+    if (cls === 'monk') { if (slot === SLOT.mobility) { this.more = Math.min(ZEAL.more, this.more + ZEAL.ram); if (combo === ZEAL.many - 1) this.add(1); } else if (!combo && this.more < ZEAL.hits) this.more = Math.min(ZEAL.hits, this.more + ZEAL.hit); if (!c.zone && this.seen !== c.gained) { this.seen = c.gained; this.turn(slot); } return; }
     if (c.zone || this.seen === c.gained) return; this.seen = c.gained; const ice = cls === 'talisman' && held(t), fresh = ice || slot !== this.last, K = cls === 'talisman' ? ARRAY : EDGE; this.last = slot;
     if (fresh) return this.add(K.swap * (ice ? ARRAY.held : 1)); // 换着键打，一路到三级，满了注外圈
     if (this.v < 2) this.add(Math.min(K.same, 2 - this.v)); else if (this.level < 3) this.idle = 0; // 老按一个键：至多二级，三级照样会掉
@@ -109,7 +110,7 @@ export class Might {
     if (p.dead || s.combatT <= 0) return null; const { primary: P, core: C, ultimate: U, mobility: M } = SLOT, foes = (r: number): Actor[] => s.enemiesIn(p, p.x, p.z, r), full = this.level >= 3;
     if (h.cls === 'monk') {
       if (!p.status('mo_iron') && can(C) && s.innate.looming()) return { slot: C, why: 'hold' }; if (can(U) && this.level > 1) return { slot: U, why: 'burst' };
-      if (!full && can(M) && foes(9).length > foes(4).length) return { slot: M, why: 'up' }; return { slot: P, why: 'up' };
+      if (!full && can(M) && (this.level > 1 && this.last === P || foes(9).length > foes(4).length)) return { slot: M, why: 'up' }; return { slot: P, why: 'up' };
     }
     if (h.cls === 'talisman') {
       if (foes(13).some(held)) return { slot: P, why: 'up' }; if (can(C) && foes(5).length) return { slot: C, why: 'freeze' }; if (can(U) && full) return { slot: U, why: 'burst' };
