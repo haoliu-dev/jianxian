@@ -109,3 +109,4 @@
 - 12-31 20:35 **用户要求全部停下，等恢复命令。** 已停: skills、replay_critic、5188 试玩服务、安静时段与磁盘监看、两个定时任务(每小时看门狗、4 小时汇报)。线上版本 trial-10.2=e103c43, 成品在 .tmp/demo。
   恢复时: 1) 起 5188; 2) 重开两个监看和两个定时任务; 3) skills 接着查体修新招 45 层后偏慢(同一存档只换招对比)、量万剑归宗占比, 停下时还没有代码改动; 4) replay_critic 从头做 10.2 通关后复评, 写 docs/REVIEW_H.md。
 - 01-01 用户要求发布到 GitHub Pages: https://haoliu-dev.github.io/jianxian/ = trial-10.2(e103c43)。做法: dist 原样(base 已是相对路径)加 .nojekyll 推到 gh-pages 分支, 推上去即自动启用; 本地副本在 .tmp/pages/jianxian。其余工作仍按用户要求暂停。
+- 01-01 **恢复开发**(用户给出第十版反馈三条)。第 11 版 = GDD §18: 三派各有独占活法(skills)、一份存档随时换人(loot, 之后 ui)、人物立绘全部重做(art 先写 docs/CHARACTERS.md)。立绘改用本机图像生成模型, 需下载约 6.5GB, 等用户批准。此前的 10.3 待办(体修新招偏慢、万剑归宗占比)与 REVIEW_H 并入第 11 版。
