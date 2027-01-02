@@ -8,6 +8,7 @@ import { baseKeyed, CHARM, rankK, type Keyed } from '../data/charms';
 import type { Actor } from './actor';
 import type { Sim } from './sim';
 import { THORN } from './innate';
+import { FORM } from './might';
 import type { WorldSave } from './world/world';
 import { removePower, removePowers, setPower, skillVer } from './powers';
 
@@ -122,7 +123,7 @@ export function grantXp(sim: Sim, amount: number): void {
   h.xp += amount; let up = false;
   while (h.level < MAX_LEVEL && h.xp >= xpNeed(h.level)) {
     h.xp -= xpNeed(h.level); h.level++; up = true; const had = !!h.slots[SLOT.ultimate], ns = skillsOf(h.cls).filter((d) => d.unlock === h.level).map((d) => d.id), six = sixOf(h.cls).filter((p) => p.unlock === h.level).map((p) => p.id);
-    fitSlots(h); if (!had && h.slots[SLOT.ultimate]) h.momentum = ENERGY.gift; refreshHero(sim); sim.bus.emit('player:level', { level: h.level, unlockedSkills: ns, unlockedSix: six });
+    fitSlots(h); if (!had && h.slots[SLOT.ultimate]) h.momentum = ENERGY.gift; refreshHero(sim); sim.bus.emit('player:level', { level: h.level, unlockedSkills: ns, unlockedSix: six }); if (h.level === FORM.lv) sim.might.unlock();
   }
   if (up) { const a: Actor = sim.player; a.life = a.maxLife; h.potions = Math.round(a.stats.get('potionCharges')); }
   sim.bus.emit('player:xp', { amount, total: h.xp, need: xpNeed(h.level) });

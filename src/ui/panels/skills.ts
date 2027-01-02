@@ -16,7 +16,7 @@ type Msg = (t: string, tone: 'info' | 'good' | 'bad') => void;
 const dao = (s: Sim): string => { const n = s.hero.paragonLevel; return n ? `<p class="daol">道行 <b>${num(n)}</b> 重　伤害 +${(DAO.damage * n * 100).toFixed(1)}%　气血 +${(DAO.life * n * 100).toFixed(1)}%</p>` : ''; };
 
 /** 化境是什么、怎么更快攒：一行说完 */
-const HOW: Record<ClassId, string> = { sword: '红圈将落再闪，识破后马上接战技或绝技，一次注一大截', talisman: '先冻住再用火连碎三只以上，或碎落单的精英、头目，一次注一大截', monk: '开金身挨够了再按一次战技还回去，一次注一大截' };
+const HOW: Record<ClassId, string> = { sword: '红圈将落再闪，识破后马上接战技或绝技，一次注一大截', talisman: '冻住就放绝技，一次注一大截；连碎三只以上也注不少', monk: '开金身挨够了再按一次战技还回去，一次注一大截' };
 const form = (s: Sim): string => { const h = s.hero, F = FORMS[h.cls]; return F ? `<p class="fml"><b>化境·${F.name}</b>${s.might.gauge.over < 0 ? '六级解锁。' : ''}气势三级后注满量表外圈就变身几秒，四招全换。${HOW[h.cls]}</p>` : ''; };
 export function skillsView(ui: Ui, sim: () => Sim, msg: Msg): View {
   /** 一页看完：上面四招，下面本命六重 */

@@ -20,6 +20,10 @@ function erupt(f: Fx, x: number, z: number, n: number, R: number, time: number, 
 export const fx: FxModule = {
   recipes: {
     /** 剑修入境：万剑出土，金光直冲 */
+    /** 六级化境开了：脚下一圈金光荡开，身周金点往上升 */
+    form_open(f, e) { const y = f.groundY(e.x, e.z); f.shader('ring', { x: e.x, z: e.z, scale: 4, life: 0.9, color: GOLD, color2: PALE, bright: 1.4, params: [0.16, 1, 0, 0] }); f.decal('array', e.x, e.z, 2.6, GOLD, 0.7, 1.2, 0, 1, 1.3); f.emit({ tex: 'glow', n: 18, x: e.x, y: y + 0.2, z: e.z, spread: 1.2, up: [1.5, 3.5], size: [0.1, 0.24], life: [0.6, 1.1], color: PALE, bright: 1.6 }); },
+    /** 收势的样子由 form_off_* 画，这个只给教程听 */
+    form_end() {},
     form_on_sword(f, e) {
       const y = f.groundY(e.x, e.z); erupt(f, e.x, e.z, 12, 3.2, 0.9, 1.5); erupt(f, e.x, e.z, 18, 7.5, 1.1, 1.1); f.decal('array', e.x, e.z, 7, 0xffc860, 1, 1.6, 0, 1, 2); f.shader('column', { x: e.x, z: e.z, scale: 1.5, life: 0.95, color: GOLD, color2: 0xffffff, params: [12, 0.05, 0, 0], bright: 2 });
       for (const [s, l] of [[16, 0.8], [9, 0.55]] as const) f.shader('ring', { x: e.x, z: e.z, scale: s, life: l, color: GOLD, color2: 0xffffff, bright: 2, params: [0.14, 1, 0, 0] }); inward(f, e.x, y + 1, e.z, 5, 26, 0xffd070, 0.35); sparks(f, e.x, y + 1, e.z, 40, 0xffd880, 13, 8);

@@ -116,7 +116,7 @@ export function damage(sim: Sim, a: Actor, t: Actor, amount: number, i: DmgInfo,
   if (i.byPlayer) { sim.hero.stats.damage += amount; if (amount > sim.hero.stats.maxHit) sim.hero.stats.maxHit = amount; }
   if (t.kind === 'player') {
     sim.bus.emit('player:hurt', { amount, pct: amount / t.maxLife, element: i.element, x: t.x, z: t.z, dir: i.dir });
-    sim.innate.hurt(i, amount / t.maxLife); fire(sim, t, 'hurt', { target: a, depth: i.depth, amount: amount / t.maxLife }); if (before / t.maxLife > 0.3 && t.life / t.maxLife <= 0.3) fire(sim, t, 'lowLife', { target: a, depth: i.depth });
+    sim.innate.hurt(i, amount / t.maxLife, a); fire(sim, t, 'hurt', { target: a, depth: i.depth, amount: amount / t.maxLife }); if (before / t.maxLife > 0.3 && t.life / t.maxLife <= 0.3) fire(sim, t, 'lowLife', { target: a, depth: i.depth });
   } else if (t.ai) { sim.wake(t); if (t.triggers.length) fire(sim, t, 'hurt', { target: a, depth: i.depth }); }
   if (killed) sim.kill(t, a, i, force, amount / t.maxLife);
 }

@@ -17,10 +17,11 @@ export const wordOf = (h: Hint, cls: ClassId): string => (h.why === 'up' ? (cls 
 export function easy(s: Sim): number[] {
   const p = s.player, h = s.hero, out: number[] = []; if (p.dead || s.cine || s.combatT <= 0 || p.flags.swallowed) return out;
   const near = (i: number): boolean => s.enemiesIn(p, p.x, p.z, Math.max(4, Math.min(9, skillDef(s, h.slots[i]!.skill).range))).some((a) => !a.hidden);
-  const ready = (i: number): boolean => { const l = h.slots[i]; return !!l && cdOf(s, l.skill).charges > 0; }, q = h.cls === 'talisman' ? s.innate.rune() : null;
-  const m = h.slots[SLOT.mobility]; if (m && h.cls !== 'sword' && cdOf(s, m.skill).charges > (s.telegraphs.length ? 1 : 0) && near(SLOT.mobility)) out.push(SLOT.mobility);
-  if (ready(SLOT.core) && !p.status('mo_iron') && !(h.cls === 'talisman' && s.enemiesIn(p, p.x, p.z, 13).some(held)) && (near(SLOT.core) || (q && s.enemiesIn(p, q.x, q.z, 5).some((a) => !a.hidden)))) out.push(SLOT.core); // 玄冰在留下的符处也炸一圈；金身已经开着、冻住的还没碎，都先别急着再按
-  if (h.slots[SLOT.ultimate] && h.momentum >= ENERGY.max && (s.might.level >= 2 || s.might.formT > 0) && near(SLOT.ultimate)) out.push(SLOT.ultimate); return out;
+  const ready = (i: number): boolean => { const l = h.slots[i]; return !!l && cdOf(s, l.skill).charges > 0; }, soft = h.cls === 'talisman', q = soft ? s.innate.rune() : null;
+  const wait = soft && s.enemiesIn(p, p.x, p.z, 13).some((a) => held(a) || s.time < a.hexCd); // 冻住的还没碎、刚碎开的一秒内不会再碎：闪和玄冰都先留着
+  const m = h.slots[SLOT.mobility]; if (m && h.cls !== 'sword' && !wait && !(soft && ready(SLOT.core) && near(SLOT.core)) && cdOf(s, m.skill).charges > (s.telegraphs.length ? 1 : 0) && near(SLOT.mobility)) out.push(SLOT.mobility);
+  if (ready(SLOT.core) && !p.status('mo_iron') && !wait && (near(SLOT.core) || (q && s.enemiesIn(p, q.x, q.z, 5).some((a) => !a.hidden)))) out.push(SLOT.core); // 玄冰在留下的符处也炸一圈；金身已经开着、冻住的还没碎，都先别急着再按；符修的绝技等冻住了再放最值
+  if (h.slots[SLOT.ultimate] && h.momentum >= ENERGY.max && !(h.cls === 'talisman' && s.might.formT <= 0 && cdOf(s, h.slots[SLOT.core]!.skill).t < 1.5 && !s.enemiesIn(p, p.x, p.z, 12).some((a) => s.innate.chilled(a))) && (s.might.level >= 2 || s.might.formT > 0) && near(SLOT.ultimate)) out.push(SLOT.ultimate); return out;
 }
 /** 气势量表：级名、三格、倍率；格下细线是还剩多久掉一级，外圈注满便变身；变身后整条变成倒计时。数据全来自 Might.gauge */
 export class MightBar {

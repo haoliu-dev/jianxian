@@ -53,12 +53,12 @@ export class Sim {
   nextId(): number { return this.ids++; }
 
   // ═════ 生命周期 ═════
-  newHero(cls: ClassId, name = '无名'): void { this.world.forget(); this.hero = new Hero(); this.hero.cls = cls; this.hero.name = name; this.hero.seen[OPEN] = true; fitSlots(this.hero); }
+  newHero(cls: ClassId, name = '无名'): void { this.world.forget(); this.might.over = 0; this.hero = new Hero(); this.hero.cls = cls; this.hero.name = name; this.hero.seen[OPEN] = true; fitSlots(this.hero); }
   /** seed 缺省用该存档的固定种子；at 为到达处(标记 id/kind、'cp' 上次存魂处、'return' 回城符原处)。 */
   enterArea(id: string, seed = this.world.seedOf(id), at?: string): void {
     this.trial = null;
     const def = this.world.areaOf(id), from = this.map?.def.id ?? null; if (this.map) { collectDrops(this); this.bus.emit('area:leave', { area: this.map.def.id }); } const kept = this.world.swap(id, seed); this.areaSeed = seed; this.map = kept?.map ?? generateArea(def, seed); this.flow = kept?.flow ?? new FlowField(this.map.grid);
-    this.actors = []; this.byId.clear(); this.projectiles = []; this.zones = []; this.telegraphs = []; this.drops = []; this.objects = []; this.timers = []; if (kept) { this.objects = kept.objects; this.drops = kept.drops; } this.director.clear(); this.control.reset(); this.ward.reset(); this.innate.reset(); this.might.reset(); this.respawnT = 0; this.combatT = 0; this.intensity = 0; this.musicT = 0; /* 头一步就换好本区的曲子与混响：备混响要算十几毫秒，让它落在载入画面后面 */
+    this.actors = []; this.byId.clear(); this.projectiles = []; this.zones = []; this.telegraphs = []; this.drops = []; this.objects = []; this.timers = []; if (kept) { this.objects = kept.objects; this.drops = kept.drops; } this.director.clear(); this.control.reset(); this.ward.reset(); this.innate.reset(); this.might.reset(true); this.respawnT = 0; this.combatT = 0; this.intensity = 0; this.musicT = 0; /* 头一步就换好本区的曲子与混响：备混响要算十几毫秒，让它落在载入画面后面 */
     this.diff = diffAt(def.kind === 'rift' ? this.world.rift().running?.layer ?? 1 : 1); this.director.maxRanged = this.diff.layer >= BOLD ? 5 : 3;
     const old = this.player as Actor | undefined; const p = new Actor(this.nextId(), 'player', this.hero.cls, null, this.hero.name, true); p.surface = 'flesh'; p.mass = 1.6; p.radius = 0.42; this.player = p; this.add(p); refreshHero(this); p.life = old && !old.dead ? Math.min(p.maxLife, (old.life / old.maxLife) * p.maxLife) : p.maxLife; this.hero.potions = Math.round(p.stats.get('potionCharges'));
     if (kept) for (const a of kept.actors) this.add(a);

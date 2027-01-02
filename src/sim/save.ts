@@ -11,7 +11,7 @@ export interface SaveData { version: number; savedAt: number; hero: Record<strin
 /** 纯 JSON。只存主角长期状态；区域内容由种子重生成。 */
 export function serialize(sim: Sim): SaveData { sim.world.persist(); const h = sim.hero as unknown as Record<string, unknown>; const hero: Record<string, unknown> = {}; for (const k of HERO_SAVE_KEYS) hero[k] = h[k]; return { version: SAVE_VERSION, savedAt: Date.now(), hero: JSON.parse(JSON.stringify(hero)) as Record<string, unknown>, areaSeed: sim.areaSeed }; }
 export function deserialize(sim: Sim, d: SaveData): void {
-  if (d.version > SAVE_VERSION) throw new Error('存档来自更新的版本'); const h = new Hero(), t = h as unknown as Record<string, unknown>; for (const k of HERO_SAVE_KEYS) if (d.hero[k] !== undefined) t[k] = d.hero[k]; scrub(h); fitSlots(h); sim.hero = h; if (d.version < 5) migrate(sim, d.version, d.hero);
+  if (d.version > SAVE_VERSION) throw new Error('存档来自更新的版本'); const h = new Hero(), t = h as unknown as Record<string, unknown>; for (const k of HERO_SAVE_KEYS) if (d.hero[k] !== undefined) t[k] = d.hero[k]; scrub(h); fitSlots(h); sim.might.over = 0; sim.hero = h; if (d.version < 5) migrate(sim, d.version, d.hero);
   const V = h.quests.m1_2; if (d.version < 3 && V && !V.done && V.step) { if (V.step === 1) V.progress = 0; else V.step--; } if (d.version < 4) h.seen['flag:three_lives'] = true; sim.world.forget();
 }
 /** 删掉的特效、写坏的数不得让游戏崩溃：认不出的去掉，缺的补上。 */

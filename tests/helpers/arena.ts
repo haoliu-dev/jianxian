@@ -10,6 +10,7 @@ import type { AttrId } from '../../src/data/attrs';
 import { weaponBase } from '../../src/data/curves';
 import { BODY, fitSlots, freshGear, refreshHero, SLOT } from '../../src/sim/hero';
 import { emptyIntent, type Intent } from '../../src/sim/player';
+import { EVEN } from '../../src/sim/innate';
 import { Sim } from '../../src/sim/sim';
 import { setPower } from '../../src/sim/powers';
 import { installDummy } from '../fixtures/dummy';
@@ -56,5 +57,5 @@ export class Arena {
   by(key: string): Hit[] { return this.hits.filter((h) => h.skill === key); }
   sum(key?: string): number { return this.hits.filter((h) => h.byPlayer && (key === undefined || h.skill === key)).reduce((s, h) => s + h.amount, 0); }
   /** 去掉武器/伤害桶/暴击/浮动后，单次命中反推的伤害系数。 */
-  coef(h: Hit, next = 0.5, extra = 1): number { const s = this.p.stats; return h.amount / (s.get('weaponDamage') * (1 + s.get('damage')) * (1 + s.get(`dmg:${h.element}`)) * (h.crit ? 1 + s.get('critDamage') : 1) * (0.92 + 0.16 * next) * extra); }
+  coef(h: Hit, next = 0.5, extra = 1): number { const s = this.p.stats; return h.amount / (s.get('weaponDamage') * (1 + s.get('damage')) * (1 + s.get(`dmg:${h.element}`)) * (h.crit ? 1 + s.get('critDamage') : 1) * (0.92 + 0.16 * next) * EVEN[this.sim.hero.cls] * extra); }
 }
