@@ -36,7 +36,7 @@ export interface SkillDef {
   recast?: { window: number; action: ActionDef; home?: boolean };
 }
 
-/** 「能力」：所有长期生效的东西的统一表达（被动/仙器/套装/状态/词缀/境界）。 */
+/** 「能力」：所有长期生效的东西的统一表达（境界/灵卷/六重/状态/词缀）。 */
 export interface PowerDef {
   mods?: StatMod[];
   triggers?: TriggerDef[];

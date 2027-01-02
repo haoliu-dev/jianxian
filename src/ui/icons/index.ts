@@ -1,15 +1,16 @@
 import { DB } from '../../data/registry';
-import type { ItemInstance, SkillDef } from '../../data/types';
+import { CHARMS, KEY_COLOR } from '../../data/charms';
+import { ART, artOf } from '../../data/gear';
+import type { CharmDef, ClassId, SkillDef, SlotId } from '../../data/types';
 import { alpha, Ink, tone } from './ink';
-import { drawItem, drawLegGem, drawSetPiece, hasItem, MATERIAL } from './items';
+import { drawItem, MATERIAL } from './items';
 import { MOTIF, motifId, type Motif } from './motifs';
 /**
  * 程序化水墨图标。语法：
  *   技能  = 主色晕染圆底 + 飞白圈 + 母题（每技能一幅）
- *   符纹  = 符纸 + 朱砂单字（取自符纹名，同技能四枚各不同字）+ 技能色火印
+ *   特效  = 卷上印着母题，四个键四种底色
  *   被动  = 玉牌 + 母题或单字        状态 = 方印底 + 母题（增益青框、减益朱框由 HUD 画）
- *   装备  = 器物本体（透明底，品质底色由格子画）；仙器各有独立配色/部件/点缀
- *   宝石 = 琢型按种类、层次按阶
+ *   装备  = 器物本体，随境界换样
  * 返回 <img> 字符串，首次绘制后缓存为 dataURL。
  */
 const SIZE = 144; const cache = new Map<string, string>(); let cv: HTMLCanvasElement | null = null;
@@ -36,22 +37,20 @@ const STATUS_M: Record<string, string> = { it_tunyun: 'gourd', it_jifeng: 'speed
 /** 同一母题先登记者独占，后来的状态改用单字，避免一排图标长得一样。 */
 const owner = new Map<string, string>(); function claim(id: string, m: string | undefined): string | undefined { const k = motifId(m); if (!k || id in STATUS_M || k === id) return k; if (!owner.size) for (const v of Object.values(STATUS_M)) owner.set(motifId(v)!, ''); const o = owner.get(k); if (o === undefined) owner.set(k, id); return o === undefined || o === id ? k : undefined; }
 export function statusIcon(id: string): string { const d = DB.statuses.get(id), c = STATUS_C[id] ?? d?.tint ?? (d?.kind === 'buff' ? 0x7fd8b8 : 0xe06a4a); const m = STATUS_M[id] ?? (MOTIF[id] ? id : MOTIF[id.replace(/^(ta|mo|sw)_/, '')] ? id.replace(/^(ta|mo|sw)_/, '') : d?.icon); return img(paint('st:' + id, (g) => { ground(g, c); motifOr(g, claim(id, m), d?.name ?? id, c); vignette(g); })); }
-export function itemIcon(it: Pick<ItemInstance, 'base' | 'legendary' | 'set' | 'setPiece'>): string { return it.legendary ? legendaryIcon(it.legendary) : it.set ? img(paint(`it:${it.base}:${it.set}`, (g) => drawSetPiece(g, it.base, it.set!))) : baseIcon(it.base); }
 export const baseIcon = (id: string): string => img(paint('it:' + id, (g) => drawItem(g, id)));
-export const legendaryIcon = (id: string): string => hasItem(id) ? img(paint('it:' + id, (g) => { g.glow(50, 50, 50, 0xff8a3a, 0.16); drawItem(g, id); })) : baseIcon(DB.legendaries.get(id)?.base ?? 'ring_bronze');
-export const legGemIcon = (id: string): string => img(paint('lg:' + id, (g) => drawLegGem(g, id)));
+export const gearIcon = (slot: SlotId, cls: ClassId, realm: number): string => baseIcon(artOf(slot, cls, realm).id);
+/** 特效：一张展开的卷，底色认键，画的是它做什么 */
+export const charmIcon = (d: Pick<CharmDef, 'id' | 'key' | 'name' | 'icon'>): string => img(paint('ch:' + d.id, (g) => { const c = KEY_COLOR[d.key]; g.glow(50, 50, 52, c, 0.5); g.solid('M14 12H86V88H14Z', tone(c, -0.72), { edge: 1.6 }); g.c.save(); g.c.beginPath(); g.c.rect(16, 16, 68, 68); g.c.clip(); ground(g, c); g.at(50, 50, 0, 0.72, () => { g.c.translate(-50, -50); motifOr(g, d.icon, d.name, c); }); g.c.restore(); for (const y of [6, 84]) { g.solid(`M8 ${y}H92V${y + 10}H8Z`, 0xc9973f, { ang: 90, edge: 1.4 }); } }));
 export const matIcon = (id: string): string => img(paint('mt:' + id, (g) => (MATERIAL[id] ?? MATERIAL.ember!)(g)), 'mat');
 /** 丹药/闪避等固定图标与任意母题。 */
 export const icon = (id: string, color: number | string = 0xd8b468, bg = true): string => img(paint(`ic:${id}:${color}:${bg}`, (g) => { if (bg) ground(g, color); motifOr(g, id, id, color); if (bg) vignette(g); }));
 const POTION_C: Record<string, number> = { basic: 0xb8301e, zhuji: 0xc86a2a, jindan: 0xe0b040, yuanying: 0xd87aa0, huashen: 0x7a9ae0, dujie: 0x8a6ad8, dacheng: 0xff8a30 };
 export const potionIcon = (id: string): string => icon('potion', POTION_C[id] ?? 0xb8301e, false);
-/** 空装备位的淡影 */
-export const ghostIcon = (slot: string): string => baseIcon(({ weapon: 'sword_iron', offhand: 'off_box', head: 'head_crown', chest: 'chest_cloth', bracer: 'bracer_iron', belt: 'belt_jade', boots: 'boots_cloud', amulet: 'amulet_jade', ring: 'ring_bronze', ring1: 'ring_bronze', ring2: 'ring_bronze' } as Record<string, string>)[slot] ?? 'ring_bronze');
-/** 进区加载时把打着打着会冒出来的图标都画好(招式、状态、宝石、本门仙器与套装)：现画一枚要 5–12ms，正打着就是一顿。画过的有缓存，只有头一回花时间。 */
+/** 进区加载时把打着打着会冒出来的图标都画好(招式、状态、本门特效与六件装备)：现画一枚要 5–12ms，正打着就是一顿。画过的有缓存，只有头一回花时间。 */
 export async function prepareIcons(cls: string): Promise<void> {
   const jobs: (() => unknown)[] = [() => matIcon('ember')]; for (const s of DB.skills.values()) if (s.cls === cls) jobs.push(() => skillIcon(s));
-  for (const d of DB.statuses.values()) if (!d.hidden) jobs.push(() => statusIcon(d.id)); for (const p of DB.potions.values()) jobs.push(() => potionIcon(p.id)); for (const b of DB.itemBases.values()) if (!b.cls || b.cls === cls) jobs.push(() => baseIcon(b.id));
-  for (const l of DB.legendaries.values()) if (!l.cls || l.cls === cls) jobs.push(() => legendaryIcon(l.id)); for (const s of DB.sets.values()) if (s.cls === cls) for (const q of s.pieces) jobs.push(() => itemIcon({ base: q.base, set: s.id }));
+  for (const d of DB.statuses.values()) if (!d.hidden) jobs.push(() => statusIcon(d.id)); for (const p of DB.potions.values()) jobs.push(() => potionIcon(p.id)); for (const c of CHARMS) if (c.cls === cls) jobs.push(() => charmIcon(c));
+  for (const a of Object.values(ART)) for (const [id] of a[cls as ClassId] ?? []) jobs.push(() => baseIcon(id));
   for (let t = performance.now(); jobs.length; ) { jobs.shift()!(); if (performance.now() - t > 24) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); } }
 }
-export function warmIcons(cls: string): void { const jobs: (() => void)[] = []; for (const s of DB.skills.values()) if (s.cls === cls) jobs.push(() => skillIcon(s)); for (const b of DB.itemBases.values()) if (!b.cls || b.cls === cls) jobs.push(() => baseIcon(b.id)); const run = (d?: { timeRemaining(): number }): void => { const t = performance.now(); while (jobs.length && performance.now() - t < Math.min(6, d?.timeRemaining() ?? 4)) jobs.shift()!(); if (jobs.length) idle(run); }; const idle = (f: typeof run): void => { if ('requestIdleCallback' in window) requestIdleCallback(f, { timeout: 500 }); else setTimeout(f, 30); }; idle(run); }
+export function warmIcons(cls: string): void { const jobs: (() => void)[] = []; for (const s of DB.skills.values()) if (s.cls === cls) jobs.push(() => skillIcon(s)); for (const c of CHARMS) if (c.cls === cls) jobs.push(() => charmIcon(c)); const run = (d?: { timeRemaining(): number }): void => { const t = performance.now(); while (jobs.length && performance.now() - t < Math.min(6, d?.timeRemaining() ?? 4)) jobs.shift()!(); if (jobs.length) idle(run); }; const idle = (f: typeof run): void => { if ('requestIdleCallback' in window) requestIdleCallback(f, { timeout: 500 }); else setTimeout(f, 30); }; idle(run); }

@@ -1,6 +1,6 @@
 import { hyp } from '../core/math';
 import { DB } from '../data/registry';
-import { equipBest } from './itemeval';
+import { pendingCharm, wearCharm } from './scrolls';
 import { temperAll } from './crafting';
 import { cdOf, skillDef, SLOT } from './hero';
 import { ENERGY } from '../data/curves';
@@ -8,12 +8,12 @@ import { emptyIntent, type Intent } from './player';
 import type { Actor } from './actor';
 import type { Sim } from './sim';
 
-/** 自动打怪机器人：供烟测、平衡与截图脚本使用。沿主路推进，遇敌战斗、躲预警、换装强化。 */
+/** 自动打怪机器人：供烟测、平衡与截图脚本使用。沿主路推进，遇敌战斗、躲预警、换特效与强化。 */
 export class Bot {
   private way = 0; private t = 0; private stuck = 0; private lx = 0; private lz = 0; autoEquip = true; useSkills = true; dodge = true; /** 不会闪也肯挪步：走出脚下的圈 */ walk = false;
   next(sim: Sim): Intent {
     const it = emptyIntent(), p = sim.player, h = sim.hero, mv = h.slots[SLOT.mobility]; this.t++; if (p.dead) return it; const foe = this.foe(sim);
-    if (this.autoEquip && this.t % 60 === 0) { equipBest(sim); temperAll(sim); }
+    if (this.autoEquip && this.t % 60 === 0) { const c = pendingCharm(sim); if (c) wearCharm(sim, c.next.id); temperAll(sim); }
     if (this.dodge && mv && cdOf(sim, mv.skill).charges > 0) for (const g of sim.telegraphs) if (!g.src.good && g.time - g.t < 0.25 && hyp(g.x - p.x, g.z - p.z) < 3.2) { it.dodge = true; it.aimX = p.x + (p.x - g.x) * 5; it.aimZ = p.z + (p.z - g.z) * 5 + 0.5; return it; }
     if ((this.dodge || this.walk) && this.shelter(sim, it)) return it;
     if ((this.dodge || this.walk) && this.sidestep(sim, it)) return it;

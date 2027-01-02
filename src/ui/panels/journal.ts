@@ -9,7 +9,7 @@ import type { GlyphId } from '../glyph';
 import { mmss, num } from '../dom';
 
 const KIND: Record<QuestDef['kind'], string> = { main: '主线', side: '支线' };
-export function rewardText(s: Sim, d: QuestDef): string { const r = d.rewards, lv = s.hero.level, k = r.scaled; return [r.xp ? `修为 ${num(k ? r.xp * xpNeed(lv) : r.xp)}` : '', r.ember ? `余烬 ${num(r.ember)}` : '', r.item ? (r.item === 'legendary' ? '仙器一件' : '宝品一件') : ''].filter(Boolean).join('　'); }
+export function rewardText(s: Sim, d: QuestDef): string { const r = d.rewards, lv = s.hero.level, k = r.scaled; return [r.xp ? `修为 ${num(k ? r.xp * xpNeed(lv) : r.xp)}` : '', r.ember ? `余烬 ${num(r.ember)}` : '', r.item ? (r.item === 'charm' ? '特效卷一张' : '灵卷两张') : ''].filter(Boolean).join('　'); }
 export function questsView(ui: Ui, sim: () => Sim): View {
   let sel = '', kase = ''; const B = caseBoard(ui, sim, () => ui.refresh()); const v: View = { id: 'quests', title: '任务', kind: 'full', ribbon: true, tab: 'now', first: '.ql.on,.ql,button.cs-go,.cso', tabs: () => [{ id: 'now', name: '在办' }, { id: 'case', name: '谜案', badge: sim().world.cases().some((c) => c.state === 'ready') }, { id: 'done', name: '了结' }],
     /* 从人物那里来：直接翻到那一桩，开始指认 */ open(arg) { B.reset(); if (arg?.startsWith('case:')) { v.tab = 'case'; kase = arg.slice(5); B.act.point!(kase); } else if (v.tab === 'case' && !sim().world.cases().length) v.tab = 'now'; },

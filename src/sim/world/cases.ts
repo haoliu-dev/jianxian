@@ -2,8 +2,7 @@ import type { CaseDef, ClueDef } from '../../data/types';
 import { DB } from '../../data/registry';
 import { clamp, hyp } from '../../core/math';
 import type { Actor } from '../actor';
-import { rollItem } from '../itemgen';
-import { spawnDrop } from '../loot';
+import { giveCharm } from '../scrolls';
 import type { Sim, WorldObject } from '../sim';
 import type { CaseView, Verdict } from '../world_api';
 import { addObject, removeObjects } from './spawn';
@@ -16,7 +15,7 @@ const RETIRED: Record<string, number> = { s_lamp: 12, s_nail: 12, s_toad: 12, s_
 interface Lead { o: WorldObject; k: CaseDef; c: ClueDef }
 
 /**
- * 谜案：线索散在野外、镇上与小头目身上，任意次序拾得；三条齐了由玩家指认，指对放小绘卷，再与当事人说开，结案给仙器。
+ * 谜案：线索散在野外、镇上与小头目身上，任意次序拾得；三条齐了由玩家指认，指对放小绘卷，再与当事人说开，结案给一张特效卷。
  * 进度全在 hero.seen：clue:<案>:<线索>、case:<案>（指对）、done:<案>（结案）。
  */
 export class Cases {
@@ -72,7 +71,7 @@ export class Cases {
   }
   private pay(k: CaseDef): void {
     const s = this.sim, P = s.player; delete s.hero.seen['owe:' + k.id];
-    const it = rollItem(s, s.hero.level, { legendary: k.reward.legendary }); s.hero.seen['leg:' + k.reward.legendary] = true; s.count('legendary'); spawnDrop(s, { kind: 'item', item: it, quality: it.quality, name: it.name }, P.x, P.z + 1);
+    giveCharm(s, P.x, P.z + 1);
     s.bus.emit('notice', { text: `谜案「${k.name}」了结`, tone: 'epic' }); s.bus.emit('case:done', { case: k.id });
   }
   /** 旧档：过了的关口补上线索，删掉的支线照发赏钱，已结的不再结。进区时跑，改过的不会再改。 */

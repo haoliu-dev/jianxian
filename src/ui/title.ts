@@ -6,7 +6,8 @@ import { REALM_NAMES } from '../sim/world_api';
 import { btn, type Ui, type View } from './core';
 import { esc, hms } from './dom';
 import { hex, skillIcon } from './icons';
-import { CLASS_NAME, SCHOOL } from './panels/bag';
+import { CLASS_ZH as CLASS_NAME } from '../sim/switch';
+const SCHOOL = { sword: '凌霄剑宗', talisman: '太乙符箓门', monk: '不动金刚寺' } as const;
 
 export const SLOTS_N = 6;
 export interface TitleHooks { play(slot: number, d: SaveData): void; create(slot: number, cls: ClassId, name: string): void; /** 背景舞台：null=山水，否则展示该派主角 */ stage(cls: ClassId | null): void }

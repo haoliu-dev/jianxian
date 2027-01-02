@@ -22,7 +22,7 @@ void main(){vec2 p=vec2((v.x-.5)*asp,v.y);float sky=smoothstep(.1,1.,p.y);vec3 c
 const OUT = `uniform sampler2D m; varying vec2 v; void main(){vec4 s=texture2D(m,v);vec3 c=s.rgb;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),s.a);}`;
 const VS = 'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}';
 
-/** 标题与选角舞台，以及行囊人像快照。借用主渲染器的 WebGL 上下文，不另开画布。 */
+/** 标题与选角舞台，以及人物页人像快照。借用主渲染器的 WebGL 上下文，不另开画布。 */
 export class TitleStage {
   active = false; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(26, 1, 0.1, 50); private bg = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: VS, fragmentShader: BG, uniforms: { t: { value: 0 }, asp: { value: 1.6 }, pg: { value: 0 }, tint: { value: new THREE.Color() } } }); private bgQ: THREE.Mesh; private out: THREE.ShaderMaterial; private outS = new THREE.Scene(); private rt: THREE.WebGLRenderTarget | null = null; private old = new THREE.Vector2(); private figs = new Map<ClassId, Promise<Figure | null>>(); private cur: Figure | null = null; private want: ClassId | null = null; private t = 0; private fade = 0; private key: THREE.DirectionalLight; private rim: THREE.DirectionalLight; private spin = 0; private dollUrl = ''; private dollKey = ''; private busy = false;
   constructor(private gl: THREE.WebGLRenderer) {
@@ -48,7 +48,7 @@ export class TitleStage {
     if (this.cur) { this.spin += (0.12 - this.spin) * Math.min(1, dt * 2.4); this.cur.root.rotation.y = this.spin + Math.sin(this.t * 0.35) * 0.1; const e = 1 - (1 - this.fade) ** 3; this.key.intensity = 2.6 * e; this.rim.intensity = 5 * (0.4 + 0.6 * e); this.cur.mixer.update(dt); }
     const g = this.gl; g.info.reset(); g.setRenderTarget(this.rt); g.clear(); g.render(this.scene, this.cam); g.setRenderTarget(null); this.out.uniforms.m!.value = this.rt.texture; g.render(this.outS, this.cam);
   }
-  /** 行囊人像：按当前穿戴画一张透明底立绘。装备外观变了才重画；画好后回调。 */
+  /** 人物页人像：按当前穿戴画一张透明底立绘。装备外观变了才重画；画好后回调。 */
   doll(cls: ClassId, L: Look, done: () => void): string {
     const key = cls + JSON.stringify(L); if (key !== this.dollKey && !this.busy) { this.busy = true; void (async () => { try { const f = await this.figure(cls); if (!f) return; await this.dress(f, cls, L); this.dollUrl = this.shoot(f); this.dollKey = key; } finally { this.busy = false; } if (this.dollKey === key) done(); })(); } return this.dollUrl;
   }

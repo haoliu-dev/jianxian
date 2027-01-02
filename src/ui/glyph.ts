@@ -16,7 +16,7 @@ export function padGlyph(i: number, set: 'xbox' | 'ps'): string {
 /** 摇杆：图标加中文名，不写 L3 / R3。down = 往下按进去，画一支下压箭头；否则画四向小三角 */
 function stick(right: boolean, down = false): string { return `<svg class="pb" viewBox="0 0 24 24"><circle cx="12" cy="13.4" r="9.4" fill="#14161a" stroke="#b8ad94" stroke-width="1.4"/><circle cx="12" cy="13.4" r="5.6" fill="${down ? '#f0dca8' : '#5a5346'}" stroke="#f0dca8" stroke-width="1.2"/>${down ? '<path d="M12 .8v9.4M8.2 7l3.8 4.6L15.8 7" fill="none" stroke="#0a0c0f" stroke-width="5"/><path d="M12 .8v9.4M8.2 7l3.8 4.6L15.8 7" fill="none" stroke="#ff9a4a" stroke-width="2.4"/>' : '<path d="M12 4.8l1.9 2h-3.8zM12 22l1.9-2h-3.8zM3.4 13.4l2-1.9v3.8zM20.6 13.4l-2-1.9v3.8z" fill="#f0dca8"/>'}</svg><b class="stkt">${right ? '右' : '左'}摇杆</b>`; }
 /** 触屏没有键帽：文案里写那颗键的名字，按钮上什么都不写 */
-const FINGER: Partial<Record<GlyphId, string>> = { primary: '普攻', core: '战技', ultimate: '绝技', dodge: '闪避', potion: '丹药', interact: '交互', guide: '引路', bag: '行囊', skills: '功法', menu: '菜单', wear: '提示卡', move: '左手' };
+const FINGER: Partial<Record<GlyphId, string>> = { primary: '普攻', core: '战技', ultimate: '绝技', dodge: '闪避', potion: '丹药', interact: '交互', guide: '引路', bag: '人物', skills: '功法', menu: '菜单', wear: '提示卡', move: '左手' };
 let inp: Input | null = null;
 export function glyphOf(id: GlyphId): string {
   if (!inp) return ''; const pad = inp.device === 'pad', s = inp.glyphSet; if (inp.device === 'touch') return '';

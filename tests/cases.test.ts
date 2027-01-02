@@ -13,7 +13,7 @@ const make = (area: string, quests: Sim['hero']['quests'] = done('m1_1'), /** �
 const fell = (s: Sim, a: Sim['actors'][number]): void => { a.life = 0; a.dead = true; s.world.onKill(a); };
 const clue = (s: Sim) => s.objects.find((o) => o.data.startsWith('c:'));
 const all = (s: Sim): void => { for (const c of ['a', 'b', 'c']) s.hero.seen['clue:c_paper:' + c] = true; };
-const legs = (s: Sim): number => s.drops.filter((d) => d.item?.legendary === 'leg_buwen').length + s.hero.bag.filter((i) => i?.legendary === 'leg_buwen').length;
+const legs = (s: Sim): number => s.drops.filter((d) => d.kind === 'charm').length + (s.hero.stats.charms ?? 0);
 
 describe('谜案：胸口的火与线索', () => {
   it('火越近越亮，到四米轻跳一下，走近自己拾起，再来不重出', () => {
@@ -133,9 +133,9 @@ describe('谜案二：四十一号是谁', () => {
     s.hero.quests.m2_2!.step = 3; s.world.forget(); s.enterArea('chenshui_city'); s.world.onKill(s.world.q.runs.get('m2_2')!.unit!); run(1); expect(log).toContain('b:1'); expect(s.hero.quests.m2_2!.done).toBe(true); expect(s.hero.quests.m2_3).toBeTruthy();
   });
   it('十张图上，竹海与蛊巢岔路的线索都走得到', () => { for (let k = 0; k < 10; k++) for (const area of ['xuezhu_sea', 'gumu_nest']) { const s = new Sim(new EventBus(), 't' + k); s.newHero('sword'); s.hero.quests = done('m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2'); s.enterArea(area); const o = clue(s)!; expect(o, area + k).toBeTruthy(); expect(s.world.reachable(o.x, o.z), `${area} ${k}`).toBe(true); } });
-  it('问魏渡，指对，还他船牌，得那双鞋', () => {
+  it('问魏渡，指对，还他船牌，得一张特效卷', () => {
     const { s, log, run } = make('qixia_town', at2('m2_3', 0)); for (const c of ['a', 'b', 'c']) s.hero.seen['clue:c_tag:' + c] = true; const me = s.actors.find((a) => a.defId === 'weidu')!; s.player.teleport(me.x + 1.5, me.z); const ask = s.world.dialogueFor('weidu')!; expect(ask.id).toBe('ask:c_tag');
-    s.world.finishDialogue(ask, ask.choices!.findIndex((c) => c.action!.endsWith(':wife'))); run(60); expect(log).toContain('case_tag:start'); expect(log).toContain('dialogue:k8'); s.world.finishDialogue(DB.dialogues.get('k8')!, 0); expect(s.world.cases().find((c) => c.def.id === 'c_tag')!.state).toBe('closed'); expect(s.drops.filter((d) => d.item?.legendary === 'leg_jifeng')).toHaveLength(1);
+    s.world.finishDialogue(ask, ask.choices!.findIndex((c) => c.action!.endsWith(':wife'))); run(60); expect(log).toContain('case_tag:start'); expect(log).toContain('dialogue:k8'); s.world.finishDialogue(DB.dialogues.get('k8')!, 0); expect(s.world.cases().find((c) => c.def.id === 'c_tag')!.state).toBe('closed'); expect(s.drops.filter((d) => d.kind === 'charm')).toHaveLength(1);
   });
 });
 describe('幕二：当场的抉择与无目离镇', () => {

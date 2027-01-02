@@ -9,8 +9,8 @@ for (const size of (process.env.SZ ?? '1600x900,1280x720').split(',')) {
     if (!r) { console.log(size, name, '没有'); return; } const n = Object.keys(r.small).length; bad += n + r.over.length; console.log(size, name, n ? '字小 ' + JSON.stringify(r.small).slice(0, 900) : '', r.over.length ? '出框 ' + r.over.slice(0, 14).join(' | ') : '', !n && !r.over.length ? 'PASS' : ''); await g.shot(`${out}/ts_${name}_${T}.jpg`);
   };
   try {
-    await ev('G.god();G.setLevel(40);for(const q of ["legendary","rare","set"])G.give(q,6)'); if (process.env.SUB) await ev(`G.game.set("sub","${process.env.SUB}")`); await sleep(1); await ev('G.game.hud.ui.closeAll()'); await sleep(.3); await scan('hud', '.hud');
-    for (const [p, tabs] of [['bag', []], ['skills', ['', 'passives', 'seals']], ['paragon', []], ['quests', []], ['map', []], ['menu', []], ['settings', ['*']], ['rift', []]]) {
+    await ev('G.god();G.setLevel(40);G.gear(.85,12);G.charm("pozhan",1,false)'); if (process.env.SUB) await ev(`G.game.set("sub","${process.env.SUB}")`); await sleep(1); await ev('G.game.hud.ui.closeAll()'); await sleep(.3); await scan('hud', '.hud');
+    for (const [p, tabs] of [['char', []], ['skills', ['*']], ['quests', []], ['map', []], ['menu', []], ['settings', ['*']], ['rift', []]]) {
       await ev(`G.game.hud.ui.closeAll();G.game.hud.ui.open("${p}")`); await sleep(.4); let L = tabs; if (tabs[0] === '*') L = await ev(`return G.game.hud.ui.get("${p}")?.tabs?.().map(t=>t.id)??[""]`); if (!L.length) L = [''];
       for (const t of L) { if (t) { await ev(`const u=G.game.hud.ui;u.get("${p}").tab="${t}";u.refresh()`); await sleep(.3); } await scan(p + (t ? '_' + t : ''), '.view'); }
     }

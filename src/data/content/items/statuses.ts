@@ -1,15 +1,10 @@
 import { defineContent } from '../../types';
-/** 装备触发的状态。无 power 的为计时/叠层显示，数值由 it_buff 按装备 roll 挂上（状态结束自动撤销）。 */
+/** 附魔特效挂的状态。没写 power 的，数值由 it_buff 按品级挂上，状态结束自动撤销。 */
 export default defineContent({
   statuses: [
-    { id: 'it_tunyun', name: '吞云', desc: '伤害提高', kind: 'buff', duration: 10, icon: 'potion', fx: 'buff_red' },
-    { id: 'it_jifeng', name: '疾风', desc: '伤害提高', kind: 'buff', duration: 3, icon: 'wind', fx: 'buff_jade' },
-    { id: 'it_duopo', name: '夺魄', desc: '伤害提高', kind: 'buff', duration: 25, icon: 'blood', fx: 'buff_red' },
-    { id: 'it_wuxing', name: '五行轮转', desc: '每层伤害提高', kind: 'buff', duration: 6, maxStacks: 5, stacking: 'stack', icon: 'array' },
-    { id: 'seal_crack', name: '破绽', desc: '叠满三道后，战技将其引爆', kind: 'debuff', duration: 10, maxStacks: 3, stacking: 'stack', icon: 'wound', fx: 'seal_crack' },
-    { id: 'seal_repay', name: '还报', desc: '挨的打正在攒着，到时一并还回去', kind: 'buff', duration: 4, icon: 'guard', fx: 'buff_jade' },
-    { id: 'seal_stride', name: '踏罡', desc: '闪避不耗次数', kind: 'buff', duration: 4, maxStacks: 2, stacking: 'stack', icon: 'dodge' },
-    { id: 'set_duanyue', name: '断岳', desc: '近身技能伤害提高 100%', kind: 'buff', duration: 12, power: { mods: [{ stat: 'tag:melee', value: 1 }] }, icon: 'focus', fx: 'buff_gold' },
-    { id: 'set_xiangmo', name: '降魔', desc: '每层战技伤害提高 18%', kind: 'buff', duration: 8, maxStacks: 6, stacking: 'stack', power: { mods: [{ stat: 'tag:core', value: 0.18 }] }, icon: 'guard', fx: 'buff_gold' },
+    { id: 'charm_crack', name: '破绽', desc: '叠满三道后，战技将其引爆', kind: 'debuff', duration: 10, maxStacks: 3, stacking: 'stack', icon: 'wound', fx: 'charm_crack' },
+    { id: 'charm_shihou', name: '狮吼', desc: '受到的伤害提高', kind: 'debuff', duration: 4, maxStacks: 40, vulnerable: 0.01, icon: 'roar', fx: 'seal_mark' },
+    { id: 'charm_buting', name: '不停', desc: '伤害提高', kind: 'buff', duration: 3, icon: 'speed', fx: 'buff_jade' },
+    { id: 'charm_xiangmo', name: '降魔', desc: '金印随下一次反震砸出去', kind: 'buff', duration: 8, maxStacks: 6, stacking: 'stack', icon: 'guard', fx: 'charm_xiangmo' },
   ],
 });

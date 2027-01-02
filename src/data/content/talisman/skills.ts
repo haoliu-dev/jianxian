@@ -10,11 +10,6 @@ const radius = (e: { shape: { kind: string } }) => { const s = e.shape as { r?: 
 /** 风遁留在原地的符：头一个踩上来的引动，连旁边的一起定住 */
 const snare = (): Effect => ({ kind: 'zone', visual: 'paper_snare', tag: 'ta_snare', anchor: 'origin', shape: { kind: 'circle', r: 1.6 }, duration: 5, interval: 0.1, maxActive: 3, onTick: [{ kind: 'call', fn: 'ta_snare', args: { r: 1.6, wide: 2.6, dur: 1, coef: 2 } }] });
 
-/** 纸人：套装与旧仙器还会召，平时见不到 */
-const doll = (o: Partial<MonsterDef> & { id: string }): MonsterDef => ({
-  name: '纸人', act: 0, role: 'minion', model: 'paper_doll', surface: 'paper', life: 1, damage: 1, xp: 0, speed: 5.8, radius: 0.36, height: 1.6, mass: 0.6, poise: 20, corpse: false, ai: { brain: 'minion', aggro: 14 },
-  skills: [{ id: 'ta_doll_cut', range: [0, 1.4], cooldown: 1.1, token: 'none', action: { anim: 'attack1', duration: 0.7, timeline: [{ at: 0.3, do: [{ kind: 'strike', shape: { kind: 'arc', r: 1.8, angle: 100 }, maxTargets: 1, damage: { coef: 1, element: 'physical', weight: 'light', statuses: [{ id: 'ta_weak' }] } }] }] } }], ...o,
-});
 
 /**
  * 符修四招：轻、远、快。普攻可边走边放（moveSpeed），出手 0.08–0.12 秒，取消窗口早；
@@ -52,7 +47,6 @@ export default defineContent({
     { id: 'ta_six5', cls: 'talisman', name: '烬土', desc: '火雨下完，落区整片起爆；化境里炸得更宽。', icon: 'ta_rain', unlock: 40, power: { skills: [{ skill: 'ta_rain', apply: (s) => { const c = effs(s, 'scatter')[0], delay = c ? c.count * c.interval + 0.5 : 3; append(s, { kind: 'fx', id: 'inferno', anchor: 'aim', scale: 7, delay }, { kind: 'strike', anchor: 'aim', delay, shape: { kind: 'circle', r: 7 }, damage: { coef: 12, element: 'fire', weight: 'massive', knock: 1.6, up: 0.8 } }, { kind: 'shake', strength: 0.4, delay }); } }] } },
     { id: 'ta_six6', cls: 'talisman', name: '不散', desc: '停手更久才会掉符阵，化境多留 2 秒。', icon: 'lotus', unlock: 50, power: { flags: { mightHold: 1.5, formLong: 2 } } },
   ],
-  monsters: [doll({ id: 'ta_doll' })],
   statuses: [
     { id: 'ta_rings', name: '符阵', desc: '', kind: 'buff', duration: 9999, maxStacks: 3, hidden: true, fx: 'hex_ring' },
     { id: 'taunt', name: '嘲讽', desc: '只会攻击嘲讽者', kind: 'cc', duration: 3, cc: 'taunt', fx: 'taunt' },

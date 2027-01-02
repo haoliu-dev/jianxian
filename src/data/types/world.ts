@@ -165,7 +165,7 @@ export interface QuestDef {
   requires?: string[];
   auto?: boolean;                   // 前置满足自动接取
   /** scaled=true 时 xp 为「当级升级所需」的倍率，否则为绝对值；ember 恒为绝对值。 */
-  rewards: { xp?: number; ember?: number; item?: 'rare' | 'legendary'; scaled?: boolean };
+  rewards: { xp?: number; ember?: number; /** scroll 两张属性卷，charm 一张特效卷 */ item?: 'scroll' | 'charm'; scaled?: boolean };
   next?: string;
 }
 export interface DialogueDef {
@@ -215,7 +215,6 @@ export interface CaseDef {
   scroll: string; dialogue: string;
   /** 听到这段话就知道有这桩案子（一条线索都没有也上案卷板）。 */
   opens?: string;
-  reward: { legendary: string };
   /** 结案后：查到了什么，一句。 */
   found: string;
 }

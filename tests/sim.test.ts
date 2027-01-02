@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EventBus } from '../src/core/events';
 import { ATTRS } from '../src/data/attrs';
 import { DB } from '../src/data/registry';
+import { CHARMS, MAX_RANK, rankK } from '../src/data/charms';
 import { Sim } from '../src/sim/sim';
 import { Bot } from '../src/sim/bot';
 import { emptyIntent } from '../src/sim/player';
@@ -22,9 +23,9 @@ describe('世界', () => {
 describe('战斗', () => {
   it('同种子同输入结果完全一致', () => { const run = () => { const { sim } = make(7); const b = new Bot(); for (let i = 0; i < 60 * 40; i++) sim.step(b.next(sim)); return JSON.stringify([sim.player.x, sim.player.life, sim.hero.xp, sim.hero.level, sim.rng.state]); }; expect(run()).toBe(run()); });
   it('机器人 3 分钟：升级、掉落、无 NaN、无越界', () => {
-    const { sim, bus } = make(3); const n = { kill: 0, hit: 0, drop: 0, death: 0 }; let first = 0; const lv: number[] = []; bus.on('actor:death', (e) => { if (e.kind === 'monster') { n.kill++; first ||= sim.time; } else if (e.kind === 'player') n.death++; }); bus.on('hit', () => n.hit++); bus.on('drop:spawn', (e) => { if (e.kind === 'item') n.drop++; }); bus.on('player:level', () => lv.push(Math.round(sim.time)));
+    const { sim, bus } = make(3); const n = { kill: 0, hit: 0, drop: 0, death: 0 }; let first = 0; const lv: number[] = []; bus.on('actor:death', (e) => { if (e.kind === 'monster') { n.kill++; first ||= sim.time; } else if (e.kind === 'player') n.death++; }); bus.on('hit', () => n.hit++); bus.on('drop:spawn', (e) => { if (e.kind === 'scroll') n.drop++; }); bus.on('player:level', () => lv.push(Math.round(sim.time)));
     const b = new Bot(); let peak = 0, sum = 0; for (let i = 0; i < 60 * 180; i++) { const t = performance.now(); sim.step(b.next(sim)); const d = performance.now() - t; peak = Math.max(peak, d); sum += d; if (i % 60 === 0) for (const a of sim.actors) { expect(Number.isFinite(a.x + a.z + a.life + a.y)).toBe(true); if (!a.dead) expect(sim.map.grid.dist(a.x, a.z)).toBeGreaterThan(-0.3); } }
-    console.log('bot', n, 'first', first.toFixed(1), 'lv', sim.hero.level, lv, 'way', b.progress, '/', sim.map.spine.length, 'avg ms', (sum / 10800).toFixed(3), 'peak', peak.toFixed(1), 'gear', Object.keys(sim.hero.equip).length);
+    console.log('bot', n, 'first', first.toFixed(1), 'lv', sim.hero.level, lv, 'way', b.progress, '/', sim.map.spine.length, 'avg ms', (sum / 10800).toFixed(3), 'peak', peak.toFixed(1), 'charms', sim.hero.stats.charms ?? 0);
     expect(n.kill).toBeGreaterThan(80); expect(first).toBeLessThan(10); expect(sim.hero.level).toBeGreaterThan(3); expect(n.drop).toBeGreaterThan(2); // 少而精：一分钟一件上下
   });
   it('剑修四招都能放出并造成伤害', () => {
@@ -47,7 +48,7 @@ describe('数据完整性', () => {
     for (const m of DB.monsters.values()) { for (const s of m.skills) for (const t of s.action.timeline) walk(t.do, chk(m.id)); walk(m.onDeath, chk(m.id)); }
     for (const p of DB.packs.values()) for (const m of p.members) expect(DB.monsters.has(m.monster), p.id).toBe(true);
     for (const a of DB.areas.values()) { for (const p of a.packs) expect(DB.packs.has(p), a.id + p).toBe(true); for (const p of a.props) expect(DB.props.has(p.prop), a.id + p.prop).toBe(true); for (const l of a.lore ?? []) expect(DB.lore.has(l)).toBe(true); }
-    for (const l of DB.legendaries.values()) { expect(DB.itemBases.has(l.base), l.id).toBe(true); for (const a of l.affixes ?? []) expect(a in ATTRS, l.id + a).toBe(true); const w = l.power(l.roll?.min ?? 0); for (const t of w.triggers ?? []) walk(t.do, chk(l.id)); expect(l.desc(l.roll?.min ?? 0)).not.toMatch(/NaN|undefined/); }
+    for (const c of CHARMS) for (let r = 1; r <= MAX_RANK; r++) for (const t of c.power(rankK(r)).triggers ?? []) walk(t.do, chk(c.id));
     for (const s of DB.shrines.values()) expect(DB.statuses.has(s.status)).toBe(true); for (const e of DB.eliteAffixes.values()) for (const t of e.power.triggers ?? []) walk(t.do, chk(e.id));
   });
 });

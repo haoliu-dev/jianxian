@@ -3,9 +3,7 @@ import { DB, need } from '../data/registry';
 import type { Result } from './crafting';
 import type { Sim } from './sim';
 import { startTrial, trialBar } from './trial';
-import { SEAL, SEALS, type SealDef } from '../data/seals';
-import { guardOf } from './world/guardian';
-import { nextGift, nextSeal, pickSeal, wearSeal } from './world/seals';
+import type { nextCharm } from './scrolls';
 
 /**
  * 剧情/任务/传送/秘境的「UI ←→ 世界」契约（语义见 docs/STORY.md §6）。
@@ -30,10 +28,8 @@ export interface Verdict { right: boolean; who: string; text: string; scroll: st
 export interface Waypoint { area: string; name: string; subtitle: string; act: number; unlocked: boolean; current: boolean }
 /** 秘境：pick 是选中的层；bar 是此刻进不去的原因；inside 人在渊里；from 是出去回到哪儿。running 是没走完的一局，人在渊里渊外都有。 */
 export interface RiftView { unlocked: boolean; best: number; maxLayer: number; pick: number; bar: string | null; inside: boolean; from: string; running: { layer: number; progress: number; timeLeft?: number; name: string; falls: number; /** 此刻该做什么 */ text?: string } | null }
-/** 某一层的账：grade 0 轻松 1 相当 2 凶险 3 九死一生；sure 件保底仙器，ancient 上古几率，fine 词条至少掷到几成，ember 打一局约得的余烬；first 是首次通过另给的。 */
-export interface RiftOffer { layer: number; guard: string | null; grade: 0 | 1 | 2 | 3; sure: number; ancient: number; fine: number; ember: number; first: { gift: string; seal: boolean; /** 过了这层最深可选到哪 */ open: number } | null }
-/** 渊印：def 见 src/data/seals.ts；offer 非空表示有三选一没选；gate 是往下最近的一道关（left=0 即下一层就是）。 */
-export interface SealView { list: { def: SealDef; owned: boolean; on: boolean }[]; offer: SealDef[]; owed: number; gone: boolean; gate: { layer: number; name: string; left: number; /** 首通必得什么 */ gift: string; /** 下一枚渊印在第几层守关，集齐了是 null */ seal: number | null } }
+/** 某一层的账：grade 0 轻松 1 相当 2 凶险 3 九死一生；sure 张保底灵卷（一定更高），fine 灵卷至少掷到上限几成，ember 打一局约得的余烬；first 是首次通过另给的。 */
+export interface RiftOffer { layer: number; guard: string | null; grade: 0 | 1 | 2 | 3; sure: number; fine: number; ember: number; first: { /** 守关首通给的特效，不是守关层则没有 */ gift: ReturnType<typeof nextCharm>; /** 过了这层最深可选到哪 */ open: number } | null }
 export interface WorldApi {
   /** 这一刻的区：名字还了的那一夜，镇子是夜里的。 */
   areaOf(id: string): AreaDef; act(): number;
@@ -59,8 +55,6 @@ export interface WorldApi {
   /** 传送回城 / 从城里回到原处。 */
   recall(): Result;
   rift(): RiftView; riftAt(layer: number): RiftOffer; /** 记下选中的层，不动身 */ pickRift(layer: number): void; startRift(layer: number): Result; /** 放弃在走的这一局，进度作废；人在渊里就一并送出去 */ quitRift(): Result; /** 接着走这一局，站回离开时的地方 */ backToRift(): Result; /** 出渊，回进来的地方；没走完的留着 */ leaveRift(): Result;
-  /** 渊印：随时可换，渊内外都行。pickSeal 从 offer 里选一枚并立刻换上。 */
-  seals(): SealView; pickSeal(id: string): Result; wearSeal(id: string): Result;
   /** 可挑战的下一境界；locked 为不可开始的原因。 */
   /** locked：等级不够；bar：此时此地不宜 */ trial(): { realm: RealmDef; locked: string | null; bar: string | null } | null; startTrial(): Result;
 }
@@ -88,7 +82,7 @@ export class BasicWorld implements WorldApi {
   travel(area: string): Result { if (!this.waypoints().find((w) => w.area === area)?.unlocked) return no('此处尚未踏足'); if (this.sim.combatT > 0) return no('敌人在侧，不能传送'); if (!this.sim.onExit) return no('渡口无人'); this.sim.onExit(area); return { ok: true }; }
   recall(): Result { const t = [...DB.areas.values()].find((a) => a.kind === 'town'); if (!t) return no('回镇的路还没有通'); return this.travel(t.id); }
   rift(): RiftView { const best = this.sim.hero.stats.rift_best ?? 0; return { unlocked: false, best, maxLayer: Math.max(1, best + 1), pick: best + 1, bar: null, inside: false, from: '', running: null }; }
-  riftAt(layer: number): RiftOffer { return { layer, guard: null, grade: 0, sure: 0, ancient: 0, fine: 0, ember: 0, first: null }; }
+  riftAt(layer: number): RiftOffer { return { layer, guard: null, grade: 0, sure: 0, fine: 0, ember: 0, first: null }; }
   pickRift(_layer: number): void {}
   leaveRift(): Result { return no('不在烬渊里'); }
   startRift(_layer: number): Result { return no('烬渊还没有打开'); }
@@ -99,9 +93,6 @@ export class BasicWorld implements WorldApi {
   leads(_area: string): number { return 0; }
   heat(): number { return 0; }
   drizzle(): boolean { return false; }
-  seals(): SealView { const S = this.sim.hero.seals, best = this.sim.hero.stats.rift_best ?? 0, next = best + 1, { layer, name: gift } = nextGift(this.sim); return { list: SEALS.map((def) => ({ def, owned: S.own.includes(def.id), on: S.on[def.slot] === def.id })), offer: S.offer.map((id) => SEAL.get(id)!), owed: S.owed ?? 0, gone: !!S.gone, gate: { layer, name: guardOf(layer)?.name ?? '', left: layer - next, gift, seal: nextSeal(this.sim) } }; }
-  pickSeal(id: string): Result { return pickSeal(this.sim, id); }
-  wearSeal(id: string): Result { return wearSeal(this.sim, id); }
   trial(): { realm: RealmDef; locked: string | null; bar: string | null } | null { const r = [...DB.realms.values()].sort((a, b) => a.id - b.id).find((x) => x.id > this.sim.hero.realm); return r ? { realm: r, locked: this.sim.hero.level < r.level ? `需要 ${r.level} 级` : null, bar: this.sim.map ? trialBar(this.sim) : null } : null; }
   startTrial(): Result { return startTrial(this.sim); }
 }

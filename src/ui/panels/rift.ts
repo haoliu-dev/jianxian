@@ -25,30 +25,30 @@ export function riftView(ui: Ui, sim: () => Sim, msg: Msg): View {
   }
   function prize(o: RiftOffer, p: RiftOffer | null, falls: number): string {
     const row = (n: string, v: string, now: number, old: number | undefined, d: (x: number) => string): string => { const up = old !== undefined && now > old; return `<li class="${up ? 'up' : ''}"><span>${n}</span><b>${v}</b><em>${up ? '▲' + d(now - old) : ''}</em></li>`; }, sure = sureLeft(o.sure, falls);
-    return `<ul class="pz">${row('守渊者必给仙器', `${sure} 件`, sure, p?.sure, (x) => `${x} 件`)}${row('每件仙器是上古', pct(o.ancient, 1), o.ancient, p?.ancient, (x) => pct(x, 1))}${row('词条至少是满值的', pct(o.fine, 0), o.fine, p?.fine, (x) => pct(x, 1))}${row('余烬约', num(o.ember), o.ember, p?.ember, num)}</ul>`;
+    return `<ul class="pz">${row('守渊者必给灵卷', `${sure} 张`, sure, p?.sure, (x) => `${x} 张`)}${row('灵卷至少是上限的', pct(o.fine, 0), o.fine, p?.fine, (x) => pct(x, 1))}${row('余烬约', num(o.ember), o.ember, p?.ember, num)}</ul>`;
   }
-  const first = (o: RiftOffer): string => (!o.first ? '<div class="rfst old"><h4>首次通过</h4><p>这一层早就过了，只拿上面这些。</p></div>' : `<div class="rfst"><h4>首次通过另给</h4><p>${[o.first.gift, o.first.seal ? '渊印三选一' : ''].filter(Boolean).map((x) => `<b>${x}</b>`).join('')}<span>最深可入第 ${o.first.open} 层</span></p></div>`);
+  const first = (o: RiftOffer): string => (!o.first ? '<div class="rfst old"><h4>首次通过</h4><p>这一层早就过了，只拿上面这些。</p></div>' : `<div class="rfst"><h4>首次通过另给</h4><p>${o.first.gift ? `<b>${o.first.gift.fresh ? '新特效' : '升品'}「${o.first.gift.name}」</b>` : ''}<span>最深可入第 ${o.first.open} 层</span></p></div>`);
   return {
     id: 'rift', title: '秘境', kind: 'full', ribbon: true, first: '.go', open() { const v = W().rift(); lv = v.pick; was = v.running ? 0 : lv - 1; },
     render() {
       const v = W().rift(), r = v.running; if (!v.unlocked) return '<div class="shut"><h3>炉火未开</h3><p>古墓里那位了结之前，下面不会打开。</p></div>'; if (r) lv = r.layer; else lv = Math.min(lv, v.maxLayer);
-      const o = W().riftAt(lv), p = was > 0 && was < lv && !r ? W().riftAt(was) : null, S = W().seals(), sl = S.offer.length ? btn('seals', '渊印待选', { c: 'red' }) : S.list.some((x) => x.owned) ? btn('seals', '换渊印') : '';
+      const o = W().riftAt(lv), p = was > 0 && was < lv && !r ? W().riftAt(was) : null;
       const left = r ? `<div class="lay"><small>第</small>${lv}<small>层</small></div><p class="gr"><b>${r.name}</b><span>还没走完，进度 ${pct(r.progress, 0)}</span></p><div class="xb"><i style="width:${Math.round(r.progress * 100)}%"></i></div>`
         : `<div class="lvs"><button class="ar nonav${lv <= 1 ? ' dis' : ''}" data-act="lv:-1" aria-label="浅一层"><i>▲</i></button><div class="lay"><small>第</small>${lv}<small>层</small></div><button class="ar nonav${lv >= v.maxLayer ? ' dis' : ''}" data-act="lv:1" aria-label="深一层"><i class="r">▲</i></button></div><p class="gr g${o.grade}"><b>${GRADE[o.grade]}</b><span>${TIP[o.grade]}</span></p>${ladder(v.maxLayer)}<p class="dimt">已过第 ${v.best} 层，最深可选第 ${v.maxLayer} 层</p>`;
       const main = r ? (v.inside ? btn('shut', `接着打第 ${lv} 层`, { c: 'pri go', k: 'go' }) : btn('back', `接着打第 ${lv} 层`, { c: 'pri go', k: 'go', dis: v.bar })) : btn('go', `${v.inside ? (lv > v.best ? '再下一层：' : '再来：') : '入'}第 ${lv} 层`, { c: 'pri go', k: 'go', dis: v.bar });
-      const side = `${v.inside ? btn('leave', `${r ? '暂离' : '离开'}，回${v.from}`) : ''}${r ? btn('quit', '放弃这一局<small>按住</small>', { c: 'red', hold: 800 }) : ''}${sl}`;
-      return `<div class="rfpg"><div class="rfd">${left}</div><div class="rfp"><h3>这一层给什么</h3>${prize(o, p, r?.falls ?? 0)}${first(o)}<p class="dimt">杀满进度，守渊者现身，斩之得宝。必给的头一件，不是换上更强，就是你没有的。每倒下一次，必给的少四分之一，按整件扣；路上捡的都归你。</p></div><div class="rgo">${main}${v.bar && !(r && v.inside) ? `<p class="why">${v.bar}</p>` : ''}<div class="sb">${side}</div></div></div>`;
+      const side = `${v.inside ? btn('leave', `${r ? '暂离' : '离开'}，回${v.from}`) : ''}${r ? btn('quit', '放弃这一局<small>按住</small>', { c: 'red', hold: 800 }) : ''}`;
+      return `<div class="rfpg"><div class="rfd">${left}</div><div class="rfp"><h3>这一层给什么</h3>${prize(o, p, r?.falls ?? 0)}${first(o)}<p class="dimt">杀满进度，守渊者现身，斩之得宝。必给的都比身上的高。每倒下一次，必给的少四分之一，按整张扣；路上捡的都归你。</p></div><div class="rgo">${main}${v.bar && !(r && v.inside) ? `<p class="why">${v.bar}</p>` : ''}<div class="sb">${side}</div></div></div>`;
     },
     act: {
-      lv: (d) => pick(lv + Number(d)), to: (n) => pick(Number(n)), go: () => go(W().startRift(lv)), back: () => go(W().backToRift()), leave: () => go(W().leaveRift()), shut: () => { ui.closeAll(); return false; }, seals: () => { ui.open('seals'); return false; },
+      lv: (d) => pick(lv + Number(d)), to: (n) => pick(Number(n)), go: () => go(W().startRift(lv)), back: () => go(W().backToRift()), leave: () => go(W().leaveRift()), shut: () => { ui.closeAll(); return false; },
       quit: () => { const inside = W().rift().inside; if (!run(W().quitRift())) return false; msg('这一局作罢', 'info'); if (inside) { ui.closeAll(); return false; } const v = W().rift(); lv = v.pick; was = lv - 1; ui.refresh(); ui.focus('.go'); return false; },
     },
     key(k) { if (k !== 'left' && k !== 'right' || W().rift().running || !W().rift().unlocked) return false; const n = lv; pick(lv + (k === 'left' ? -1 : 1)); if (lv !== n) { ui.snd('hover'); ui.refresh(); } return true; },
     hints: () => [['move', '左右选层'], ['ok', '动身'], ['tab', '换面板'], ['back', '返回']],
   };
 }
-/** 行囊人物栏里的那颗按钮 */
+/** 人物页底下的那颗按钮 */
 export function riftButton(s: Sim): string {
   const v = s.world.rift(), r = v.running, o = v.unlocked ? s.world.riftAt(v.pick) : null, sub = v.bar ?? (r ? `第 ${r.layer} 层没走完　${pct(r.progress, 0)}` : o ? `第 ${v.pick} 层　<em class="g${o.grade}">${GRADE[o.grade]}</em>` : '');
-  return `<button class="enr${v.bar ? ' off' : ''}" data-act="@open:rift">${glyph('tabL', 'padonly')}<b>${v.inside ? '秘境' : '入秘境'}</b><small>${sub}</small></button>`;
+  return `<button class="bgo go${v.bar ? ' off' : ''}" data-act="@open:rift">${glyph('tabL', 'padonly')}<span><b>${v.inside ? '秘境' : '入秘境'}</b><small>${sub}</small></span></button>`;
 }

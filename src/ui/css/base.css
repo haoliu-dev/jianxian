@@ -12,8 +12,6 @@ small{font-size:max(1.15rem,.86em)}ul,ol{list-style:none}em,i{font-style:normal}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
 #view,.ui,.hud,#ui button,.sl,.mini{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M3 3l8 22 4-9 9-4z' fill='%23e8cf94' stroke='%23140e06' stroke-width='2'/%3E%3C/svg%3E") 3 3,default}
 body[data-device=pad],body[data-device=pad] *{cursor:none!important}
-.q-magic{--qc:#86b2ff;--qb:#0f1a30}.q-rare{--qc:#ffdc74;--qb:#2a220c}.q-legendary{--qc:#ff9a48;--qb:#431c08}.q-set{--qc:#66e09c;--qb:#0c3420}
-b.q-magic,b.q-rare,b.q-legendary,b.q-set,h5.q-legendary{color:var(--qc)}
 .up{color:var(--up)}.dn{color:var(--dn)}
 .ico{width:100%;height:100%;display:block;object-fit:contain}
 .ic{position:relative;display:block}
@@ -26,8 +24,8 @@ body:not([data-device=kbm]) .kbmonly,body:not([data-device=pad]) .padonly,body:n
 [data-scroll]{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#5a4a2c #0000}
 .xb{height:.32rem;background:#040506;border:1px solid #3a2f1c}.xb i{display:block;height:100%;background:linear-gradient(90deg,#8a6426,#f0cf86)}
 /* 费用 */
-.cost{display:inline-flex;align-items:center;gap:.2rem;margin-right:.6rem;color:#e6d9b8;white-space:nowrap}.cost .ico{width:1.3rem;height:1.3rem}.cost.lack{color:var(--dn)}
-.costs{display:inline-flex;align-items:center}
+.cost{display:inline-flex;align-items:center;gap:.2rem;margin-right:.6rem;color:#e6d9b8;white-space:nowrap}.cost .ico{width:1.3rem;height:1.3rem}
+
 /* 载入 */
 #boot{position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 42%,#1a2229,#06080a 72%);transition:opacity .8s,visibility 0s .8s;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}body.veiled #boot{opacity:0;visibility:hidden;pointer-events:none;transition:none}#boot.off{opacity:0;visibility:hidden;pointer-events:none}#boot:not(.off){transition:none}
 #boot h1{font:400 5.2rem/1.3 var(--brush);letter-spacing:.2em;margin-right:-.2em;color:#efe0ba;text-shadow:0 0 3rem #ff7a2a40}#boot .ln{width:26rem;height:3px;background:#231d13;margin:1.4rem 0 1.2rem}#boot .ln i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8a6426,#ffe2a0);box-shadow:0 0 .8rem #ff9a4a80;transition:width .25s}

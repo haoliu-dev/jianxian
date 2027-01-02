@@ -1,17 +1,11 @@
-import type { DamageSpec, Effect, SkillDef, SlotId } from '../data/types';
+import type { DamageSpec, Effect, SkillDef } from '../data/types';
 import { DB, need } from '../data/registry';
-import { ELEMENT_NAME, SLOT_NAME } from '../data/types';
+import { ELEMENT_NAME } from '../data/types';
 import { offense } from '../sim/combat';
 import { cooldownOf, skillDef } from '../sim/hero';
-import { getItem, type ItemRef } from '../sim/crafting';
-import { itemCard } from './card';
 import type { Sim } from '../sim/sim';
-import { add, big, esc, pct } from './dom';
+import { add, big, esc } from './dom';
 import { rem } from './theme';
-
-export const parseRef = (s: string): ItemRef => { const [a, b] = s.split(':') as [string, string]; return a === 'equip' ? { at: 'equip', slot: b as SlotId } : { at: 'bag', i: Number(b) }; };
-export const refStr = (r: ItemRef): string => (r.at === 'equip' ? 'equip:' + r.slot : r.at + ':' + r.i);
-const roll = (L: { roll?: { min: number; max: number; pct?: boolean } }, v: number): string => (L.roll && L.roll.min !== L.roll.max ? `<span class="rg">[${L.roll.pct ? pct(L.roll.min) + '–' + pct(L.roll.max) : L.roll.min + '–' + L.roll.max}]${v >= L.roll.max ? '<i class="mx">满</i>' : ''}</span>` : '');
 
 const firstDamage = (l: readonly Effect[]): DamageSpec | null => { for (const e of l) { const d = (e as { damage?: DamageSpec }).damage; if (d) return d; for (const k of ['do', 'onEnd', 'onLand', 'onHit', 'onTick'] as const) { const c = (e as unknown as Record<string, Effect[] | undefined>)[k]; if (Array.isArray(c)) { const r = firstDamage(c); if (r) return r; } } } return null; };
 const CAT = { primary: '普攻', core: '战技', ultimate: '绝技', mobility: '闪避' };
@@ -25,22 +19,19 @@ export function skillHtml(sim: Sim, id: string): string {
 }
 const simple = (t: string, d: string, x = ''): string => `<div class="tt sk"><h4>${t}</h4><p>${d}</p>${x}</div>`;
 
-/** 全局浮窗：元素写 data-tip="类:参数"，类在 providers 里登记；data-ref 的物品自动带比较。 */
+/** 全局浮窗：元素写 data-tip="类:参数"，类在 providers 里登记。 */
 export class Tooltip {
   private box: HTMLElement; private src: HTMLElement | null = null; sim: () => Sim = () => { throw new Error('tooltip 未绑定'); };
   readonly providers: Record<string, (arg: string, e: HTMLElement) => string> = {
     t: (a) => `<div class="tt tx">${esc(a)}</div>`, h: (_, e) => `<div class="tt tx">${e.dataset.html ?? ''}</div>`, skill: (a) => skillHtml(this.sim(), a),
     passive: (a) => { const d = DB.passives.get(a); return d ? simple(d.name, d.desc, this.sim().hero.level < d.unlock ? `<div class="req">${d.unlock} 级领悟</div>` : '') : ''; },
-    status: (a) => { const d = DB.statuses.get(a); return d ? simple(d.name, d.desc) : ''; }, leg: (a) => { const d = DB.legendaries.get(a), r = this.sim().hero.codex[a] ?? d?.roll?.min ?? 0; return d ? `<div class="tt q-legendary"><h4>${d.name}</h4><div class="sub">${DB.itemBases.get(d.base)?.name}</div><div class="pw">${d.desc(r)}${roll(d, r)}</div>${d.lore ? `<div class="lore">${d.lore}</div>` : ''}</div>` : ''; },
-    base: (a) => { const d = DB.itemBases.get(a); return d ? simple(d.name, SLOT_NAME[d.slot]) : ''; },
-    item: (a) => { const s = this.sim(), r = parseRef(a), it = getItem(s, r); return it ? `<div class="tt it">${itemCard(s, it, { hint: false, ...(r.at === 'equip' ? { worn: r.slot } : {}) })}</div>` : ''; },
+    status: (a) => { const d = DB.statuses.get(a); return d ? simple(d.name, d.desc) : ''; },
   };
   constructor(root: HTMLElement) { this.box = add(root, 'div', 'tooltip'); }
-  /** 行囊开着时，物品不弹浮窗，写进右栏。返回 true = 已接手 */ dock: ((ref: string | null) => boolean) | null = null;
-  over(e: HTMLElement | null): void { const r = e?.dataset.ref ?? null; if ((r || !e) && this.dock?.(r) && r) { this.src = null; this.refresh(); return; } if (e === this.src) return; this.src = e; this.refresh(); }
+  over(e: HTMLElement | null): void { if (e === this.src) return; this.src = e; this.refresh(); }
   refresh(): void {
-    let e = this.src; if (e && !e.isConnected) { const k = e.dataset.tip, r = e.dataset.ref, id = e.dataset.k ?? e.dataset.act; e = k ? (document.querySelector<HTMLElement>(`[data-tip="${CSS.escape(k)}"]${id && e.dataset.act ? `[data-act="${CSS.escape(id)}"]` : ''}`) ?? document.querySelector<HTMLElement>(`[data-tip="${CSS.escape(k)}"]`)) : r ? document.querySelector<HTMLElement>(`[data-ref="${r}"]`) : null; this.src = e; }
-    if (!e) { this.box.classList.remove('on'); return; } const t = e.dataset.tip ?? 'item:' + e.dataset.ref, i = t.indexOf(':'), h = this.providers[t.slice(0, i)]?.(t.slice(i + 1), e) ?? ''; if (!h) { this.box.classList.remove('on'); return; } this.box.innerHTML = h; this.place(e);
+    let e = this.src; if (e && !e.isConnected) { const k = e.dataset.tip, id = e.dataset.k ?? e.dataset.act; e = k ? (document.querySelector<HTMLElement>(`[data-tip="${CSS.escape(k)}"]${id && e.dataset.act ? `[data-act="${CSS.escape(id)}"]` : ''}`) ?? document.querySelector<HTMLElement>(`[data-tip="${CSS.escape(k)}"]`)) : null; this.src = e; }
+    if (!e) { this.box.classList.remove('on'); return; } const t = e.dataset.tip ?? '', i = t.indexOf(':'), h = this.providers[t.slice(0, i)]?.(t.slice(i + 1), e) ?? ''; if (!h) { this.box.classList.remove('on'); return; } this.box.innerHTML = h; this.place(e);
   }
   private place(e: HTMLElement): void { const b = this.box; b.classList.add('on'); b.style.transform = 'none'; const g = 0.6 * rem(), r = e.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight, W = innerWidth, H = innerHeight; let x = r.right + g, y = r.top + r.height / 2 - h * 0.35, left = false; if (x + w > W - 6) { x = r.left - g - w; left = true; } if (x < 6) { x = Math.max(6, Math.min(W - w - 6, r.left + r.width / 2 - w / 2)); y = r.top - g - h; if (y < 6) y = r.bottom + g; } else if (e.closest('.hud') && r.top > H * 0.75) { x = Math.max(6, Math.min(W - w - 6, r.left + r.width / 2 - w / 2)); y = r.top - g - h; left = false; } b.classList.toggle('rev', left); b.style.transform = `translate(${Math.round(x)}px,${Math.round(Math.max(6, Math.min(H - h - 6, y)))}px)`; }
 }

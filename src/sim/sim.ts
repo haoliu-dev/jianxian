@@ -1,5 +1,5 @@
 import type { ActorId, ActorKind, Tier, EventBus } from '../core/events';
-import type { ClassId, EliteAffixDef, ItemInstance, MonsterDef, PackDef, ProjectileEffect, PropDef, SlotId, SummonEffect, ZoneEffect, Surface } from '../data/types';
+import type { ClassId, EliteAffixDef, MonsterDef, PackDef, ProjectileEffect, PropDef, SummonEffect, ZoneEffect, Surface } from '../data/types';
 import { land, tickGuard, type Guard } from './world/landing';
 import { DB, need } from '../data/registry';
 import { BOLD, ENERGY, SLOW, STOP, TIER, diffAt, type Diff, monsterDamage, riftBulk, riftElite, eliteLife, monsterLife, monsterXp } from '../data/curves';
@@ -22,14 +22,13 @@ import { Ward } from './ward';
 import { PlayerControl, emptyIntent, type Intent } from './player';
 import { Director } from './ai/director';
 import { newAI, tickAI } from './ai';
-import { collectDrops, dropEmber, dropFor, dropItem, rollQuality, spawnDrop, stow, tickDrops, type Drop } from './loot';
-import { unshelf, type Result } from './crafting';
-import { OPEN, settleMail, switchBar, switchClass } from './switch';
-import { compareItem, fitsClass } from './itemeval';
+import { collectDrops, dropEmber, dropFor, spawnDrop, tickDrops, type Drop } from './loot';
+import { dropScroll, tickCharm } from './scrolls';
+import type { Result } from './crafting';
+import { OPEN, switchBar, switchClass } from './switch';
 import { bossDeath, tickBoss, tickMiniboss } from './boss';
 import { reveal } from './ai';
 import { World } from './world/world';
-import { applySeals } from './world/seals';
 import { clearAway, monsterOf } from './world/spawn';
 
 export const DT = 1 / 60;
@@ -54,14 +53,14 @@ export class Sim {
   nextId(): number { return this.ids++; }
 
   // ═════ 生命周期 ═════
-  newHero(cls: ClassId, name = '无名'): void { this.world.forget(); this.hero = new Hero(); this.hero.cls = cls; this.hero.name = name; this.hero.seen[OPEN] = true; fitSlots(this.hero); const w = [...DB.itemBases.values()].filter((b) => b.slot === 'weapon' && b.cls === cls).sort((a, b) => a.minLevel - b.minLevel)[0]; if (w) this.hero.equip.weapon = { uid: 0, base: w.id, quality: 'magic', ilvl: 1, name: w.name, damage: [7, 11], affixes: [] }; }
+  newHero(cls: ClassId, name = '无名'): void { this.world.forget(); this.hero = new Hero(); this.hero.cls = cls; this.hero.name = name; this.hero.seen[OPEN] = true; fitSlots(this.hero); }
   /** seed 缺省用该存档的固定种子；at 为到达处(标记 id/kind、'cp' 上次存魂处、'return' 回城符原处)。 */
   enterArea(id: string, seed = this.world.seedOf(id), at?: string): void {
     this.trial = null;
-    const def = this.world.areaOf(id), from = this.map?.def.id ?? null; if (this.map) { collectDrops(this); settleMail(this, 99); this.bus.emit('area:leave', { area: this.map.def.id }); } const kept = this.world.swap(id, seed); this.areaSeed = seed; this.map = kept?.map ?? generateArea(def, seed); this.flow = kept?.flow ?? new FlowField(this.map.grid);
+    const def = this.world.areaOf(id), from = this.map?.def.id ?? null; if (this.map) { collectDrops(this); this.bus.emit('area:leave', { area: this.map.def.id }); } const kept = this.world.swap(id, seed); this.areaSeed = seed; this.map = kept?.map ?? generateArea(def, seed); this.flow = kept?.flow ?? new FlowField(this.map.grid);
     this.actors = []; this.byId.clear(); this.projectiles = []; this.zones = []; this.telegraphs = []; this.drops = []; this.objects = []; this.timers = []; if (kept) { this.objects = kept.objects; this.drops = kept.drops; } this.director.clear(); this.control.reset(); this.ward.reset(); this.innate.reset(); this.might.reset(); this.respawnT = 0; this.combatT = 0; this.intensity = 0; this.musicT = 0; /* 头一步就换好本区的曲子与混响：备混响要算十几毫秒，让它落在载入画面后面 */
     this.diff = diffAt(def.kind === 'rift' ? this.world.rift().running?.layer ?? 1 : 1); this.director.maxRanged = this.diff.layer >= BOLD ? 5 : 3;
-    const old = this.player as Actor | undefined; const p = new Actor(this.nextId(), 'player', this.hero.cls, null, this.hero.name, true); p.surface = 'flesh'; p.mass = 1.6; p.radius = 0.42; this.player = p; this.add(p); refreshHero(this); applySeals(this); p.life = old && !old.dead ? Math.min(p.maxLife, (old.life / old.maxLife) * p.maxLife) : p.maxLife; this.hero.potions = Math.round(p.stats.get('potionCharges'));
+    const old = this.player as Actor | undefined; const p = new Actor(this.nextId(), 'player', this.hero.cls, null, this.hero.name, true); p.surface = 'flesh'; p.mass = 1.6; p.radius = 0.42; this.player = p; this.add(p); refreshHero(this); p.life = old && !old.dead ? Math.min(p.maxLife, (old.life / old.maxLife) * p.maxLife) : p.maxLife; this.hero.potions = Math.round(p.stats.get('potionCharges'));
     if (kept) for (const a of kept.actors) this.add(a);
     const s = this.world.arrive(at, from); p.teleport(s.x, s.z); p.facing = p.pfacing = s.dir; this.checkpoint = { x: s.x, z: s.z }; if (!kept) { this.buildObjects(); if (!this.debug.noSpawn) for (const k of this.map.packs) this.spawnPack(k); }
     this.flow.compute(p.x, p.z); this.refreshLists(); const first = !this.hero.seen['area:' + id]; this.hero.seen['area:' + id] = true; this.hero.area = id; this.bus.emit('area:enter', { area: id, name: def.name, first }); this.world.entered(kept, first); this.refreshLists(); land(this); this.refreshLists();
@@ -189,7 +188,7 @@ export class Sim {
   nearestInteract(x: number, z: number, r: number): { id: number; label: string; x: number; z: number } | null { let best: { id: number; label: string; x: number; z: number } | null = null, bd = r; for (const o of this.objects) { if (o.used || o.kind === 'breakable') continue; const d = hyp(o.x - x, o.z - z) - o.radius; if (d < bd) { bd = d; best = { id: o.id, label: o.label, x: o.x, z: o.z }; } } return best; }
   interact(id: number): void {
     const o = this.objects.find((q) => q.id === id); if (!o || o.used) return; this.bus.emit('object:interact', { id, kind: o.kind, def: o.def, x: o.x, z: o.z });
-    if (o.kind === 'chest') { o.used = true; this.world.opened(o); const rich = o.data === 'rich'; this.bus.emit('chest:open', { id, tier: rich ? 'rich' : 'common', x: o.x, z: o.z }); this.count('chests'); const lv = this.monsterLevel(); this.after(0.35, () => { const n = rich ? 2 : 1; for (let i = 0; i < n; i++) { let q = rollQuality(this, rich ? 3 : 1.6); if (rich && i === 0 && q === 'magic') q = 'rare'; dropItem(this, lv, q, o.x, o.z + 0.8, i); } clearAway(this, o); dropEmber(this, lv, rich ? 6 : 2, rich ? 7 : 4, o.x, o.z + 0.8, n); }); }
+    if (o.kind === 'chest') { o.used = true; this.world.opened(o); const rich = o.data === 'rich'; this.bus.emit('chest:open', { id, tier: rich ? 'rich' : 'common', x: o.x, z: o.z }); this.count('chests'); const lv = this.monsterLevel(); this.after(0.35, () => { const n = rich ? 2 : 1; for (let i = 0; i < n; i++) dropScroll(this, lv, 0, o.x, o.z + 0.8, i, rich && !i); clearAway(this, o); dropEmber(this, lv, rich ? 6 : 2, rich ? 7 : 4, o.x, o.z + 0.8, n); }); }
     else if (o.kind === 'shrine') { o.used = true; const s = need(DB.shrines, o.data); this.addStatus(this.player, this.player, s.status, s.duration); this.bus.emit('shrine:use', { id, buff: s.id, x: o.x, z: o.z }); this.bus.emit('notice', { text: `${s.name}：${s.desc}`, tone: 'good' }); this.count('shrines'); }
     else if (o.kind === 'lore') { const l = need(DB.lore, o.data); this.bus.emit('lore:read', { id: l.id, title: l.title, text: l.text }); this.hero.seen['lore:' + l.id] = true; }
     else if (o.kind === 'checkpoint') { o.used = true; this.checkpoint = { x: o.x, z: o.z + 1.5 }; if (this.map.def.kind !== 'rift') this.world.save.cp = { area: this.map.def.id, ...this.checkpoint }; this.player.life = this.player.maxLife; this.bus.emit('checkpoint', { id, x: o.x, z: o.z }); this.bus.emit('notice', { text: '引魂灯已燃，此处可还魂', tone: 'good' }); }
@@ -198,15 +197,10 @@ export class Sim {
   /** 由 game 层注入：切换区域。 */
   onExit: ((area: string, at?: string) => void) | null = null;
   hitObjects(_x: number, _z: number, f: (o: WorldObject) => boolean, _dir: number): void { this.world.struck(f); for (const o of this.objects) if (o.kind === 'breakable' && !o.used && Math.abs(o.x - _x) < 14 && Math.abs(o.z - _z) < 14 && f(o)) { if (--o.life > 0) continue; o.used = true; const d: PropDef = need(DB.props, o.def); const s: Surface = d.breakable!.surface; this.bus.emit('object:break', { id: o.id, def: o.def, surface: s, x: o.x, z: o.z }); this.count('breaks'); const k = d.breakable!.loot ?? 0.25; if (this.rng.chance(k * 0.3)) dropEmber(this, this.monsterLevel(), 0.5, 1, o.x, o.z, 1); if (d.breakable!.onBreak) runEffects(this, d.breakable!.onBreak, { src: this.player, skill: 'object', tags: [], x: o.x, z: o.z, dir: 0, aimX: o.x, aimZ: o.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }); this.world.broken(o, _dir); } }
-  /** 穿上行囊第 i 格的物品；返回是否成功。 */
-  equipFromBag(i: number, to?: SlotId): boolean { const h = this.hero, it = h.bag[i]; if (!it) return false; const b = need(DB.itemBases, it.base); if (!fitsClass(it, h.cls)) return false; const slot: SlotId = b.slot === 'ring' ? (to === 'ring1' || to === 'ring2' ? to : compareItem(this, it)!.slot) : b.slot; const on = h.equip[slot], old = (on?.lent ? unshelf(h, slot) : on) ?? null; it.isNew = false; h.equip[slot] = it; h.bag[i] = old && old.uid !== 0 ? old : null; refreshHero(this); this.bus.emit('item:equip', { slot, quality: it.quality }); this.bus.emit('player:loadout', { reason: 'equip' }); return true; }
-  unequip(slot: SlotId): boolean { const h = this.hero, it = h.equip[slot]; if (!it || it.lent) return false; const i = h.bag.indexOf(null); if (i < 0) return false; h.bag[i] = it; delete h.equip[slot]; refreshHero(this); this.bus.emit('player:loadout', { reason: 'equip' }); return true; }
   /** 换成同等级的另一派，原地换，一帧内办完。接口与规则见 switch.ts */
   switchClass(cls: ClassId): Result<{ better: number }> { return switchClass(this, cls); }
   /** 现在不能换人的缘由；能换为 null */
   switchBar(cls?: ClassId): string | null { return switchBar(this, cls); }
-  /** 收进行囊；满了先化掉最弱的一件。返回 false 表示全部上锁、这件已化为余烬。 */
-  addToBag(it: ItemInstance): boolean { return stow(this, it); }
 
   // ═════ 主循环 ═════
   step(intent: Intent): void {
@@ -231,7 +225,7 @@ export class Sim {
     for (const g of this.telegraphs) { g.t += g.follow && g.src.hitstop > 0 ? 0 : dt; if (g.follow && g.src.action) { const r = g.src.action, aim = r.ms?.telegraph?.anchor === 'aim'; g.dir = g.src.facing; g.x = aim ? r.aimX : g.src.x + dx(g.dir) * g.forward; g.z = aim ? r.aimZ : g.src.z + dz(g.dir) * g.forward; } if (g.t >= g.time || (g.src.dead && g.follow)) g.dead = true; } if (this.telegraphs.some((g) => g.dead)) this.telegraphs = this.telegraphs.filter((g) => !g.dead);
     // 兜底：被击退或闪进死角的，挪回走得通的地方。主角走不到的怪同理，免得隔墙干瞪眼、任务差一只
     if (this.tick % 30 === 0) for (const a of this.actors) if (!a.dead && !a.dash && a.mass < 1e5 && (this.map.grid.dist(a.x, a.z) < Math.min(0.1, a.radius * 0.4) || (a.kind === 'monster' && !a.boss && !a.hidden && this.map.grid.dist(a.x, a.z) < 0.46 && hyp(a.x - P.x, a.z - P.z) < 30 && !Number.isFinite(this.flow.distance(a.x, a.z))))) { const g = this.map.grid.nearest(a.x, a.z, Math.max(0.5, a.radius), 14); if (g) { a.x = g.x; a.z = g.z; } }
-    this.trial?.tick(dt); this.world.tick(dt); if (!P.dead) this.tickPlayerMeta(P, pd); tickDrops(this, dt); if (this.hero.mail.length && this.combatT <= 0 && this.tick % 20 === 0) settleMail(this, 1); if (this.tick % 30 === 0 && this.actors.some((a) => a.dead && a !== P && a.deadT > 14)) this.reap();
+    this.trial?.tick(dt); this.world.tick(dt); if (!P.dead) this.tickPlayerMeta(P, pd); tickDrops(this, dt); tickCharm(this, dt); if (this.tick % 30 === 0 && this.actors.some((a) => a.dead && a !== P && a.deadT > 14)) this.reap();
     this.combatT = fighting ? 3 : Math.max(0, this.combatT - dt); if ((this.musicT -= dt) <= 0) { this.musicT = 0.5; const near = this.enemiesIn(P, P.x, P.z, 16).filter((e) => e.ai?.mode !== 'idle'); const boss = near.find((e) => e.boss); const want = this.combatT > 0 ? clamp(0.35 + near.reduce((s, e) => s + (e.elite ? 0.25 : 0.05), 0) + (this.might.formT > 0 ? 1 : 0), 0, 1) : 0; if (this.might.formT > 0) this.intensity = 1; this.intensity += (want - this.intensity) * 0.4; this.bus.emit('music:state', { track: boss?.boss ? boss.boss.def.music : this.map.def.music, ambience: this.map.def.ambience, mode: this.trial ? 'trial' : boss ? 'boss' : this.combatT > 0 ? 'combat' : 'explore', intensity: this.intensity }); }
   }
   private reap(): void { this.actors = this.actors.filter((a) => { if (a.dead && a !== this.player && a.deadT > 14) { this.byId.delete(a.id); return false; } return true; }); }

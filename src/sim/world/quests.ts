@@ -6,8 +6,8 @@ import { Rng } from '../../core/rng';
 import type { Actor } from '../actor';
 import type { Sim, WorldObject } from '../sim';
 import { grantXp } from '../hero';
-import { dropItem, spawnDrop } from '../loot';
-import { giftText } from './seals';
+import { spawnDrop } from '../loot';
+import { dropScroll, giftText, giveCharm } from '../scrolls';
 import { addObject, monsterOf, removeObjects, rouse, spawnUnit, spawnWave, walkTo } from './spawn';
 import type { Guide } from '../world_api';
 import type { World } from './world';
@@ -159,7 +159,7 @@ export class Quests {
   }
   private reward(q: QuestDef): void {
     const s = this.sim, h = s.hero, R = q.rewards, p = s.player, k = R.scaled ? xpNeed(h.level) : 1; if (R.xp) grantXp(s, Math.round(R.xp * k)); const ember = R.ember ?? 0; h.ember += ember;
-    if (R.item) dropItem(s, Math.max(h.level, 1), R.item, p.x, p.z + 1, 0); s.bus.emit('notice', { text: `「${q.name}」了结${ember ? `　余烬 +${ember}` : ''}`, tone: 'epic' });
+    if (R.item === 'charm') giveCharm(s, p.x, p.z + 1); else if (R.item) for (let i = 0; i < 2; i++) dropScroll(s, h.level, 0, p.x, p.z + 1, i, !i); s.bus.emit('notice', { text: `「${q.name}」了结${ember ? `　余烬 +${ember}` : ''}`, tone: 'epic' });
   }
   fail(r: Run, restart = true): void {
     const s = this.sim, f = r.step.fail; if (f) { s.bus.emit('voice', { id: 'narrator', name: '', text: f.text }); if (f.spawn) spawnWave(s, f.spawn, s.player.x, s.player.z, { r0: 5, r1: 9 }); } this.state(r.quest.id)!.progress = 0; this.emit(r.quest, 'progress');

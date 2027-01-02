@@ -13,12 +13,11 @@ import type { Sim, WorldObject } from '../sim';
 import { Cases } from './cases';
 import { Events, type Ev } from './events';
 import { chatter } from '../chatter';
-import { tellSuits } from '../itemeval';
 import { Fog } from './fog';
 import { Home, nightOf } from './home';
 import { Quests, type Run } from './quests';
 import { Rift, deepest, offerAt, type RiftRun } from './rift';
-import { giftText } from './seals';
+import { giftText } from '../scrolls';
 import { Field, spill } from './field';
 import { addObject, monsterOf, removeObjects, spawnUnit, spawnWave, walkTo } from './spawn';
 
@@ -85,7 +84,6 @@ export class World extends BasicWorld {
   /** Sim.enterArea 结尾：布置任务、事件、NPC。 */
   entered(kept: Instance | null, first: boolean): void {
     const s = this.sim, m = s.map, def = m.def; this.fog = new Fog(m, this.save.fog[def.id]); if (def.kind === 'town') this.fog.data.fill(1); this.folk = []; this.field.enter();
-    s.after(1, () => tellSuits(s));
     if (kept) { this.q.runs = kept.runs; this.ev.list = kept.events; this.gates = kept.gates; this.traps = kept.traps; this.bossId = kept.boss; for (const [id, r] of [...kept.runs]) { const S = this.q.state(id); if (!S || S.done || S.step !== r.si) kept.runs.delete(id); } }
     else { this.q.runs = new Map(); this.ev.list = []; this.gates = []; this.bossId = 0; this.traps = m.markersOf('trap').map((k, i) => ({ x: k.x, z: k.z, dir: k.dir, kind: k.data === 'fire' ? 'fire' : 'spikes', phase: (i * 0.37) % 1, up: 0, hit: new Set() })); if (!s.debug.noSpawn) { this.townsfolk(); this.ev.populate(); this.exitObjects(); } }
     // 结局落幕，人已经站在镇上祭坛边：下一件事就在眼前
@@ -274,7 +272,7 @@ export class World extends BasicWorld {
     addObject(s, { kind: 'exit', def: 'portal', x, z, radius: 1, label: '回 栖霞镇', data: 'town' }); s.bus.emit('sfx', { id: 'quest_touch', x, z }); }
   onHeroDeath(): void { this.chan = null; this.rf.fall(); this.q.heroDied(); this.ev.heroDied(); }
   questDone(q: QuestDef): void {
-    const s = this.sim, cine = q.id === 'm2_3' ? 'interlude_2' : q.id === 'm3_3' && !s.hero.seen['cine:ending_names'] ? 'ending_names' : null; if (q.id === 'm3_3') this.home.bound = 'dock'; if (q.id === 'm3_home') this.home.bound = 'rift'; if (q.id === 'm1_3') s.after(6, () => s.bus.emit('notice', { text: '秘境开了：打开行囊，点「入秘境」就能去', tone: 'epic' })); if (cine) { s.hero.seen['cine:' + cine] = true; this.cue = { id: cine, t: cine.startsWith('ending') ? AFTERGLOW : 0 }; } if (q.id !== 'm2_3') this.settle();
+    const s = this.sim, cine = q.id === 'm2_3' ? 'interlude_2' : q.id === 'm3_3' && !s.hero.seen['cine:ending_names'] ? 'ending_names' : null; if (q.id === 'm3_3') this.home.bound = 'dock'; if (q.id === 'm3_home') this.home.bound = 'rift'; if (q.id === 'm1_3') s.after(6, () => s.bus.emit('notice', { text: '秘境开了：打开人物页，点「入秘境」就能去', tone: 'epic' })); if (cine) { s.hero.seen['cine:' + cine] = true; this.cue = { id: cine, t: cine.startsWith('ending') ? AFTERGLOW : 0 }; } if (q.id !== 'm2_3') this.settle();
   }
   /** 等着上演的字幕。最后一战先让它炸开、东西落袋，再落幕。 */
   private cue: { id: string; t: number } | null = null; private hooked = false;

@@ -7,17 +7,12 @@ export type HitWeight = 'light' | 'medium' | 'heavy' | 'massive';
 export type Surface = 'flesh' | 'bone' | 'paper' | 'spirit' | 'stone' | 'wood' | 'armor' | 'chitin' | 'ice'
   /** 妖怪材质：皮毛 陶 菌伞 灯笼(纸+火) 蝉壳 */
   | 'fur' | 'pottery' | 'spore' | 'lantern' | 'husk';
-/** 凡/灵/宝/仙器/套装 */
-export type ItemQuality = 'magic' | 'rare' | 'legendary' | 'set';
-/** 装备栏位（两枚戒指分开）。 */
-export type SlotId = 'weapon' | 'offhand' | 'head' | 'chest' | 'bracer' | 'belt' | 'boots' | 'amulet' | 'ring1' | 'ring2';
-/** 物品自身的部位（戒指不分左右）。 */
-export type ItemSlot = Exclude<SlotId, 'ring1' | 'ring2'> | 'ring';
+/** 六件穿定的装备：兵刃、法宝、冠、履各管一个键，衣与佩只管属性 */
+export type SlotId = 'weapon' | 'offhand' | 'head' | 'boots' | 'chest' | 'amulet';
 
-export const SLOTS: readonly SlotId[] = ['weapon', 'offhand', 'head', 'chest', 'bracer', 'belt', 'boots', 'amulet', 'ring1', 'ring2'];
+export const SLOTS: readonly SlotId[] = ['weapon', 'offhand', 'head', 'boots', 'chest', 'amulet'];
 export const ELEMENTS: readonly Element[] = ['physical', 'fire', 'lightning', 'cold', 'poison', 'holy'];
 export const CLASS_IDS: readonly ClassId[] = ['sword', 'talisman', 'monk'];
 
 export const ELEMENT_NAME: Record<Element, string> = { physical: '物理', fire: '火焰', lightning: '雷霆', cold: '冰霜', poison: '毒蛊', holy: '金光' };
-export const QUALITY_NAME: Record<ItemQuality, string> = { magic: '灵品', rare: '宝品', legendary: '仙器', set: '套装' };
-export const SLOT_NAME: Record<ItemSlot, string> = { weapon: '兵刃', offhand: '法宝', head: '冠', chest: '衣', bracer: '护腕', belt: '腰带', boots: '履', amulet: '项坠', ring: '戒指' };
+export const SLOT_NAME: Record<SlotId, string> = { weapon: '兵刃', offhand: '法宝', head: '冠', boots: '履', chest: '衣', amulet: '佩' };

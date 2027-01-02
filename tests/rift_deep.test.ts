@@ -4,7 +4,6 @@ import { diffAt } from '../src/data/curves';
 import { DB } from '../src/data/registry';
 import { makeCtx } from '../src/sim/actions';
 import { cushion, damage, strike } from '../src/sim/combat';
-import { behaviors } from '../src/sim/behaviors/items';
 import { behaviors as elites } from '../src/sim/behaviors/elites';
 import { castMonster } from '../src/sim/ai';
 import { Sim } from '../src/sim/sim';

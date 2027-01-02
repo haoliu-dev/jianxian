@@ -52,7 +52,7 @@ describe('本命六重', () => {
 });
 
 describe('改写四键的力量', () => {
-  it('灵卷最后改，看得到本命改过的样子', () => { const a = new Arena('talisman', 0, 8); setPower(a.p, 'charm:primary', { skills: [{ skill: 'ta_fire', apply: (s) => { for (const p of effs(s, 'projectile')) p.count = (p.count ?? 1) + 1; } }] }); refreshHero(a.sim); expect(effs(skillDef(a.sim, 'ta_fire'), 'projectile')[0]!.count).toBe(4); });
+  it('灵卷最后改，看得到本命改过的样子', () => { const a = new Arena('talisman', 0, 8); setPower(a.p, 'charm:primary', { skills: [{ skill: 'ta_fire', apply: (s) => { for (const p of effs(s, 'projectile')) p.count = (p.count ?? 1) + 1; } }] }); expect(effs(skillDef(a.sim, 'ta_fire'), 'projectile')[0]!.count).toBe(4); });
   it('冷却缩短照算到战技上', () => { const a = new Arena('monk', 0, 10), c = cooldownOf(a.sim, 'mo_iron'); setPower(a.p, 'charm:core', { mods: [{ stat: 'cd:mo_iron', value: 0.25 }] }); near(cooldownOf(a.sim, 'mo_iron') / c, 0.75); });
 });
 

@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { EventBus } from '../src/core/events';
 import { diffAt, sureLeft } from '../src/data/curves';
 import { DB } from '../src/data/registry';
-import { SEALS } from '../src/data/seals';
-import { isUpgrade } from '../src/sim/itemeval';
 import { emptyIntent } from '../src/sim/player';
 import { deserialize, serialize } from '../src/sim/save';
 import { DT, Sim } from '../src/sim/sim';
 import { deepest } from '../src/sim/world/rift';
-import { SEAL_GATES, nextSeal, sealDue } from '../src/sim/world/seals';
+import { charmsOf, MAX_RANK } from '../src/data/charms';
+import { nextCharm } from '../src/sim/scrolls';
 
 const MAIN = ['m1_1', 'm1_2', 'm1_3', 'm2_1', 'm2_2', 'm2_3'];
 /** 接好进出区的主角：照正式版那样，出口请求当场换图 */
@@ -29,23 +28,19 @@ describe('秘境：难度自己挑', () => {
     for (let b = 0; b < 60; b++) { const d = deepest(b); expect(d).toBeGreaterThan(b); expect(d).toBeLessThanOrEqual(b + 3); expect(Math.ceil((b + 1) / 5)).toBe(Math.ceil(d / 5)); }
     const s = hero(5); expect(s.world.rift().maxLayer).toBe(8); expect(s.world.startRift(9).ok).toBe(false); go(s, 8); slay(s); expect(s.hero.stats.rift_best).toBe(8); expect(s.world.rift()).toMatchObject({ maxLayer: 10, pick: 9, inside: true, running: null }); go(s, 2); slay(s); expect(s.hero.stats.rift_best).toBe(8);
   });
-  it('一路挑最深的打到六十层：每道守关都得停，渊印一枚不少，前四道各得一件没有的仙器', () => {
-    const s = hero(0), walked: number[] = [], seals: number[] = []; while ((s.hero.stats.rift_best ?? 0) < 60) { const L = s.world.rift().maxLayer; walked.push(L); go(s, L); slay(s); if (s.hero.seals.offer.length) { seals.push(L); s.world.pickSeal(s.hero.seals.offer[0]!); } } expect(walked.filter((l) => l <= 15)).toEqual([3, 5, 8, 10, 13, 15]); expect(seals).toEqual([...SEAL_GATES]); expect(nextSeal(s)).toBeNull();
-  }, 60_000);
-  it('旧档渊印多拿的不收回、不重复给，也不能反复打同一关攒；少拿的照样补上', () => {
-    const own = SEALS.map((x) => x.id), at = (best: number, n: number): Sim => { const s = hero(best); s.hero.seals.own = own.slice(0, n); return s; }, clear = (s: Sim, L: number): number => { go(s, L); slay(s); return s.hero.seals.offer.length; };
-    expect(sealDue(at(30, 6), 35)).toBe(false); expect(nextSeal(at(30, 6))).toBe(45); expect(sealDue(at(44, 6), 45)).toBe(true); expect(nextSeal(at(42, 8))).toBeNull(); expect(clear(at(42, 7), 40)).toBe(0); expect(clear(at(12, 2), 10)).toBe(0); expect(clear(at(12, 1), 10)).toBe(3); expect(nextSeal(at(52, 5))).toBe(55);
+  it('一路挑最深的打到六十层：每道守关都得停，选层页写的那张特效真给，八道下来本派十二张齐全', () => {
+    const s = hero(0), walked: number[] = [], kept: string[] = []; s.hero.charms = {}; while ((s.hero.stats.rift_best ?? 0) < 60) { const L = s.world.rift().maxLayer, say = s.world.riftAt(L).first?.gift ?? null, was = { ...s.hero.charms }; walked.push(L); if (L % 5 === 0) expect(say).toEqual(nextCharm(s)); go(s, L); s.actors.forEach((a) => { if (a.kind === 'monster') a.noLoot = true; }); slay(s); run(s, 4); if (L % 5 === 0 && say) { expect(s.hero.charms[say.id] ?? 1, `${L} ${say.name}`).toBeGreaterThan(was[say.id] ?? (say.fresh ? 0 : 1)); kept.push(say.id); } if (L === 40) expect(charmsOf('sword').every((c) => c.base || s.hero.charms[c.id])).toBe(true); } expect(walked.filter((l) => l <= 15)).toEqual([3, 5, 8, 10, 13, 15]); expect(kept).toHaveLength(12); expect(Math.max(...Object.values(s.hero.charms))).toBeLessThanOrEqual(MAX_RANK);
   }, 60_000);
   it('越深给得越多，一层比一层多，没有封顶；怪也一层比一层难', () => {
-    const s = hero(99); let p = s.world.riftAt(1); for (let L = 2; L <= 100; L++) { const o = s.world.riftAt(L); expect(o.sure).toBeGreaterThanOrEqual(p.sure); for (const k of ['ancient', 'fine', 'ember'] as const) expect(o[k], `${k} ${L}`).toBeGreaterThan(p[k]); expect(o.grade).toBeGreaterThanOrEqual(p.grade); expect(o.ancient).toBeLessThan(1); expect(diffAt(L).xp).toBeGreaterThan(diffAt(L - 1).xp); p = o; }
-    expect([1, 14, 15, 30, 45, 100].map((L) => s.world.riftAt(L).sure)).toEqual([1, 1, 2, 3, 4, 4]); expect(diffAt(100).legendary).toBeLessThanOrEqual(1.5);
+    const s = hero(99); let p = s.world.riftAt(1); for (let L = 2; L <= 100; L++) { const o = s.world.riftAt(L); expect(o.sure).toBeGreaterThanOrEqual(p.sure); for (const k of ['fine', 'ember'] as const) expect(o[k], `${k} ${L}`).toBeGreaterThanOrEqual(p[k]); expect(o.grade).toBeGreaterThanOrEqual(p.grade); expect(diffAt(L).xp).toBeGreaterThan(diffAt(L - 1).xp); p = o; }
+    expect([1, 14, 15, 30, 45, 100].map((L) => s.world.riftAt(L).sure)).toEqual([1, 1, 2, 3, 4, 4]);
     for (const n of [1, 2, 3, 4]) { for (let f = 0; f < 4; f++) expect(sureLeft(n, f + 1)).toBeLessThanOrEqual(sureLeft(n, f)); expect(sureLeft(n, 0)).toBe(n); expect(sureLeft(n, 3)).toBeGreaterThan(0); expect(sureLeft(n, 4)).toBe(0); }
   });
   it('倒下就地再战，路上捡的不丢；每倒一次守渊者少给四分之一，倒四次就没有保底了', () => {
-    const s = hero(29); go(s, 30); const n = diffAt(30).sure, legs: string[] = []; s.bus.on('drop:spawn', (e) => { if (e.quality === 'legendary') legs.push('x'); }); const ember = s.hero.ember; expect(n).toBe(3); for (let k = 0; k < 4; k++) { s.world.onHeroDeath(); expect(s.world.rf.run!.falls).toBe(k + 1); } expect(s.map.def.id).toBe('rift'); expect(s.hero.ember).toBe(ember); s.player.dead = true; s.respawn(); s.guard = null; expect(s.map.def.id).toBe('rift'); expect(s.player.dead).toBe(false); s.rng.chance = () => false; slay(s); expect(s.hero.stats.rift_best).toBe(30); expect(legs.length).toBe(0);
+    const s = hero(29); go(s, 30); const n = diffAt(30).sure, legs: string[] = []; s.bus.on('drop:spawn', (e) => { if (e.kind === 'scroll') legs.push('x'); }); const ember = s.hero.ember; expect(n).toBe(3); for (let k = 0; k < 4; k++) { s.world.onHeroDeath(); expect(s.world.rf.run!.falls).toBe(k + 1); } expect(s.map.def.id).toBe('rift'); expect(s.hero.ember).toBe(ember); s.player.dead = true; s.respawn(); s.guard = null; expect(s.map.def.id).toBe('rift'); expect(s.player.dead).toBe(false); s.rng.chance = () => false; slay(s); expect(s.hero.stats.rift_best).toBe(30); expect(legs.length).toBe(0);
   });
-  it('守渊者必给的头一件：换上更强，或是没有的；件数不随层数堆', () => {
-    for (const best of [3, 19, 44]) { const s = hero(best), L = best + 1; for (let k = 0; k < 4; k++) { go(s, L); s.actors.forEach((a) => { if (a.kind === 'monster') a.noLoot = true; }); const r = s.world.rf.run!; r.kills = 1e4; s.world.rf.kill(s.actors.find((a) => a.kind === 'monster' && !a.dead)!); for (let i = 0; i < 600 && !r.guardian; i++) s.step(emptyIntent()); s.drops = []; const g = s.byId.get(r.guardian)!; g.dead = true; s.world.rf.kill(g); const L1 = s.drops.filter((d) => d.item); expect(L1.length).toBeGreaterThanOrEqual(1); expect(L1.length).toBeLessThanOrEqual(5); const it = L1[0]!.item!, h = s.hero, had = [...h.bag, ...Object.values(h.equip)].some((i) => i?.legendary === it.legendary); expect(isUpgrade(s, it) || !had, `${L} ${it.name}`).toBe(true); s.combatT = 0; run(s, 3); while (h.seals.offer.length) s.world.pickSeal(h.seals.offer[0]!); } }
+  it('守渊者必给的灵卷张张都比身上高；件数不随层数堆', () => {
+    for (const best of [3, 19, 44]) { const s = hero(best), L = best + 1; go(s, L); s.actors.forEach((a) => { if (a.kind === 'monster') a.noLoot = true; }); const r = s.world.rf.run!; r.kills = 1e4; s.world.rf.kill(s.actors.find((a) => a.kind === 'monster' && !a.dead)!); for (let i = 0; i < 600 && !r.guardian; i++) s.step(emptyIntent()); s.drops = []; const g = s.byId.get(r.guardian)!, ups: boolean[] = []; s.bus.on('drop:pickup', (e) => { if (e.kind === 'scroll') ups.push(!!e.up); }); g.dead = true; g.noLoot = true; s.world.rf.kill(g); s.combatT = 0; run(s, 4); expect(ups.length).toBe(diffAt(L).sure); expect(ups[0]).toBe(true); }
   }, 60_000);
 });
 
@@ -86,6 +81,6 @@ describe('秘境：什么时候进不去，一定说清缘由', () => {
     const b = s.spawnMonster([...DB.bosses.keys()][0]!, s.player.x + 40, s.player.z, { tier: 'boss' }); bar(() => { b.boss!.started = true; }, () => { b.boss!.started = false; }, /头目/); const n = hero(3, 'qixia_town', [...MAIN, 'm3_1', 'm3_2', 'm3_3']); n.hero.quests.m3_home = { step: 0, progress: 0, done: false }; n.enterArea('qixia_town'); expect(n.world.home.night).toBe(true); expect(n.world.rift().bar).toMatch(/这一夜/);
   });
   it('任务写的是新入口：镇上指祭坛，野外不拿箭头往回赶，按指路键就开秘境页', () => {
-    const s = hero(6, 'qingming_road', DB.quests.size ? [...DB.quests.keys()].filter((q) => q !== 'm3_5') : []); s.hero.quests.m3_5 = { step: 0, progress: 0, done: false }; expect(s.world.guides()).toEqual([]); expect(s.world.riftNext()).toBe(true); expect(s.world.quests().find((q) => q.def.id === 'm3_5')!.text).toBe('打开行囊点「入秘境」，接着闯第7层'); s.enterArea('qixia_town'); const g = s.world.guides()[0]!; expect(s.objects.find((o) => o.id === g.id)?.data).toBe('rift'); go(s, 7); expect(s.world.riftNext()).toBe(false); slay(s); expect(s.world.guides()[0]!.what).toBe('use');
+    const s = hero(6, 'qingming_road', DB.quests.size ? [...DB.quests.keys()].filter((q) => q !== 'm3_5') : []); s.hero.quests.m3_5 = { step: 0, progress: 0, done: false }; expect(s.world.guides()).toEqual([]); expect(s.world.riftNext()).toBe(true); expect(s.world.quests().find((q) => q.def.id === 'm3_5')!.text).toBe('打开人物页点「入秘境」，接着闯第7层'); s.enterArea('qixia_town'); const g = s.world.guides()[0]!; expect(s.objects.find((o) => o.id === g.id)?.data).toBe('rift'); go(s, 7); expect(s.world.riftNext()).toBe(false); slay(s); expect(s.world.guides()[0]!.what).toBe('use');
   });
 });

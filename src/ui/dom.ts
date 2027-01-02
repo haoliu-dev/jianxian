@@ -18,3 +18,5 @@ export const mmss = (t: number): string => `${Math.floor(Math.max(0, t) / 60)}:$
 export const hms = (t: number): string => (t >= 3600 ? `${Math.floor(t / 3600)} 时 ` : '') + `${Math.floor((t % 3600) / 60)} 分`;
 const CN = '零一二三四五六七八九十';
 export const cn = (n: number): string => (n <= 10 ? CN[n]! : n < 20 ? '十' + CN[n - 10] : n < 100 ? CN[Math.floor(n / 10)] + '十' + (n % 10 ? CN[n % 10] : '') : String(n));
+/** 涨跌几成：绿涨红跌，差不多就写持平 */
+export const pctDiff = (name: string, v: number): string => { const n = Math.round(v * 100); return n ? `<i class="${n > 0 ? 'up' : 'dn'}">${name} ${n > 0 ? '+' : '−'}${Math.abs(n)}%</i>` : `<i>${name} 持平</i>`; };

@@ -78,7 +78,7 @@ export const MOTIF: Record<string, Motif> = {
   potion: (g, c) => { g.solid('M43 8H57V22C78 30 86 44 84 64 82 84 66 94 50 94S18 84 16 64C14 44 22 30 43 22Z', c, { ang: 35, glow: alpha(c, 0.6) }); g.solid('M40 4H60V14H40Z', 0x8a5a2c, { edge: 1.6 }); g.solid('M34 50H66V78H34Z', 0xe8d8b0, { edge: 1.2 }); g.char('丹', 50, 65, 26, '#8a1c10'); },
   dodge: (g, c) => { g.lit([10, 86, 34, 78, 48, 52, 40, 42], 7, c, { p: 'tail' }); g.lit([12, 66, 38, 60, 62, 34, 88, 14], 10, c, { p: 'press', dry: 0.15 }); g.line([88, 14, 66, 14], 6, tone(c, 0.5)); g.line([88, 14, 88, 38], 6, tone(c, 0.5)); g.lit([56, 86, 74, 78, 90, 84], 4, c, { p: 'tail' }); },
   roar: (g, c) => MOTIF.mo_roar!(g, c), iron: (g, c) => MOTIF.mo_iron!(g, c), avatar: (g, c) => MOTIF.mo_avatar!(g, c),
-  // 通用（被动、道行、套装状态）
+  // 通用（被动、道行、状态）
   sword: (g, c) => { sword(g, 50, 50, 45, 1.75, c); g.spark(80, 20, 10, c); },
   swords: (g, c) => { sword(g, 50, 50, 40, 1.6, c); sword(g, 50, 50, -40, 1.6, c); g.spark(50, 48, 10, c); },
   fist: (g, c) => { fist(g, 50, 52, -8, 1.9, c); g.spark(78, 24, 11, 0xffe0a0); }, palm: (g, c) => palm(g, 50, 54, 0, 1.85, c), eye: (g, c) => { eye(g, 50, 52, 1.8, c); g.lit([20, 24, 50, 12, 80, 22], 4, c); },

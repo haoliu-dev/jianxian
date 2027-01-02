@@ -1,13 +1,17 @@
 import { EventBus, type EventMap } from '../../src/core/events';
 import { DB, need } from '../../src/data/registry';
-import type { ClassId, Element, ItemInstance, SkillTag, SlotId } from '../../src/data/types';
+import { SLOT_CATS, SLOTS, type ClassId, type Element, type SkillTag } from '../../src/data/types';
 import type { Actor } from '../../src/sim/actor';
 import { makeCtx } from '../../src/sim/actions';
 import { strike } from '../../src/sim/combat';
-import { fitSlots, refreshHero, SLOT } from '../../src/sim/hero';
+import { CHARM } from '../../src/data/charms';
+import { attrsOf, GEAR } from '../../src/data/gear';
+import type { AttrId } from '../../src/data/attrs';
+import { weaponBase } from '../../src/data/curves';
+import { BODY, fitSlots, freshGear, refreshHero, SLOT } from '../../src/sim/hero';
 import { emptyIntent, type Intent } from '../../src/sim/player';
 import { Sim } from '../../src/sim/sim';
-import { newUid } from '../../src/sim/itemgen';
+import { setPower } from '../../src/sim/powers';
 import { installDummy } from '../fixtures/dummy';
 installDummy();
 
@@ -18,7 +22,7 @@ export class Arena {
   constructor(readonly cls: ClassId = 'sword', next: number | null = 0.5, level = 60) {
     const s = (this.sim = new Sim(this.bus, 11)); s.debug.noSpawn = true; s.debug.freezeAI = true; s.newHero(cls); s.hero.level = level; fitSlots(s.hero); s.enterArea('qingming_road', 11); s.objects = []; Object.assign(s.might, { of: () => 1 }); s.ward.hurt = () => {}; // 单件单测不掺气势倍率与护体；要测的用 mights()、wards()
     let best = -1; for (const p of s.map.spine) { const d = s.map.grid.dist(p.x, p.z); if (d > best) { best = d; this.ox = p.x; this.oz = p.z; } } this.flat(); s.player.teleport(this.ox, this.oz); s.player.facing = 0;
-    s.hero.equip = { weapon: this.item('weapon') }; if (next !== null) this.pin(next); this.refresh(); this.bus.on('hit', (e) => this.hits.push(e)); this.bus.on('heal', (e) => this.heals.push(e)); this.idle(2);
+    this.naked(); if (next !== null) this.pin(next); this.refresh(); this.bus.on('hit', (e) => this.hits.push(e)); this.bus.on('heal', (e) => this.heals.push(e)); this.idle(2);
   }
   /** 打开气势倍率 */
   mights(): this { delete (this.sim.might as unknown as { of?: unknown }).of; return this; }
@@ -29,10 +33,12 @@ export class Arena {
   private flat(): void { const g = this.sim.map.grid; Object.assign(g, { dist: () => 50, clear: () => true, resolve: () => undefined, nearest: (x: number, z: number) => ({ x, z }) }); }
   pin(v: number): void { this.sim.rng.next = () => v; }
   refresh(): void { refreshHero(this.sim); this.p.life = this.p.maxLife; }
-  item(slot: string, o: Partial<ItemInstance> = {}): ItemInstance { const s = slot.replace(/\d$/, ''); const b = o.base ? need(DB.itemBases, o.base) : [...DB.itemBases.values()].find((q) => q.slot === s && (!q.cls || q.cls === this.cls))!; return { uid: newUid(), base: b.id, quality: 'legendary', ilvl: 60, name: 'x', affixes: [], ...(s === 'weapon' ? { damage: [900, 1100] as [number, number] } : {}), ...o }; }
-  equip(slot: SlotId, o: Partial<ItemInstance>): this { this.sim.hero.equip[slot] = this.item(slot, o); this.refresh(); return this; }
-  legendary(id: string, roll?: number): this { const l = need(DB.legendaries, id), s = need(DB.itemBases, l.base).slot; return this.equip(s === 'ring' ? 'ring1' : s, { legendary: id, base: l.base, roll: roll ?? l.roll?.max ?? 0 }); }
-  set(id: string, n: number): this { const d = need(DB.sets, id); for (const p of d.pieces.slice(0, n)) { const s = need(DB.itemBases, p.base).slot as SlotId; this.sim.hero.equip[s] = this.item(s, { base: p.base, quality: 'set', set: id, setPiece: p.id }); } this.refresh(); return this; }
+  /** 素身：六件没有属性，四键不带特效，兵刃伤害恰为 1000（再乘门派身板），数字才好手算 */
+  naked(): this { const h = this.sim.hero; h.gear = freshGear(); for (const s of SLOTS) h.gear[s].attrs = h.gear[s].attrs.map(() => 0); h.worn[this.cls] = Object.fromEntries(SLOT_CATS.map((k) => [k, 'none'])); setPower(this.p, 'arena', { mods: [{ stat: 'weaponDamage', value: (1000 - weaponBase(h.level)) * BODY[this.cls].damage }] }); return this; }
+  /** 某条属性直接给到 v，不论够不够上限 */
+  attr(id: AttrId, v: number): this { const s = SLOTS.find((x) => id in GEAR[x].attrs)!; this.sim.hero.gear[s].attrs[attrsOf(s).indexOf(id)] = v; this.refresh(); return this; }
+  /** 戴上一张特效，几品 */
+  charm(id: string, rank = 1): this { const h = this.sim.hero, c = CHARM.get(id)!; h.charms[id] = rank; (h.worn[c.cls] ??= {})[c.key] = id; this.refresh(); return this; }
   /** 靶子：护甲抗性清零、血量极高、不会动。dx,dz 相对场地中心。 */
   dummy(dx: number, dz: number, o: { life?: number; tier?: 'trash' | 'blue' | 'miniboss' } = {}): Actor { const m = this.sim.spawnMonster('walking_corpse', this.ox + dx, this.oz + dz, { level: 60, tier: o.tier ?? 'trash' }); const s = m.stats; s.setBase('maxLife', o.life ?? 1e12); m.life = m.maxLife; s.setBase('armor', 0); for (const e of ['cold', 'holy', 'fire', 'lightning', 'poison', 'physical'] as const) s.setBase(`res:${e}`, 0); s.setBase('moveSpeed', 0); m.mass = 50; m.hidden = false; this.idle(1); return m; }
   idle(n: number, f?: (i: number) => void): void { for (let i = 0; i < n; i++) { this.sim.step(emptyIntent()); f?.(i); } }

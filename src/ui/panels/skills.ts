@@ -7,7 +7,6 @@ import { btn, type Ui, type View } from '../core';
 import { num } from '../dom';
 import { glyph } from '../glyph';
 import { hex, icon, passiveIcon, skillIcon } from '../icons';
-import { sealActs, sealsHtml, sealsShown } from './seals';
 
 export const SLOT_ACT = ['primary', 'core', 'ultimate', 'dodge'] as const;
 export const CAT: Record<SkillDef['category'], string> = { primary: '普攻', core: '战技', ultimate: '绝技', mobility: '闪避' };
@@ -27,10 +26,9 @@ export function skillsView(ui: Ui, sim: () => Sim, msg: Msg): View {
     const h = s.hero, t = s.world.trial(); const l = REALM_NAMES.map((n, i) => { const r = DB.realms.get(String(i)); return { n, i, lv: r?.level ?? (i ? i * 10 : 1), d: r?.desc ?? (i ? '' : '入门。气在身，不在天。') }; });
     return `<div class="rlm"><div class="path" data-scroll="rl">${l.map((r) => `<div class="rn${r.i === h.realm ? ' cur' : r.i < h.realm ? ' past' : ''}"><i>${r.n[0]}</i><div><b>${r.n}</b><small>${r.lv} 级</small><p>${r.d}</p></div></div>`).join('')}</div><div class="tri">${icon('ta_storm', '#a8c8ff')}${t ? `<h3>${t.realm.name}之劫</h3><p>劫云落雷九十秒，心魔化你的模样来问你。撑过去，境界便是你的；撑不过，改日再来，不伤分毫。</p><p class="ds">${t.realm.desc}</p>${btn('trial', '引动天劫<small>按住</small>', { c: 'red', hold: 800, dis: t.locked ?? t.bar })}${!t.locked && t.bar ? `<small class="why">${t.bar}</small>` : ''}` : '<h3>已至大乘</h3><p>天上已经没有天了。剩下的路叫道行，每一步都算数。</p>'}</div></div>`;
   }
-  const v: View = { id: 'skills', title: '功法', kind: 'full', ribbon: true, tab: 'skills', first: '.k4,.slb,.rn.cur', tabs: () => [{ id: 'skills', name: '四招' }, { id: 'realm', name: '境界', badge: !!sim().world.trial() && !sim().world.trial()!.locked }, ...(sim().world.rift().unlocked ? [{ id: 'seals', name: '渊印', badge: sim().world.seals().offer.length > 0 }] : [])],
-    render: () => { const s = sim(); return v.tab === 'realm' ? realms(s) : v.tab === 'seals' ? sealsHtml(s) : skills(s); },
-    open() { sealsShown(); if (v.tab === 'seals' && !sim().world.rift().unlocked) v.tab = 'skills'; },
-    act: { ...sealActs(ui, sim, msg), trial: () => { const r = sim().world.startTrial(); if (r.ok) ui.closeAll(); else msg(r.reason, 'bad'); } },
+  const v: View = { id: 'skills', title: '功法', kind: 'full', ribbon: true, tab: 'skills', first: '.k4,.slb,.rn.cur', tabs: () => [{ id: 'skills', name: '四招' }, { id: 'realm', name: '境界', badge: !!sim().world.trial() && !sim().world.trial()!.locked }],
+    render: () => { const s = sim(); return v.tab === 'realm' ? realms(s) : skills(s); },
+    act: { trial: () => { const r = sim().world.startTrial(); if (r.ok) ui.closeAll(); else msg(r.reason, 'bad'); } },
     hints: () => (v.tab === 'skills' ? [['sub', '换页'], ['tab', '换面板'], ['back', '返回']] : [['ok', '确认'], ['sub', '换页'], ['back', '返回']]) };
   return v;
 }

@@ -4,7 +4,7 @@
 ## 目录与归属
 src/core 循环(60Hz 固定步 sim+插值渲染)、事件总线、随机(种子)、输入(动作映射)、资源加载、存档
 src/sim 纯逻辑，不 import three：实体、战斗、技能执行、AI、掉落、数值、任务。可在 node 里跑
-src/data 纯数据表(技能/符纹/怪/词缀/仙器/区域/对白)，类型定义在 src/data/types
+src/data 纯数据表(技能/特效/装备数值/怪/词缀/区域/对白)，类型定义在 src/data/types
 src/render 场景、镜头、角色视图、动画、特效、地形、光照、后期
 src/world 区域生成、碰撞/寻路网格、出生点、事件
 src/ui HUD 与各面板、焦点导航、提示框

@@ -117,8 +117,8 @@ export class Innate {
       if (m.cold < COLD.full) { if (s.time - (m.coldAt ?? 0) > COLD.keep) m.cold = Math.max(0, m.cold - COLD.fade * dt); continue; }
       if (!stiffen(s, t, COLD.time)) continue; m.cold = 0; m.coldRest = s.time + COLD.rest; s.count('numb'); s.addStatus(s.player, t, 'ta_numb', COLD.time); s.bus.emit('fx', { id: 'frost_burst', x: t.x, z: t.z, y: 0, dir: 0, scale: 2.6, actor: t.id }); }
   }
-  /** 这一下打得碎吗：冻住、定住、僵住的敌人吃到火 */
-  brittle(c: Ctx, t: Actor, el: string): boolean { return this.sim.hero.cls === 'talisman' && c.depth < 2 && el === 'fire' && this.sim.time >= t.hexCd && held(t); }
+  /** 这一下打得碎吗：冻住、定住、僵住的敌人吃到火或普攻（换成雷的普攻也算） */
+  brittle(c: Ctx, t: Actor, el: string): boolean { return this.sim.hero.cls === 'talisman' && c.depth < 2 && (el === 'fire' || c.tags.includes('primary')) && this.sim.time >= t.hexCd && held(t); }
   /** 碎符：控着的敌人炸开，连旁边的一起伤 */
   shatter(t: Actor): void { if (this.sim.player.dead) return; this.crack(t); this.sim.addMomentum(SHARD.energy); this.sim.might.feat(1); this.sim.might.flourish(); fire(this.sim, this.sim.player, 'shatter', { x: t.x, z: t.z, target: t }); }
   /** 化境：r 米内人人挨一道雷，控着的一起碎开；一次碎多少个都只算一回 */

@@ -12,7 +12,7 @@ export default defineContent({
       options: [
         { id: 'umbrella', text: '成了精的油伞', mark: '伞', reply: '伞是伞，我是我。' }, { id: 'rabbit', text: '兔子灯', mark: '灯', reply: '兔子灯不会数到一百，我会。' },
         { id: 'paper', text: '纸扎的童女', mark: '纸' }, { id: 'ghost', text: '阿娘的鬼魂', mark: '魂', reply: '鬼又不怕水，钱伯伯说的。' },
-      ], answer: 'paper', scroll: 'case_paper', dialogue: 'k7', reward: { legendary: 'leg_buwen' } },
+      ], answer: 'paper', scroll: 'case_paper', dialogue: 'k7' },
     // 桨：没上船；册：不收钱；鞋：是女人。每个错选只违一条，缺哪条都剩两个可疑的
     { id: 'c_tag', act: 2, name: '四十一号是谁', found: '四十一号是魏渡的妻子。她把船推开，自己没上。', subject: 'weidu', blank: '四十一号是——', opens: 'q22_tag',
       clues: [
@@ -23,7 +23,7 @@ export default defineContent({
       options: [
         { id: 'baby', text: '抱着的孩子', mark: '孩', reply: '孩子穿不下那只鞋。' }, { id: 'aheng', text: '编篮子的阿蘅', mark: '篮', reply: '她的船钱，我收了。人没来。' },
         { id: 'wife', text: '魏渡的妻子', mark: '妻' }, { id: 'hand', text: '船上的帮工', mark: '工', reply: '帮工上了船。桨上有她一道。' },
-      ], answer: 'wife', scroll: 'case_tag', dialogue: 'k8', reward: { legendary: 'leg_jifeng' } },
+      ], answer: 'wife', scroll: 'case_tag', dialogue: 'k8' },
     // 脚印：穿官靴；酒账：会喝酒；追捕簿：三个月。每个错选只违一条
     { id: 'c_lu', act: 3, name: '陆十六追的是谁', found: '陆十六绕着雪山，追了三个月自己的脚印。', subject: 'hanshiqi', blank: '他追的是——', opens: 'ss_open',
       clues: [
@@ -34,7 +34,7 @@ export default defineContent({
       options: [
         { id: 'bandit', text: '逃上山的贼', mark: '贼', reply: '贼穿不起官靴。' }, { id: 'ghost', text: '死去的同僚', mark: '鬼', reply: '死了的不赊酒。' },
         { id: 'double', text: '会学人样的假人', mark: '假', reply: '它来镇上才几天。他走了三个月。' }, { id: 'self', text: '他自己', mark: '己' },
-      ], answer: 'self', scroll: 'case_lu', dialogue: 'k_lu', reward: { legendary: 'leg_yinguo' } },
+      ], answer: 'self', scroll: 'case_lu', dialogue: 'k_lu' },
     // 指印：有手；铜镜：看得见；石阶：有分量
     { id: 'c_extra', act: 3, name: '镇上多出来的是谁', found: '多出来的那口照着你长。你给它起了名，入了籍。', subject: 'hanshiqi', blank: '多出来的是——', opens: 'q31_gone',
       clues: [
@@ -45,7 +45,7 @@ export default defineContent({
       options: [
         { id: 'guard', text: '下山的天兵', mark: '兵', reply: '那副甲里没有手。' }, { id: 'wumu', text: '没走远的无目', mark: '盲', reply: '他照镜子做什么。' },
         { id: 'xiaoman', text: '夜里乱跑的小满', mark: '纸', reply: '小满踩不裂石阶。' }, { id: 'me', text: '另一个我', mark: '我' },
-      ], answer: 'me', scroll: 'case_extra', dialogue: 'k_extra', reward: { legendary: 'leg_tianshu' } },
+      ], answer: 'me', scroll: 'case_extra', dialogue: 'k_extra' },
   ],
   dialogues: [
     key('k_lu', 'hanshiqi', ['他追的那个，追到没有？', '>追到了。是他自己。', '……出差改殉职，补发抚恤。', '十六号，我亲手合上。'], [{ text: '把腰牌放进抽屉', goto: 'k_lu_shut' }]),

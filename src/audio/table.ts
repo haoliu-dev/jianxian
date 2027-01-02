@@ -5,6 +5,7 @@
  */
 import type { EventMap, EventName } from '../core/events';
 import type { Element, HitWeight, SlotId } from '../data/types/common';
+import { CHARM, PART_OF } from '../data/charms';
 
 export interface Cue {
   id: string;
@@ -107,8 +108,8 @@ export const ZONE_TICK: Rules = [
 export const FX: Rules = [
   // 三派技能：主声已由 cast/release 发出，这里只给二次爆发补声，避免被下面的怪物规则误配
   [/^(frost_(seal|ring)|seal_mark|thunder_cast|bolt_strike(_pull)?$|fist_slam|quake_(line|gather|blood)|lion_roar)/, null],
-  // 渊印：一枚一声，听声就知道哪枚响了
-  [/^seal_gather/, 'affix_vortex'], [/^seal_(crack|echo|stride)$/, 'sword_intent'], [/^seal_pop/, 'poise_break'], [/^seal_refund/, 'pick_upgrade'], [/^seal_repay/, 'hit_massive'], [/^seal_trace/, 'sword_array_tick'], [/^seal_graze/, 'reflect'],
+  // 附魔特效：一张一声，听声就知道哪张响了
+  [/^charm_slip/, 'sword_intent'], [/^charm_gather/, 'affix_vortex'], [/^charm_(crack|echo)$/, 'sword_intent'], [/^charm_pop/, 'poise_break'], [/^charm_seal/, 'poise_break'], [/^charm_blood/, 'hit_massive'], [/^charm_repay/, 'hit_massive'],
   [/^quake_after/, 'fissure'], [/^bell_toll|^gold_nova/, 'hit_massive'], [/^bolt_strike|^thunder_net/, 'bolt'], [/^thunder_strike|^heaven_bolt/, 'storm_strike'],
   [/^paper_burst/, 'doll_poof'], [/^inferno/, 'meteor_hit'], [/^burn_spread/, 'elem_fire'],
   // 幕一：一听就知道该做什么
@@ -201,11 +202,10 @@ export const WEIGHT_HIT: Record<HitWeight, { layer: string | null; gain: number;
 };
 /** 越打越快意：连斩把命中声往上抬，12 连封顶(+3 个半音)，断连即回原调。hype 为 40 连 = 1。低频重击层不抬，分量不能变轻。 */
 export const heat = (hype = 0): number => 2 ** (3 * Math.min(1, Math.max(0, hype) * 40 / 12) / 12);
-export const EQUIP: Record<SlotId, string> = { weapon: 'equip_metal', offhand: 'equip_jade', head: 'equip_metal', chest: 'equip_cloth', bracer: 'equip_metal', belt: 'equip_cloth', boots: 'equip_cloth', amulet: 'equip_jade', ring1: 'equip_jade', ring2: 'equip_jade' };
+export const EQUIP: Record<SlotId, string> = { weapon: 'equip_metal', offhand: 'equip_jade', head: 'equip_metal', chest: 'equip_cloth', boots: 'equip_cloth', amulet: 'equip_jade' };
 /** 连续入袋的音调：沿五声音阶上行两个八度封顶。 */
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 export const rise = (chain: number): number => 2 ** (PENTA[Math.min(PENTA.length - 1, Math.max(0, chain))]! / 12) * 0.8;
-export const LAND = { magic: 'land_magic', rare: 'land_rare', legendary: 'land_legendary', set: 'land_set' } as const;
 
 /** 每个音效的播放策略，按 id 前缀匹配，先中先用。pri 越大越不会被抢占。 */
 export interface Meta { pri: number; /** 同 id 最多并发 */ max: number; /** 同 id 最小间隔秒 */ gap: number; /** 音高随机幅度 */ jit: number; /** 半衰距离(米) */ ref: number; /** 混响送出 */ rev: number; /** 对音乐/环境的压低 dB 与秒数 */ duck?: [number, number]; /** 重击开路：对其余战斗声的瞬时压低 dB */ punch?: number; /** 开路持续秒，缺省 0.09 */ hold?: number; ui?: boolean }
@@ -383,18 +383,15 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'player:class': (e) => at('portal_arrive', e),
 
   'drop:spawn': (e) => at('drop_toss', { x: e.fromX, z: e.fromZ }, e.kind === 'ember' ? 0.5 : 1),
-  'drop:land': (e) => (e.kind === 'item' ? at(e.ancient ? 'land_ancient' : LAND[e.quality ?? 'magic'], e) : e.kind === 'orb' ? null : at('land_material', e)),
+  'drop:land': (e) => (e.kind === 'charm' ? at('land_legendary', e) : e.kind === 'scroll' ? at('land_magic', e) : e.kind === 'orb' ? null : at('land_material', e)),
   'drop:fly': null,
   'drop:pickup': (e) => {
-    if (e.kind === 'item') return e.ember ? { id: 'pick_material', gain: 1, rate: rise(e.chain) } : [e.quality === 'legendary' || e.quality === 'set' ? 'pick_legendary' : e.upgrade ? null : 'pick_item', e.upgrade && 'pick_upgrade'];
+    if (e.kind === 'charm') return 'pick_legendary'; if (e.kind === 'scroll') return e.up ? 'pick_upgrade' : { id: 'pick_material', gain: 1, rate: rise(e.chain) };
     return { id: `pick_${e.kind}`, gain: 1, rate: rise(e.chain) };
   },
-  'item:equip': (e) => [EQUIP[e.slot], (e.quality === 'legendary' || e.quality === 'set') && { id: 'power_full', gain: 0.7, delay: 0.1 }],
-  'item:salvage': () => 'salvage',
-  'suit:full': () => ({ id: 'ui_notice_epic', gain: 0.8 }),
-  'seal:offer': () => ({ id: 'ui_notice_epic', gain: 0.8 }),
-  'seal:wear': () => ({ id: 'power_full', gain: 0.7 }),
-  'item:craft': () => 'craft_forge',
+  'charm:wear': (e) => [EQUIP[PART_OF[CHARM.get(e.charm)!.key]], { id: 'power_full', gain: 0.7, delay: 0.1 }],
+  'charm:gain': (e) => (e.rank > 1 ? { id: 'power_full', gain: 0.6, delay: 0.1 } : { id: 'ui_notice_epic', gain: 0.8 }),
+  'gear:temper': () => 'craft_forge',
 
   'area:enter': (e, c) => (c.lamps = 0, e.first ? { id: 'ui_notice_epic', gain: 0.6, delay: 0.4 } : null),
   'area:leave': null,

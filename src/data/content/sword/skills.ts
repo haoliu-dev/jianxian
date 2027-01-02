@@ -5,7 +5,7 @@ import { effs } from '../../patch';
 const pct = (v: number) => Math.round(v * 100) + '%';
 /** 四键四色：普攻素白、战技湛蓝、绝技鎏金、闪避紫 */
 const WHITE = 0xd4efe4, BLUE = 0x3f8cff, GOLD = 0xffc46a, VIOLET = 0xa88bff;
-// 从最终定义里取数，保证本命、仙器改动后描述同步
+// 从最终定义里取数，保证六重、灵卷改动后描述同步
 const strikeOf = (s: SkillDef, stage = 0) => s.stages[stage]!.timeline[0]!.do.find((e) => e.kind === 'strike') as StrikeEffect;
 
 /** 剑修四招。手感三要素：hit 越早越脆，cancelAt 决定连招节奏，lunge 决定贴身感。 */

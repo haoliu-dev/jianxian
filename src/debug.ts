@@ -1,11 +1,13 @@
 import type { Game } from './game';
-import type { ItemQuality } from './data/types';
 import { Bot, StoryBot } from './sim/bot';
 import { DT } from './sim/sim';
 import { emptyIntent } from './sim/player';
 import { fitSlots, grantXp, refreshHero } from './sim/hero';
-import { rollItem } from './sim/items';
-import { dropItem } from './sim/loot';
+import { dropScroll, gainCharm, wearCharm } from './sim/scrolls';
+import { spawnDrop } from './sim/loot';
+import { CHARM } from './data/charms';
+import { SLOTS } from './data/types';
+import { attrsOf, capOf } from './data/gear';
 import { DB } from './data/registry';
 import { behaviorTable } from './sim/behaviors';
 import { brainTable } from './sim/ai';
@@ -21,8 +23,12 @@ export function debugApi(g: Game) {
     along(k: number) { const sp = s().map.spine, q = sp[Math.min(sp.length - 1, Math.floor(k * sp.length))]!; this.teleport(q.x, q.z); },
     spawn(id: string, n = 1, r = 5, o: { tier?: 'trash' | 'blue' | 'gold'; affixes?: string[] } = {}) { const p = s().player, out: number[] = []; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, d = r + (i % 3), q = s().map.grid.nearest(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, 0.5, 12) ?? p; out.push(s().spawnMonster(id, q.x, q.z, { pack: 9999, ...o }).id); } return out; },
     pack(id: string, rank: 'normal' | 'blue' | 'gold' = 'normal', dx = 0, dz = -7) { const p = s().player; return s().spawnPack({ pack: id, x: p.x + dx, z: p.z + dz, rank }).length; },
-    give(q: ItemQuality = 'rare', n = 1, legendary?: string) { for (let i = 0; i < n; i++) s().addToBag(rollItem(s(), s().hero.level, legendary ? { legendary } : { quality: q })); g.hud.panels.refresh(); },
-    drop(q: ItemQuality, n = 1) { const p = s().player; for (let i = 0; i < n; i++) dropItem(s(), s().hero.level, q, p.x + 2, p.z, i); },
+/** 得一张特效卷，n 张升到几品；wear 直接戴上 */
+    charm(id: string, n = 1, wear = true) { for (let i = 0; i < n; i++) gainCharm(s(), id); if (wear) wearCharm(s(), id); g.hud.panels.refresh(); },
+    /** 地上掉 n 张属性卷；给了 charm 就掉那张特效卷 */
+    drop(n = 1, charm?: string) { const p = s().player; for (let i = 0; i < n; i++) if (charm) spawnDrop(s(), { kind: 'charm', key: charm, name: CHARM.get(charm)!.name }, p.x + 2, p.z, i); else dropScroll(s(), s().hero.level, 0, p.x + 2, p.z, i, true); },
+    /** 六件的属性全调到本级上限的几成，强化到几级 */
+    gear(k = 0.85, temper = 0) { const h = s().hero; for (const q of SLOTS) h.gear[q] = { temper, attrs: attrsOf(q).map((a) => Math.round(capOf(q, a, h.level, h.stats.rift_best ?? 0) * k * 1000) / 1000) }; h.gearVer++; refreshHero(s()); g.hud.panels.refresh(); },
     setLevel(n: number) { const h = s().hero; h.level = n; h.xp = 0; fitSlots(h); refreshHero(s()); s().player.life = s().player.maxLife; },
     xp(n: number) { grantXp(s(), n); },
     /** 能量 */ momentum(v = 100) { s().hero.momentum = v; },

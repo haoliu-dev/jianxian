@@ -6,7 +6,8 @@ import { dropGround } from './render/terrain';
 import type { Quality } from './render/globals';
 import { TitleStage, type Look } from './render/title_stage';
 import { CLASS_IDS, type ClassId } from './data/types';
-import { DB, need } from './data/registry';
+import { DB } from './data/registry';
+import { lookOf } from './data/gear';
 import { applyScale } from './ui/theme';
 import { DEFAULTS, loadSettings, storeSettings, type Settings } from './ui/settings';
 import { meta, titleView } from './ui/title';
@@ -25,7 +26,7 @@ import { DT, Sim } from './sim/sim';
 import { skillDef } from './sim/hero';
 import type { Shape, SkillDef } from './data/types';
 import { emptyIntent } from './sim/player';
-import { deserialize, saveSlot, type SaveData } from './sim/save';
+import { backupSlot, deserialize, saveSlot, type SaveData } from './sim/save';
 
 const START = 'qingming_road';
 export interface GameOpts { canvas: HTMLCanvasElement; ui: HTMLElement; progress(k: number, text: string): void; fresh?: boolean; seed?: number; quality?: Quality; noSave?: boolean }
@@ -64,18 +65,18 @@ export class Game {
   private applyAll(): void { for (const k of Object.keys(this.settings) as (keyof Settings)[]) this.apply(k); }
   private apply(k: keyof Settings): void {
     const s = this.settings; switch (k) {
-      case 'quality': if (this.view.quality !== s.quality) { if (this.view.terrain) this.view.setQuality(s.quality); else this.view.quality = s.quality; } break; case 'fps': this.hud.showFps = s.fps; break; case 'keyHint': this.hud.might.hints = s.keyHint; break; case 'upAt': this.hud.upAt = s.upAt / 100; break; case 'uiScale': applyScale(s.uiScale / 100); break; case 'sub': document.documentElement.style.setProperty('--sub', `${(+s.sub / 19.2).toFixed(3)}rem`); break; case 'colorblind': document.body.toggleAttribute('data-cb', s.colorblind); break; case 'keys': this.input.keys = structuredClone(s.keys); refreshGlyphs(); break; case 'pad': this.input.pad = { ...s.pad }; refreshGlyphs(); break; case 'glyphs': this.input.glyphs = s.glyphs; refreshGlyphs(); break; case 'keep': this.sim.hero.keep = s.keep; break; case 'tutorial': this.hud.tutorial.enabled = s.tutorial; break; case 'wasd': this.input.wasd = s.wasd; break; case 'numbers': this.view.numbers.enabled = s.numbers; break; case 'vibration': this.input.vibration = s.vibration; break; case 'dynRes': this.view.dynamicRes = s.dynRes; break; case 'full': break; case 'shake': this.view.rig.shakeScale = s.shake / 100; break;
+      case 'quality': if (this.view.quality !== s.quality) { if (this.view.terrain) this.view.setQuality(s.quality); else this.view.quality = s.quality; } break; case 'fps': this.hud.showFps = s.fps; break; case 'keyHint': this.hud.might.hints = s.keyHint; break; case 'uiScale': applyScale(s.uiScale / 100); break; case 'sub': document.documentElement.style.setProperty('--sub', `${(+s.sub / 19.2).toFixed(3)}rem`); break; case 'colorblind': document.body.toggleAttribute('data-cb', s.colorblind); break; case 'keys': this.input.keys = structuredClone(s.keys); refreshGlyphs(); break; case 'pad': this.input.pad = { ...s.pad }; refreshGlyphs(); break; case 'glyphs': this.input.glyphs = s.glyphs; refreshGlyphs(); break; case 'tutorial': this.hud.tutorial.enabled = s.tutorial; break; case 'wasd': this.input.wasd = s.wasd; break; case 'numbers': this.view.numbers.enabled = s.numbers; break; case 'vibration': this.input.vibration = s.vibration; break; case 'dynRes': this.view.dynamicRes = s.dynRes; break; case 'full': break; case 'shake': this.view.rig.shakeScale = s.shake / 100; break;
       default: this.bus.emit('settings:change', { key: k, value: s[k] / 100 });
     }
   }
   private action(a: Action): void {
-    const P = this.hud.ui; if (a === 'full') { this.screen.toggle(); return; } if (a === 'menu') { if (P.onScreen && !P.any) return; if (P.any) { if (P.modal) P.verb('back'); else P.closeAll(); } else if (!this.loading) P.open('menu'); return; } if (!this.inPlay || this.loading || P.modal) return; if (a === 'minimap') { this.hud.toggleOverlay(); return; } if (a === 'wear') { if (P.any) return; this.hud.wear(); return; }
-    if (a === 'guide') { if (P.any) return; this.hud.tutorial.did('guide'); if (this.view.guide.ping()) this.bus.emit('ui:sound', { id: 'confirm' }); else if (this.sim.world.riftNext()) P.open('rift'); else this.hud.notice('眼下没有要去的地方', 'info'); return; } if (a === 'portal') { if (P.any) return; const r = this.sim.world.recall(); if (!r.ok) this.hud.notice(r.reason, 'bad'); return; } const id = a === 'char' ? 'bag' : a; if (P.has(id)) P.toggle(id);
+    const P = this.hud.ui; if (a === 'full') { this.screen.toggle(); return; } if (a === 'menu') { if (P.onScreen && !P.any) return; if (P.any) { if (P.modal || P.inner) P.verb('back'); else P.closeAll(); } else if (!this.loading) P.open('menu'); return; } if (!this.inPlay || this.loading || P.modal) return; if (a === 'minimap') { this.hud.toggleOverlay(); return; } if (a === 'wear') { if (P.any) return; this.hud.wear(); return; }
+    if (a === 'guide') { if (P.any) return; this.hud.tutorial.did('guide'); if (this.view.guide.ping()) this.bus.emit('ui:sound', { id: 'confirm' }); else if (this.sim.world.riftNext()) P.open('rift'); else this.hud.notice('眼下没有要去的地方', 'info'); return; } if (a === 'portal') { if (P.any) return; const r = this.sim.world.recall(); if (!r.ok) this.hud.notice(r.reason, 'bad'); return; } const id = a === 'bag' ? 'char' : a; if (P.has(id)) P.toggle(id);
   }
   /** 触屏拖着瞄：这个键上的招够多远、落点多大；原地放的招没有指示 */
   private reach(a: Action): Reach | null { const l = this.sim.hero.slots[(SLOT_KEYS as Partial<Record<Action, number>>)[a] ?? -1]; if (!l) return null; const d = skillDef(this.sim, l.skill); return d.targeting === 'self' ? null : { kind: d.targeting === 'point' ? 'point' : 'dir', range: Math.max(3, d.range), r: blast(d) }; }
-  /** 行囊人像：当前穿戴的立绘；模型缺席时用墨绘头像 */
-  private doll(): string { const h = this.sim.hero, look = (s: 'weapon' | 'chest' | 'bracer' | 'boots' | 'head'): number => { const i = h.equip[s]; return i ? need(DB.itemBases, i.base).look : 1; }; const L: Look = { robe: look('chest'), bracer: look('bracer'), boots: look('boots'), crown: look('head'), weapon: look('weapon') }; const u = this.stage.doll(h.cls, L, () => { if (this.hud.ui.isOpen('bag')) this.hud.ui.invalidate(); }); return u ? `<img class="d3" src="${u}" alt="">` : assets.has('hero_' + h.cls) ? '' : `<img src="${portrait('hero_' + h.cls)}" alt="">`; }
+  /** 人物页正中的立绘，衣着随境界；模型缺席时用墨绘头像 */
+  private doll(): string { const h = this.sim.hero, w = lookOf(h.realm), L: Look = { robe: w, bracer: w, boots: w, crown: w, weapon: w }; const u = this.stage.doll(h.cls, L, () => { if (this.hud.ui.isOpen('char')) this.hud.ui.invalidate(); }); return u ? `<img class="d3" src="${u}" alt="">` : assets.has('hero_' + h.cls) ? '' : `<img src="${portrait('hero_' + h.cls)}" alt="">`; }
   private slot = 0; private inPlay = false; readonly stage: TitleStage; private title: ReturnType<typeof titleView>;
   async start(): Promise<void> {
     await assets.init(); this.last = performance.now(); this.running = true; if (this.o.fresh) { this.sim.newHero('sword'); await this.begin(this.o.seed); } else { this.showTitle(); this.o.progress(1, ''); } this.last = performance.now(); requestAnimationFrame(this.loop);
@@ -83,10 +84,10 @@ export class Game {
   private showTitle(): void { this.inPlay = false; this.hud.show(false); this.stage.enter(); this.hud.ui.show(this.title); /* 在标题上就先取要去的那一区 */ const m = [0, 1, 2, 3, 4, 5].map(meta).reduce((a, b) => (b && (!a || b.d.savedAt > a.d.savedAt) ? b : a), null); assets.ahead(filesFor([m?.area && DB.areas.has(m.area) ? m.area : START], m?.cls ?? 'sword')); this.bus.emit('ui:panel', { panel: 'title', open: true }); }
   /** 存档并回到标题 */
   async toTitle(): Promise<void> { this.save(); this.showTitle(); }
-  private async play(slot: number, d: SaveData): Promise<void> { if (this.loading) return; this.slot = slot; deserialize(this.sim, d); /* 渊里那局打完才存的档，人改回进来的地方：地形种子也得是那边的 */ await this.begin(this.sim.hero.area === d.hero.area ? d.areaSeed : undefined); }
+  private async play(slot: number, d: SaveData): Promise<void> { if (this.loading) return; this.slot = slot; if (!backupSlot(slot)) this.bus.emit('notice', { text: '旧存档没能另存一份备份：浏览器的存储满了', tone: 'bad' }); deserialize(this.sim, d); /* 渊里那局打完才存的档，人改回进来的地方：地形种子也得是那边的 */ await this.begin(this.sim.hero.area === d.hero.area ? d.areaSeed : undefined); }
   private async create(slot: number, cls: ClassId, name: string): Promise<void> { if (this.loading) return; this.slot = slot; this.sim.newHero(cls, name); if (!DB.cinematics.has('opening')) return this.begin(this.o.seed);
     /* 开场绘卷盖着载入画面放：看画的工夫路就铺好了；跳得快，露出来的是载入进度 */ const veil = document.body.classList, off = this.bus.on('cinematic', (e) => { if (e.phase === 'end') { off(); veil.remove('veiled'); } }); veil.add('veiled'); this.bus.emit('cinematic', { id: 'opening', phase: 'start' }); await this.begin(this.o.seed); }
-  private async begin(seed?: number): Promise<void> { this.sim.hero.keep = this.settings.keep; this.audio.setClass(this.sim.hero.cls); this.loading = true; const area = this.sim.hero.area && DB.areas.has(this.sim.hero.area) ? this.sim.hero.area : START; this.o.progress(0.02, DB.areas.get(area)?.name ?? ''); await new Promise((r) => setTimeout(r, 30)); this.stage.leave(); this.hud.ui.show(null); await this.enter(area, seed, 'cp'); }
+  private async begin(seed?: number): Promise<void> { this.audio.setClass(this.sim.hero.cls); this.loading = true; const area = this.sim.hero.area && DB.areas.has(this.sim.hero.area) ? this.sim.hero.area : START; this.o.progress(0.02, DB.areas.get(area)?.name ?? ''); await new Promise((r) => setTimeout(r, 30)); this.stage.leave(); this.hud.ui.show(null); await this.enter(area, seed, 'cp'); }
   async enter(area: string, seed?: number, at?: string): Promise<void> { this.loading = true; this.inPlay = false; assets.ahead([]); const name = DB.areas.get(area)?.name ?? '', l0 = assets.loaded; let top = 0; const prog = (k: number): void => { top = Math.max(top, Math.min(k, 0.99)); this.o.progress(top, name); }; prog(0.05); const tick = setInterval(() => prog(0.05 + (0.68 * (assets.loaded - l0)) / Math.max(assets.total - l0, 24)), 90); await new Promise((r) => setTimeout(r, 30)); this.sim.enterArea(area, seed, at); try { await Promise.all([this.view.load(this.sim, prog, (c) => this.audio.prepare(c.map((d) => d.id))), prepareIcons(this.sim.hero.cls)]); } finally { clearInterval(tick); } this.loading = false; this.inPlay = true; this.acc = 0; this.last = performance.now(); this.hud.show(true); this.hud.arrived(); this.save(true); await this.smooth(); this.o.progress(1, name); if (switchOpen(this.sim.hero)) this.standby(); this.scout(); }
   /** 取下一程要用的：眼下任务去处、相邻各区、镇子。排在眼前这一区后头，只占剩下的带宽 */
   private scout(): void { const s = this.sim, here = s.map.def.id, next = s.world.guides().find((g) => g.tracked)?.next?.area; assets.ahead(filesFor([next, ...s.map.def.exits.map((e) => e.to), 'qixia_town', ...(s.world.rift().unlocked ? ['rift'] : [])].filter((a): a is string => !!a && a !== here), s.hero.cls)); }

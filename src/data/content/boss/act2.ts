@@ -14,7 +14,7 @@ const head = (el: string, name: string, tint: number, glow: number, lore: string
 const SIGN = { id: 'nine_devour_all', after: 1.8 };
 const NINE: BossDef = {
   id: 'boss_nine_infant', name: '九婴蛊母·阿蘅', title: '有的吐水，有的吐火', act: 2, role: 'boss', surface: 'flesh', life: 820, damage: 3, xp: 90, armor: 0.2, speed: 0, radius: 1.9, height: 4.3, mass: 999, poise: 999, tint: 0x7a5a78, glow: 0xb070d0, immune: ['cc'], resist: { poison: 0.4, fire: -0.15 },
-  ai: { brain: 'hold', aggro: 14, leash: 999, wander: false }, gap: [1.2, 2], rest: { heat: 9, time: 3 }, arenaR: 14, arena: 'nine_nest', enrage: 260, music: 'boss2', intro: { time: 4.4 }, lore: '她捡来九个没人要的孩子，喂不活，便把他们缝在了一处。', drops: { guaranteed: 2 },
+  ai: { brain: 'hold', aggro: 14, leash: 999, wander: false }, gap: [1.2, 2], rest: { heat: 9, time: 3 }, arenaR: 14, arena: 'nine_nest', enrage: 260, music: 'boss2', intro: { time: 4.4 }, lore: '她捡来九个没人要的孩子，喂不活，便把他们缝在了一处。', drops: { first: true },
   phases: [{ at: 1, name: '三首', sign: SIGN }, { at: 0.75, name: '五首', sign: SIGN, transition: { time: 1.8, anim: 'cast_up' } }, { at: 0.5, name: '七首', sign: SIGN, transition: { time: 1.8, anim: 'cast_up' } }, { at: 0.25, name: '九首', sign: SIGN, transition: { time: 2.2, anim: 'cast_up' }, power: { mods: [{ stat: 'attackSpeed', kind: 'inc', value: 0.1 }] } }],
   skills: [
     { id: 'nine_devour_all', name: '九首齐噬', range: [0, 20], cooldown: 17, initialCooldown: 9, weight: 6, heat: 3, action: move('cast_up', 0.35, 4.4, [call('nine_devour', { time: 1.7 })]) },
@@ -68,6 +68,6 @@ export default defineContent({
     { ...HEAD, id: 'nine_stump', name: '断颈', life: 6.5, damage: 1, tint: 0x8a3038, glow: 0xff4050, resist: { fire: -0.6 }, lore: '肉芽在动。', skills: [] },
   ],
   // 烬渊守关：招式与九首机制照旧，圈场随地形收窄
-  bosses: [NINE, { ...NINE, id: 'rg_infant', base: 'boss_nine_infant', quiet: true, name: '烬中影·阿蘅', title: '还在数孩子', model: 'boss_nine_infant', life: 80, damage: 1.3, xp: 40, intro: { time: 1.6 }, drops: { guaranteed: 1 } }],
+  bosses: [NINE, { ...NINE, id: 'rg_infant', base: 'boss_nine_infant', quiet: true, name: '烬中影·阿蘅', title: '还在数孩子', model: 'boss_nine_infant', life: 80, damage: 1.3, xp: 40, intro: { time: 1.6 }, drops: { first: true } }],
   voices: [{ id: 'mb_moth', name: '灯婆', intro: ['后生，借个火。', '我家的灯……怎么都灭了。'], taunts: ['冷不冷？来，凑近些。', '亮的都是好东西。'], end: ['这盏……真亮。'] }],
 });

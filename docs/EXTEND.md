@@ -4,8 +4,11 @@
 
 | 要加的东西 | 放哪里 | 导出 |
 |---|---|---|
-| 技能/被动/状态/怪/怪包/精英词缀/装备/区域/任务/对白… | `src/data/content/**/*.ts` | `export default defineContent({ skills: [...], monsters: [...] })` |
+| 技能/被动/状态/怪/怪包/精英词缀/区域/任务/对白… | `src/data/content/**/*.ts` | `export default defineContent({ skills: [...], monsters: [...] })` |
 | 特殊技能逻辑（`{kind:'call', fn:'xx'}`） | `src/sim/behaviors/*.ts` | `export const behaviors: Record<string, Behavior>` |
+| 附魔特效（每派每键三张，一张基础款） | `src/data/charms/<派>.ts` | 数组一项，`power(k)` 里 k 是品阶倍数；说明不过三十字、两个数，由 `tests/charms.test.ts` 把关 |
+| 六件装备的属性与上限 | `src/data/gear.ts` 一张表：等级/层数 → 上限；灵卷掷在上限的七到十成 | — |
+| 掉落频率、强化上限 | `src/data/loot_tables.ts` | — |
 | 怪物 AI | `src/sim/ai/brains/*.ts` | `export const brains` |
 | 区域布局 | `src/world/generators/<id>.ts` | `export default` 一个 `Generator` |
 | 特效 | `src/render/fx/recipes/*.ts` | `export const fx: FxModule` |
@@ -20,8 +23,8 @@
 - `sim` 不 import three，也不用 `Math.random`/`Date`，随机一律 `sim.rng`。render/ui/audio 只订阅事件（`src/core/events.ts`）、读 sim，绝不回写。
 - 朝向：0 = +Z，π/2 = +X，等于 three 的 `rotation.y`。镜头在 +Z 侧，屏幕上方是 -Z。角度字段用度，时间用秒，百分比用小数。
 - 技能描述 `desc(s)` 从最终定义里取数，不要写死数字。
-- `PowerDef` 是所有长期效果的统一写法（被动、仙器、套装、宝石、状态、词缀、境界）。
-- `flags` 登记：`cheatDeath`(秒，免死冷却)、`setMinus`(套装所需件数 -N)、`taunt`(召唤物嘲讽权重)。`taunted`、`reflect`(反弹投射物)、`cheatHeal`(免死时回复的气血比例)。气势：`mightUp`(涨得多几成)、`mightHold`(停手多几秒才掉)、`formLong`(化境多几秒)、`steady`(霸体，不减伤)。剑修：`sawEnergy`(识破得多少能量)、`riposteUp`(识破那一招暴击伤害另加)。符修：`hexUp`(碎符伤害多几成)、`hexWide`(碎符多溅几米)。体修：`goldUp`(金身还击多几成)、`goldWide`(还击多几米)、`harden`。加新标志请写到这里。
+- `PowerDef` 是所有长期效果的统一写法（境界、六重、灵卷、装备属性、状态、词缀）。
+- `flags` 登记：`cheatDeath`(秒，免死冷却)、`taunt`(召唤物嘲讽权重)。`taunted`、`reflect`(反弹投射物)、`cheatHeal`(免死时回复的气血比例)。气势：`mightUp`(涨得多几成)、`mightHold`(停手多几秒才掉)、`formLong`(化境多几秒)、`steady`(霸体，不减伤)。剑修：`sawEnergy`(识破得多少能量)、`riposteUp`(识破那一招暴击伤害另加)。符修：`hexUp`(碎符伤害多几成)、`hexWide`(碎符多溅几米)。体修：`goldUp`(金身还击多几成)、`goldWide`(还击多几米)、`harden`。加新标志请写到这里。
 
 ## 例：加一个技能
 ```ts

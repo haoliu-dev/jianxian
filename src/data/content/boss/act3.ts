@@ -43,7 +43,7 @@ const S: MonsterSkillDef[] = [
 ];
 const WX: BossDef = {
   id: 'boss_wuxiang', name: '无相·天帝残躯', title: '羊倌', act: 3, role: 'boss', surface: 'husk', life: 1550, damage: 2.1, xp: 60, armor: 0.25, speed: 3.3, radius: 0.85, height: 3.2, mass: 999, poise: 999, tint: 0xe8c878, glow: 0xffc860, immune: ['cc'], resist: { holy: 0.2 },
-  ai: { brain: 'boss', aggro: 15, leash: 999 }, gap: [0.5, 0.95], rest: { heat: 7, time: 2.8 }, arena: 'wx_arena', arenaR: 15, enrage: 480, music: 'boss3', intro: { time: 4.4 }, lore: '烧他的那把火是他自己要的。', drops: { guaranteed: 3 },
+  ai: { brain: 'boss', aggro: 15, leash: 999 }, gap: [0.5, 0.95], rest: { heat: 7, time: 2.8 }, arena: 'wx_arena', arenaR: 15, enrage: 480, music: 'boss3', intro: { time: 4.4 }, lore: '烧他的那把火是他自己要的。', drops: { first: true },
   phases: [
     { at: 1, name: '空袍' },
     { at: 0.67, name: '无面', transition: { time: 3, anim: 'cast_up' }, onEnter: [call('wx_breath')] },
@@ -58,7 +58,7 @@ export default defineContent({
     id: 'wx_seal', name: '玉玺', act: 0, role: 'minion', surface: 'pottery', deathStyle: 'burst', life: 1.5, damage: 1, xp: 0, speed: 0, radius: 0.85, height: 1.6, mass: 999, poise: 999, corpse: false, immune: ['cc', 'poison', 'burn'], dropMult: 0, ai: { brain: 'inert', aggro: 40 }, skills: [], onDeath: [call('wx_seal_return', { pct: 0.012, poise: 0.36 })],
   }],
   // 烬渊守关：打到这里的人都见过它，教学招一概跳过
-  bosses: [WX, { ...WX, id: 'rg_wuxiang', base: 'boss_wuxiang', quiet: true, name: '烬中影·无相', title: '还没认出自己', model: 'boss_wuxiang', life: 100, damage: 1.2, xp: 40, intro: { time: 1.6 }, enrage: 240, drops: { guaranteed: 1 } }],
+  bosses: [WX, { ...WX, id: 'rg_wuxiang', base: 'boss_wuxiang', quiet: true, name: '烬中影·无相', title: '还没认出自己', model: 'boss_wuxiang', life: 100, damage: 1.2, xp: 40, intro: { time: 1.6 }, enrage: 240, drops: { first: true } }],
   statuses: [
     { id: 'wx_half', name: '分了一半', desc: '一半心火在灯里：气血上限少一成，殿里那盏灯踩上能续命', kind: 'debuff', duration: 2, power: { mods: [{ stat: 'maxLife', kind: 'more', value: -0.1 }] } },
     { id: 'wx_keen', name: '心火全留', desc: '伤害加一成；头一波火海少一盏灯，「照你」多一招', kind: 'buff', duration: 2, power: { mods: [{ stat: 'weaponDamage', kind: 'more', value: 0.1 }] }, fx: 'buff_red' },

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Actor, ActionRun } from '../sim/actor';
 import type { Sim } from '../sim/sim';
-import { need, DB } from '../data/registry';
+import { lookOf } from '../data/gear';
 import { assets, type Model } from './assets';
 import { placeholderModel } from './placeholder';
 import { HeartFire } from './heartfire';
@@ -37,9 +37,9 @@ export class HeroView {
   private play(name: string, key: string, fade: number): void {
     if (key === this.key) return; const old = this.layers[this.li]!; const nl = this.layers[1 - this.li]!; const a = this.action(nl, name) ?? this.action(nl, 'attack1') ?? this.action(nl, 'idle'); if (!a) return; nl.cur?.stop(); this.li = 1 - this.li; nl.cur = a; a.reset(); a.play(); a.paused = true; nl.loop = a.loop === THREE.LoopRepeat; nl.speed = 1; this.key = key; this.fade = old.cur ? 0 : 1; this.fadeT = fade;
   }
-  /** 依据装备外观档切换可见网格与武器。 */
+  /** 依据境界换的外观档切换可见网格与武器。 */
   private async gear(sim: Sim): Promise<void> {
-    const e = sim.hero.equip, look = (s: 'weapon' | 'chest' | 'bracer' | 'boots' | 'head'): number => { const i = e[s]; return i ? need(DB.itemBases, i.base).look : 1; }; const L = { robe: look('chest'), shoulder: look('chest'), bracer: look('bracer'), boots: look('boots'), crown: look('head') }, w = look('weapon'); const k = JSON.stringify(L) + w; if (k === this.lookKey || !this.model) return; this.lookKey = k;
+    const w = lookOf(sim.hero.realm), L = { robe: w, shoulder: w, bracer: w, boots: w, crown: w }; const k = JSON.stringify(L) + w; if (k === this.lookKey || !this.model) return; this.lookKey = k;
     this.model.scene.traverse((o) => { const m = /^(robe|shoulder|bracer|boots|crown)_t([123])/.exec(o.name); if (m) o.visible = Math.min(L[m[1] as keyof typeof L], this.tierMax[m[1]!] ?? 3) === Number(m[2]); });
     let wt = w; while (wt > 1 && !assets.has(`weapon_${this.cls}_t${wt}`)) wt--; const id = `weapon_${this.cls}_t${wt}`; if (id === this.weaponId) return; this.weaponId = id; const wm = await assets.model(id); if (this.weaponId !== id || !this.model) return; const hand = this.model.scene.getObjectByName('hand_r'); if (!hand) return; this.weapon?.removeFromParent();
     if (wm) { this.weapon = wm.scene; if (wm.info.tip) this.wTip.set(...wm.info.tip); if (wm.info.base) this.wBase.set(...wm.info.base); wm.scene.traverse((o) => { const s = o as THREE.Mesh; if (s.isMesh && !s.userData.fx) { s.userData.fx = true; s.castShadow = true; s.frustumCulled = false; s.renderOrder = GHOST.hero; s.material = this.patch(Array.isArray(s.material) ? s.material[0]! : s.material); } }); hand.add(wm.scene); }

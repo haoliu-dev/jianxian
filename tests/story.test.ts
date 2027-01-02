@@ -80,7 +80,7 @@ describe('剧情：分量与文字', () => {
     for (const x of [...Q.filter((q) => !/^m3_[45]$/.test(q.id)), ...K]) { expect(x.found, x.id).toBeTruthy(); expect([...x.found!].length, x.id).toBeLessThanOrEqual(30); }
   });
   it('谜案：三条线索、一个答案、绘卷与奖励都在', () => {
-    expect(K.length).toBeGreaterThan(0); for (const k of K) { expect(k.clues).toHaveLength(3); expect(k.options.filter((o) => o.id === k.answer)).toHaveLength(1); for (const o of k.options) expect(!!o.reply, k.id + o.id).toBe(o.id !== k.answer); expect(DB.cinematics.has(k.scroll)).toBe(true); expect(DB.dialogues.get(k.dialogue)?.key).toBe(true); expect(DB.legendaries.has(k.reward.legendary)).toBe(true); expect(DB.npcs.has(k.subject)).toBe(true); for (const c of k.clues) { expect(area.has(c.area)).toBe(true); expect(!!c.at !== !!c.drop, c.id).toBe(true); if (c.drop) expect(Q.some((q) => q.steps.some((s) => s.voice === c.drop && s.area === c.area)), c.id).toBe(true); } }
+    expect(K.length).toBeGreaterThan(0); for (const k of K) { expect(k.clues).toHaveLength(3); expect(k.options.filter((o) => o.id === k.answer)).toHaveLength(1); for (const o of k.options) expect(!!o.reply, k.id + o.id).toBe(o.id !== k.answer); expect(DB.cinematics.has(k.scroll)).toBe(true); expect(DB.dialogues.get(k.dialogue)?.key).toBe(true); expect(DB.npcs.has(k.subject)).toBe(true); for (const c of k.clues) { expect(area.has(c.area)).toBe(true); expect(!!c.at !== !!c.drop, c.id).toBe(true); if (c.drop) expect(Q.some((q) => q.steps.some((s) => s.voice === c.drop && s.area === c.area)), c.id).toBe(true); } }
   });
   it('无重复句、无半角标点、无网文腔', () => {
     const seen = new Map<string, string>(); const allow = /^flag:|^「(灯在|不记得了)。」$/;

@@ -4,7 +4,7 @@ import { air, key, pay } from '../../storykit';
 const WHY = '为什么只有我活着？';
 export default defineContent({
   quests: [
-    { id: 'm1_1', name: '下山', kind: 'main', act: 1, auto: true, next: 'm1_2', ask: WHY, desc: '全山死绝，只剩你一个。', found: '灭门的是葛玄同。他碰你胸口的火，手烧成了灰。', rewards: { ...pay(5, 0.5, 20), item: 'rare' }, steps: [
+    { id: 'm1_1', name: '下山', kind: 'main', act: 1, auto: true, next: 'm1_2', ask: WHY, desc: '全山死绝，只剩你一个。', found: '灭门的是葛玄同。他碰你胸口的火，手烧成了灰。', rewards: { ...pay(5, 0.5, 20), item: 'scroll' }, steps: [
       { kind: 'kill', target: 'bandit_blade', area: 'qingming_road', count: 8, at: 'path', why: '凶手下山去了，追', text: '放倒前头拦路的一伙山贼' },
       { kind: 'track', target: 'lantern_drop', area: 'qingming_road', count: 3, at: 'path', label: '兔子灯', prop: 'rabbit_lantern', why: '有孩子刚从这儿走过，还活着', text: '沿路拾起掉落的兔子灯', onStart: { dialogue: 'q11_track' } },
       { kind: 'talk', target: 'xiaoman', area: 'qingming_road', at: 'eave', dialogue: 'k1', why: '问问她，山下还有没有活人', text: '和亭檐下的小满说话' },
@@ -12,7 +12,7 @@ export default defineContent({
       { kind: 'kill', target: 'bandit_blade', area: 'qingming_road', count: 1, tier: 'miniboss', name: '大当家·过山响', voice: 'mb_bandit', at: 'end', why: '他带人堵着下山的路', text: '在山口击败过山响', waves: { spawn: 'bandit_blade:6', every: 20 } },
       { kind: 'talk', target: 'wumu', area: 'qixia_town', dialogue: 'k2', why: '小满说，无目什么都知道', text: '去栖霞镇，问无目是谁灭的门' },
     ] },
-    { id: 'm1_2', name: '荒祠村', kind: 'main', act: 1, requires: ['m1_1'], auto: true, next: 'm1_3', ask: WHY, desc: '荒祠村三个月没人应门。', found: '全村死于药里的天金粉。方子是白芷开的，她不知情。', rewards: { ...pay(11, 0.5, 25), item: 'rare' }, steps: [
+    { id: 'm1_2', name: '荒祠村', kind: 'main', act: 1, requires: ['m1_1'], auto: true, next: 'm1_3', ask: WHY, desc: '荒祠村三个月没人应门。', found: '全村死于药里的天金粉。方子是白芷开的，她不知情。', rewards: { ...pay(11, 0.5, 25), item: 'scroll' }, steps: [
       { kind: 'interact', target: 'village_door', area: 'huangci_village', count: 3, at: 'door', label: '敲门', prop: 'village_door', why: '去古墓要过这村，村里也死绝了', text: '沿村道敲开三户的门', hold: '放倒纸人，看它们身上的字', onDone: { dialogue: 'q12_door' }, beats: [
         { text: '桌上四只药碗，都喝干了。' }, { text: '墙上贴着药方，白芷开的，治疫病。' }, { text: '第三户有人应门。一张纸脸。', spawn: 'paper_doll:4' },
       ] },
@@ -20,7 +20,7 @@ export default defineContent({
       { kind: 'kill', target: 'paper_doll', area: 'huangci_village', count: 1, tier: 'miniboss', name: '纸扎匠·裘三', voice: 'mb_papermaker', at: 'end', why: '折纸人的住那儿，挡着去古墓的路', text: '去村尾纸坊，击败裘三' },
       { kind: 'choice', target: 'baizhi', area: 'qixia_town', dialogue: 'k3', why: '方子是她开的，天金粉哪儿来的？', text: '拿药方去问白芷' },
     ] },
-    { id: 'm1_3', name: '尸解', kind: 'main', act: 1, requires: ['m1_2'], auto: true, next: 'm2_1', ask: WHY, desc: '葛玄同躲回了镇魂古墓。', found: '他屠山，是为找你胸口的火。篮子是沉水城编的。', rewards: { ...pay(17, 0.6, 40), item: 'legendary' }, steps: [
+    { id: 'm1_3', name: '尸解', kind: 'main', act: 1, requires: ['m1_2'], auto: true, next: 'm2_1', ask: WHY, desc: '葛玄同躲回了镇魂古墓。', found: '他屠山，是为找你胸口的火。篮子是沉水城编的。', rewards: { ...pay(17, 0.6, 40), item: 'charm' }, steps: [
       { kind: 'reach', target: 'huangci_village', why: '葛玄同躲在墓里，找他问个明白', text: '去荒祠村，古墓在村子后头', onStart: { dialogue: 'q13_ouye' } },
       { kind: 'reach', target: 'zhenhun_tomb', why: '葛玄同躲在墓里，找他问个明白', text: '穿过荒祠村，进镇魂古墓' },
       { kind: 'kill', target: 'terracotta_guard', area: 'zhenhun_tomb', count: 12, why: '陶俑守着墓门，碎了门才开', text: '打碎墓里十二尊陶俑', onStart: { dialogue: 'q13_gate' } },

@@ -8,13 +8,15 @@
  *  - 'sfx' 数据表里显式写的声音 id（见 docs/EXTEND.md 音效 id 约定）。
  *  - 'music:state' 决定探索/战斗分层；intensity 0..1 每 0.5s 更新一次。
  */
-import type { ClassId, Element, HitWeight, ItemQuality, SlotId, Surface } from '../data/types/common';
+import type { AttrId } from '../data/attrs';
+import type { ClassId, Element, HitWeight, SlotId, Surface } from '../data/types/common';
 
 export type ActorId = number;
 export type ActorKind = 'player' | 'monster' | 'minion' | 'npc';
 export type Tier = 'trash' | 'blue' | 'gold' | 'minion_of_gold' | 'miniboss' | 'boss';
 
-export type DropKind = 'item' | 'ember' | 'orb';
+/** scroll 属性卷，charm 特效卷 */
+export type DropKind = 'scroll' | 'charm' | 'ember' | 'orb';
 export interface EventMap {
   // ───── 战斗 ─────
   /** 动作开始（前摇第一帧）。actorDef: 职业 id 或怪物 id。stage: 连段序号 0 起。rate: 播放倍率(攻速)。 */
@@ -82,27 +84,24 @@ export interface EventMap {
   'player:realm': { realm: number; phase: 'ready' | 'start' | 'success' | 'fail' };
   /** 连斩计数（3 秒内连续击杀），归零时 count=0 且带 best。 */
   'player:streak': { count: number; best: number; bonusXp: number };
-  /** 换了门派：人已经换好。better 是离开这段时间替他存下、正穿在身上的件数 */
+  /** 换了门派：人已经换好。better 是离开这段时间替他攒下、还没看过的新特效张数 */
   'player:class': { from: ClassId; to: ClassId; better: number; x: number; z: number };
   'player:loadout': { reason: 'skill' | 'rune' | 'equip' | 'passive' | 'level' };
 
   // ───── 掉落/物品 ─────
-  'drop:spawn': { id: number; kind: DropKind; quality: ItemQuality | null; ancient: boolean; x: number; z: number; fromX: number; fromZ: number };
-  /** 掉落物落地（弹跳结束第一下触地），品质落地音在这里播。 */
-  'drop:land': { id: number; kind: DropKind; quality: ItemQuality | null; ancient: boolean; x: number; z: number };
+  'drop:spawn': { id: number; kind: DropKind; x: number; z: number; fromX: number; fromZ: number };
+  /** 掉落物落地（弹跳结束第一下触地），落地音在这里播。 */
+  'drop:land': { id: number; kind: DropKind; x: number; z: number };
   /** 停留结束，起飞扑向主角。 */
-  'drop:fly': { id: number; kind: DropKind; quality: ItemQuality | null; x: number; z: number };
-  /** 飞抵主角入身。chain：连续拾取同类的序号(音调上行)。物品带 uid；upgrade 比身上强；ember > 0 表示没有留下，已化为余烬。 */
-  'drop:pickup': { id: number; kind: DropKind; quality: ItemQuality | null; amount: number; name: string; x: number; z: number; chain: number; uid: number; upgrade: boolean; ember: number; /** 空着的部位已自动穿上 */ worn?: boolean };
-  /** 身上加行囊刚凑齐一整套（还没全穿上）。每套每档只说一次。 */
-  'suit:full': { set: string };
-  /** 过关三选一；没选会一直留着，祭坛处可补选。 */
-  'seal:offer': { layer: number; seals: string[] };
-  /** 换上一枚渊印。slot 0 普攻 1 战技 2 绝技 3 闪避。 */
-  'seal:wear': { seal: string; slot: number };
-  'item:equip': { slot: SlotId; quality: ItemQuality };
-  'item:salvage': { count: number };
-  'item:craft': { quality: ItemQuality | null };
+  'drop:fly': { id: number; kind: DropKind; x: number; z: number };
+  /** 飞抵主角入身。chain：连续拾取同类的序号(音调上行)。灵卷附上了带 up；没用上的 ember > 0，已化为余烬。 */
+  'drop:pickup': { id: number; kind: DropKind; amount: number; name: string; x: number; z: number; chain: number; ember: number; up?: { slot: SlotId; attr: AttrId; from: number; to: number } };
+  /** 得了一张特效：rank 1 是头一回得，往上是升到第几品 */
+  'charm:gain': { charm: string; rank: number };
+  /** 换上一张特效 */
+  'charm:wear': { charm: string };
+  /** 强化了几级 */
+  'gear:temper': { count: number };
 
   // ───── 世界/任务 ─────
   'area:enter': { area: string; name: string; first: boolean };

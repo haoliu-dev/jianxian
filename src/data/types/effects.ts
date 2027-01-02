@@ -2,7 +2,7 @@ import type { Element, HitWeight } from './common';
 import type { SkillTag, StatId } from './stats';
 
 /**
- * 技能/怪物招式/仙器触发共用的「效果原语」。执行器在 src/sim/effects.ts，一个 kind 一个函数。
+ * 技能/怪物招式/灵卷触发共用的「效果原语」。执行器在 src/sim/effects.ts，一个 kind 一个函数。
  * 时间单位秒，距离米，角度用度。所有列表按顺序执行。
  * 现有原语拼不出来时用 { kind:'call', fn } 调用 src/sim/behaviors/ 下注册的函数，不要改执行器。
  */
@@ -225,7 +225,7 @@ export interface ActionDef {
   charge?: { time: number; bonus: number; size?: number; full?: Effect[] };
 }
 
-/** 事件触发器：被动/仙器/套装/状态/精英词缀都用它。 */
+/** 事件触发器：灵卷/境界/状态/精英词缀都用它。 */
 export interface TriggerDef {
   on: 'cast' | 'hit' | 'crit' | 'kill' | 'hurt' | 'dodge' | 'potion' | 'lowLife' | 'interval' | 'statusApply' | 'death' | 'pickupOrb' | 'shieldBreak' | 'skillEnd' | 'summonDeath'
     /** 识破、碎符(target 为被碎的)、金身还击、护体触发、进出化境 */ | 'saw' | 'shatter' | 'release' | 'ward' | 'form' | 'formEnd';
