@@ -4,7 +4,7 @@ import { COLD, DRINK, GOLD, RIPOSTE, SHARD } from '../src/sim/innate';
 import { damage } from '../src/sim/combat';
 import { makeCtx, startAction } from '../src/sim/actions';
 import type { Actor } from '../src/sim/actor';
-import { FORM, MIGHT } from '../src/sim/might';
+import { FORM, MARCH, MIGHT } from '../src/sim/might';
 import { WARD } from '../src/sim/ward';
 import { pickRiposte } from '../src/sim/aim';
 import { skillDef } from '../src/sim/hero';
@@ -106,7 +106,7 @@ describe('气势', () => {
   it('体修：围得越多越高，离开就掉；头目一个顶八只小怪', () => {
     const go = (n: number, tier?: 'boss'): number => { const a = new Arena('monk', null, 10); for (let i = 0; i < n; i++) { const t = a.dummy(Math.sin(i) * 3, Math.cos(i) * 3); if (tier) t.tier = tier; } a.run(6); return a.sim.might.level; };
     expect([go(0), go(4), go(7), go(10), go(1, 'boss')]).toEqual([0, 1, 2, 3, 2]);
-    const a = new Arena('monk', null, 10); for (let i = 0; i < 12; i++) a.dummy(Math.sin(i) * 3, Math.cos(i) * 3); a.run(6); a.p.teleport(a.ox + 40, a.oz); a.run(MIGHT.hold + 1.5); expect(a.sim.might.level).toBe(2);
+    const a = new Arena('monk', null, 10); for (let i = 0; i < 12; i++) a.dummy(Math.sin(i) * 3, Math.cos(i) * 3); a.run(6); a.p.teleport(a.ox + 40, a.oz); a.run(MARCH.keep - 1); expect(a.sim.might.level).toBe(3); a.run(MIGHT.hold + 2.5); expect(a.sim.might.level).toBe(2);
   });
   it('量表给界面的都齐：名字、倍率、还剩多久、该按哪个键', () => {
     for (const [cls, name] of [['sword', '剑势'], ['talisman', '符阵'], ['monk', '战意']] as const) { const a = new Arena(cls, null, 10); a.dummy(0, 2); a.run(0.1); const g = a.sim.might.gauge; expect(g.name).toBe(name); expect(g.title).toBe(name); a.sim.might.top(); expect(a.sim.might.gauge.title).toBe(name + '·三'); expect(a.sim.might.gauge.mult).toBe(MIGHT.mult[3]); }
@@ -115,7 +115,11 @@ describe('气势', () => {
 
 describe('化境', () => {
   const on = (): Arena => { const a = new Arena('sword', null, 30).mights(); a.sim.might.enter(); a.run(0.1); return a; };
-  it('三级后接着换键打才注外圈，注满自己变身；停手外圈先退', () => { const a = new Arena('sword', null, 10); a.sim.might.top(); for (let i = 0; i < 4; i++) a.sim.might.add(0.5); expect(a.sim.might.over).toBeGreaterThan(0.3); const v = a.sim.might.over; a.run(2); expect(a.sim.might.over).toBeLessThan(v); expect(a.sim.might.level).toBe(3); for (let i = 0; i < 20; i++) a.sim.might.add(0.5); expect(a.sim.might.gauge.form).toBeTruthy(); expect(a.sim.might.mult).toBe(MIGHT.form); });
+  it('三级后接着换键打才注外圈，注满自己变身；停手外圈先退', () => { const a = new Arena('sword', null, 10); a.sim.might.top(); a.dummy(0, 5); a.sim.might.add(0.5); expect(a.sim.might.over).toBeGreaterThan(0.3); const v = a.sim.might.over; a.run(2); expect(a.sim.might.over).toBeLessThan(v); expect(a.sim.might.level).toBe(3); for (let i = 0; i < 20; i++) a.sim.might.add(0.5); expect(a.sim.might.gauge.form).toBeTruthy(); expect(a.sim.might.mult).toBe(MIGHT.form); });
+  it('一波打完去找下一波：气势和外圈留七秒再慢慢掉；收势后一阵外圈注得慢，不清零', () => {
+    const a = new Arena('sword', null, 10), g = a.sim.might; g.top(); g.add(0.8); const v = g.over; expect(v).toBeGreaterThan(0.2); a.run(3); a.run(MARCH.keep - 2); expect(g.over).toBeCloseTo(v, 5); expect(g.level).toBe(3); a.run(12); expect(g.over).toBe(0); expect(g.level).toBeLessThan(3);
+    const b = on(); b.dummy(0, 2); b.run(FORM.time + 0.5); const m = b.sim.might; expect(m.gauge.form).toBeNull(); expect(m.level).toBe(FORM.after); m.add(1); m.add(1); expect(m.over).toBeLessThan(FORM.fill * 0.5); expect(m.over).toBeGreaterThan(0);
+  });
   it('到时收场，落回二级；漂亮动作续秒，有上限，变身中外圈不涨', () => { const a = on(); a.run(FORM.time + 0.5); expect(a.sim.might.gauge.form).toBeNull(); expect(a.sim.might.level).toBe(FORM.after); expect(a.p.status('form_sword')).toBeFalsy(); const b = on(); for (let i = 0; i < 20; i++) b.sim.might.flourish(); expect(b.sim.might.formT).toBeLessThanOrEqual(FORM.max); let sec = 0; const c = on(); while (c.sim.might.formT > 0 && sec < 40) { c.sim.might.flourish(); c.run(0.5); sec += 0.5; } expect(sec).toBeGreaterThan(FORM.time); expect(sec).toBeLessThanOrEqual(FORM.max + 0.5); b.sim.might.add(50); expect(b.sim.might.over).toBe(0); });
   it('霸体不减伤、照样挨打；进场把四周震开', () => { const a = new Arena('sword', null, 30), m = a.dummy(0, 2); m.mass = 1; const z = m.z, h = a.hurt(m); a.sim.might.enter(); a.run(1); expect(m.z).toBeGreaterThan(z + 1); a.p.life = a.p.maxLife; expect(a.hurt(m) / h).toBeCloseTo(1, 0); });
   it('雷火天师：冻住一圈随即全碎开，打倒再多也只续一秒；瞬移处留下雷池；身上没有减伤', () => {

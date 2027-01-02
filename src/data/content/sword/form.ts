@@ -2,7 +2,7 @@ import { defineContent, type Effect, type SkillDef } from '../../types';
 import { effs } from '../../patch';
 
 /** 剑修化境·万剑随身：四招各换一副样子，主效果的位置不变，灵卷照样改得到。数字集中在这里调 */
-export const WAN = { slash: 0.46, gale: 1.1, fly: 0.1, flies: 5, rain: 1, swords: 44, field: 8.5, cut: 3.2, dash: 10, fall: 1.4, big: 1.45, /** 剑气、剑雨（绝技略高些）打头目、小头目只算几成：清群要爽，头目别一口气打没 */ lone: 0.5 };
+export const WAN = { slash: 0.46, gale: 0.8, fly: 0.1, flies: 5, rain: 0.75, swords: 44, field: 8.5, cut: 3.2, dash: 10, fall: 1.1, big: 1.45, /** 剑气、剑雨（绝技略高些）打头目、小头目只算几成：清群要爽，头目别一口气打没 */ lone: 0.68 };
 const GOLD = 0xffb640;
 /** 普攻：剑弧放大转金，同一剑甩出一道长剑气，再齐射一把飞剑 */
 function flow(s: SkillDef): void {
@@ -27,7 +27,7 @@ function light(s: SkillDef): void {
 }
 /** 绝技：更宽、更重，落地再溅一圈剑 */
 function fall(s: SkillDef): void {
-  for (const e of effs(s, 'strike')) if (e.shape.kind === 'circle' && e.damage.weight === 'massive') { e.shape.r *= WAN.big; e.damage.coef *= WAN.fall; e.damage.boss = 0.6; } for (const e of effs(s, 'fx')) if (e.id === 'heaven_impact' || e.id === 'heaven_sword') e.scale = (e.scale ?? 6) * WAN.big;
+  for (const e of effs(s, 'strike')) if (e.shape.kind === 'circle' && e.damage.weight === 'massive') { e.shape.r *= WAN.big; e.damage.coef *= WAN.fall; e.damage.boss = 0.76; } for (const e of effs(s, 'fx')) if (e.id === 'heaven_impact' || e.id === 'heaven_sword') e.scale = (e.scale ?? 6) * WAN.big;
   for (const l of effs(s, 'leap')) for (const e of l.onLand ?? []) if (e.kind === 'scatter') { e.count *= 2; e.interval /= 2; e.radius *= 1.3; } // 万仞
 }
 export default defineContent({
