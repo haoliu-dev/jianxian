@@ -74,7 +74,7 @@ export class Might {
   unlock(): void { const s = this.sim, p = s.player; s.hero.stats.form_gift = 1; this.over = 1; s.bus.emit('fx', { id: 'form_open', x: p.x, z: p.z, y: 0, dir: p.facing, scale: 1, actor: p.id }); }
   private pour(k: number, feat = false): void { if (!this.open || this.formT > 0) return; this.over = Math.min(1, this.over + k * (this.weary > 0 ? feat ? FORM.worn : FORM.tired : 1)); if (this.over >= 1) this.enter(); }
   enter(): void {
-    const s = this.sim, p = s.player, F = FORMS[s.hero.cls]; if (!F || p.dead) return; this.over = 0; delete s.hero.stats.form_gift; this.fell = this.ran = 0; this.v = 3; this.formT = this.of0 = FORM.time + (p.flags.formLong ?? 0); s.addStatus(p, p, F.status, FORM.max * 99); s.count('form'); s.bus.emit('player:form', { on: true, name: F.name }); s.slowmo(SHOW.slow, SHOW.time); this.wave('on', SHOW.r, SHOW.push); fire(s, p, 'form', { x: p.x, z: p.z });
+    const s = this.sim, p = s.player, F = FORMS[s.hero.cls]; if (!F || p.dead || (s.hero.stats.form_gift && !s.enemiesIn(p, p.x, p.z, 8).some((t) => t.life > 0))) return; /* 解锁送的那一次：八米内没有活敌就先存着 */ this.over = 0; delete s.hero.stats.form_gift; this.fell = this.ran = 0; this.v = 3; this.formT = this.of0 = FORM.time + (p.flags.formLong ?? 0); s.addStatus(p, p, F.status, FORM.max * 99); s.count('form'); s.bus.emit('player:form', { on: true, name: F.name }); s.slowmo(SHOW.slow, SHOW.time); this.wave('on', SHOW.r, SHOW.push); fire(s, p, 'form', { x: p.x, z: p.z });
   }
   /** 进出场的一圈劲风，只推不伤 */
   private wave(k: 'on' | 'off', r: number, dist: number): void { const s = this.sim, p = s.player; s.bus.emit('fx', { id: `form_${k}_${s.hero.cls}`, x: p.x, z: p.z, y: 0, dir: p.facing, scale: r, actor: p.id }); const c: Ctx = { src: p, skill: 'form', tags: [], x: p.x, z: p.z, dir: p.facing, aimX: p.x, aimZ: p.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } }; runEffects(s, [{ kind: 'knock', shape: { kind: 'circle', r }, dist, dir: 'away' }, { kind: 'shake', strength: k === 'on' ? 0.9 : 0.35 }], c); }
@@ -108,7 +108,7 @@ export class Might {
   turn(slot: number): void { if (slot !== this.last) this.add(this.level >= 3 ? ZEAL.turn : ZEAL.swap); else if (this.level < 3) this.idle = 0; this.last = slot; }
   /** 亲手打中：slot 为哪个键，combo 为这次出手打中的第几个 */
   struck(c: Ctx, t: Actor, slot: number, combo: number): void {
-    const cls = this.sim.hero.cls; if (this.sim.hero.stats.form_gift && this.formT <= 0 && this.open) return this.enter();
+    const cls = this.sim.hero.cls; if (this.sim.hero.stats.form_gift && this.formT <= 0 && this.open) { this.enter(); if (this.formT > 0) return; }
     if (cls === 'monk') { if (slot === SLOT.mobility) { this.more = Math.min(ZEAL.more, this.more + ZEAL.ram); if (combo === ZEAL.many - 1) this.feat(1, FEAT.ram); } else if (!combo && this.more < ZEAL.hits) this.more = Math.min(ZEAL.hits, this.more + ZEAL.hit); if (!c.zone && this.seen !== c.gained) { this.seen = c.gained; this.turn(slot); } return; }
     if (c.zone || this.seen === c.gained) return; this.seen = c.gained; const ice = cls === 'talisman' && held(t), fresh = ice || slot !== this.last, K = cls === 'talisman' ? ARRAY : EDGE; this.last = slot;
     if (fresh) return this.add(K.swap * (ice ? ARRAY.held : 1)); // 换着键打，一路到三级，满了注外圈
@@ -130,14 +130,16 @@ export class Might {
     if (!foes(13).length) return null; const full = this.level >= 3;
     if (p.status('sw_riposte')) { if (cds(U)) return { slot: U, why: 'sure' }; if (cds(C) && foes(9).length) return { slot: C, why: 'sure' }; }
     const talisman = h.cls === 'talisman'; if (talisman && this.knotted()) return { slot: C, why: 'freeze' };
-    if (talisman && cds(U) && foes(12).some((t) => s.innate.chilled(t))) return { slot: U, why: 'burst' };
+    if (talisman && cds(U) && this.iced) return { slot: U, why: 'burst' };
     if (talisman && foes(13).some(held)) return { slot: P, why: 'shatter' };
     if (cds(U) && full && !talisman && foes(9).length) return { slot: U, why: 'burst' };
     if (talisman) { if (this.herd()) return { slot: M, why: 'gather' }; if (cds(C) && foes(5).length) return { slot: C, why: 'freeze' }; if (this.spare() && foes(6).length || cds(C) && cds(M) && foes(11).length && p.life > p.maxLife * 0.5) return { slot: M, why: 'up' }; }
     else if (h.cls === 'sword') { if (cds(C) && last !== C && foes(8).length) return { slot: C, why: 'up' }; }
     else if (!full && cds(M) > 1 && foes(9).length && (this.level > 1 && last === P || foes(9).length > foes(4).length)) return { slot: M, why: 'up' };
-    return cds(U) && this.level >= 2 && foes(9).length && !(talisman && (cds(C) || cdOf(s, h.slots[C]!.skill).t < 1.5)) ? { slot: U, why: 'burst' } : null;
+    return cds(U) && this.level >= 2 && foes(9).length && !talisman ? { slot: U, why: 'burst' } : null;
   }
+  /** 符修此刻放绝技值不值：十二米内有冻住、沾了符、刚碎开的，或头目寒意过了三成。别派总是值。提示、轻亮边同用这一条 */
+  get iced(): boolean { const s = this.sim, p = s.player; return s.hero.cls !== 'talisman' || s.enemiesIn(p, p.x, p.z, 12).some((t) => s.innate.chilled(t)); }
   /** 怪聚在脚下的符边上、还没冻：玄冰在符处也炸一圈 */
   private knotted(): boolean { const s = this.sim, p = s.player, q = this.ready(SLOT.core) ? s.innate.rune() : null; if (!q) return false; const l = s.enemiesIn(p, q.x, q.z, 7); return l.length > 2 && !l.some((t) => t.frozen); }
   /** 值得先聚再冻：身边五只以上，或有精英带着三只以上 */

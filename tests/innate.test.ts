@@ -164,6 +164,10 @@ describe('化境', () => {
     const b = on(); b.dummy(0, 2); b.run(FORM.time + 0.5); const m = b.sim.might; expect(m.gauge.form).toBeNull(); expect(m.level).toBe(FORM.after); m.add(1); m.add(1); expect(m.over).toBeLessThan(FORM.fill * 0.5); expect(m.over).toBeGreaterThan(0); expect(m.gauge.rest).toBe(true); const w = m.over; b.sim.time += FORM.gap; m.top(); m.feat(3); expect(m.over).toBeCloseTo(w + FORM.saw * FORM.worn, 5);
   });
   it('到时收场，落回二级；漂亮动作续秒，有上限，变身中外圈不涨', () => { const a = on(); a.run(FORM.time + 0.5); expect(a.sim.might.gauge.form).toBeNull(); expect(a.sim.might.level).toBe(FORM.after); expect(a.p.status('form_sword')).toBeFalsy(); const b = on(); for (let i = 0; i < 20; i++) b.sim.might.flourish(); expect(b.sim.might.formT).toBeLessThanOrEqual(FORM.max); let sec = 0; const c = on(); while (c.sim.might.formT > 0 && sec < 40) { c.sim.might.flourish(); c.run(0.5); sec += 0.5; } expect(sec).toBeGreaterThan(FORM.time); expect(sec).toBeLessThanOrEqual(FORM.max + 0.5); b.sim.might.add(50); expect(b.sim.might.over).toBe(0); });
+  it('解锁送的那一次：八米内没活敌先存着，近处有了再打中才变身', () => {
+    const a = new Arena('sword', null, 6).mights(); a.sim.might.unlock(); a.sim.might.enter(); expect(a.sim.might.formT).toBe(0); expect(a.sim.might.over).toBe(1); a.dummy(0, 10); a.sim.might.enter(); expect(a.sim.might.formT).toBe(0); expect(a.sim.hero.stats.form_gift).toBe(1);
+    a.dummy(0, 5); a.sim.might.enter(); expect(a.sim.might.formT).toBeGreaterThan(0); expect(a.sim.hero.stats.form_gift).toBeUndefined();
+  });
   it('霸体不减伤、照样挨打；进场把四周震开', () => { const a = new Arena('sword', null, 30), m = a.dummy(0, 2); m.mass = 1; const z = m.z, h = a.hurt(m); a.sim.might.enter(); a.run(1); expect(m.z).toBeGreaterThan(z + 1); a.p.life = a.p.maxLife; expect(a.hurt(m) / h).toBeCloseTo(1, 0); });
   it('雷火天师：冻住一圈随即全碎开，打倒再多也只续一秒；瞬移处留下雷池；身上没有减伤', () => {
     const a = new Arena('talisman', null, 30).mights(); a.sim.might.enter(); a.run(0.6); const ms = [a.dummy(0, 3), a.dummy(4, 0), a.dummy(0, -9)], left = a.sim.might.formT; a.hits = []; a.cast('ta_frost', 0, 3, { wait: 0.9 }); const burst = a.hits.filter((h) => h.skill === 'hex').map((h) => h.target);

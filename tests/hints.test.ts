@@ -37,7 +37,7 @@ describe('该按哪个键', () => {
   it('够得着的怪在蓄势：打散排在最前', () => { const r = new Ring('sword').set(CORE, 1).red(1); r.foe.flags.braced = 1; (r.foe as { action: unknown }).action = {}; expect(r.say).toBe(`${CORE}打散`); r.set(CORE, 0).energy(100); expect(r.say).toBe(`${ULT}打散`); });
   it('冻住了叫碎，能量满且气势够了叫放，识破后叫必暴', () => {
     const t = new Ring('talisman').set(CORE, 1); expect(t.say).toBe(`${CORE}冻`); t.a.sim.addStatus(t.a.p, t.foe, 'freeze', 2); expect(t.say).toBe(`${PRIMARY}碎`);
-    for (const c of ['sword', 'monk', 'talisman'] as const) { expect(new Ring(c).energy(100).level(1).say, c).toBe(''); expect(new Ring(c).energy(100).level(3).say, c).toBe(`${ULT}放`); }
+    for (const c of ['sword', 'monk'] as const) { expect(new Ring(c).energy(100).level(1).say, c).toBe(''); expect(new Ring(c).energy(100).level(3).say, c).toBe(`${ULT}放`); }
     const s = new Ring('sword').set(CORE, 1); s.a.sim.addStatus(s.a.p, s.a.p, 'sw_riposte', 2); expect(s.say).toBe(`${CORE}必暴`);
   });
   it('没在交战、四周没人，什么都不说', () => { const r = new Ring('sword').set(CORE, 1).energy(100).level(3); r.a.sim.combatT = 0; expect(r.say).toBe(''); expect(new Ring('sword', 30).set(CORE, 1).energy(100).level(3).say).toBe(''); });
@@ -47,9 +47,14 @@ describe('该按哪个键', () => {
 describe('顺手就能放的，轻轻亮边', () => {
   it('战技转好、能量满且二级以上才亮；没转好、没人、没开打都不亮', () => {
     for (const c of ['sword', 'talisman', 'monk'] as const) {
-      const r = new Ring(c), dry = (x: Ring): Ring => x.set(DODGE, 0); dry(r); expect(easy(r.a.sim), c).toEqual([]); r.set(CORE, 1); expect(easy(r.a.sim), c).toEqual([CORE]); r.energy(100).level(1); expect(easy(r.a.sim), c).toEqual([CORE]); r.level(2); expect(easy(r.a.sim), c).toEqual([CORE, ULT]);
+      const r = new Ring(c), dry = (x: Ring): Ring => x.set(DODGE, 0); dry(r); expect(easy(r.a.sim), c).toEqual([]); r.set(CORE, 1); expect(easy(r.a.sim), c).toEqual([CORE]); r.energy(100).level(1); expect(easy(r.a.sim), c).toEqual([CORE]); r.level(2); expect(easy(r.a.sim), c).toEqual(c === 'talisman' ? [CORE] : [CORE, ULT]);
       r.a.sim.combatT = 0; expect(easy(r.a.sim), c).toEqual([]); const far = dry(new Ring(c, 11)).set(CORE, 1); expect(easy(far.a.sim), c).toEqual([]);
     }
+  });
+  it('符修的绝技：有冻住、刚碎开、寒意过三成的头目才催，轻亮边同一口径；没冻住先叫冻', () => {
+    const r = new Ring('talisman').set(CORE, 0).set(DODGE, 0).energy(100).level(3), hint = (): unknown => r.a.sim.might.gauge.hint; expect(hint()).toBeNull(); expect(easy(r.a.sim)).not.toContain(ULT);
+    r.set(CORE, 1); expect(hint()).toEqual({ slot: CORE, why: 'freeze' }); r.set(CORE, 0); r.foe.frozen = true; expect(hint()).toEqual({ slot: ULT, why: 'burst' }); expect(easy(r.a.sim)).toContain(ULT); r.foe.frozen = false;
+    r.foe.tier = 'boss'; const mem: Record<string, number> = { cold: 20 }; r.foe.ai = { mem } as never; expect(hint()).toBeNull(); mem.cold = 50; expect(hint()).toEqual({ slot: ULT, why: 'burst' });
   });
   it('符修的闪、体修的冲转好也亮，地上有红圈就留一次保命；剑修的闪留着识破，不亮', () => {
     for (const c of ['talisman', 'monk'] as const) { const r = new Ring(c).set(DODGE, 1); expect(easy(r.a.sim), c).toEqual([DODGE]); r.a.sim.telegraphs.push({} as never); expect(easy(r.a.sim), c).toEqual([]); r.set(DODGE, 2); expect(easy(r.a.sim), c).toEqual([DODGE]); }
@@ -80,9 +85,19 @@ describe('新手教程', () => {
       expect(l, c).not.toContain('quest'); g.T.hold = false; expect(g.run(20), c).toContain('quest');
     }
   });
-  it('被打断时记着讲过多久：露面满三秒就算讲过，没满的接着讲剩下的', () => {
-    const g = make(); aggro(g.bus); g.run(1, true); g.run(2.2, true); expect(g.cur()).toBe('attack'); g.T.hold = true; g.run(1, true); expect(g.cur()).toBe(''); expect(g.seen()).not.toContain('attack');
-    g.T.hold = false; g.run(2.6, true); expect(g.cur()).toBe('attack'); g.T.hold = true; g.run(0.1, true); expect(g.seen()).toContain('attack'); g.T.hold = false; expect(g.run(8, true)).not.toContain('attack');
+  it('被打断时：讲满三秒算讲过，没讲满的这一局也不再重复；一闪就没的才补讲', () => {
+    const g = make(); aggro(g.bus); g.run(1, true); g.run(2.2, true); expect(g.cur()).toBe('attack'); g.T.hold = true; g.run(0.1, true); expect(g.cur()).toBe(''); expect(g.seen()).not.toContain('attack');
+    g.T.hold = false; aggro(g.bus); expect(g.run(12, true)).not.toContain('attack');
+    const h = make(); aggro(h.bus); for (let i = 0; i < 400 && h.cur() !== 'attack'; i++) h.run(0.05, true); h.T.hold = true; h.run(0.1, true); expect(h.cur()).toBe(''); h.T.hold = false; expect(h.run(3, true)).toContain('attack');
+  });
+  it('只是升级说明、台词亮着：正讲的讲满三秒再让；同一句一局至多一次', () => {
+    const g = make(); aggro(g.bus); for (let i = 0; i < 400 && g.cur() !== 'attack'; i++) g.run(0.05, true); g.T.hold = g.T.soft = true; g.run(2, true); expect(g.cur()).toBe('attack'); g.run(1.5, true); expect(g.cur()).toBe(''); expect(g.seen()).toContain('attack');
+    for (const c of ['sword', 'monk'] as const) { const m = make(c); (m.T as unknown as { seen: Record<string, number> }).seen = { move: 1, attack: 1, dodge: 1, ultimate: 1 }; const l: string[] = []; for (let i = 0; i < 30; i++) { m.bus.emit('fx', { id: 'might_up' } as never); m.bus.emit('fx', { id: 'ward_x' } as never); m.T.hold = i % 3 === 2; l.push(...m.run(1, true)); } for (const k of ['might', 'ward']) expect(l.filter((x, i) => x === k && l[i - 1] !== k).length, k).toBe(1); }
+  });
+  it('第一次变身当场说一句，叫得出本派化境的名字；升级说明亮着也说，第二次不说', () => {
+    for (const [c, n] of [['sword', '万剑随身'], ['talisman', '雷火天师'], ['monk', '金刚法相']] as const) for (const dev of ['kbm', 'touch'] as const) {
+      const g = make(c, dev); g.T.hold = g.T.soft = true; g.a.sim.might.enter(); g.bus.emit('player:form', { on: true, name: n }); g.run(0.2, true); expect(g.cur(), c).toBe('form_on'); expect(g.text()).toContain(`化境·${n}`); g.run(6, true); g.a.sim.might.formT = 5; g.bus.emit('player:form', { on: true, name: n }); g.run(0.5, true); expect(g.cur()).toBe('');
+    }
   });
   it('开打时正讲着指路，立刻让给键位', () => { const g = make(); g.T.did('cast'); (g.T as unknown as { seen: Record<string, number> }).seen = { move: 1 }; quest(g.bus); expect(g.run(25)).toEqual(['quest']); const h = make(); (h.T as unknown as { seen: Record<string, number> }).seen = { move: 1 }; quest(h.bus); h.run(21.6); expect(h.cur()).toBe('quest'); aggro(h.bus); expect(h.run(5, true)[0]).toBe('attack'); });
   it('能量满了立刻讲绝技，不等别的；做到了就收', () => { const g = make(); (g.T as unknown as { seen: Record<string, number> }).seen = { move: 1, attack: 1, dodge: 1 }; g.learn(); g.a.sim.hero.momentum = 100; expect(g.run(3, true)).toEqual(['ultimate']); g.bus.emit('skill:cast', { kind: 'player', skill: 'sw_heaven' } as never); g.run(0.5, true); expect(g.cur()).toBe(''); });
