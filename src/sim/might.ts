@@ -21,7 +21,7 @@ export interface FormDef { name: string; status: string }
 /** 哪派已经有化境；没有的那派外圈不出现、也注不进 */
 export const FORMS: Partial<Record<ClassId, FormDef>> = { sword: { name: '万剑随身', status: 'form_sword' }, talisman: { name: '雷火天师', status: 'form_talisman' } };
 /** fill 三级时每涨一级的量折成外圈几成；saw 满级时再识破，外圈一下注几成；time 变身几秒，每个漂亮动作 add 秒、最长 max 秒；一口气打倒 kills 只也算一个；leak 停手时外圈每秒退几成；after 收势后落回几级 */
-export const FORM = { fill: 0.24, saw: 0.25, time: 8, add: 1, max: 12, kills: 5, leak: 0.35, after: 2 };
+export const FORM = { fill: 0.34, saw: 0.3, time: 6, add: 1, max: 8, kills: 5, leak: 0.35, after: 2 };
 /** 进场：慢放 slow 倍 time 秒，r 米内全震退 push 米；收势余波 out 米震退 back 米 */
 const SHOW = { slow: 0.25, time: 0.5, r: 9, push: 4.5, out: 7, back: 2.5 };
 const NAME: Record<ClassId, string> = { sword: '剑势', talisman: '符阵', monk: '战意' }, NUM = ['', '一', '二', '三'] as const;
