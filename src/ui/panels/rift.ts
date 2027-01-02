@@ -1,4 +1,5 @@
 import type { Sim } from '../../sim/sim';
+import { sureLeft } from '../../data/curves';
 import type { RiftOffer } from '../../sim/world_api';
 import { btn, type Ui, type View } from '../core';
 import { num, pct } from '../dom';
@@ -23,7 +24,7 @@ export function riftView(ui: Ui, sim: () => Sim, msg: Msg): View {
     const gate = Math.ceil((max + 1) / 5) * 5, a = Math.max(1, Math.min(lv - 4, gate - 8)); let h = ''; for (let n = a; n < a + 9; n++) { const o = W().riftAt(n), off = n > max; h += `<button class="ly nonav g${o.grade}${n === lv ? ' on' : ''}${off ? ' dis' : ''}${o.guard ? ' gt' : ''}" data-act="to:${n}"><i></i><b>${n}</b>${o.guard ? `<small>${o.guard.split(' · ').pop()}</small>` : ''}</button>`; } return `<div class="lad">${h}</div>`;
   }
   function prize(o: RiftOffer, p: RiftOffer | null, falls: number): string {
-    const row = (n: string, v: string, now: number, old: number | undefined, d: (x: number) => string): string => { const up = old !== undefined && now > old; return `<li class="${up ? 'up' : ''}"><span>${n}</span><b>${v}</b><em>${up ? '▲' + d(now - old) : ''}</em></li>`; }, sure = Math.max(0, o.sure - falls);
+    const row = (n: string, v: string, now: number, old: number | undefined, d: (x: number) => string): string => { const up = old !== undefined && now > old; return `<li class="${up ? 'up' : ''}"><span>${n}</span><b>${v}</b><em>${up ? '▲' + d(now - old) : ''}</em></li>`; }, sure = sureLeft(o.sure, falls);
     return `<ul class="pz">${row('守渊者必给仙器', `${sure} 件`, sure, p?.sure, (x) => `${x} 件`)}${row('每件仙器是上古', pct(o.ancient, 1), o.ancient, p?.ancient, (x) => pct(x, 1))}${row('词条至少是满值的', pct(o.fine, 0), o.fine, p?.fine, (x) => pct(x, 1))}${row('余烬约', num(o.ember), o.ember, p?.ember, num)}</ul>`;
   }
   const first = (o: RiftOffer): string => (!o.first ? '<div class="rfst old"><h4>首次通过</h4><p>这一层早就过了，只拿上面这些。</p></div>' : `<div class="rfst"><h4>首次通过另给</h4><p>${[o.first.gift, o.first.seal ? '渊印三选一' : ''].filter(Boolean).map((x) => `<b>${x}</b>`).join('')}<span>最深可入第 ${o.first.open} 层</span></p></div>`);
@@ -36,7 +37,7 @@ export function riftView(ui: Ui, sim: () => Sim, msg: Msg): View {
         : `<div class="lvs"><button class="ar nonav${lv <= 1 ? ' dis' : ''}" data-act="lv:-1" aria-label="浅一层"><i>▲</i></button><div class="lay"><small>第</small>${lv}<small>层</small></div><button class="ar nonav${lv >= v.maxLayer ? ' dis' : ''}" data-act="lv:1" aria-label="深一层"><i class="r">▲</i></button></div><p class="gr g${o.grade}"><b>${GRADE[o.grade]}</b><span>${TIP[o.grade]}</span></p>${ladder(v.maxLayer)}<p class="dimt">已过第 ${v.best} 层，最深可选第 ${v.maxLayer} 层</p>`;
       const main = r ? (v.inside ? btn('shut', `接着打第 ${lv} 层`, { c: 'pri go', k: 'go' }) : btn('back', `接着打第 ${lv} 层`, { c: 'pri go', k: 'go', dis: v.bar })) : btn('go', `${v.inside ? (lv > v.best ? '再下一层：' : '再来：') : '入'}第 ${lv} 层`, { c: 'pri go', k: 'go', dis: v.bar });
       const side = `${v.inside ? btn('leave', `${r ? '暂离' : '离开'}，回${v.from}`) : ''}${r ? btn('quit', '放弃这一局<small>按住</small>', { c: 'red', hold: 800 }) : ''}${sl}`;
-      return `<div class="rfpg"><div class="rfd">${left}</div><div class="rfp"><h3>这一层给什么</h3>${prize(o, p, r?.falls ?? 0)}${first(o)}<p class="dimt">杀满进度，守渊者现身，斩之得宝。倒下一次，必给的仙器少一件；路上捡的都归你。</p></div><div class="rgo">${main}${v.bar && !(r && v.inside) ? `<p class="why">${v.bar}</p>` : ''}<div class="sb">${side}</div></div></div>`;
+      return `<div class="rfpg"><div class="rfd">${left}</div><div class="rfp"><h3>这一层给什么</h3>${prize(o, p, r?.falls ?? 0)}${first(o)}<p class="dimt">杀满进度，守渊者现身，斩之得宝。每倒下一次，必给的仙器少 ${o.sure - sureLeft(o.sure, 1)} 件；路上捡的都归你。</p></div><div class="rgo">${main}${v.bar && !(r && v.inside) ? `<p class="why">${v.bar}</p>` : ''}<div class="sb">${side}</div></div></div>`;
     },
     act: {
       lv: (d) => pick(lv + Number(d)), to: (n) => pick(Number(n)), go: () => go(W().startRift(lv)), back: () => go(W().backToRift()), leave: () => go(W().leaveRift()), shut: () => { ui.closeAll(); return false; }, seals: () => { ui.open('seals'); return false; },

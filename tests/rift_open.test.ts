@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../src/core/events';
-import { diffAt } from '../src/data/curves';
+import { diffAt, sureLeft } from '../src/data/curves';
 import { DB } from '../src/data/registry';
 import { SEALS } from '../src/data/seals';
 import { emptyIntent } from '../src/sim/player';
@@ -37,9 +37,10 @@ describe('秘境：难度自己挑', () => {
   }, 60_000);
   it('越深给得越多，一层比一层多，没有封顶；怪也一层比一层难', () => {
     const s = hero(99); let p = s.world.riftAt(1); for (let L = 2; L <= 100; L++) { const o = s.world.riftAt(L); expect(o.sure).toBeGreaterThanOrEqual(p.sure); for (const k of ['ancient', 'fine', 'ember'] as const) expect(o[k], `${k} ${L}`).toBeGreaterThan(p[k]); expect(o.grade).toBeGreaterThanOrEqual(p.grade); expect(o.ancient).toBeLessThan(1); expect(diffAt(L).xp).toBeGreaterThan(diffAt(L - 1).xp); p = o; }
-    expect(s.world.riftAt(100).sure).toBeGreaterThan(s.world.riftAt(10).sure);
+    expect([1, 10, 20, 30, 40].map((L) => s.world.riftAt(L).sure)).toEqual([1, 2, 3, 6, 10]);
+    for (const n of [1, 2, 3, 6, 10, 33]) { for (let f = 0; f < 4; f++) expect(sureLeft(n, f + 1)).toBeLessThanOrEqual(sureLeft(n, f)); expect(sureLeft(n, 0)).toBe(n); expect(sureLeft(n, 1)).toBeLessThan(n); expect(sureLeft(n, 4)).toBe(0); }
   });
-  it('倒下就地再战，路上捡的不丢；每倒一次守渊者少给一件保底', () => {
+  it('倒下就地再战，路上捡的不丢；每倒一次守渊者少给四分之一，倒四次就没有保底了', () => {
     const s = hero(29); go(s, 30); const n = diffAt(30).sure, legs: string[] = []; s.bus.on('drop:spawn', (e) => { if (e.quality === 'legendary') legs.push('x'); }); const ember = s.hero.ember; for (let k = 0; k < n + 1; k++) { s.world.onHeroDeath(); expect(s.world.rf.run!.falls).toBe(k + 1); } expect(s.map.def.id).toBe('rift'); expect(s.hero.ember).toBe(ember); s.player.dead = true; s.respawn(); s.guard = null; expect(s.map.def.id).toBe('rift'); expect(s.player.dead).toBe(false); s.rng.chance = () => false; slay(s); expect(s.hero.stats.rift_best).toBe(30); expect(legs.length).toBe(0);
   });
 });
