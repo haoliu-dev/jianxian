@@ -27,7 +27,7 @@ const GUARD = 1.05;
 const EMBER_RUN = { scrap: 35, flow: 45 };
 /** 四档难度：伤害比同级小怪的血、坚韧比它一下的伤，各乘门派系数取小的那个，≥step[0] 轻松（一分多钟扫完）、≥step[1] 相当（两到四分钟，不倒或倒一次）、≥step[2] 凶险，再少就是九死一生。
  *  系数按 tools/sim/rift_yield.ts 三派整套实测定的；改了门派强弱要重测。 */
-const GRADE = { sword: [2, 5], talisman: [1.25, 0.9], monk: [0.6, 0.22], step: [3, 1, 0.5] } as const;
+const GRADE = { sword: [2, 1.2], talisman: [1.6, 0.9], monk: [1.1, 0.65], step: [3, 1, 0.5] } as const;
 export function gradeOf(sim: Sim, layer: number): 0 | 1 | 2 | 3 { const E = evaluate(sim), D = diffAt(layer), lv = sim.hero.level, [hit, live] = GRADE[sim.hero.cls], k = Math.min(E.damage / (monsterLife(lv) * D.life) * hit, E.toughness / (monsterDamage(lv) * D.damage) * live); const i = GRADE.step.findIndex((x) => k >= x); return (i < 0 ? 3 : i) as 0 | 1 | 2 | 3; }
 /** 这一层的账，选层页照着写 */
 export function offerAt(sim: Sim, layer: number): RiftOffer {

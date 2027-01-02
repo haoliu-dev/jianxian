@@ -42,7 +42,7 @@ describe('本命六重', () => {
     const [a, b] = pair('talisman', 8); expect([a, b].map((x) => effs(skillDef(x.sim, 'ta_fire'), 'projectile')[0]!.count ?? 1)).toEqual([1, 3]);
     const [c, d] = pair('talisman', 22); for (const x of [c, d]) x.cast('ta_blink', 8, 0, { wait: 0.3 }); expect([c, d].map((x) => x.sim.zones.filter((z) => z.def.tag === 'ta_snare').length)).toEqual([1, 2]);
     const [e, f] = pair('talisman', 30); for (const x of [e, f]) { x.dummy(0, 7); x.cast('ta_frost', 0, 2, { wait: 0.3 }); } expect([e, f].map((x) => x.by('ta_frost').length)).toEqual([0, 1]);
-    const [g, h] = pair('talisman', 40); for (const x of [g, h]) { x.dummy(0, 6); x.cast('ta_rain', 0, 6, { wait: 4 }); } expect([g, h].map((x) => coefs(x, 'ta_rain').some((k) => Math.abs(k - 8) < 0.1))).toEqual([false, true]);
+    const [g, h] = pair('talisman', 40); for (const x of [g, h]) { x.dummy(0, 6); x.cast('ta_rain', 0, 6, { wait: 4 }); } expect([g, h].map((x) => coefs(x, 'ta_rain').some((k) => Math.abs(k - 12) < 0.1))).toEqual([false, true]);
   });
   it('体修：余震再震一圈、移花弹回箭矢、寂灭再轰一圈', () => {
     const [a, b] = pair('monk', 8); for (const x of [a, b]) { x.dummy(0, 2); for (let i = 0; i < 3; i++) x.cast('mo_fist', 0, 2, { wait: i === 2 ? 0.8 : 0 }); } expect(b.by('mo_fist').length).toBe(a.by('mo_fist').length + 1);
@@ -58,7 +58,7 @@ describe('改写四键的力量', () => {
 
 describe('手感', () => {
   // 贴身 2 米放一个精英，朝 +z 冲；deg 是精英偏离冲向的角度。返回冲出多远、有没有震开
-  const bell = (deg: number, d = 2): { far: number; rang: boolean; a: Arena } => { const a = new Arena('monk', 0, 22), r = (deg * Math.PI) / 180; a.dummy(Math.sin(r) * d, Math.cos(r) * d, { tier: 'miniboss' }); a.cast('mo_charge', 0, 8, { wait: 0.6 }); return { far: a.p.z - a.oz, rang: coefs(a, 'mo_charge').some((c) => Math.abs(c - 3.5) < 0.05), a }; };
+  const bell = (deg: number, d = 2): { far: number; rang: boolean; a: Arena } => { const a = new Arena('monk', 0, 22), r = (deg * Math.PI) / 180; a.dummy(Math.sin(r) * d, Math.cos(r) * d, { tier: 'miniboss' }); a.cast('mo_charge', 0, 8, { wait: 0.6 }); return { far: a.p.z - a.oz, rang: coefs(a, 'mo_charge').some((c) => Math.abs(c - 3.9) < 0.05), a }; };
   it('撞钟：背身、侧身能从贴身精英旁脱开，冲满全程', () => { for (const deg of [180, 135, 90, -90]) { const b = bell(deg); expect(b.far, `${deg}度`).toBeGreaterThan(7.5); expect(b.rang, `${deg}度`).toBe(false); } });
   it('撞钟：正面、斜前方的精英照样撞停并震开', () => { for (const deg of [0, 30, 45, -45]) { const b = bell(deg); expect(b.far, `${deg}度`).toBeLessThan(3); expect(b.rang, `${deg}度`).toBe(true); } });
   it('撞钟：起步时与精英重叠，也能冲出去、不卡住', () => { const b = bell(0, 0); expect(b.far).toBeGreaterThan(7.5); expect(b.a.p.dash).toBeNull(); expect(b.a.p.action).toBeNull(); const x = b.a.p.x; b.a.cast('mo_charge', 8, b.a.p.z - b.a.oz, { wait: 0.6 }); expect(b.a.p.x - x).toBeGreaterThan(7); });

@@ -2,7 +2,7 @@ import { defineContent, type Effect, type SkillDef } from '../../types';
 import { effs } from '../../patch';
 
 /** 体修化境·金刚法相：四招都大一倍，主效果的位置不变，灵卷照样改得到。数字集中在这里调 */
-export const FA = { big: 1.5, fist: 0.68, wave: 0.72, waveR: 5.5, palm: 0.04, palmR: 2.5, rush: 1.3, dash: 12, width: 5.5, bell: 1.8, quell: 0.8 };
+export const FA = { big: 1.5, fist: 0.8, wave: 0.8, waveR: 5.5, palm: 0.04, palmR: 2.5, rush: 1.3, dash: 12, width: 5.5, bell: 1.8, quell: 0.8 };
 /** 普攻：每一拳都砸出一圈冲击波 */
 function fist(s: SkillDef): void {
   s.stages.forEach((g, i) => {

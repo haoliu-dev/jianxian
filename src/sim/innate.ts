@@ -12,15 +12,15 @@ const SLOTS = ['primary', 'core', 'ultimate', 'mobility'] as const;
 /** 三派本命的全部数字。百分比都是气血上限的比例。 */
 export const DRINK = { per: 0.01, low: 0.005, high: 0.015, stop: 2, core: 0.04, ult: 0.1, gap: 0.6, edge: 0.4, /** 剑势零到三级时，回血打几折 */ sip: [0.5, 0.65, 0.8, 1] as const };
 /** 剑修·识破：敌招 see 秒内要落到身上时闪开，剑势直接三级，四周慢到 slow 倍 time 秒，身上无敌 safe 秒，keep 秒内下一招必定暴击、暴击伤害另加 crit；held 秒内算「顶住了」蓄势 */
-export const RIPOSTE = { see: 0.5, keep: 2, crit: 1, slow: 0.25, time: 0.8, safe: 0.9, held: 0.9 };
+export const RIPOSTE = { see: 0.5, keep: 2, crit: 2, slow: 0.25, time: 0.8, safe: 0.9, held: 0.9 };
 /** 体修化境：挨的打有 flags.soak 成化成护盾，最多攒到气血 max 成，留 keep 秒 */
 export const SOAK = { max: 0.2, keep: 4 };
 /** 符修·碎符：冻住、定住的吃到火，自己受 coef、旁边 r 米内受 near，同一个敌人 gap 秒内只碎一次；energy 为一次攒多少能量 */
-export const SHARD = { coef: 4, near: 2, r: 3, gap: 1, mast: 0.8, energy: 5 };
+export const SHARD = { coef: 6, near: 3, r: 3, gap: 1, mast: 0.8, energy: 5 };
 /** 符修·寒意：头目冻不住，该冻几秒就积几秒 × per，迟缓一次积 chill；满 full 僵直 time 秒，之后 rest 秒不再积；久不添 keep 秒后慢慢散 */
 export const COLD = { full: 100, per: 20, chill: 6, time: 1.5, rest: 6, keep: 6, fade: 8 };
 /** 体修·金身：挨的伤害（按原样算，不扣掉它自己挡的那份）记下来，到时或再按一次还给 r 米内：base + 每损失一条命 per，封顶 cap。cut 挡几成写在状态 mo_iron 里；soon 秒内再按不算，免得连按白放 */
-export const GOLD = { r: 5.5, base: 6, per: 60, cap: 30, cut: 0.6, energy: 8, mast: 0.6, soon: 0.4 };
+export const GOLD = { r: 5.5, base: 8, per: 90, cap: 36, cut: 0.6, energy: 8, mast: 0.6, soon: 0.4 };
 /** 反震力随专精长几成 */
 export const THORN = { mast: 0.6 };
 
@@ -101,7 +101,7 @@ export class Innate {
     const s = this.sim, p = s.player, v = Math.max(least, this.stored); this.stored = 0; s.control.recasts.delete('mo_iron'); if (p.dead || s.hero.cls !== 'monk') return; s.count('goldback');
     const big = s.might.level >= 3, r = (GOLD.r + (p.flags.goldWide ?? 0) + wide) * (big ? MIGHT.big : 1), coef = Math.min(GOLD.cap, GOLD.base + GOLD.per * v) * (1 + GOLD.mast * this.mastery) * (1 + (p.flags.goldUp ?? 0)), k = Math.min(1, v / 0.3);
     runEffects(s, [{ kind: 'fx', id: 'vajra', anchor: 'self', scale: r * (0.8 + 0.3 * k) }, { kind: 'strike', anchor: 'self', shape: { kind: 'circle', r }, damage: { coef, element: 'holy', weight: big || k > 0.5 ? 'massive' : 'heavy', knock: 2.4 } }, { kind: 'momentum', amount: GOLD.energy }, { kind: 'shake', strength: 0.35 + 0.35 * k }], { src: p, skill: 'mo_iron', tags: ['melee', 'core'], x: p.x, z: p.z, dir: p.facing, aimX: p.x, aimZ: p.z, mult: 1, size: 1, depth: 1, gain: 0, gained: { n: 0 } });
-    if (k > 0.25) s.might.feat(1); if (k > 0.25 || big) s.might.flourish(); fire(s, p, 'release', { x: p.x, z: p.z, amount: v });
+    s.might.turn(1); if (k > 0.08) s.might.feat(1); if (k > 0.25 || big) s.might.flourish(); fire(s, p, 'release', { x: p.x, z: p.z, amount: v });
   }
 
   /** 符修刚给敌人添了一种状态：头目的迟缓积寒意 */

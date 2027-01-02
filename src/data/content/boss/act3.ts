@@ -42,7 +42,7 @@ const S: MonsterSkillDef[] = [
   { id: 'wx_ember', name: '余烬', phases: [2], if: knows('ember'), range: [0, 20], cooldown: 21, initialCooldown: 5, weight: 9, heat: 3, windup: TELL(1.2), action: move('cast_up', 0.8, 7.6, [call('to_center', { time: 0.7 }), call('wx_ember', { time: 3.1, r: 2.7, coef: 5, brand: 1 })], { poise: true }) },
 ];
 const WX: BossDef = {
-  id: 'boss_wuxiang', name: '无相·天帝残躯', title: '羊倌', act: 3, role: 'boss', surface: 'husk', life: 1400, damage: 2.1, xp: 60, armor: 0.25, speed: 3.3, radius: 0.85, height: 3.2, mass: 999, poise: 999, tint: 0xe8c878, glow: 0xffc860, immune: ['cc'], resist: { holy: 0.2 },
+  id: 'boss_wuxiang', name: '无相·天帝残躯', title: '羊倌', act: 3, role: 'boss', surface: 'husk', life: 1550, damage: 2.1, xp: 60, armor: 0.25, speed: 3.3, radius: 0.85, height: 3.2, mass: 999, poise: 999, tint: 0xe8c878, glow: 0xffc860, immune: ['cc'], resist: { holy: 0.2 },
   ai: { brain: 'boss', aggro: 15, leash: 999 }, gap: [0.5, 0.95], rest: { heat: 7, time: 2.8 }, arena: 'wx_arena', arenaR: 15, enrage: 480, music: 'boss3', intro: { time: 4.4 }, lore: '烧他的那把火是他自己要的。', drops: { guaranteed: 3 },
   phases: [
     { at: 1, name: '空袍' },

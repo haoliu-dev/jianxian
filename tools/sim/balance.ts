@@ -18,7 +18,7 @@ import { Sim } from '../../src/sim/sim';
 class Basic extends Bot { protected override foe(s: Sim): Actor | undefined { return super.foe(s) ?? s.nearestEnemy(s.player, s.player.x, s.player.z, 45); } }
 /** 会打的人：走位与基本操作同一套，只在“什么时候按哪个键”上用本派的打法。反应 0.18 秒，看漏一成五 */
 class Own extends Basic {
-  private q = 0; private saw = 0; private miss = false; private seed: number; constructor(k: number) { super(); this.seed = k * 7919 + 13; }
+  private q = 0; private saw = 0; private miss = false; /** 绝技攒满那一刻：留着等识破，五秒等不来就放 */ private full = 0; private seed: number; constructor(k: number) { super(); this.seed = k * 7919 + 13; }
   private rnd(): number { this.seed = (this.seed * 1103515245 + 12345) & 0x7fffffff; return this.seed / 0x7fffffff; }
   override next(s: Sim): Intent {
     const it = super.next(s), p = s.player, h = s.hero, foe = this.foe(s); this.q++; if (p.dead || !foe) return it; const { primary: P, core: C, ultimate: U, mobility: M } = SLOT, cls = h.cls, gap = (a: Actor): number => hyp(a.x - p.x, a.z - p.z) - a.radius;
@@ -27,9 +27,9 @@ class Own extends Basic {
     if (s.innate.looming()) { if (!this.saw) { this.saw = this.q; this.miss = this.rnd() < 0.15; } } else this.saw = 0; const loom = this.saw > 0 && !this.miss && this.q - this.saw > 11;
     if (it.dodge || it.pressed[C] && foe.flags.braced) return it; it.pressed[C] = it.held[C] = it.pressed[U] = it.held[U] = false; if (this.q % 4 && !(cls === 'talisman' && ch(C) > 0)) { if (!(loom && cls !== 'talisman')) return it; }
     const ult = h.momentum >= ENERGY.max && !!h.slots[U] && gap(foe) < rng(U) && (hard || s.countEnemies(p, foe.x, foe.z, 4) >= 3);
-    if (cls === 'sword') { if (loom && ch(M) > 0 && p.invuln <= 0) return go(M); if (ult && lv >= 2) return go(U); if (ch(C) > 0 && last !== C && gap(foe) < 8) return go(C); if (last === P && ch(M) > 1 && gap(foe) < 5) return go(M); return it; }
+    if (cls === 'sword') { if (loom && ch(M) > 0 && p.invuln <= 0) return go(M); const lit = !!p.status('sw_riposte'); if (!ult) this.full = this.q; if (ult && (lit || lv >= 2 && this.q - this.full > 300)) return go(U); if (lit && ch(C) > 0 && gap(foe) < 8) return go(C); if (ch(C) > 0 && last !== C && gap(foe) < 8) return go(C); if (last === P && ch(M) > 1 && gap(foe) < 5) return go(M); return it; }
     if (cls === 'talisman') { const ice = foes.find((a) => held(a)); if (ult && (full || ice || lv >= 2)) return go(U, ice ?? foe); if (ice) { at(ice); return it; } const near = foes.filter((a) => gap(a) < rng(C) - 0.5); if (ch(C) > 0 && hard && gap(foe) > rng(C) - 1 && p.life > p.maxLife * 0.35) { if (ch(M) > 1) return go(M); it.smart = it.smartPressed = false; const d = hyp(foe.x - p.x, foe.z - p.z); it.moveX = (foe.x - p.x) / d; it.moveZ = (foe.z - p.z) / d; return it; } if (ch(C) > 0 && (near.length >= 3 || near.some((a) => a.elite || !!a.boss))) return go(C, near[0]!); if (ch(M) > 1 && near.some((a) => gap(a) < 2)) { const a = near[0]!; go(M, a); it.aimX = p.x * 2 - it.aimX; it.aimZ = p.z * 2 - it.aimZ; } return it; }
-    const on = !!p.status('mo_iron'); if (on) { if (s.innate.stored > 0.45 && !loom) return go(C); } else if (ch(C) > 0 && (loom && gap(foe) < 6 || foes.filter((a) => gap(a) < 3).length >= 3)) return go(C); if (ult && lv >= 2) return go(U); if (ch(M) > 1 && lv < 3 && foes.length >= 4 && foes.filter((a) => gap(a) > 3.5).length >= 3) return go(M, foes.find((a) => gap(a) > 3.5)); return it;
+    const on = !!p.status('mo_iron'); if (on) { if (s.innate.stored > 0.45 && !loom) return go(C); } else if (ch(C) > 0 && (loom && gap(foe) < 6 || foes.filter((a) => gap(a) < 3).length >= 2)) return go(C); if (ult && lv >= 2) return go(U); if (ch(M) > 1 && lv < 3 && foes.length >= 4 && foes.filter((a) => gap(a) > 3.5).length >= 3) return go(M, foes.find((a) => gap(a) > 3.5)); return it;
   }
 }
 const CLS: ClassId[] = ['sword', 'talisman', 'monk'], CN = { sword: '剑', talisman: '符', monk: '体' } as const;
