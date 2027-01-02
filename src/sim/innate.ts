@@ -12,13 +12,13 @@ const SLOTS = ['primary', 'core', 'ultimate', 'mobility'] as const;
 /** 三派本命的全部数字。百分比都是气血上限的比例。 */
 export const DRINK = { per: 0.01, low: 0.005, high: 0.015, stop: 2, core: 0.04, ult: 0.1, gap: 0.6, edge: 0.4, /** 剑势零到三级时，回血打几折 */ sip: [0.5, 0.65, 0.8, 1] as const };
 /** 剑修·识破：敌招 see 秒内要落到身上时闪开，剑势直接三级，四周慢到 slow 倍 time 秒，身上无敌 safe 秒，keep 秒内下一招必定暴击、暴击伤害另加 crit；held 秒内算「顶住了」蓄势 */
-export const RIPOSTE = { see: 0.5, keep: 2, crit: 0.8, slow: 0.25, time: 0.8, safe: 0.9, held: 0.9 };
+export const RIPOSTE = { see: 0.5, keep: 2, crit: 1, slow: 0.25, time: 0.8, safe: 0.9, held: 0.9 };
 /** 符修·碎符：冻住、定住的吃到火，自己受 coef、旁边 r 米内受 near，同一个敌人 gap 秒内只碎一次；energy 为一次攒多少能量 */
 export const SHARD = { coef: 4, near: 2, r: 3, gap: 1, mast: 0.8, energy: 5 };
 /** 符修·寒意：头目冻不住，该冻几秒就积几秒 × per，迟缓一次积 chill；满 full 僵直 time 秒，之后 rest 秒不再积；久不添 keep 秒后慢慢散 */
-export const COLD = { full: 100, per: 20, chill: 6, time: 1.5, rest: 9, keep: 6, fade: 8 };
+export const COLD = { full: 100, per: 20, chill: 6, time: 1.5, rest: 6, keep: 6, fade: 8 };
 /** 体修·金身：挨的伤害（按原样算，不扣掉它自己挡的那份）记下来，到时或再按一次还给 r 米内：base + 每损失一条命 per，封顶 cap。cut 挡几成写在状态 mo_iron 里；soon 秒内再按不算，免得连按白放 */
-export const GOLD = { r: 5.5, base: 6, per: 40, cap: 24, cut: 0.6, energy: 8, mast: 0.6, soon: 0.4 };
+export const GOLD = { r: 5.5, base: 5, per: 60, cap: 30, cut: 0.6, energy: 8, mast: 0.6, soon: 0.4 };
 /** 反震力随专精长几成 */
 export const THORN = { mast: 0.6 };
 
@@ -118,7 +118,7 @@ export class Innate {
   /** 这一下打得碎吗：冻住、定住、僵住的敌人吃到火 */
   brittle(c: Ctx, t: Actor, el: string): boolean { return this.sim.hero.cls === 'talisman' && c.depth < 2 && el === 'fire' && this.sim.time >= t.hexCd && held(t); }
   /** 碎符：控着的敌人炸开，连旁边的一起伤 */
-  shatter(t: Actor): void { if (this.sim.player.dead) return; this.crack(t); this.sim.addMomentum(SHARD.energy); this.sim.might.flourish(); fire(this.sim, this.sim.player, 'shatter', { x: t.x, z: t.z, target: t }); }
+  shatter(t: Actor): void { if (this.sim.player.dead) return; this.crack(t); this.sim.addMomentum(SHARD.energy); this.sim.might.add(1); this.sim.might.flourish(); fire(this.sim, this.sim.player, 'shatter', { x: t.x, z: t.z, target: t }); }
   private crack(t: Actor): void {
     const s = this.sim, p = s.player; t.hexCd = s.time + SHARD.gap; s.count('hexburst'); s.bus.emit('fx', { id: 'hex_burst', x: t.x, z: t.z, y: 0, dir: 0, scale: 1.2, actor: t.id });
     const up = (1 + SHARD.mast * this.mastery) * (1 + (p.flags.hexUp ?? 0)), c = (): Ctx => ({ src: p, skill: 'hex', tags: [], x: t.x, z: t.z, dir: Math.atan2(t.x - p.x, t.z - p.z), aimX: t.x, aimZ: t.z, target: t, mult: 1, size: 1, depth: 2, gain: 0, gained: { n: 1 } });

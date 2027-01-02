@@ -1,0 +1,64 @@
+import fs from 'node:fs';
+import { hyp } from '../../src/core/math';
+import { EventBus } from '../../src/core/events';
+import { diffAt, ENERGY } from '../../src/data/curves';
+import type { ClassId } from '../../src/data/types';
+import type { Actor } from '../../src/sim/actor';
+import { Bot } from '../../src/sim/bot';
+import { cdOf, skillDef, SLOT } from '../../src/sim/hero';
+import { held } from '../../src/sim/might';
+import { emptyIntent, type Intent } from '../../src/sim/player';
+import { deserialize, type SaveData } from '../../src/sim/save';
+import { Sim } from '../../src/sim/sim';
+
+/** 三派强弱总表：同一批存档打同样的怪群与头目。basic＝基本操作（普攻、好了就放，看见圈会闪），own＝本派打法。每格一行，也写成 JSON 供两版对照；10.2 版只有 basic。
+ *  用法：node tools/sim/run.mjs balance <输出.json> <存档,存档…> [每格场数=3] [职业|all] [basic|own|all] [场景,…|all]
+ *  场景：f16 f28 野外怪群，b1 b2 b3 三幕头目，r10 r20 r30 满级秘境怪群 */
+/** 基本操作的机器人：近处没怪就走向最近的一只，不沿路漂走 */
+class Basic extends Bot { protected override foe(s: Sim): Actor | undefined { return super.foe(s) ?? s.nearestEnemy(s.player, s.player.x, s.player.z, 45); } }
+/** 会打的人：走位与基本操作同一套，只在“什么时候按哪个键”上用本派的打法。反应 0.18 秒，看漏一成五 */
+class Own extends Basic {
+  private q = 0; private saw = 0; private miss = false; private seed: number; constructor(k: number) { super(); this.seed = k * 7919 + 13; }
+  private rnd(): number { this.seed = (this.seed * 1103515245 + 12345) & 0x7fffffff; return this.seed / 0x7fffffff; }
+  override next(s: Sim): Intent {
+    const it = super.next(s), p = s.player, h = s.hero, foe = this.foe(s); this.q++; if (p.dead || !foe) return it; const { primary: P, core: C, ultimate: U, mobility: M } = SLOT, cls = h.cls, gap = (a: Actor): number => hyp(a.x - p.x, a.z - p.z) - a.radius;
+    const ch = (i: number): number => { const l = h.slots[i]; return l ? cdOf(s, l.skill).charges : 0; }, last = (s.might as unknown as { last: number }).last, lv = s.might.level, full = lv >= 3, hard = foe.elite || !!foe.boss, foes = s.enemiesIn(p, p.x, p.z, 11).filter((a) => !a.hidden), rng = (i: number): number => skillDef(s, h.slots[i]!.skill).range;
+    const at = (a: Actor): void => { it.aimX = a.x; it.aimZ = a.z; it.hover = a.id; }, go = (i: number, a: Actor = foe): Intent => { at(a); if (i === M) { const d = Math.max(0.1, hyp(a.x - p.x, a.z - p.z)); it.aimX = p.x + ((a.x - p.x) / d) * 7; it.aimZ = p.z + ((a.z - p.z) / d) * 7; it.dodge = true; } else it.pressed[i] = it.held[i] = true; return it; };
+    if (s.innate.looming()) { if (!this.saw) { this.saw = this.q; this.miss = this.rnd() < 0.15; } } else this.saw = 0; const loom = this.saw > 0 && !this.miss && this.q - this.saw > 11;
+    if (it.dodge || it.pressed[C] && foe.flags.braced) return it; it.pressed[C] = it.held[C] = it.pressed[U] = it.held[U] = false; if (this.q % 4 && !(cls === 'talisman' && ch(C) > 0)) { if (!(loom && cls !== 'talisman')) return it; }
+    const ult = h.momentum >= ENERGY.max && !!h.slots[U] && gap(foe) < rng(U) && (hard || s.countEnemies(p, foe.x, foe.z, 4) >= 3);
+    if (cls === 'sword') { if (loom && ch(M) > 0 && p.invuln <= 0) return go(M); if (ult && lv >= 2) return go(U); if (ch(C) > 0 && last !== C && gap(foe) < 8) return go(C); if (last === P && ch(M) > 1 && gap(foe) < 5) return go(M); return it; }
+    if (cls === 'talisman') { const ice = foes.find((a) => held(a)); if (ult && (full || ice || lv >= 2)) return go(U, ice ?? foe); if (ice) { at(ice); return it; } const near = foes.filter((a) => gap(a) < rng(C) - 0.5); if (ch(C) > 0 && hard && gap(foe) > rng(C) - 1 && p.life > p.maxLife * 0.35) { if (ch(M) > 1) return go(M); it.smart = it.smartPressed = false; const d = hyp(foe.x - p.x, foe.z - p.z); it.moveX = (foe.x - p.x) / d; it.moveZ = (foe.z - p.z) / d; return it; } if (ch(C) > 0 && (near.length >= 3 || near.some((a) => a.elite || !!a.boss))) return go(C, near[0]!); if (ch(M) > 1 && near.some((a) => gap(a) < 2)) { const a = near[0]!; go(M, a); it.aimX = p.x * 2 - it.aimX; it.aimZ = p.z * 2 - it.aimZ; } return it; }
+    const on = !!p.status('mo_iron'); if (on) { if (s.innate.stored > 0.45 && !loom) return go(C); } else if (ch(C) > 0 && (loom && gap(foe) < 6 || foes.filter((a) => gap(a) < 3).length >= 3)) return go(C); if (ult && lv >= 2) return go(U); if (ch(M) > 1 && lv < 3 && foes.length >= 4 && foes.filter((a) => gap(a) > 3.5).length >= 3) return go(M, foes.find((a) => gap(a) > 3.5)); return it;
+  }
+}
+const CLS: ClassId[] = ['sword', 'talisman', 'monk'], CN = { sword: '剑', talisman: '符', monk: '体' } as const;
+const RIFT = ['bamboo_fiend:8 snake_archer:2 crab_general:1', 'heaven_remnant:7 crane_swordsman:3', 'moth_spirit:9 mirror_spirit:2'];
+const SCENE: Record<string, { door: string; boss?: string; waves?: string[]; layer?: number }> = {
+  f16: { door: 'mb_papermaker', waves: ['paper_doll:10 lantern_spirit:2', 'bandit_blade:8 mushroom_spirit:2', 'weasel_spirit:4 paper_doll:6'] }, f28: { door: 'mb_liu', waves: ['crab_general:3 snake_archer:2', 'moth_spirit:10 lantern_spirit:2', 'koi_spirit:3 moth_spirit:7'] },
+  b1: { door: 'boss_corpse_immortal', boss: 'boss_corpse_immortal' }, b2: { door: 'boss_nine_infant', boss: 'boss_nine_infant' }, b3: { door: 'boss_wuxiang', boss: 'boss_wuxiang' },
+  r10: { door: 'r60', waves: RIFT, layer: 10 }, r20: { door: 'r60', waves: RIFT, layer: 20 }, r30: { door: 'r60', waves: RIFT, layer: 30 },
+};
+interface Row { cls: ClassId; hero: Record<string, SaveData> }
+interface Out { ok: boolean; t: number; dead: number; low: number; pots: number; ult: number; lv: number[] }
+export default async function main(a: string[]): Promise<void> {
+  const rows = a[1]!.split(',').flatMap((f) => JSON.parse(fs.readFileSync(f, 'utf8')) as Row[]), n = Number(a[2] ?? 3), oc = a[3] ?? 'all', os = a[4] ?? 'all', ids = a[5] && a[5] !== 'all' ? a[5].split(',') : Object.keys(SCENE), old = !fs.existsSync('src/sim/might.ts');
+  const all: Record<string, { t: number; win: number; dead: number; n: number }> = {};
+  const med = (l: number[]): number => { const q = [...l].sort((x, y) => x - y); return q.length ? q[q.length >> 1]! : NaN; }, mean = (l: number[]): number => l.reduce((x, y) => x + y, 0) / Math.max(1, l.length);
+  for (const id of ids) for (const cls of CLS) { if (oc !== 'all' && oc !== cls) continue; const S = SCENE[id]!, g = rows.filter((r) => r.cls === cls && r.hero[S.door]); if (!g.length) continue;
+    for (const st of old ? ['basic'] : ['basic', 'own']) { if (os !== 'all' && os !== st) continue; const l: Out[] = [];
+      for (let k = 0; k < n; k++) {
+        const s = new Sim(new EventBus(), `bal-${k}`); deserialize(s, JSON.parse(JSON.stringify(g[k % g.length]!.hero[S.door])) as SaveData); s.debug.noSpawn = true; s.enterArea('zhenhun_tomb', 3); if (S.layer) s.diff = diffAt(S.layer); const m = s.map.marker('boss')!, p = s.player; s.objects = s.objects.filter((o) => hyp(o.x - m.x, o.z - m.z) > 40); for (const x of [...s.actors]) if (x !== p && !x.good) s.despawn(x);
+        const bot: Bot = st === 'basic' ? new Basic() : new Own(k + 1); bot.autoEquip = false; const r: Out = { ok: true, t: 0, dead: 0, low: 1, pots: 0, ult: 0, lv: [0, 0, 0, 0] }; (s as { guard?: unknown }).guard = null; s.hero.potions = Math.round(p.stats.get('potionCharges')); r.pots = s.hero.potions; s.hero.cds.clear(); p.life = p.maxLife;
+        s.bus.on('player:momentum', (e) => { if (e.delta < 0) r.ult++; }); const might = (s as unknown as { might?: { level: number } }).might; let t = 0;
+        const step = (): void => { s.step(bot.next(s)); t++; if (might) r.lv[might.level]!++; r.low = Math.min(r.low, p.life / p.maxLife); };
+        if (S.boss) { p.teleport(m.x, m.z + 7); const b = s.spawnMonster(S.boss, m.x, m.z, { tier: 'boss', level: s.hero.level, pack: 1 }); s.wake(b); while (t < 60 * 300 && !p.dead && !b.dead) step(); r.ok = b.dead; }
+        else for (let c = 0; c < 3 && r.ok; c++) { p.teleport(m.x, m.z); S.waves!.forEach((w, j) => { let i = 0; for (const q of w.split(' ')) { const [mid, cnt] = q.split(':') as [string, string]; for (let u = 0; u < Number(cnt); u++, i++) { const an = i * 2.4 + k + j, rr = 5.5 + (i % 4) * 0.9, at = s.map.grid.nearest(m.x + Math.cos(an) * rr, m.z + Math.sin(an) * rr, 0.6, 9) ?? m, e: Actor = s.spawnMonster(mid, at.x, at.z, { level: s.hero.level, pack: 9 + j, tier: i === 0 ? (j ? 'blue' : 'gold') : 'trash' }); e.noLoot = true; s.wake(e); } } });
+          const t0 = t; while (t - t0 < 60 * 120 && !p.dead && s.actors.some((x) => x.kind === 'monster' && !x.good && !x.dead && hyp(x.x - m.x, x.z - m.z) < 40)) step(); r.ok = !p.dead && t - t0 < 60 * 120; for (const x of [...s.actors]) if (x !== p && !x.good) s.despawn(x); s.zones = []; s.projectiles = []; s.telegraphs = []; if (r.ok) for (let i = 0; i < 60; i++) s.step(emptyIntent()); }
+        r.t = t / 60; r.dead = p.dead ? 1 : 0; r.pots -= s.hero.potions; l.push(r);
+      }
+      const w = l.filter((r) => r.ok), T = med((w.length ? w : l).map((r) => r.t)), L = [0, 1, 2, 3].map((i) => l.reduce((x, r) => x + r.lv[i]!, 0)), sum = Math.max(1, L.reduce((x, y) => x + y, 0)), ult = l.reduce((x, r) => x + r.ult, 0); all[`${id}|${cls}|${st}`] = { t: T, win: w.length, dead: l.reduce((x, r) => x + r.dead, 0), n };
+      console.log(`${id.padEnd(3)} ${CN[cls]} ${st.padEnd(5)} 胜 ${w.length}/${n} 用时 ${T.toFixed(0).padStart(3)}s 倒 ${l.reduce((x, r) => x + r.dead, 0)} 最低 ${Math.round(mean(l.map((r) => r.low)) * 100)}% 药 ${mean(l.map((r) => r.pots)).toFixed(1)} 绝技每 ${ult ? (l.reduce((x, r) => x + r.t, 0) / ult).toFixed(0) : '—'}s 级 ${old ? '—' : L.map((x) => Math.round((x / sum) * 100)).join('/')}`);
+    } }
+  fs.writeFileSync(a[0]!, JSON.stringify(all));
+}

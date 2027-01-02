@@ -65,7 +65,7 @@ export class Hero {
 export const HERO_SAVE_KEYS = ['cls', 'name', 'level', 'xp', 'realm', 'slots', 'momentum', 'runes', 'passives', 'equip', 'bag', 'ember', 'temper', 'keep', 'dry', 'seals', 'killsToPotion', 'codex', 'codexActive', 'paragon', 'paragonLevel', 'paragonXp', 'quests', 'seen', 'world', 'area', 'pity', 'playTime', 'stats', 'guardAuto', 'kits', 'shelf', 'mail'] as const;
 
 /** 三派身板：气血、护甲、兵刃伤害各乘几成 */
-export const BODY: Record<ClassId, { life: number; armor: number; damage: number }> = { sword: { life: 0.88, armor: 0.85, damage: 1.12 }, talisman: { life: 0.92, armor: 0.9, damage: 0.88 }, monk: { life: 1.15, armor: 1.25, damage: 0.9 } };
+export const BODY: Record<ClassId, { life: number; armor: number; damage: number }> = { sword: { life: 0.88, armor: 0.85, damage: 1.12 }, talisman: { life: 1.02, armor: 1, damage: 0.88 }, monk: { life: 1.15, armor: 1.25, damage: 0.9 } };
 /** 体修的反震力：近战打他的人受到的反伤，跟着等级长（每十级一档，档间按比例过渡） */
 const THORNS = [4, 15, 46, 117, 290, 745, 1900];
 export const thornsAt = (lv: number): number => { const k = Math.min(6, Math.max(0, lv / 10)), i = Math.min(5, Math.floor(k)); return THORNS[i]! * (THORNS[i + 1]! / THORNS[i]!) ** (k - i); };

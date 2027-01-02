@@ -92,6 +92,10 @@ describe('气势', () => {
   it('一级就有；换着键打中涨得比同一个键连着打快', () => {
     for (const cls of ['sword', 'talisman'] as const) { const go = (mix: boolean): number => { const a = new Arena(cls, null, 1); a.dummy(0, 2).stats.setBase('maxLife', 1e9); const [p, c] = slots(a); for (let i = 0; i < 4; i++) { a.cast(mix && i % 2 ? c! : p!, 0, 2, { wait: 0.5 }); } return a.sim.might.v; }; expect(go(false), cls).toBeGreaterThan(0); expect(go(true), cls).toBeGreaterThan(go(false) * 1.8); }
   });
+  it('只按普攻至多一级，换键到二级，三级要靠识破、碎符', () => {
+    for (const cls of ['sword', 'talisman'] as const) { const go = (mix: boolean): number => { const a = new Arena(cls, null, 1), t = a.dummy(0, 2); t.stats.setBase('maxLife', 1e9); t.stats.setBase('ccReduction', 1); const [p, c] = slots(a); for (let i = 0; i < 16; i++) { a.cast(mix && i % 2 ? c! : p!, 0, 2, { wait: 0.5 }); for (const id of ['freeze', 'ta_bind', 'ta_numb']) a.sim.removeStatus(t, id); } return a.sim.might.level; }; expect(go(false), cls).toBe(1); expect(go(true), cls).toBe(2); }
+    const a = new Arena('talisman', null, 10), t = a.dummy(0, 3), v = a.sim.might.v; a.sim.innate.shatter(t); expect(a.sim.might.v).toBeCloseTo(v + 1, 5);
+  });
   it('挨打不掉，停手每隔几秒掉一级', () => {
     for (const cls of ['sword', 'talisman'] as const) { const a = new Arena(cls, null, 10), m = a.dummy(0, 8); a.sim.might.top(); a.hurt(m, { coef: 0.2 }); a.run(MIGHT.hold - 0.5); expect(a.sim.might.level, cls).toBe(3); a.run(0.8); expect(a.sim.might.level, cls).toBe(2); a.run(MIGHT.hold + 0.1); expect(a.sim.might.level).toBe(1); a.run(MIGHT.hold + 0.1); expect(a.sim.might.level).toBe(0); }
   });
@@ -101,11 +105,11 @@ describe('气势', () => {
   });
   it('体修：围得越多越高，离开就掉；头目一个顶八只小怪', () => {
     const go = (n: number, tier?: 'boss'): number => { const a = new Arena('monk', null, 10); for (let i = 0; i < n; i++) { const t = a.dummy(Math.sin(i) * 3, Math.cos(i) * 3); if (tier) t.tier = tier; } a.run(6); return a.sim.might.level; };
-    expect([go(0), go(3), go(6), go(10), go(1, 'boss')]).toEqual([0, 1, 2, 3, 2]);
-    const a = new Arena('monk', null, 10); for (let i = 0; i < 10; i++) a.dummy(Math.sin(i) * 3, Math.cos(i) * 3); a.run(6); a.p.teleport(a.ox + 40, a.oz); a.run(MIGHT.hold + 1.5); expect(a.sim.might.level).toBe(2);
+    expect([go(0), go(4), go(8), go(12), go(1, 'boss')]).toEqual([0, 1, 2, 3, 2]);
+    const a = new Arena('monk', null, 10); for (let i = 0; i < 12; i++) a.dummy(Math.sin(i) * 3, Math.cos(i) * 3); a.run(6); a.p.teleport(a.ox + 40, a.oz); a.run(MIGHT.hold + 1.5); expect(a.sim.might.level).toBe(2);
   });
   it('量表给界面的都齐：名字、倍率、还剩多久、该按哪个键', () => {
-    for (const [cls, name] of [['sword', '剑势'], ['talisman', '符阵'], ['monk', '战意']] as const) { const a = new Arena(cls, null, 10); a.dummy(0, 2); a.run(0.1); const g = a.sim.might.gauge; expect(g.name).toBe(name); expect(g.title).toBe(name); a.sim.might.top(); expect(a.sim.might.gauge.title).toBe(name + '·三'); expect(a.sim.might.gauge.mult).toBe(2); }
+    for (const [cls, name] of [['sword', '剑势'], ['talisman', '符阵'], ['monk', '战意']] as const) { const a = new Arena(cls, null, 10); a.dummy(0, 2); a.run(0.1); const g = a.sim.might.gauge; expect(g.name).toBe(name); expect(g.title).toBe(name); a.sim.might.top(); expect(a.sim.might.gauge.title).toBe(name + '·三'); expect(a.sim.might.gauge.mult).toBe(MIGHT.mult[3]); }
   });
 });
 

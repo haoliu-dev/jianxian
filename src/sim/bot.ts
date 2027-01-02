@@ -30,7 +30,7 @@ export class Bot {
   }
   /** 三派共用的出招判断：能量满了见群或强敌就放绝技，战技好了就放；闪避留一次保命，多的用来贴近或拉开。不看气势，算「基本操作」。 */
   private fight(sim: Sim, it: Intent, foe: Actor): void {
-    const h = sim.hero, p = sim.player, far = hyp(foe.x - p.x, foe.z - p.z), near = sim.countEnemies(p, p.x, p.z, 4.5), pack = sim.countEnemies(p, foe.x, foe.z, 4), hard = foe.elite || !!foe.boss, soft = h.cls === 'talisman';
+    const h = sim.hero, p = sim.player, far = Math.max(0, hyp(foe.x - p.x, foe.z - p.z) - foe.radius), near = sim.countEnemies(p, p.x, p.z, 4.5), pack = sim.countEnemies(p, foe.x, foe.z, 4), hard = foe.elite || !!foe.boss, soft = h.cls === 'talisman';
     const can = (s: number): boolean => { const l = h.slots[s]; return !!l && cdOf(sim, l.skill).charges > 0; }, go = (s: number): void => { it.pressed[s] = it.held[s] = true; };
     // 蓄势：够得着就用战技或绝技打散，体修开金身顶住，再不行闪开那一下
     const br = sim.enemiesIn(p, p.x, p.z, 16).find((a) => a.flags.braced && a.action); if (br) { const a = br.action!, left = ((a.def.timeline[0]?.at ?? 0) - a.t) / a.rate, d = hyp(br.x - p.x, br.z - p.z), s = can(SLOT.core) ? SLOT.core : can(SLOT.ultimate) && h.momentum >= ENERGY.max ? SLOT.ultimate : -1; it.aimX = br.x; it.aimZ = br.z; it.hover = br.id;
