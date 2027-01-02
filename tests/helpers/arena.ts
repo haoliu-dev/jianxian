@@ -16,12 +16,14 @@ type Hit = EventMap['hit'];
 export class Arena {
   readonly bus = new EventBus(); readonly sim: Sim; hits: Hit[] = []; heals: EventMap['heal'][] = []; ox = 0; oz = 0;
   constructor(readonly cls: ClassId = 'sword', next: number | null = 0.5, level = 60) {
-    const s = (this.sim = new Sim(this.bus, 11)); s.debug.noSpawn = true; s.debug.freezeAI = true; s.newHero(cls); s.hero.guardAuto = false; s.hero.level = level; s.enterArea('qingming_road', 11); s.objects = []; s.innate.cursed = () => {}; // 单件单测不掺咒缠；要测咒的用 curses()
+    const s = (this.sim = new Sim(this.bus, 11)); s.debug.noSpawn = true; s.debug.freezeAI = true; s.newHero(cls); s.hero.guardAuto = false; s.hero.level = level; s.enterArea('qingming_road', 11); s.objects = []; s.innate.cursed = () => {}; (s.innate as unknown as { raise(): void }).raise = () => {}; // 单件单测不掺咒缠与剑势；要测的用 curses()、edges()
     let best = -1; for (const p of s.map.spine) { const d = s.map.grid.dist(p.x, p.z); if (d > best) { best = d; this.ox = p.x; this.oz = p.z; } } this.flat(); s.player.teleport(this.ox, this.oz); s.player.facing = 0;
     s.hero.equip = { weapon: this.item('weapon') }; if (next !== null) this.pin(next); this.refresh(); this.bus.on('hit', (e) => this.hits.push(e)); this.bus.on('heal', (e) => this.heals.push(e)); this.idle(2);
   }
   /** 打开符修的咒缠 */
   curses(): this { delete (this.sim.innate as { cursed?: unknown }).cursed; return this; }
+  /** 打开剑修的剑势 */
+  edges(): this { delete (this.sim.innate as unknown as { raise?: unknown }).raise; return this; }
   get p(): Actor { return this.sim.player; }
   /** 抹平地形：无墙、无寻路，几何判定可手算。 */
   private flat(): void { const g = this.sim.map.grid; Object.assign(g, { dist: () => 50, clear: () => true, resolve: () => undefined, nearest: (x: number, z: number) => ({ x, z }) }); }

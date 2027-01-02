@@ -4,8 +4,9 @@ import { angDiff, clamp, dirOf, dx, dz, hyp } from '../core/math';
 import type { Actor, Ctx } from './actor';
 import type { Sim } from './sim';
 import { fire } from './powers';
+import { BODY } from './hero';
 import { push, react, unbrace } from './impact';
-import { hexOut, hexTake } from './innate';
+import { hexOut, hexTake, RIPOSTE } from './innate';
 export { KNOCK_K, push } from './impact';
 
 const D_STAT = { physical: 'dmg:physical', fire: 'dmg:fire', lightning: 'dmg:lightning', cold: 'dmg:cold', poison: 'dmg:poison', holy: 'dmg:holy' } as const satisfies Record<Element, StatId>;
@@ -23,7 +24,7 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   if ((t.invuln > 0 || t.flags.warded) && !(spec.unavoidable && t.kind === 'player')) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: t.dash ? 'iframe' : 'immune' }); return 0; }
   if (!spec.unavoidable && t.stats.get('dodgeChance') > 0 && sim.rng.chance(Math.min(0.6, t.stats.get('dodgeChance')))) { sim.bus.emit('miss', { target: t.id, x: t.x, z: t.z, reason: 'dodge' }); return 0; }
   const as = a.stats, ts = t.stats;
-  let dmg = offense(a, ctx.skill, ctx.tags, el) * spec.coef * ctx.mult * (opt.mult ?? 1) * hexOut(a) * (byPlayer && a.kind === 'player' ? sim.innate.edge(ctx.tags) : 1);
+  let dmg = offense(a, ctx.skill, ctx.tags, el) * spec.coef * ctx.mult * (opt.mult ?? 1) * hexOut(a) * (byPlayer && a.kind === 'player' ? sim.innate.keen(ctx.tags) : 1);
   // 条件桶
   let cond = 1; const dist = hyp(t.x - a.x, t.z - a.z), lp = t.life / t.maxLife;
   if (t.elite) cond *= 1 + as.get('dmgVsElite'); if (t.stunned || t.frozen || t.slow > 0 || t.rooted) cond *= 1 + as.get('dmgVsCC');
@@ -32,7 +33,7 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   if (spec.bonusVs) for (const b of spec.bonusVs) { const st = t.status(b.status); if (!st) continue; cond *= b.mult + (b.perStack ?? 0) * (st.stacks - 1); if (b.consume) sim.removeStatus(t, b.status); }
   if (spec.far && dist > spec.far.dist) cond *= spec.far.mult; let cv = 0; if (spec.critVs) for (const k of spec.critVs) if ((!k.status || t.status(k.status)) && (k.lifeAbove === undefined || lp > k.lifeAbove)) cv += k.crit;
   if (spec.boss && (t.tier === 'boss' || t.tier === 'miniboss')) cond *= spec.boss; dmg *= cond;
-  const crit = sim.rng.chance(as.get('critChance') + (spec.crit ?? 0) + cv); if (crit) dmg *= 1 + as.get('critDamage') + (spec.critDamage ?? 0);
+  const sure = a.kind === 'player' && sim.innate.sure(ctx, t), crit = sim.rng.chance(as.get('critChance') + (spec.crit ?? 0) + cv) || sure; if (crit) dmg *= 1 + as.get('critDamage') + (spec.critDamage ?? 0) + (sure ? RIPOSTE.crit + (a.flags.riposteUp ?? 0) : 0);
   dmg *= sim.rng.range(0.92, 1.08);
   // 蓄势：范围招、绝技一记打散，其余只剩两成
   let braced = false; if (byPlayer && t.flags.braced && t.action) { if (ctx.tags.includes('core') || ctx.tags.includes('ultimate')) unbrace(sim, t); else { braced = true; dmg *= 0.2; } }
@@ -40,7 +41,7 @@ export function strike(sim: Sim, ctx: Ctx, t: Actor, spec: DamageSpec, opt: { x?
   const dir = opt.dir ?? dirOf(t.x - (opt.x ?? a.x), t.z - (opt.z ?? a.z)); let blocked = braced;
   if (t.def?.shield && !t.flags.noShield && !t.stunned && t.staggerT <= 0 && Math.abs(angDiff(t.facing, dir + Math.PI)) < (t.def.shield.arc * Math.PI) / 360 && w !== 'massive') { dmg *= 1 - (t.flags.phalanx ? 0.92 : t.def.shield.reduce); blocked = true; t.guard += W.stagger * (crit ? 1.4 : 1); if (t.guard >= (t.def.shield.guard ?? 60) * (t.elite ? 2.5 : 1)) { t.guard = 0; sim.bus.emit('shield:break', { target: t.id, x: t.x, z: t.z }); sim.cancelAction(t, true); t.staggerT = Math.max(t.staggerT, 0.7); sim.addStatus(t, t, t.def.shield.broken ?? 'guard_broken'); } }
   if (ts.get('blockChance') > 0 && sim.rng.chance(Math.min(0.75, ts.get('blockChance')))) { dmg = Math.max(dmg * 0.2, dmg - ts.get('blockAmount')); blocked = true; }
-  dmg = mitigate(a, t, dmg, el, opt.melee ?? false);
+  dmg = mitigate(a, t, dmg, el, opt.melee ?? false); if (t.kind === 'player' && (a.tier === 'trash' || a.tier === 'minion_of_gold')) dmg *= 1 + (BODY[sim.hero.cls].mob - 1) * Math.min(1, t.level / 10);
   const src = { skill: ctx.skill, crit, element: el, weight: w, dir, x: opt.x ?? t.x, z: opt.z ?? t.z, dot: false, blocked, combo: ctx.gained.n, byPlayer, depth: ctx.depth, shown: !!ctx.shown };
   if (a.kind === 'player' && ctx.depth === 0 && ctx.gained.n === 0) sim.landed(ctx.skill, ctx.tags);
   ctx.gained.n++;

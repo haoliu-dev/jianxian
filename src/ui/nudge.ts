@@ -15,7 +15,7 @@ import { hex, icon, itemIcon, legendaryIcon, passiveIcon, skillIcon } from './ic
 export interface Tip { id: string; ic: string; color?: string; small: string; title: string; text: string; key: string; time?: number; /** 交战中也亮 */ hot?: boolean; /** 刚学的，插到最前 */ fresh?: boolean; /** 不等喘息，立刻提 */ now?: boolean; /** 换招：一次只提一招，打过一阵才提下一招 */ move?: string; go(): Tip | null | void; /** 还作数吗：面板里已经自己办了就收 */ ok?(): boolean }
 const SLOT_KEY: readonly GlyphId[] = ['primary', 'core', 'guard', 'ultimate', 'dodge'];
 /** 每键第二招一句话：和头一招差在哪 */
-export const BLURB: Record<string, string> = { sw_flying: '飞剑刺远处', sw_rain: '远处落剑雨', sw_array: '脚下布阵，挡飞矢', sw_heaven: '腾空砸下，震飞一片', ta_bolt: '指哪劈哪，不会落空', ta_frost: '冰锥向四周炸开', ta_seal: '大印砸过去，震晕一片', ta_storm: '留一片雷池，电个不停', mo_palm: '掌风打一条直线', mo_sweep: '旋身扫一圈', mo_roar: '一声吼晕身边敌人', mo_avatar: '化金身，八秒伤害大涨' };
+export const BLURB: Record<string, string> = { sw_flying: '飞剑刺远处', sw_rain: '远处落剑雨', sw_array: '脚下布阵，绞住一圈', sw_heaven: '腾空砸下，震飞一片', ta_bolt: '指哪劈哪，不会落空', ta_frost: '冰锥向四周炸开', ta_seal: '大印砸过去，震晕一片', ta_storm: '留一片雷池，电个不停', mo_palm: '掌风打一条直线', mo_sweep: '旋身扫一圈', mo_roar: '一声吼晕身边敌人', mo_avatar: '化金身，八秒伤害大涨' };
 const CAT = { primary: '普攻', core: '范围', guard: '护身', ultimate: '绝技', mobility: '身法' } as const;
 
 /** 提过一招后，要再打这么多秒才提下一招；两张不同的卡之间也留一口气 */

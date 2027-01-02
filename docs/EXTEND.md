@@ -21,7 +21,7 @@
 - 朝向：0 = +Z，π/2 = +X，等于 three 的 `rotation.y`。镜头在 +Z 侧，屏幕上方是 -Z。角度字段用度，时间用秒，百分比用小数。
 - 技能描述 `desc(s)` 从最终定义里取数，不要写死数字。
 - `PowerDef` 是所有长期效果的统一写法（被动、仙器、套装、宝石、状态、词缀、境界）。
-- `flags` 登记：`cheatDeath`(秒，免死冷却)、`setMinus`(套装所需件数 -N)、`taunt`(召唤物嘲讽权重)。`taunted`、`reflect`(反弹投射物)、`cheatHeal`(免死时回复的气血比例)。加新标志请写到这里。
+- `flags` 登记：`cheatDeath`(秒，免死冷却)、`setMinus`(套装所需件数 -N)、`taunt`(召唤物嘲讽权重)。`taunted`、`reflect`(反弹投射物)、`cheatHeal`(免死时回复的气血比例)。剑修：`edgeUp`(剑势多涨几成)、`edgeKeep`(隔几秒免一次掉段)、`shiftBack`(识破后移形冷却减几秒)、`riposteUp`(识破那一招暴击伤害另加)。加新标志请写到这里。
 
 ## 例：加一个技能
 ```ts
