@@ -110,3 +110,4 @@
   恢复时: 1) 起 5188; 2) 重开两个监看和两个定时任务; 3) skills 接着查体修新招 45 层后偏慢(同一存档只换招对比)、量万剑归宗占比, 停下时还没有代码改动; 4) replay_critic 从头做 10.2 通关后复评, 写 docs/REVIEW_H.md。
 - 01-01 用户要求发布到 GitHub Pages: https://haoliu-dev.github.io/jianxian/ = trial-10.2(e103c43)。做法: dist 原样(base 已是相对路径)加 .nojekyll 推到 gh-pages 分支, 推上去即自动启用; 本地副本在 .tmp/pages/jianxian。其余工作仍按用户要求暂停。
 - 01-01 **恢复开发**(用户给出第十版反馈三条)。第 11 版 = GDD §18: 三派各有独占活法(skills)、一份存档随时换人(loot, 之后 ui)、人物立绘全部重做(art 先写 docs/CHARACTERS.md)。立绘改用本机图像生成模型, 需下载约 6.5GB, 等用户批准。此前的 10.3 待办(体修新招偏慢、万剑归宗占比)与 REVIEW_H 并入第 11 版。
+- 01-01 20:10 本机生图放弃: 8GB 机器出一张小图约 15 分钟, 还把电脑压到卡死, 模型已删。改云端: Hugging Face 官方演示可用(样张 docs/shots/report/134.jpg), 匿名额度约 3 张即用完, 等用户选用哪个账号出图。子 agent 重任务改为同时只跑一个、测试最多 2 个进程。
