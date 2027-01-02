@@ -133,6 +133,6 @@ export default defineContent({
     { id: 'sw_exile', name: '谪仙', desc: '范围攻击不耗剑意', kind: 'buff', duration: 6, power: { skills: [{ skill: '*', apply: (s) => { if (s.tags.includes('core')) s.cost = 0; } }] }, icon: 'heaven', fx: 'exile' },
   ],
   passives: [
-    { id: 'sword_innate', cls: 'sword', name: '剑势', desc: '连续命中涨剑势，共三段：越高出手越快、伤害越高，命中回的血也越多；挨一下掉一段，停手三秒开始散。识破：敌招将落时用身法或移形闪开，四周慢下来，剑势直接满，2 秒内下一招必定暴击。剑修身板最薄，没有护盾也不减伤，小怪围上来挨得格外疼，活命全靠闪。斩敌回 10 点剑意。', icon: 'blood', unlock: 0, power: {} },
+    { id: 'sword_innate', cls: 'sword', name: '剑势', desc: '连续命中涨剑势，共三段：越高出手越快、伤害越高，命中回的血也越多；挨一下掉一段，停手三秒开始散。识破：敌招将落时用身法或移形闪开，四周慢下来，剑势直接满，2 秒内下一招必定暴击。剑修没有护盾也不减伤，活命靠闪和连着砍。斩敌回 10 点剑意。', icon: 'blood', unlock: 0, power: {} },
   ],
 });
