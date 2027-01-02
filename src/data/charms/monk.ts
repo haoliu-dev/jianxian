@@ -12,7 +12,7 @@ export const MONK: readonly CharmDef[] = [
   { id: 'mingwang', cls: 'monk', key: 'core', name: '明王', base: true, icon: 'mo_iron', text: '金身期间每秒震一次四周，挨打越多震得越狠',
     power: (k) => ({ triggers: [{ on: 'interval', every: 1, if: { selfStatus: 'mo_iron' }, do: [{ kind: 'call', fn: 'charm_mingwang', args: { coef: 1.5 * k, r: 5 } }] }, /* 法相不开金身，整段都算 */ { on: 'interval', every: 1, if: { selfStatus: 'form_avatar' }, do: [{ kind: 'call', fn: 'charm_mingwang', args: { coef: 1.5 * k, r: 7 } }] }] }) },
   { id: 'baina', cls: 'monk', key: 'core', name: '百衲', icon: 'guard', text: '金身收起时炸开金光，留一层护盾',
-    power: (k) => ({ triggers: [{ on: 'release', do: [{ kind: 'fx', id: 'gold_nova', anchor: 'self', scale: 6 }, { kind: 'strike', anchor: 'self', shape: { kind: 'circle', r: 6 }, damage: { coef: 3 * k, element: 'holy', weight: 'heavy', knock: 1 } }, { kind: 'shield', pct: 0.1 * k, duration: 6 }] }] }) },
+    power: (k) => ({ triggers: [{ on: 'release', do: [{ kind: 'fx', id: 'charm_patch', anchor: 'self', scale: 6 }, { kind: 'strike', anchor: 'self', shape: { kind: 'circle', r: 6 }, damage: { coef: 3 * k, element: 'holy', weight: 'heavy', knock: 1 } }, { kind: 'shield', pct: 0.1 * k, duration: 6 }] }] }) },
   { id: 'shihou', cls: 'monk', key: 'core', name: '狮吼', icon: 'roar', text: '开金身时一声吼，听见的四秒内多挨两成伤',
     power: (k) => ({ triggers: [{ on: 'cast', if: { tag: 'core' }, do: [{ kind: 'fx', id: 'lion_roar', anchor: 'self', scale: 8 }, { kind: 'status', to: 'enemies', anchor: 'self', radius: 8, id: 'charm_shihou', duration: 4, stacks: Math.round(20 * k) }] }] }) },
 

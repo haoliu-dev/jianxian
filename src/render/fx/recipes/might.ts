@@ -19,7 +19,7 @@ export const fx: FxModule = {
     /** 符修护体：寒气贴地推开一圈 */
     ward_frost(f, e) { const y = f.groundY(e.x, e.z), s = e.scale; f.shader('ring', { x: e.x, z: e.z, scale: s * 1.1, life: 0.42, color: 0x5aa8f0, color2: 0xf0fcff, bright: 1.3, params: [0.28, 0.6, 0, 0] }); f.decal('frost', e.x, e.z, s * 0.85, 0xa8dcff, 0.5, 2); f.emit({ tex: 'smoke', n: 14, x: e.x, y: y + 0.3, z: e.z, spread: 0.3, speed: [4, 8], drag: 3, size: [0.3, 0.6], grow: 0.8, life: [0.3, 0.6], color: 0xa8dcff, add: 0.5, alpha: 0.4 }); f.light(e.x, y + 1, e.z, 0x80c8ff, 26, 7, 0.22); },
     /** 体修护体：一口金钟扣下 */
-    ward_gold(f, e) { f.shader('dome', { x: e.x, z: e.z, scale: 1.9, life: 0.6, color: 0xd09a30, color2: 0xfff0c8, bright: 1.3 }); f.shader('ring', { x: e.x, z: e.z, scale: 2.4, life: 0.34, color: 0xffb030, color2: 0xfff2c8, bright: 1.3, params: [0.2, 0.9, 0, 0] }); inward(f, e.x, f.groundY(e.x, e.z) + 0.6, e.z, 2, 12, 0xffc860, 0.24); },
+    ward_gold(f, e) { f.shader('dome', { x: e.x, z: e.z, scale: 1.9, life: 0.6, color: 0xd09a30, color2: 0xfff0c8, bright: 0.65 }); f.shader('ring', { x: e.x, z: e.z, scale: 2.4, life: 0.34, color: 0xffb030, color2: 0xfff2c8, bright: 1.3, params: [0.2, 0.9, 0, 0] }); inward(f, e.x, f.groundY(e.x, e.z) + 0.6, e.z, 2, 12, 0xffc860, 0.24); },
     /** 伏魔震：地面整片塌裂，金浪一层层推出去，碎石冲天 */
     quell_slam(f, e) {
       const s = e.scale, y = f.groundY(e.x, e.z); for (let i = 0; i < 3; i++) f.shader('ring', { x: e.x, z: e.z, scale: s * (1.1 - i * 0.25), life: 0.5 + i * 0.08, color: 0xffa828, color2: 0xfff2c8, bright: 1.9 - i * 0.4, params: [0.26, 1, 0, 0] });

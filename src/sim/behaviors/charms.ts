@@ -38,7 +38,7 @@ export const behaviors: Record<string, Behavior> = {
   /** 挂一个状态，并按品级给属性：stat += value × 层数 */
   it_buff(sim, c, a) { const id = String(a.status), s = c.src; sim.addStatus(s, s, id, a.dur === undefined ? undefined : Number(a.dur)); const st = s.status(id); if (st) s.stats.set('buff:' + id, [{ stat: String(a.stat) as StatId, value: Number(a.value) }], st.stacks); },
   /** 重现刚施放的技能。mult 伤害比例，wait 延迟 */
-  charm_echo(sim, c, a) { const r = c.src.action; if (!r?.skill) return; const aim = { x: c.aimX, z: c.aimZ }, from = { x: c.src.x, z: c.src.z }; sim.after(Number(a.wait), () => fx(sim, 'charm_echo', from.x, from.z, 1.6)); echoSkill(sim, c, r.skill, r.stage, Number(a.mult), from, aim, Number(a.wait)); },
+  charm_echo(sim, c, a) { const r = c.src.action; if (!r?.skill) return; const aim = { x: c.aimX, z: c.aimZ }, from = { x: c.src.x, z: c.src.z }; sim.after(Number(a.wait), () => fx(sim, 'charm_echo_sword', from.x, from.z, 1.6)); echoSkill(sim, c, r.skill, r.stage, Number(a.mult), from, aim, Number(a.wait)); },
   /** 在原点处替主角放一次战技 */
   charm_echo_core(sim, c, a) { const l = sim.hero.slots[SLOT.core]; if (!l || sim.time < (shaded.get(sim) ?? 0)) return; const t = sim.nearestEnemy(c.src, c.x, c.z, 12); if (!t) return; shaded.set(sim, sim.time + Number(a.icd)); fx(sim, 'charm_echo', c.x, c.z, 1.6); echoSkill(sim, c, skillDef(sim, l.skill), 0, Number(a.mult), { x: c.x, z: c.z }, { x: t.x, z: t.z }, 0.1); },
   charm_crack(sim, c) { const t = c.target; if (!t || t.dead) return; sim.addStatus(c.src, t, 'charm_crack'); fx(sim, 'charm_crack', t.x, t.z, 1, t.id, { n: t.status('charm_crack')?.stacks ?? 1 }); },
@@ -66,11 +66,11 @@ export const behaviors: Record<string, Behavior> = {
   charm_alone(sim, c, a) { const s = c.src, l = sim.enemiesIn(s, s.x, s.z, Number(a.r)).filter((t) => !t.hidden); if (l.length !== 1) return; const t = l[0]!, d = s.facing; /* 金掌落在朝向前三米二，往回挪正压在他头上 */ sim.bus.emit('fx', { id: 'dharma_palm', x: t.x - Math.sin(d) * 3.2, z: t.z - Math.cos(d) * 3.2, y: 0, dir: d, scale: 4, actor: s.id }); fx(sim, 'vajra', t.x, t.z, 4); runEffects(sim, [...boom(1.5, Number(a.coef), 'holy', 1), { kind: 'shake', strength: 0.5 }], { ...own(c, l[0]!.x, l[0]!.z, c.tags), gained: c.gained }); },
   /** 两秒后在起点再炸：数那时圈里有几个 */
   charm_repay(sim, c, a) {
-    const s = c.src, x = s.x, z = s.z, r = Number(a.r); sim.after(2, () => { if (s.dead) return; let n = 0; for (const m of sim.enemiesIn(s, x, z, r)) n += m.boss ? 6 : m.elite ? 3 : 1; fx(sim, 'charm_repay', x, z, r, 0, { k: Math.min(1, n / 10) }); runEffects(sim, [...boom(r, Math.min(Number(a.max), Number(a.base) + Number(a.per) * n), 'physical', 1.2), { kind: 'shake', strength: 0.3 }], own(c, x, z)); });
+    const s = c.src, x = s.x, z = s.z, r = Number(a.r); fx(sim, 'charm_repay_mark', x, z, r); sim.after(2, () => { if (s.dead) return; let n = 0; for (const m of sim.enemiesIn(s, x, z, r)) n += m.boss ? 6 : m.elite ? 3 : 1; fx(sim, 'charm_repay', x, z, r, 0, { k: Math.min(1, n / 10) }); runEffects(sim, [...boom(r, Math.min(Number(a.max), Number(a.base) + Number(a.per) * n), 'physical', 1.2), { kind: 'shake', strength: 0.3 }], own(c, x, z)); });
   },
   /** 归元：地上的剑全部飞回主角，沿途伤敌 */
   recall_swords(sim, c, args) {
     let i = 0; for (const z of sim.zones) { if (z.ctx.src !== c.src || z.def.tag !== 'recall_sword' || z.life <= 0) continue; const x = z.x, zz = z.z; z.life = 0; const L = hyp(c.src.x - x, c.src.z - zz);
-      sim.after(0.2 + (i++ % 12) * 0.02, () => { const a = c.src; sim.spawnProjectile({ kind: 'projectile', visual: 'flying_sword', speed: 32, radius: 0.5, range: Math.max(4, L + 8), pierce: -1, wall: 'pass', damage: { coef: Number(args.coef), element: 'physical', weight: 'medium', knock: 0.3 } }, { ...c, x, z: zz, dir: dirOf(a.x - x, a.z - zz), depth: 1, gain: 0, gained: { n: 0 } }); }); }
+      sim.after(0.2 + (i++ % 12) * 0.02, () => { const a = c.src; sim.spawnProjectile({ kind: 'projectile', visual: 'charm_sword', speed: 32, radius: 0.9, range: Math.max(4, L + 8), pierce: -1, wall: 'pass', damage: { coef: Number(args.coef), element: 'physical', weight: 'medium', knock: 0.3 } }, { ...c, x, z: zz, dir: dirOf(a.x - x, a.z - zz), depth: 1, gain: 0, gained: { n: 0 } }); }); }
   },
 };

@@ -71,7 +71,7 @@ export function skillSfx(id: string): SkillSfx | null {
 export const PROJECTILE_SPAWN: Rules = [
   [/^wx_/, null],
   [/^(ice_spike|fire_rain|fire_meteor|star_sword|mountain_seal|palm_surge|paper_coin)/, null],     // 三派技能：发射声由 cast/release 负责
-  [/(flying|rain|planted|giant)_?sword|sword_wave|whirl|firebolt|lihuo|talisman/, null],
+  [/^charm_(sword|wave|turn)/, null], [/(flying|rain|planted|giant)_?sword|sword_wave|whirl|firebolt|lihuo|talisman/, null],
   [/foxfire|ghostfire|wisp|soul|skull/, 'mob_ghostfire'],
   [/arrow|bolt_wood|needle|dart|spine|thorn/, 'mob_arrow'],
   [/venom|poison|spit|acid|toad|gu|_water/, 'mob_spit'],
@@ -94,14 +94,14 @@ export const PROJECTILE_HIT: Rules = [
 ];
 export const ZONE_SPAWN: Rules = [
   [/^wx_/, null],
-  [/sword_array/, null], [/sword_wheel/, null], [/giant_sword/, null], [/poison|venom|toxic|miasma|toad_pool/, 'mob_poison_pool'],
+  [/^charm_(cage|array|planted|shade)/, null], [/sword_array/, null], [/sword_wheel/, null], [/giant_sword/, null], [/poison|venom|toxic|miasma|toad_pool/, 'mob_poison_pool'],
   [/ember|fire|flame|burn|lava/, 'flame_zone'], [/thunder|lightning|storm/, 'thunder_cast'], [/ice|frost|snow/, 'mob_ice'],
   [/void|vortex|pull|black/, 'affix_vortex'], [/shrine|holy|gold/, 'shrine'],
 ];
 export const ZONE_TICK: Rules = [
   [/^wx_/, null],
   [/^bolt_scar/, 'elem_lightning'],
-  [/sword_wheel/, 'sword_wheel_tick'], [/sword_array/, 'sword_array_tick'], [/thunder|storm|pool_lightning/, 'storm_strike'],
+  [/sword_wheel/, 'sword_wheel_tick'], [/sword_array|^charm_(cage|array)/, 'sword_array_tick'], [/thunder|storm|pool_lightning/, 'storm_strike'],
   [/rain|meteor/, 'meteor_hit'], [/ember|fire|flame|burn/, 'elem_fire'], [/poison|venom|toxic|miasma/, null], [/ice|frost|snow/, 'elem_cold'],
 ];
 /** 'fx' cue：多数是纯视觉，只有命中这些规则的才出声。 */
@@ -109,7 +109,8 @@ export const FX: Rules = [
   // 三派技能：主声已由 cast/release 发出，这里只给二次爆发补声，避免被下面的怪物规则误配
   [/^(frost_(seal|ring)|seal_mark|thunder_cast|bolt_strike(_pull)?$|fist_slam|quake_(line|gather|blood)|lion_roar)/, null],
   // 附魔特效：一张一声，听声就知道哪张响了
-  [/^charm_slip/, 'sword_intent'], [/^charm_gather/, 'affix_vortex'], [/^charm_(crack|echo)$/, 'sword_intent'], [/^charm_pop/, 'poise_break'], [/^charm_seal/, 'poise_break'], [/^charm_blood/, 'hit_massive'], [/^charm_repay/, 'hit_massive'],
+  [/^charm_volley/, 'sword_wave'], [/^charm_cage_end/, 'sword_rain_hit'], [/^charm_cage/, 'sword_rain_hit'], [/^charm_echo_sword/, 'sword_intent'],
+  [/^charm_slip/, 'sword_intent'], [/^charm_gather/, 'affix_vortex'], [/^charm_(crack|echo)$/, 'sword_intent'], [/^charm_pop/, 'poise_break'], [/^charm_seal/, 'poise_break'], [/^charm_blood/, 'hit_massive'], [/^charm_repay_mark/, 'affix_vortex'], [/^charm_(repay|patch)/, 'hit_massive'], [/^charm_phoenix/, 'elem_fire'], [/^charm_leapfrost/, null],
   [/^quake_after/, 'fissure'], [/^bell_toll|^gold_nova/, 'hit_massive'], [/^bolt_strike|^thunder_net/, 'bolt'], [/^thunder_strike|^heaven_bolt/, 'storm_strike'],
   [/^paper_burst/, 'doll_poof'], [/^inferno/, 'meteor_hit'], [/^burn_spread/, 'elem_fire'],
   // 幕一：一听就知道该做什么
@@ -352,6 +353,11 @@ export const EVENTS: { [K in EventName]: Rule<K> | null } = {
   'fx': (e, c) => {
     if (e.id === 'husk_backlash' && e.params?.['tx'] === e.x) return null;                                   // 九婴敞开：由 nine_open 状态发声
     const q = rule(FX, e.id, e);
+    // 剑修特效卷各有一声：飞剑是一声短促的高啸，困龙起阵三响落剑、收阵一记重响，剑影重现带回声
+    if (q && e.id === 'charm_volley') return [{ ...q, rate: 1.55, gain: 0.55 }, { ...q, id: 'sword_intent', rate: 1.5, gain: 0.4, delay: 0.03 }];
+    if (q && e.id === 'charm_cage') return [0, 0.07, 0.14].map((delay, i) => ({ ...q, rate: 0.75 + i * 0.12, gain: 0.9, delay }));
+    if (q && e.id === 'charm_cage_end') return [{ ...q, rate: 1.1 }, { ...q, id: 'hit_massive', rate: 0.9, gain: 0.8, delay: 0.18 }];
+    if (q && e.id === 'charm_echo_sword') return [{ ...q, rate: 0.8 }, { ...q, rate: 0.8, gain: 0.4, delay: 0.16 }];
     if (q && e.id === 'lamp_kindle') { c.lamps = (c.lamps ?? 0) + 1; q.rate = rise(c.lamps - 1) / rise(0); }          // 一盏比一盏高：听得出还差几盏
     if (q && e.id === 'nine_bite') q.gain = 1.5; if (q && e.id === 'nine_hush') q.gain = 1.8;
     if (q && e.id === 'poise_break' && e.params?.['boss']) { q.id = 'poise_break_boss'; q.stops = 'wx_ember'; }   // 打断了余烬，吸气声立刻收住，不谎报
