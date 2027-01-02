@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Model, ClipInfo } from './assets';
+import { GLSL_VEIL } from './clear';
 import { GLSL_NOISE, U } from './globals';
 import { GLSL_LINE, LINE, SUN, toonify } from './toon';
 
@@ -16,10 +17,11 @@ varying vec4 vFx; varying vec4 vTint; varying vec3 vLocal;
 mat4 boneAt(float idx, float frame){ int x = int(idx) * 3; int y = int(frame); vec4 a = texelFetch(uBones, ivec2(x, y), 0), b = texelFetch(uBones, ivec2(x + 1, y), 0), c = texelFetch(uBones, ivec2(x + 2, y), 0); return mat4(a.x, b.x, c.x, 0., a.y, b.y, c.y, 0., a.z, b.z, c.z, 0., a.w, b.w, c.w, 1.); }
 mat4 poseAt(float f){ return boneAt(skinIndex.x, f) * skinWeight.x + boneAt(skinIndex.y, f) * skinWeight.y + boneAt(skinIndex.z, f) * skinWeight.z + boneAt(skinIndex.w, f) * skinWeight.w; }
 mat4 crowdPose(){ float f = floor(iAnim.x), t = iAnim.x - f; mat4 m = poseAt(f); if (t > .02) m = m * (1. - t) + poseAt(iAnim.y) * t; if (iAnim.w > .01) m = m * (1. - iAnim.w) + poseAt(iAnim.z) * iAnim.w; return m; }`;
-/** iFx: x 闪白, y 溶解 0..1, z 轮廓光强, w 随机种子。iTint: rgb 染色, a 强度。 */
+/** iFx: x 闪白, y 溶解 0..1(负数为挡住主角时隐去几成), z 轮廓光强, w 随机种子。iTint: rgb 染色, a 强度。 */
 export const FX_FRAG_HEAD = /* glsl */ `varying vec4 vFx; varying vec4 vTint; varying vec3 vLocal; uniform vec3 uRim; ${GLSL_NOISE}`;
 export const GLSL_RIM_UNIFORMS = /* glsl */ `uniform vec4 vFx; uniform vec4 vTint; uniform vec3 uRim;`;
 export const DISSOLVE = /* glsl */ `float dn = nz(vLocal.xy * .55 + vLocal.zy * .4 + vFx.w); if (vFx.y > 0. && dn < vFx.y * 1.05) discard;`;
+const THIN = `{ float k = -vFx.y; ${GLSL_VEIL} }\n`;
 export const FX_FRAG = /* glsl */ `
 { float edge = vFx.y > 0. ? 1. - smoothstep(0., .1, dn - vFx.y * 1.05) : 0.; vec3 vd = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normal, vd), 0., 1.), 2.6); float up = clamp(normal.y * .6 + .55, 0., 1.);
  float rk = 1.;
@@ -55,13 +57,13 @@ export class Crowd {
   private patch(src: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
     const m = src.clone(), toon = this.toon, basic = !!(src as unknown as THREE.MeshBasicMaterial).isMeshBasicMaterial; m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uBones: { value: this.boneTex }, uNoise: U.uNoise, uRim: U.uRim, uSun: SUN }); if (toon) s.fragmentShader = toonify(s.fragmentShader); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <skinnormal_vertex>', 'mat4 cp = crowdPose(); objectNormal = mat3(cp) * objectNormal;\n#ifdef USE_TANGENT\nobjectTangent = mat3(cp) * objectTangent;\n#endif').replace('#include <skinning_vertex>', 'vLocal = transformed; transformed = (' + (basic ? 'crowdPose()' : 'cp') + ' * vec4(transformed, 1.)).xyz; vFx = iFx; vTint = vec4(iTint.rgb, mod(iTint.a, 2.));');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FX_FRAG_HEAD).replace('#include <map_fragment>', DISSOLVE + '\n#include <map_fragment>').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + FX_FRAG);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FX_FRAG_HEAD).replace('#include <map_fragment>', THIN + DISSOLVE + '\n#include <map_fragment>').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + FX_FRAG);
     }; m.customProgramCacheKey = () => 'crowd' + toon + basic; return m;
   }
   /** 描边：背面外扩。被指向的实例(iTint.a ≥ 2)画亮橙粗线；半卡通模型其余实例画墨色细轮廓。 */
   private outline(): THREE.ShaderMaterial {
     const cull = this.toon ? '' : 'if (iTint.a < 2.) { gl_Position = vec4(2., 2., 2., 1.); return; } ';
-    return new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uBones: { value: this.boneTex }, uNoise: U.uNoise, uLine: LINE }, vertexShader: `${HEAD} ${GLSL_LINE} varying float vHot; void main(){ ${cull}vHot = step(2., iTint.a); mat4 cp = crowdPose(); vLocal = position; vFx = iFx; vec3 p = (modelViewMatrix * instanceMatrix * cp * vec4(position, 1.)).xyz; vec3 n = normalize((modelViewMatrix * instanceMatrix * vec4(mat3(cp) * normal, 0.)).xyz); gl_Position = lineClip(p, n, 1. + vHot * 1.6, .10); }`, fragmentShader: `varying vec4 vFx; varying vec3 vLocal; varying float vHot; ${GLSL_NOISE} void main(){ ${DISSOLVE} gl_FragColor = vec4(mix(vec3(.010, .014, .034), vec3(1.5, .42, .2), vHot), 1.); }` });
+    return new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uBones: { value: this.boneTex }, uNoise: U.uNoise, uLine: LINE }, vertexShader: `${HEAD} ${GLSL_LINE} varying float vHot; void main(){ ${cull}vHot = step(2., iTint.a); mat4 cp = crowdPose(); vLocal = position; vFx = iFx; vec3 p = (modelViewMatrix * instanceMatrix * cp * vec4(position, 1.)).xyz; vec3 n = normalize((modelViewMatrix * instanceMatrix * vec4(mat3(cp) * normal, 0.)).xyz); gl_Position = lineClip(p, n, 1. + vHot * 1.6, .10); }`, fragmentShader: `varying vec4 vFx; varying vec3 vLocal; varying float vHot; ${GLSL_NOISE} void main(){ ${THIN} ${DISSOLVE} gl_FragColor = vec4(mix(vec3(.010, .014, .034), vec3(1.5, .42, .2), vHot), 1.); }` });
   }
   private depth(src: THREE.MeshStandardMaterial): THREE.MeshDepthMaterial {
     const m = new THREE.MeshDepthMaterial(); m.side = src.side; if (src.alphaTest > 0 && src.map) { m.map = src.map; m.alphaTest = src.alphaTest; }

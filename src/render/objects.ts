@@ -3,7 +3,7 @@ import type { ItemBaseDef, ItemQuality } from '../data/types';
 import type { Sim } from '../sim/sim';
 import { homeEase } from '../sim/loot';
 import { assets } from './assets';
-import { objectScale } from './clear';
+import { GLSL_VEIL, objectScale } from './clear';
 import { DB, need } from '../data/registry';
 import { fallbackGeometry } from './fallback';
 import { GLSL_NOISE, U } from './globals';
@@ -27,12 +27,19 @@ export class Objects {
   /** 有 GLB 就换掉程序体（单网格单材质）。 */
   async load(): Promise<void> {
     if (this.loaded) return; this.loaded = true; const M: Record<string, string> = { chest: 'act1_chest', shrine: 'act1_altar', stele: 'act1_stele', checkpoint: 'act1_stone_lantern_lit', checkpoint0: 'act1_stone_lantern_unlit', gate: 'exit_gate' };
-    await Promise.all(Object.entries(M).map(async ([k, id]) => { const m = await assets.model(id); if (!m) return; m.scene.updateMatrixWorld(true); m.scene.traverse((o) => { const s = o as THREE.Mesh; if (s.isMesh) { const p = this.pools[k]!; p.mesh.geometry = s.geometry.clone().applyMatrix4(s.matrixWorld); p.mesh.material = (Array.isArray(s.material) ? s.material[0]! : s.material); p.mesh.material.onBeforeCompile = tidyUv; p.mesh.material.alphaTest = Math.min(p.mesh.material.alphaTest, 0.1); /* 石身接缝处透明度偏低，阈值高了会漏白点 */ } }); this.glb.add(k); }));
+    await Promise.all(Object.entries(M).map(async ([k, id]) => { const m = await assets.model(id); if (!m) return; m.scene.updateMatrixWorld(true); m.scene.traverse((o) => { const s = o as THREE.Mesh; if (s.isMesh) { const p = this.pools[k]!; p.mesh.geometry = s.geometry.clone().applyMatrix4(s.matrixWorld); p.mesh.material = (Array.isArray(s.material) ? s.material[0]! : s.material); p.mesh.material.onBeforeCompile = k === 'gate' ? (c) => { tidyUv(c); c.uniforms.uVeil = this.veiled; c.fragmentShader = c.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVeil;').replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n{ float k = uVeil; ${GLSL_VEIL} }`); } : tidyUv; p.mesh.material.alphaTest = Math.min(p.mesh.material.alphaTest, 0.1); /* 石身接缝处透明度偏低，阈值高了会漏白点 */ } }); this.glb.add(k); }));
   }
   private glb = new Set<string>();
+  /** 出口牌坊挡住主角或红圈时隐去几成。一屏至多一座，整件共用一个数 */
+  private veiled = { value: 0 }; private gates: number[] = []; private box = new THREE.Box3(); private ray = new THREE.Ray(); private hit = new THREE.Vector3();
+  occlude(cam: THREE.Vector3, hero: THREE.Vector3, dt: number, rings: readonly number[]): void {
+    const g = this.gates, geo = this.pools.gate!.mesh.geometry; let on = false; if (g.length && this.glb.has('gate')) { if (!geo.boundingBox) geo.computeBoundingBox(); const over = (x: number, y: number, z: number): boolean => { const len = this.ray.origin.copy(cam).distanceTo(this.hit.set(x, y, z)); this.ray.direction.copy(this.hit).sub(cam).divideScalar(len); const h = this.ray.intersectBox(this.box, this.hit); return !!h && h.distanceTo(cam) < len - 0.3; };
+      for (let i = 0; i < g.length && !on; i += 3) { this.box.copy(geo.boundingBox!).translate(this.hit.set(g[i]!, g[i + 1]!, g[i + 2]!)).expandByScalar(this.veiled.value > 0 ? 0.5 : 0.15); on = over(hero.x, hero.y, hero.z) || over(hero.x, hero.y - 0.85, hero.z); for (let j = 0; j < rings.length && !on; j += 2) on = over(rings[j]!, g[i + 1]! + 0.1, rings[j + 1]!); } }
+    this.veiled.value = on ? Math.min(0.8, this.veiled.value + dt * 4) : Math.max(0, this.veiled.value - dt * 3);
+  }
   reset(): void { this.opened.clear(); }
   update(sim: Sim, dt: number, fx: Fx): void {
-    const P = this.pools, H = sim.player, t = fx.time; for (const p of Object.values(P)) p.begin(); this.nb = 0;
+    const P = this.pools, H = sim.player, t = fx.time; for (const p of Object.values(P)) p.begin(); this.nb = 0; this.gates.length = 0;
     for (const d of sim.drops) {
       const x = d.x, z = d.z; if (Math.abs(x - H.x) > 22 || Math.abs(z - H.z) > 19) continue; const u = Math.min(1, d.t / d.dur), toss = d.phase === 'toss', home = d.phase === 'home', g = fx.groundY(x, z), high = d.quality === 'legendary' || d.quality === 'set';
       // 抛物线 → 落地小弹 → 被吸起：先浮高，再加速扎进胸口
@@ -53,7 +60,7 @@ export class Objects {
       else if (o.kind === 'lore') { P.stele!.put(o.x, y, o.z, 0, o.dir, 0, 0.8, o.used ? 0x99958c : 0xffffff, 1); if (!sim.hero.seen['lore:' + o.data]) fx.sprite('rune', o.x, y + 1.08, o.z + 0.2, 0.26, 0xe8dcb8, 0.2 + Math.sin(t * 2) * 0.08, 0.7); }
       else if (o.kind === 'checkpoint') { (o.used ? P.checkpoint! : P.checkpoint0!).put(o.x, y, o.z, 0, o.dir, 0, 1.1, 0xffffff, 1); const col = o.used ? 0xffa040 : 0x4f7a90; fire(fx, o.x, y + (this.glb.has('checkpoint') ? 1.58 : 1.62), o.z, col, dt, o.used ? 0.8 : 0.4); fx.lights.add(o.x, y + 1.9, o.z, col, o.used ? 24 : 7, 8); }
       else if (o.kind === 'exit' && o.def !== 'portal') { // 出口是一道小牌坊，立在踩点北侧；渡石才是圆阵石碑
-        P.gate!.put(o.x, y, o.z - 1.3, 0, 0, 0, 1, 0xffffff, 1); fx.lights.add(o.x, y + 1.6, o.z, 0xfff0dc, 9, 6); if (Math.random() < dt * 5) fx.emit({ tex: 'smoke', x: o.x, y: y + 0.1, z: o.z - 0.4, spread: 1.1, up: [0.3, 0.8], size: [0.25, 0.5], grow: 0.5, life: [1, 1.8], color: 0xeef4ff, add: 0, alpha: 0.16 }); }
+        this.gates.push(o.x, y, o.z - 1.3); P.gate!.put(o.x, y, o.z - 1.3, 0, 0, 0, 1, 0xffffff, 1); fx.lights.add(o.x, y + 1.6, o.z, 0xfff0dc, 9, 6); if (Math.random() < dt * 5) fx.emit({ tex: 'smoke', x: o.x, y: y + 0.1, z: o.z - 0.4, spread: 1.1, up: [0.3, 0.8], size: [0.25, 0.5], grow: 0.5, life: [1, 1.8], color: 0xeef4ff, add: 0, alpha: 0.16 }); }
     }
     for (const p of Object.values(P)) p.end(); this.beam.count = this.nb; this.beam.visible = this.nb > 0; this.beam.instanceMatrix.needsUpdate = true; if (this.beam.instanceColor) this.beam.instanceColor.needsUpdate = true;
   }

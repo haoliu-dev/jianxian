@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { corpseFade, markLife, objectScale } from '../src/render/clear';
+import { corpseFade, inWay, markLife, objectScale, VEIL } from '../src/render/clear';
 import { DB } from '../src/data/registry';
 import { DT } from '../src/sim/sim';
 import type { DmgInfo } from '../src/sim/combat';
@@ -21,4 +21,11 @@ describe('战场清场', () => {
     a.run(0.3); expect(objectScale(o, s.time)).toBeLessThan(1); a.run(0.3); expect(s.objects).not.toContain(o); expect(objectScale(o, s.time)).toBe(0);
   });
   it('血迹焦痕 2 秒内淡完；发光的阵纹和持续区域的底纹不动', () => { expect(markLife(26, 0, false)).toBe(2); expect(markLife(0.6, 0, false)).toBe(0.6); expect(markLife(4.5, 1, false)).toBe(4.5); expect(markLife(9, 0, true)).toBe(9); });
+});
+
+describe('大家伙不挡主角', () => {
+  const hero = { x: 0, y: 1, z: 0 }, cam = { x: 0, y: 15, z: 10 }, at = (x: number, z: number, h = 1.8, r = 1): boolean => inWay(cam, hero, x, 0, z, h, r);
+  it('站在镜头与主角之间的才淡，身后、身旁、离远的照旧', () => { expect(at(0, 1.2)).toBe(true); expect(at(0.8, 1.2)).toBe(true); expect(at(0, -1.5)).toBe(false); expect(at(2.5, 1)).toBe(false); expect(at(0, 7)).toBe(false); });
+  it('个头越高，站远些也挡得住', () => { expect(at(0, 3.5, 1.8)).toBe(false); expect(at(0, 3.5, 7)).toBe(true); });
+  it('再怎么淡也认得出是谁', () => { expect(VEIL.most).toBeLessThan(0.8); });
 });

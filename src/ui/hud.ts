@@ -229,7 +229,7 @@ export class Hud {
   /** 符修打头目：寒意攒了几成（数据见 Innate.coldOf）；刚僵过、暂时不积时变灰 */
   /** 触屏：跟着怪走的提示不落到敌人血条、量表和四个键上 */
   private keepOff(): void { if (this.input.device !== 'touch') return; const W = innerWidth, H = innerHeight; this.pt.y = Math.min(Math.max(this.pt.y, 82), H * 0.62); this.pt.x = Math.min(Math.max(this.pt.x, W * 0.34), W * 0.6); }
-  private cold(s: Sim, b: Actor): void { if (s.hero.cls !== 'talisman') return; const c = s.innate.coldOf(b), on = c.k > 0 || c.rest; let e = this.boss.querySelector<HTMLElement>('.cold'); if (!e) { if (!on) return; e = add(this.boss, 'div', 'cold'); e.innerHTML = '<i></i><b>寒意</b>'; } cls(e, 'on', on); cls(e, 'rest', c.rest); css(e.firstElementChild as HTMLElement, 'transform', `scaleX(${(c.rest ? 1 : c.k).toFixed(3)})`); }
+  private cold(s: Sim, b: Actor): void { if (s.hero.cls !== 'talisman') { cls(this.root, 'chill', false); return; } const c = s.innate.coldOf(b), on = c.k > 0 || c.rest; let e = this.boss.querySelector<HTMLElement>('.cold'); if (!e) { if (!on) return; e = add(this.boss, 'div', 'cold'); e.innerHTML = '<i></i><b>寒意</b>'; } cls(e, 'on', on); cls(this.root, 'chill', on); cls(e, 'rest', c.rest); css(e.firstElementChild as HTMLElement, 'transform', `scaleX(${(c.rest ? 1 : c.k).toFixed(3)})`); }
   /** 血线锁住时打出的伤害先记着：血条右端往左一段亮色，记得越多越长越亮；转阶段一并扣掉时闪一下 */
   private owed(bar: HTMLElement, b: Actor, k: number): void {
     const e = bar.querySelector<HTMLElement>('.bk'), n = Math.min(k, (gateOf(b)?.bank ?? 0) / b.maxLife), was = this.bank.get(b) ?? 0; if (!e || (!n && !was && !e.classList.contains('on'))) return;

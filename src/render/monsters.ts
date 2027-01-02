@@ -6,16 +6,17 @@ import { DB } from '../data/registry';
 import type { MonsterDef } from '../data/types/monsters';
 import { angDiff, wrap } from '../core/math';
 import { assets } from './assets';
+import { U } from './globals';
 import { placeholderModel } from './placeholder';
 import { Crowd, type BakedClip } from './crowd';
 import { clipTime } from './hero';
-import { corpseFade } from './clear';
+import { corpseFade, inWay, VEIL } from './clear';
 import type { Fx } from './fx/system';
 import { drawLinks } from './fx/recipes/monsters';
 import { drawAct2 } from './fx/recipes/act2';
 import { EL, Necks, lungeOf } from './necks';
 
-interface Anim { key: string; clip: BakedClip | null; t: number; old: number; blend: number; fade: number; frame: number; flash: number; seen: number; alt: number; spawn: number; seed: number; push: number; bump: number; fly: number }
+interface Anim { key: string; clip: BakedClip | null; t: number; old: number; blend: number; fade: number; frame: number; flash: number; seen: number; alt: number; spawn: number; seed: number; push: number; bump: number; fly: number; /** 挡着主角，隐去几成 */ veil: number }
 /** 小头目的专属模型还没到位时，借原怪的身子（个头由 tier 放大），不露占位体 */
 /** 一区至多预载的怪种，平板显存有限；名单按登场把握排序，排在后面的临场再载 */
 const CAST_MAX = 16;
@@ -31,7 +32,7 @@ const ALT: Record<string, string> = { thrust: 'attack2', cast_slam: 'attack1', c
 const HEART = new THREE.Color(0x5a2a90), SELF = new THREE.Color(0xe02c3c), RANGE = 25, BLUE = new THREE.Color(0x4f8cff), GOLD = new THREE.Color(0xffa63a), GOOD = new THREE.Color(0x6fd8c0), STONE = new THREE.Color(0x77756c), tmp = new THREE.Color(), VARY = [0x2a2018, 0x8a6a48, 0x3c4a58, 0x6a7058].map((c) => new THREE.Color(c));
 /** 所有非主角角色：按模型归入 Crowd，每种 1–2 个 draw call。 */
 export class Monsters {
-  readonly group = new THREE.Group(); private crowds = new Map<string, Crowd>(); private loading = new Map<string, Promise<void>>(); private anims = new Map<number, Anim>(); private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private UP = new THREE.Vector3(0, 1, 0); private FWD = new THREE.Vector3(0, 0, 1); private ax = new THREE.Vector3(); hover = 0; visible = 0;
+  readonly group = new THREE.Group(); private crowds = new Map<string, Crowd>(); private loading = new Map<string, Promise<void>>(); private anims = new Map<number, Anim>(); private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private UP = new THREE.Vector3(0, 1, 0); private FWD = new THREE.Vector3(0, 0, 1); private ax = new THREE.Vector3(); hover = 0; visible = 0; /** 镜头在哪：看谁挡着主角 */ readonly eye = new THREE.Vector3(0, 1e6, 0);
   /** 进区前预载；缺模型用占位体，保证不出现空气怪。 */
   async preload(cast: readonly MonsterDef[]): Promise<void> { await Promise.all(cast.slice(0, CAST_MAX).map(async (d) => { const id = modelId(d); await this.load(d.id, d, id); await Promise.all((FORMS[id] ?? []).filter((x) => assets.has(id + x)).map((x) => this.load(d.id, d, id + x))); })); }
   /** 换了人，这一派的随从、心魔与冒牌货补进来：分帧烘好再放上场 */
@@ -71,7 +72,7 @@ export class Monsters {
   }
   private one(sim: Sim, a: Actor, al: number, dt: number, fx: Fx): void {
     const P = sim.player; if (a.hidden || a.deadT > 1e8 || Math.abs(a.x - P.x) > RANGE || Math.abs(a.z - P.z + 2) > RANGE * 0.8) return; if (a.dead && (a.deathStyle === 'shatter' || a.deathStyle === 'burst')) return; const d = a.def; if (!d || d.id === 'snake_arrow' || d.id === 'wx_seal') return; const mid = this.modelOf(a, d), c = this.crowds.get(mid) ?? this.crowds.get(d.model ?? d.id); if (!c || !this.crowds.has(mid)) void this.load(d.id, d, mid); if (!c) return;
-    let n = this.anims.get(a.id); if (!n) this.anims.set(a.id, (n = { key: '', clip: null, t: 0, old: 0, blend: 0, fade: 0.1, frame: 0, flash: 0, seen: a.flash, alt: 0, spawn: a.spawnT, seed: (a.id * 0.618) % 1, push: 0, bump: a.bump, fly: 0 }));
+    let n = this.anims.get(a.id); if (!n) this.anims.set(a.id, (n = { key: '', clip: null, t: 0, old: 0, blend: 0, fade: 0.1, frame: 0, flash: 0, seen: a.flash, alt: 0, spawn: a.spawnT, seed: (a.id * 0.618) % 1, push: 0, bump: a.bump, fly: 0, veil: 0 }));
     const speed = Math.hypot(a.vx, a.vz), r = a.action, frozen = a.frozen || a.hitstop > 0 ? 0 : 1; let name = 'idle', key = 'idle', fade = 0.16, t = -1, k = 1; const statue = a.ai?.mode === 'ambush' && !a.dead;
     if (statue) { k = 0; n.t = 0; } else if (a.dead) { name = key = 'death'; fade = 0.06; k = a.deathStyle === 'launch' ? 1.5 : 1.15; }
     else if (a.spawnT > 0) { name = key = 'spawn'; n.spawn = Math.max(n.spawn, a.spawnT); }
@@ -94,6 +95,7 @@ export class Monsters {
     if (a.flash !== n.seen) { n.seen = a.flash; n.flash = a.flashCrit ? 0.95 : 0.6; n.push = 1; } if (a.bump !== n.bump) { n.bump = a.bump; n.push = 1; } n.flash = Math.max(0, n.flash - dt * 8); n.push = Math.max(0, n.push - dt * (a.hitstop > 0 ? 3 : 7)); if (n.push > 0 && !a.dead && a.mass < 100) { const w = n.push * a.hurtF * (a.elite ? 0.13 : 0.36) / Math.max(1, a.mass * 0.6); this.ax.set(Math.cos(a.hurtDir), 0, -Math.sin(a.hurtDir)); this.q.premultiply(this.q2.setFromAxisAngle(this.ax, w)); } /* 朝受力方向一晃 */ const S = a.scale * (a.tier === 'trash' && !a.good ? 0.92 + n.seed * 0.17 : 1), sq = n.push * 0.07;
     this.p.set(x + jit, g + ay + lift + drop - (a.dead && dis > 0 && a.deathStyle !== 'ash' ? dis * 0.25 : 0), z); this.m.compose(this.p, this.q, this.s.set(S * (1 + sq), S * (1 - sq), S * (1 + sq)));
     let tint: THREE.Color | null = null, ta = 0; if (statue) { tint = STONE; ta = 0.55; } else if (a.tier === 'blue') { tint = BLUE; ta = 0.26; } else if (d.model === 'hero_self') { tint = SELF; ta = 0.42; } else if (a.tier === 'gold' || a.tier === 'miniboss') { tint = GOLD; ta = 0.22; } else if (a.form?.startsWith('heart:')) { tint = HEART; ta = 0.55; } else if (a.good) { if (a.owner) { tint = GOOD; ta = 0.5; } else if (a.kind === 'minion' && a.defId === 'last_guard') { tint = GOOD; ta = 0.62; /* 和敌方空甲同一套甲：靠甲色认人 */ } } else if (a.tier === 'trash') { tint = VARY[a.id % VARY.length]!; ta = 0.05 + n.seed * 0.13; } for (const st of a.statuses) if (st.def.tint !== undefined) { tint = tmp.set(st.def.tint); ta = 0.6; } const mark = !a.dead && (this.hover === a.id || (!this.hover && sim.control.lock === a.id)); if (a.dead) ta *= Math.max(0, 1 - a.deadT * 2);
+    { const big = !a.dead && !a.good && !statue && (a.radius >= VEIL.radius || a.height >= VEIL.height), on = big && inWay(this.eye, U.uHero.value, x, g + ay, z, a.height, a.radius); n.veil = on ? Math.min(VEIL.most, n.veil + dt * 3.5) : Math.max(0, n.veil - dt * 2.5); if (n.veil > 0 && dis <= 0) dis = -n.veil; }
     c.push(this.m, n.frame, n.old, n.blend, n.flash, dis, a.dead ? 0.3 : a.defId === 'boss_nine_infant' ? 3.2 : 1.5, n.seed, tint, ta, mark); this.visible++; if (nine) this.neck(sim, a, c, n, dt); if (a.dead) { if (a.deathStyle === 'ash' && Math.random() < dt * 30) fx.emit({ tex: 'ember', x, y: g + 0.5, z, spread: 0.5, up: [0.6, 1.8], size: [0.03, 0.07], life: [0.4, 1], color: 0xff7a2a, bright: 4 }); else if (dis > 0 && Math.random() < dt * 14) fx.emit({ tex: 'ember', x, y: g + 0.25, z, spread: a.radius, up: [0.8, 2], size: [0.025, 0.055], life: [0.25, 0.45], color: 0xff9a4a, bright: 3 }); if (a.deadT < 1.2) fx.shadow(x, z, a.radius * 1.5, 0.35 * (1 - a.deadT / 1.2)); return; }
     fx.shadow(x, z, a.radius * 1.55, 0.5 / (1 + ay)); for (const af of a.affixes) { const v = DB.eliteAffixes.get(af)?.fx; if (v) fx.attach.get(v)?.(fx, a, x, g + ay, z, a.height, dt); } this.attach(fx, a, x, g + ay, z, dt);
   }

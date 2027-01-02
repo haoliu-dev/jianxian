@@ -25,7 +25,7 @@ export function patchProp(src: THREE.Material, sway: number, tall: boolean, styl
 }
 const BOX = new THREE.Box3(), smoothstep = (v: number, a: number, b: number) => THREE.MathUtils.smoothstep(v, a, b);
 /** 主角与身周两米多都要看得见(贴身的妖怪也算)；半透替身的上限与余影浓度。 */
-const AROUND = [[0, 0], [2.3, 0], [-2.3, 0], [0, -2.6]] as const, GHOSTS = 24, FADED = 0.1;
+const AROUND: readonly (readonly [number, number, number?])[] = [[0, 0], [0, 0, 0.85], [2.3, 0], [-2.3, 0], [0, -2.6]], GHOSTS = 24, FADED = 0.1;
 interface Batch { def: PropDef; list: PropInstance[]; meshes: THREE.InstancedMesh[]; ghosts: THREE.InstancedMesh[]; box: THREE.Box3; cast: boolean }
 
 /** 全图场景件：每种一个(或每材质一个)实例化网格，镜头移动时在 CPU 侧重新压实可见实例。 */
@@ -35,7 +35,7 @@ export class Props {
   readonly models = new Set<string>(); private jobs: Promise<void>[] = []; get ready(): Promise<unknown> { return Promise.all(this.jobs); }
   readonly lights: { x: number; y: number; z: number; color: number; intensity: number; radius: number; flicker: number; flame: boolean }[] = []; private grass: Grass | null = null; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private UP = new THREE.Vector3(0, 1, 0); radius = 27;
   /** 正在淡出/淡入的高件：prop id → 不透明度。整件一个值，不会碎。 */
-  private fade = new Map<number, { p: PropInstance; b: Batch; a: number; on: boolean }>(); private near: { p: PropInstance; b: Batch }[] = []; private tick = 0; private eye = new THREE.Vector3(); private occ = new THREE.Vector3(); private ray = new THREE.Ray();
+  private fade = new Map<number, { p: PropInstance; b: Batch; a: number; on: boolean }>(); private near: { p: PropInstance; b: Batch }[] = []; /** 每种件已用了几个替身 */ private room = new Map<Batch, number>(); private tick = 0; private eye = new THREE.Vector3(); private occ = new THREE.Vector3(); private ray = new THREE.Ray();
   constructor(readonly map: AreaMap, grassK: number) {
     const by = new Map<string, PropInstance[]>(); for (const p of map.props) (by.get(p.def) ?? by.set(p.def, []).get(p.def)!).push(p);
     for (const [id, list] of by) { const def = need(DB.props, id); for (const l of [...(def.light ? [{ flame: true, ...def.light }] : []), ...(def.lights ?? [])]) for (const p of list) { const s = Math.sin(p.rot) * p.scale, c = Math.cos(p.rot) * p.scale, lx = l.x ?? 0, lz = l.z ?? 0; this.lights.push({ x: p.x + lx * c + lz * s, y: (p.y ?? map.height(p.x, p.z)) + l.y * p.scale, z: p.z + lz * c - lx * s, color: l.color, intensity: l.intensity, radius: l.radius, flicker: l.flicker, flame: l.flame ?? false }); } const b: Batch = { def, list, meshes: [], ghosts: [], box: new THREE.Box3(), cast: def.radius > 0 || !!def.tall || (def.sway ?? 0) > 0.8 && def.id === 'bush' }; this.batches.push(b); this.jobs.push(this.build(b)); }
@@ -52,8 +52,8 @@ export class Props {
   }
   hide(prop: number): void { this.hidden.add(prop); this.dirty = true; }
   /** 每帧：哪几件挡在镜头与主角之间，就整件淡成余影；离开视线再整件显回来。 */
-  occlude(cam: THREE.Vector3, hero: THREE.Vector3, dt: number): void {
-    if (++this.tick % 4 === 0) { for (const f of this.fade.values()) f.on = false; for (const n of this.near) { const f = this.fade.get(n.p.id); const pad = f ? 0.8 : 0.3; if (!AROUND.some((o) => this.blocks(n.p, n.b, cam, this.eye.set(hero.x + o[0], hero.y, hero.z + o[1]), pad))) continue; if (f) f.on = true; else { this.fade.set(n.p.id, { ...n, a: 1, on: true }); this.dirty = true; } } }
+  occlude(cam: THREE.Vector3, hero: THREE.Vector3, dt: number, rings: readonly number[] = []): void {
+    if (++this.tick % 4 === 0) { this.room.clear(); for (const f of this.fade.values()) { f.on = false; this.room.set(f.b, (this.room.get(f.b) ?? 0) + 1); } const seen = (n: { p: PropInstance; b: Batch }, pad: number): boolean => { if (AROUND.some((o) => this.blocks(n.p, n.b, cam, this.eye.set(hero.x + o[0], hero.y - (o[2] ?? 0), hero.z + o[1]), pad))) return true; for (let i = 0; i < rings.length; i += 2) if (this.blocks(n.p, n.b, cam, this.eye.set(rings[i]!, this.map.height(rings[i]!, rings[i + 1]!) + 0.1, rings[i + 1]!), 0.1)) return true; return false; }; for (const n of this.near) { const f = this.fade.get(n.p.id); const pad = f ? 0.8 : 0.3; if (!seen(n, pad)) continue; if (f) f.on = true; else { const k = this.room.get(n.b) ?? 0; if (k >= GHOSTS) continue; /* 替身用完了就照原样画，不能凭空消失 */ this.room.set(n.b, k + 1); this.fade.set(n.p.id, { ...n, a: 1, on: true }); this.dirty = true; } } }
     if (!this.fade.size) return; for (const [id, f] of this.fade) { f.a = f.on ? Math.max(FADED, f.a - dt * 4) : f.a + dt * 3; if (f.a >= 1 && !f.on) { this.fade.delete(id); this.dirty = true; } }
     const by = new Map<Batch, number>(); for (const f of this.fade.values()) { const n = by.get(f.b) ?? 0; if (n >= GHOSTS) continue; by.set(f.b, n + 1); this.place(f.p, f.b); for (const g of f.b.ghosts) { this.m.toArray(g.instanceMatrix.array, n * 16); (g.geometry.attributes.iA as THREE.InstancedBufferAttribute).array[n] = f.a; } }
     for (const b of this.batches) for (const g of b.ghosts) { const n = by.get(b) ?? 0; g.count = n; g.visible = n > 0; if (n) { g.instanceMatrix.needsUpdate = true; g.geometry.attributes.iA!.needsUpdate = true; } }
